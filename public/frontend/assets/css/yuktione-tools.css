@@ -160,35 +160,14 @@
     scroll-snap-type: x proximity;
     scroll-behavior: auto;
     -webkit-overflow-scrolling: touch;
-    /* Task 54: brand-visible native scroller (hidden when not scrollable). */
-    scrollbar-width: thin;
-    scrollbar-color: rgba(138, 15, 77, 0.45) #f8eaf1;
-}
-
-.yk-tools-strip:not(.is-carousel-scrollable) .yk-tools-strip__track {
+    /* Keep horizontal swipe/arrow scroll; hide native scrollbar (nav arrows remain). */
     scrollbar-width: none;
 }
 
 .yk-tools-strip__track::-webkit-scrollbar {
-    height: 8px;
-}
-
-.yk-tools-strip:not(.is-carousel-scrollable) .yk-tools-strip__track::-webkit-scrollbar {
+    display: none;
     height: 0;
-}
-
-.yk-tools-strip__track::-webkit-scrollbar-track {
-    background: #f8eaf1;
-    border-radius: 999px;
-}
-
-.yk-tools-strip__track::-webkit-scrollbar-thumb {
-    background: rgba(138, 15, 77, 0.45);
-    border-radius: 999px;
-}
-
-.yk-tools-strip__track::-webkit-scrollbar-thumb:hover {
-    background: rgba(138, 15, 77, 0.65);
+    width: 0;
 }
 
 .yk-tools-strip__track > li {
@@ -286,7 +265,7 @@
     word-break: normal;
 }
 
-/* Phone: ~three tiles per view; keep arrows + visible scroller when overflow exists */
+/* Phone: ~three tiles per view; arrows + swipe (scrollbar hidden) */
 @media (max-width: 767px) {
     .yk-tools-strip__title {
         white-space: nowrap;
@@ -303,7 +282,7 @@
 
     .yk-tools-strip__track {
         gap: 0.6rem;
-        padding-bottom: 0.65rem;
+        padding-bottom: 0.2rem;
         scroll-snap-type: x proximity;
     }
 

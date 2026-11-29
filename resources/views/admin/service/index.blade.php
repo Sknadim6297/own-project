@@ -21,17 +21,17 @@
         <div class="card custom-card">
             <div class="card-header justify-content-between flex-wrap gap-2">
                 <div class="card-title mb-0">All Categories</div>
-                <div class="d-flex flex-wrap gap-2">
-                    <form method="GET" class="d-flex flex-wrap gap-2">
-                        <input type="search" name="search" value="{{ request('search') }}" class="form-control form-control-sm" placeholder="Search name or slug">
-                        <select name="status" class="form-select form-select-sm">
+                <div class="d-flex flex-wrap gap-2 align-items-start">
+                    <form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+                        <input type="search" name="search" value="{{ request('search') }}" class="form-control form-control-sm" placeholder="Search name or slug" style="min-width: 12rem;">
+                        <select name="status" class="form-select form-select-sm" style="min-width: 9rem;">
                             <option value="">All statuses</option>
                             <option value="active" @selected(request('status') === 'active')>Active</option>
                             <option value="inactive" @selected(request('status') === 'inactive')>Inactive</option>
                         </select>
-                        <button class="btn btn-sm btn-outline-primary">Filter</button>
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
                     </form>
-                    <a href="{{ route('admin.service.create') }}" class="btn btn-sm btn-primary">
+                    <a href="{{ route('admin.service.create') }}" class="btn btn-sm btn-primary flex-shrink-0 align-self-start">
                         <i class="ri-add-line align-middle me-1"></i> Add Category
                     </a>
                 </div>
