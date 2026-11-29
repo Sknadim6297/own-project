@@ -35,14 +35,24 @@
                                     <label for="image" class="form-label">Image</label>
                                     <input type="file" class="form-control" name="image" id="image">
                                     @if($testimonial->image)
-                                        <img src="{{ asset('storage/' . $testimonial->image) }}" width="100" class="mt-2">
+                                        <img src="{{ asset('storage/' . $testimonial->image) }}" width="100" class="mt-2" alt="">
                                     @endif
+                                </div>
+
+                                <div class="col-xl-6">
+                                    <label for="name" class="form-label">Client name</label>
+                                    <input type="text" class="form-control" name="name" id="name" value="{{ old('name', $testimonial->name) }}" maxlength="120" placeholder="e.g. Ritika S." required>
+                                </div>
+
+                                <div class="col-xl-6">
+                                    <label for="role" class="form-label">Role / title</label>
+                                    <input type="text" class="form-control" name="role" id="role" value="{{ old('role', $testimonial->role) }}" maxlength="160" placeholder="e.g. Marketing Professional">
                                 </div>
 
                                 <!-- Description -->
                                 <div class="col-xl-12">
-                                    <label for="description" class="form-label">Description</label>
-                                    <textarea class="form-control" name="description" id="description" rows="3" placeholder="Enter Description" required>{{ old('description', $testimonial->description) }}</textarea>
+                                    <label for="description" class="form-label">Testimonial</label>
+                                    <textarea class="form-control" name="description" id="description" rows="3" placeholder="Enter the client story" required>{{ old('description', $testimonial->description) }}</textarea>
                                 </div>
                             </div>
 

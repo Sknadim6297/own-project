@@ -7,6 +7,18 @@
 @section('content')
 @php
     $blurbs = \App\Support\BmiBmr\BmiBmrCatalog::RESULT_BLURBS;
+    $sexLabels = [
+        \App\Support\BmiBmr\BmiBmrCatalog::SEX_FEMALE => 'Female',
+        \App\Support\BmiBmr\BmiBmrCatalog::SEX_MALE => 'Male',
+        \App\Support\BmiBmr\BmiBmrCatalog::SEX_UNSPECIFIED => 'Prefer not to say (legacy)',
+    ];
+    $display = is_array($normalized['display_inputs'] ?? null) ? $normalized['display_inputs'] : [];
+    $heightLabel = isset($display['height_unit']) && $display['height_unit'] === 'ft_in'
+        ? trim(($display['height_ft'] ?? '').' ft '.($display['height_in'] ?? '').' in')
+        : number_format((float) ($result['inputs']['height_cm'] ?? 0), 1).' cm';
+    $weightLabel = isset($display['weight_unit']) && $display['weight_unit'] === 'lb'
+        ? number_format((float) ($display['weight_lb'] ?? 0), 1).' lb'
+        : number_format((float) ($result['inputs']['weight_kg'] ?? 0), 1).' kg';
 @endphp
 <main class="yk-bmi yk-tools-ds" data-yk-tools-ds data-yk-bmi>
     <div class="yk-bmi__wrap yk-bmi__wrap--wide">
@@ -71,6 +83,31 @@
                 </article>
             </div>
 
+            @include('frontend.sections.bmi-bmr.partials.health-meter', [
+                'bmiExact' => $result['bmi']['exact'],
+                'bmiDisplay' => $result['bmi']['display'],
+                'isAdult' => $result['bmi']['is_adult'],
+                'category' => $result['bmi']['category'],
+            ])
+
+            @include('frontend.sections.bmi-bmr.partials.stored-inputs', [
+                'sexValue' => $result['inputs']['sex'] ?? '',
+                'age' => $result['inputs']['age'] ?? null,
+                'heightLabel' => $heightLabel,
+                'weightLabel' => $weightLabel,
+                'activityKey' => $result['inputs']['activity'] ?? '',
+                'calculatedAtLabel' => now('Asia/Kolkata')->format('d M Y, g:i A'),
+            ])
+
+            <section class="yk-bmi__meter" aria-labelledby="result-explain-heading">
+                <h2 id="result-explain-heading">Result explanation</h2>
+                <ul class="yk-bmi__list">
+                    <li>BMI is a weight-to-height screening measure.</li>
+                    <li>BMR estimates resting energy expenditure.</li>
+                    <li>TDEE estimates total daily energy expenditure.</li>
+                </ul>
+            </section>
+
             @if ($result['flags']['excluded_population'] && $result['guidance']['excluded_notice'])
                 <p class="yk-bmi__note">{{ $result['guidance']['excluded_notice'] }}</p>
             @endif
@@ -83,11 +120,17 @@
                 <a class="yk-bmi__btn-secondary" href="{{ route('tools.bmi-bmr.guidance') }}">Energy guidance</a>
                 <form method="post" action="{{ route('tools.bmi-bmr.save') }}">
                     @csrf
-                    <button class="yk-bmi__btn" type="submit">{{ $authenticated ? 'Save to history' : 'Log in to save' }}</button>
+                    <button class="yk-bmi__btn" type="submit">
+                        @if ($editCalculationId)
+                            {{ $authenticated ? 'Save updated calculation' : 'Log in to save update' }}
+                        @else
+                            {{ $authenticated ? 'Save result' : 'Log in to save' }}
+                        @endif
+                    </button>
                 </form>
                 <form method="post" action="{{ route('tools.bmi-bmr.recalculate') }}">
                     @csrf
-                    <button class="yk-bmi__btn-secondary" type="submit">Recalculate</button>
+                    <button class="yk-bmi__btn-secondary" type="submit">New calculation</button>
                 </form>
                 @auth('user')
                     <a class="yk-bmi__btn-secondary" href="{{ route('tools.bmi-bmr.history') }}">History</a>

@@ -122,7 +122,19 @@ body:not(.yk-home-bright):not(.yuktione-auth-page) {
 /*
  * Home-style two-tone headings (index authority):
  * base charcoal/ink + plum accent on the last phrase — e.g. Explore by Need / Try Our Tools.
+ * The plain copy stays in the document for the full phrase; the accent markup is visual only.
  */
+.yk-heading-plain {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
 .yk-heading-accent,
 main h1 .yk-heading-accent,
 main h2 .yk-heading-accent,

@@ -20,20 +20,28 @@
             @if ($food->brand)
                 <p class="yk-nut__lead">{{ $food->brand }}@if ($food->variant) · {{ $food->variant }} @endif</p>
             @endif
+            @if ($food->description)
+                <p class="yk-nut__lead">{{ $food->description }}</p>
+            @endif
+            @if ($food->alternativeNameList() !== [])
+                <p class="yk-nut__meta">Also known as: {{ implode(', ', $food->alternativeNameList()) }}</p>
+            @endif
             <div class="yk-nut__meta-row">
                 <span class="yk-nut__meta">
                     {{ \App\Support\Nutrition\NutritionCatalog::PREPARATION_STATES[$food->preparation_state] ?? $food->preparation_state }}
                     · {{ \App\Support\Nutrition\NutritionCatalog::REFERENCE_BASES[$food->reference_basis] ?? $food->reference_basis }}
+                    @if ($food->category) · {{ $food->category->name }} @endif
                 </span>
                 <span @class(['yk-nut__pill', 'is-verified' => $food->verification_status === 'verified'])>
                     {{ $food->verification_status === 'verified' ? 'Verified' : 'Unverified' }}
                 </span>
             </div>
             @if ($food->source_name)
-                <p class="yk-nut__note">Source: {{ $food->source_name }}</p>
+                <p class="yk-nut__note">Source: {{ $food->source_name }}@if ($food->source_url) · reference on file @endif</p>
             @endif
+            <p class="yk-nut__note">Nutritional values are reference estimates and can vary with preparation, ingredients and serving size.</p>
 
-            <form method="get" action="{{ route('tools.nutrition.portion', $food) }}" class="yk-nut__portion-form">
+            <form method="get" action="{{ route('tools.nutrition.portion', $food) }}" class="yk-nut__portion-form" id="nut-portion-form">
                 <input type="hidden" name="meal" value="{{ $meal }}">
                 <div class="yk-nut__search-grid">
                     @if ($food->servings->isNotEmpty())
@@ -63,9 +71,17 @@
                         </datalist>
                     </div>
                 </div>
+                @if ($food->reference_basis === 'per_100g')
+                    <div class="yk-nut__chips yk-nut__chips--serving" role="group" aria-label="Quick gram amounts">
+                        @foreach ([50, 100, 150, 200] as $grams)
+                            <a class="yk-nut__chip @if ((string) $qty === (string) $grams && strtolower((string) $unit) === 'g') is-active @endif"
+                               href="{{ route('tools.nutrition.portion', array_filter(['food' => $food, 'meal' => $meal, 'quantity' => $grams, 'unit' => 'g', 'serving_id' => request('serving_id') ?: null])) }}">{{ $grams }} g</a>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="yk-nut__actions">
                     <button class="yk-nut__btn-secondary" type="submit">Preview nutrition</button>
-                    <a class="yk-nut__btn-secondary" href="{{ route('tools.nutrition.search', ['meal' => $meal]) }}">Back to search</a>
+                    <a class="yk-nut__btn-secondary" href="{{ route('tools.nutrition.search', ['meal' => $meal]) }}">Back to catalogue</a>
                 </div>
             </form>
 
@@ -79,6 +95,7 @@
                     <div><strong>{{ $fmt($preview['protein_g']) }}</strong><span>Protein</span></div>
                     <div><strong>{{ $fmt($preview['carbs_g']) }}</strong><span>Carbs</span></div>
                     <div><strong>{{ $fmt($preview['fat_g']) }}</strong><span>Fat</span></div>
+                    <div><strong>{{ $fmt($preview['fibre_g'] ?? null) }}</strong><span>Fibre</span></div>
                 </div>
                 @if ($preview['incomplete'])
                     <p class="yk-nut__note">Incomplete: missing {{ implode(', ', $preview['missing']) }}.</p>

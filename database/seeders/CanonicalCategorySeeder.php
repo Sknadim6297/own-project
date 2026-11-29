@@ -41,6 +41,15 @@ class CanonicalCategorySeeder extends Seeder
             $this->upsertCategory($row);
         }
 
+        // Keep legacy professional/SEO service rows, but hide them from Explore Tools chips.
+        $canonicalSlugs = array_column(self::CANONICAL, 'slug');
+        if (Schema::hasColumn('services', 'show_in_explore_tools')) {
+            Service::query()
+                ->whereNotIn('slug', $canonicalSlugs)
+                ->where('show_in_explore_tools', true)
+                ->update(['show_in_explore_tools' => false]);
+        }
+
         $this->seedToolMappings();
         Service::clearCatalogCaches();
     }
@@ -93,7 +102,8 @@ class CanonicalCategorySeeder extends Seeder
         if ((int) $category->display_order === 0) {
             $updates['display_order'] = $row['order'];
         }
-        if ($category->status === null || $category->status === '') {
+        // Canonical Category Management rows stay active and visible in Explore Tools.
+        if ($category->status !== 'active') {
             $updates['status'] = 'active';
         }
         if (Schema::hasColumn('services', 'discovery_needles')
@@ -106,12 +116,14 @@ class CanonicalCategorySeeder extends Seeder
         if (Schema::hasColumn('services', 'icon_name') && blank($category->icon_name)) {
             $updates['icon_name'] = $presentation['icon'];
         }
-        // Ensure flags exist with sensible defaults only when columns were just added (null).
-        if (Schema::hasColumn('services', 'show_on_homepage') && $category->getAttributes()['show_on_homepage'] === null) {
+        if (Schema::hasColumn('services', 'show_on_homepage') && ! $category->show_on_homepage) {
             $updates['show_on_homepage'] = true;
         }
-        if (Schema::hasColumn('services', 'show_in_explore_tools') && $category->getAttributes()['show_in_explore_tools'] === null) {
+        if (Schema::hasColumn('services', 'show_in_explore_tools') && ! $category->show_in_explore_tools) {
             $updates['show_in_explore_tools'] = true;
+        }
+        if ((int) $category->display_order !== (int) $row['order']) {
+            $updates['display_order'] = $row['order'];
         }
 
         // Always sync slug when matching by name to the canonical slug if the row

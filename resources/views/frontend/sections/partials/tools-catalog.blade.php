@@ -27,26 +27,20 @@
     $tAllCount = $tHasCategoryFilter ? collect($tCounts)->sum() : $tItems->total();
 @endphp
 
-<nav class="yk-cat-detail__tabs yk-cat-detail__tabs--filters" aria-label="Tool categories" role="tablist">
+<nav class="yk-filter-chips yk-tools__chips" aria-label="Tool categories" role="tablist">
     <a
         href="{{ $tLink([], ['category']) }}"
-        class="yk-tools__chip{{ ! $tHasCategoryFilter ? ' is-active' : '' }}"
+        class="yk-tools__chip yk-filter-chip{{ ! $tHasCategoryFilter ? ' is-active' : '' }}"
         role="tab"
         aria-selected="{{ ! $tHasCategoryFilter ? 'true' : 'false' }}"
-    >
-        All
-        <span class="yk-cat-detail__count">{{ $tAllCount }}</span>
-    </a>
+    >All<span class="yk-filter-chip__count yk-cat-detail__count">{{ $tAllCount }}</span></a>
     @foreach ($tCategories as $slug => $category)
         <a
             href="{{ $tLink(['category' => $slug]) }}"
-            class="yk-tools__chip is-{{ $category['tone'] }}{{ $tCategoryActive === $slug || in_array($slug, $tFilters['category_any'] ?? [], true) ? ' is-active' : '' }}"
+            class="yk-tools__chip yk-filter-chip is-{{ $category['tone'] }}{{ $tCategoryActive === $slug || in_array($slug, $tFilters['category_any'] ?? [], true) ? ' is-active' : '' }}"
             role="tab"
             aria-selected="{{ $tCategoryActive === $slug || in_array($slug, $tFilters['category_any'] ?? [], true) ? 'true' : 'false' }}"
-        >
-            {{ $category['label'] }}
-            <span class="yk-cat-detail__count">{{ $tCounts[$slug] ?? 0 }}</span>
-        </a>
+        >{{ $category['label'] }}<span class="yk-filter-chip__count yk-cat-detail__count">{{ $tCounts[$slug] ?? 0 }}</span></a>
     @endforeach
 </nav>
 

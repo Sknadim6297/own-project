@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\WaterIntakeEntry;
+use App\Models\WaterIntakeGoalChange;
 use App\Models\WaterIntakeSetting;
 use App\Support\WaterIntake\WaterIntakeCatalog;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class WaterIntakeService
@@ -31,9 +33,18 @@ class WaterIntakeService
         return [$start->utc(), $end->utc()];
     }
 
+    public function findSettings(int $userId): ?WaterIntakeSetting
+    {
+        return WaterIntakeSetting::query()->where('user_id', $userId)->first();
+    }
+
+    /**
+     * Ensure settings exist. Used by API and goal updates.
+     * Web first-timers should use findSettings() and require an explicit Save goal.
+     */
     public function settingsFor(int $userId): WaterIntakeSetting
     {
-        $settings = WaterIntakeSetting::query()->where('user_id', $userId)->first();
+        $settings = $this->findSettings($userId);
         if ($settings) {
             return $settings;
         }
@@ -48,25 +59,102 @@ class WaterIntakeService
         WaterIntakeSetting::query()->whereKey($settings->id)->update([
             'goal_changed_at' => now(),
         ]);
+        $this->upsertGoalSnapshot($userId, $this->today()->toDateString(), (int) $settings->daily_goal_ml);
 
         return $settings->fresh();
     }
 
-    public function goalForDate(int $userId, string $localDate): int
+    /**
+     * Goal that applied on a local calendar date.
+     *
+     * Effective-date policy:
+     * - Each saved goal is stored with the Asia/Kolkata date it starts.
+     * - A later change does not rewrite earlier dates.
+     * - Several changes on the same local day keep only that day's latest goal.
+     * - Dates before the earliest stored snapshot are not invented.
+     * - If exactly one snapshot exists and previous_goal_ml is set, dates before
+     *   that snapshot use that single prior value (start date unknown).
+     * - When no snapshots exist yet, the legacy previous_goal_ml / current goal
+     *   pair is used so older rows stay readable.
+     */
+    public function goalForDate(int $userId, string $localDate): ?int
     {
         $settings = $this->settingsFor($userId);
+
+        if (! $this->goalHistoryAvailable()) {
+            return $this->legacyGoalForDate($settings, $localDate);
+        }
+
+        $snapshot = WaterIntakeGoalChange::query()
+            ->where('user_id', $userId)
+            ->where('effective_on', '<=', $localDate)
+            ->orderByDesc('effective_on')
+            ->orderByDesc('id')
+            ->first();
+        if ($snapshot) {
+            return (int) $snapshot->goal_ml;
+        }
+
+        $count = WaterIntakeGoalChange::query()->where('user_id', $userId)->count();
+        if ($count === 0) {
+            return $this->legacyGoalForDate($settings, $localDate);
+        }
+
+        $earliest = WaterIntakeGoalChange::query()
+            ->where('user_id', $userId)
+            ->orderBy('effective_on')
+            ->orderBy('id')
+            ->first();
+        $earliestDate = $earliest ? (string) $earliest->effective_on : null;
+        if ($count === 1 && $earliestDate && $localDate < $earliestDate && $settings->previous_goal_ml) {
+            return (int) $settings->previous_goal_ml;
+        }
+
+        return null;
+    }
+
+    private function legacyGoalForDate(WaterIntakeSetting $settings, string $localDate): int
+    {
         $dayStart = CarbonImmutable::createFromFormat('Y-m-d', $localDate, $this->timezone())->startOfDay();
         $changedAt = $settings->goal_changed_at
             ? CarbonImmutable::parse($settings->goal_changed_at)->timezone($this->timezone())
             : null;
 
-        // Current goal applies from the local day it was changed onward.
-        // Days before the change use the previous goal when recorded; otherwise current.
         if ($changedAt && $dayStart->lt($changedAt->startOfDay()) && $settings->previous_goal_ml) {
             return (int) $settings->previous_goal_ml;
         }
 
         return (int) $settings->daily_goal_ml;
+    }
+
+    private function goalHistoryAvailable(): bool
+    {
+        return Schema::hasTable('water_intake_goal_changes');
+    }
+
+    private function upsertGoalSnapshot(int $userId, string $effectiveOn, int $goalMl): void
+    {
+        if (! $this->goalHistoryAvailable()) {
+            return;
+        }
+
+        $existing = WaterIntakeGoalChange::query()
+            ->where('user_id', $userId)
+            ->where('effective_on', $effectiveOn)
+            ->first();
+        if ($existing) {
+            $existing->goal_ml = $goalMl;
+            $existing->save();
+
+            return;
+        }
+
+        $change = new WaterIntakeGoalChange([
+            'effective_on' => $effectiveOn,
+            'goal_ml' => $goalMl,
+        ]);
+        $change->user_id = $userId;
+        $change->save();
     }
 
     public function updateGoal(int $userId, int $goalMl, string $displayUnit = 'ml'): WaterIntakeSetting
@@ -78,11 +166,27 @@ class WaterIntakeService
             throw new InvalidArgumentException('Display unit is invalid.');
         }
 
-        $settings = $this->settingsFor($userId);
+        $settings = $this->findSettings($userId);
+        if (! $settings) {
+            $settings = new WaterIntakeSetting([
+                'daily_goal_ml' => $goalMl,
+                'display_unit' => $displayUnit,
+            ]);
+            $settings->user_id = $userId;
+            $settings->save();
+            WaterIntakeSetting::query()->whereKey($settings->id)->update([
+                'goal_changed_at' => now(),
+            ]);
+            $this->upsertGoalSnapshot($userId, $this->today()->toDateString(), $goalMl);
+
+            return $settings->fresh();
+        }
+
         if ((int) $settings->daily_goal_ml !== $goalMl) {
             $settings->previous_goal_ml = (int) $settings->daily_goal_ml;
             $settings->daily_goal_ml = $goalMl;
             $settings->goal_changed_at = now();
+            $this->upsertGoalSnapshot($userId, $this->today()->toDateString(), $goalMl);
         }
         $settings->display_unit = $displayUnit;
         $settings->save();
@@ -196,7 +300,7 @@ class WaterIntakeService
     }
 
     /**
-     * @return array<int, array{date: string, label: string, total_ml: int, goal_ml: int, has_entries: bool, is_today: bool}>
+     * @return array<int, array{date: string, label: string, total_ml: int, goal_ml: ?int, goal_recorded: bool, has_entries: bool, is_today: bool}>
      */
     public function weekSummary(int $userId, string $endLocalDate): array
     {
@@ -221,11 +325,13 @@ class WaterIntakeService
             $date = $start->addDays($i)->toDateString();
             $hasEntries = $rows->has($date);
             $total = $hasEntries ? (int) $rows[$date] : 0;
+            $goal = $this->goalForDate($userId, $date);
             $days[] = [
                 'date' => $date,
                 'label' => CarbonImmutable::createFromFormat('Y-m-d', $date, $this->timezone())->format('D'),
                 'total_ml' => $total,
-                'goal_ml' => $this->goalForDate($userId, $date),
+                'goal_ml' => $goal,
+                'goal_recorded' => $goal !== null,
                 'has_entries' => $hasEntries,
                 'is_today' => $date === $today,
             ];
@@ -245,27 +351,92 @@ class WaterIntakeService
         return number_format($ml).' ml';
     }
 
-    public function dashboard(int $userId, ?string $localDate = null): array
+    /**
+     * @param  bool  $ensureSettings  When false (web hub), do not auto-create a default goal.
+     */
+    public function dashboard(int $userId, ?string $localDate = null, bool $ensureSettings = true): array
     {
         $date = $localDate ?: $this->today()->toDateString();
-        $settings = $this->settingsFor($userId);
-        $goal = $this->goalForDate($userId, $date);
+        $settings = $ensureSettings ? $this->settingsFor($userId) : $this->findSettings($userId);
         $total = $this->dayTotalMl($userId, $date);
+        $entries = $this->dayEntries($userId, $date);
+        $entryCount = $entries->count();
+        $unit = $settings?->display_unit ?? 'ml';
+
+        if (! $settings) {
+            return [
+                'has_goal' => false,
+                'date' => $date,
+                'total_ml' => $total,
+                'goal_ml' => null,
+                'remaining_ml' => null,
+                'percent' => 0,
+                'visual_percent' => 0,
+                'goal_status' => 'no_goal',
+                'entry_count' => $entryCount,
+                'display_unit' => $unit,
+                'settings' => null,
+                'quick_adds' => WaterIntakeCatalog::QUICK_ADDS,
+                'goal_presets' => WaterIntakeCatalog::GOAL_PRESETS_ML,
+                'total_label' => $this->formatAmount($total, $unit),
+                'goal_label' => null,
+                'remaining_label' => null,
+            ];
+        }
+
+        $goal = $this->goalForDate($userId, $date);
+        if ($goal === null) {
+            return [
+                'has_goal' => true,
+                'goal_recorded' => false,
+                'date' => $date,
+                'total_ml' => $total,
+                'goal_ml' => null,
+                'remaining_ml' => null,
+                'percent' => 0,
+                'visual_percent' => 0,
+                'goal_status' => 'goal_not_recorded',
+                'entry_count' => $entryCount,
+                'display_unit' => $unit,
+                'settings' => $settings,
+                'quick_adds' => WaterIntakeCatalog::QUICK_ADDS,
+                'goal_presets' => WaterIntakeCatalog::GOAL_PRESETS_ML,
+                'total_label' => $this->formatAmount($total, $unit),
+                'goal_label' => 'Not recorded',
+                'remaining_label' => '—',
+            ];
+        }
         $remaining = max(0, $goal - $total);
         $percent = $goal > 0 ? (int) round(($total / $goal) * 100) : 0;
+        $visualPercent = min(100, max(0, $percent));
+
+        $status = 'no_intake';
+        if ($entryCount === 0 && $total === 0) {
+            $status = 'no_intake';
+        } elseif ($goal > 0 && $total >= $goal) {
+            $status = 'goal_reached';
+        } elseif ($total > 0) {
+            $status = 'in_progress';
+        }
 
         return [
+            'has_goal' => true,
+            'goal_recorded' => true,
             'date' => $date,
             'total_ml' => $total,
             'goal_ml' => $goal,
             'remaining_ml' => $remaining,
             'percent' => $percent,
-            'display_unit' => $settings->display_unit,
+            'visual_percent' => $visualPercent,
+            'goal_status' => $status,
+            'entry_count' => $entryCount,
+            'display_unit' => $unit,
             'settings' => $settings,
             'quick_adds' => WaterIntakeCatalog::QUICK_ADDS,
-            'total_label' => $this->formatAmount($total, $settings->display_unit),
-            'goal_label' => $this->formatAmount($goal, $settings->display_unit),
-            'remaining_label' => $this->formatAmount($remaining, $settings->display_unit),
+            'goal_presets' => WaterIntakeCatalog::GOAL_PRESETS_ML,
+            'total_label' => $this->formatAmount($total, $unit),
+            'goal_label' => $this->formatAmount($goal, $unit),
+            'remaining_label' => $this->formatAmount($remaining, $unit),
         ];
     }
 }

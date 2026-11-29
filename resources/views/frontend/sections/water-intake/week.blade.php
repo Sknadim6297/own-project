@@ -26,7 +26,7 @@
                         $classes = 'yk-water__bar';
                         if ($day['is_today']) $classes .= ' is-today';
                         if (! $day['has_entries']) $classes .= ' is-empty';
-                        $pct = $day['goal_ml'] > 0 ? (int) round(($day['total_ml'] / $day['goal_ml']) * 100) : 0;
+                        $pct = ($day['goal_ml'] ?? 0) > 0 ? (int) round(($day['total_ml'] / $day['goal_ml']) * 100) : 0;
                     @endphp
                     <a
                         class="{{ $classes }}"
@@ -47,7 +47,7 @@
                 <ul class="yk-water__history">
                     @foreach ($days as $day)
                         @php
-                            $pct = $day['goal_ml'] > 0 && $day['has_entries']
+                            $pct = ($day['goal_ml'] ?? 0) > 0 && $day['has_entries']
                                 ? (int) round(($day['total_ml'] / $day['goal_ml']) * 100)
                                 : null;
                         @endphp
@@ -63,7 +63,7 @@
                                         <span>Intake ml</span>
                                     </div>
                                     <div>
-                                        <strong>{{ number_format($day['goal_ml']) }}</strong>
+                                        <strong>{{ $day['goal_ml'] === null ? 'Not recorded' : number_format($day['goal_ml']) }}</strong>
                                         <span>Goal ml</span>
                                     </div>
                                     <div>

@@ -241,7 +241,8 @@ class ExpertsDirectoryTest extends TestCase
         $response = $this->get(route('professionals'));
 
         $response->assertOk()
-            ->assertSee('>Experts</h1>', false)
+            ->assertSee('yk-cat-head__title', false)
+            ->assertSee('Experts', false)
             ->assertSee('yuktione-experts.css', false)
             ->assertSee('yuktione-pro-directory.css', false)
             ->assertSee('yk-pcard', false)

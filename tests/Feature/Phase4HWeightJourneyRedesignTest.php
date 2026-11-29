@@ -65,9 +65,11 @@ class Phase4HWeightJourneyRedesignTest extends TestCase
             ->assertOk()
             ->assertSee('data-yk-tools-ds', false)
             ->assertSee('data-yk-wj', false)
-            ->assertSee('Weight Journey')
-            ->assertSee('Log weight')
+            ->assertSee('Weight Tracker')
+            ->assertSee('Log your first weight')
+            ->assertSee('Save weight')
             ->assertSee('No measurements in this period yet', false)
+            ->assertDontSee('Optional note', false)
             ->assertDontSee('YuktiPoints', false);
 
         $layout = file_get_contents(resource_path('views/layouts/layout.blade.php'));
@@ -108,7 +110,7 @@ class Phase4HWeightJourneyRedesignTest extends TestCase
             'starting_weight' => 80,
             'target_weight' => 72,
             'display_unit' => 'kg',
-        ])->assertRedirect(route('tools.weight-journey'));
+        ])->assertRedirect(route('tools.weight-journey').'#wj-goal');
 
         $goal = WeightGoal::query()->where('user_id', $user->id)->where('status', 'active')->first();
         $this->assertNotNull($goal);
@@ -119,7 +121,7 @@ class Phase4HWeightJourneyRedesignTest extends TestCase
             'unit' => 'kg',
             'idempotency_key' => '4h-m1',
             'note' => 'morning',
-        ])->assertRedirect(route('tools.weight-journey.log'));
+        ])->assertRedirect(route('tools.weight-journey').'#wj-history');
 
         $this->assertSame(1, WeightMeasurement::query()->where('user_id', $user->id)->count());
 
@@ -153,11 +155,15 @@ class Phase4HWeightJourneyRedesignTest extends TestCase
         $this->assertSame(WeightJourneyCatalog::CHART_AGGREGATION, $chart['aggregation']);
 
         $this->get(route('tools.weight-journey.progress', ['period' => 'week']))
+            ->assertRedirect(route('tools.weight-journey', ['period' => 'week']).'#wj-chart');
+
+        $this->followingRedirects()
+            ->get(route('tools.weight-journey', ['period' => 'week']))
             ->assertOk()
-            ->assertSee('Weight progress')
             ->assertSee('data-yk-tools-ds', false)
             ->assertSee('wj-chart-title', false)
-            ->assertSee('77.5 kg');
+            ->assertSee('77.5 kg')
+            ->assertSee('Weight history');
 
         $summary = $svc->journeySummary($user->id);
         $this->assertTrue($summary['progress']['meaningful']);

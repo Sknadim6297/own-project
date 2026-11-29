@@ -119,6 +119,7 @@ class NutritionTrackerTest extends TestCase
 
         $this->get(route('tools.nutrition.search', ['q' => 'Bread', 'category' => $cat->id, 'state' => 'packaged']))
             ->assertOk()
+            ->assertSee('Food Catalogue')
             ->assertSee('Brown Bread')
             ->assertSee('Verified')
             ->assertDontSee('Hidden Loaf')
@@ -129,6 +130,37 @@ class NutritionTrackerTest extends TestCase
             ->assertOk()
             ->assertSee('No matching foods');
         $this->assertNotNull($visible->id);
+    }
+
+    public function test_search_matches_alternative_names_and_portion_presets(): void
+    {
+        $this->storage(true);
+        $food = $this->seedFood([
+            'name' => 'Cooked White Rice',
+            'normalized_name' => 'cooked white rice',
+            'alternative_names' => ['Bhat', 'Chawal'],
+            'verification_status' => 'verified',
+            'calories_kcal' => '130',
+            'protein_g' => '2.7',
+            'carbs_g' => '28',
+            'fat_g' => '0.3',
+        ]);
+
+        $this->get(route('tools.nutrition.search', ['q' => 'bhat']))
+            ->assertOk()
+            ->assertSee('Cooked White Rice')
+            ->assertSee('Also: Bhat, Chawal')
+            ->assertSee('View details');
+
+        $this->get(route('tools.nutrition.portion', [
+            'food' => $food,
+            'quantity' => 150,
+            'unit' => 'g',
+        ]))
+            ->assertOk()
+            ->assertSee('150 g')
+            ->assertSee('Also known as: Bhat, Chawal')
+            ->assertSee('195'); // 130 * 1.5 kcal preview
     }
 
     public function test_meal_add_idempotency_snapshot_edit_delete_ownership(): void
@@ -271,8 +303,11 @@ class NutritionTrackerTest extends TestCase
             $table->id();
             $table->foreignId('nutrition_food_category_id')->nullable()->constrained('nutrition_food_categories')->nullOnDelete();
             $table->string('name');
+            $table->string('normalized_name')->nullable();
             $table->string('brand')->nullable();
             $table->string('variant')->nullable();
+            $table->string('description', 500)->nullable();
+            $table->json('alternative_names')->nullable();
             $table->string('preparation_state', 20)->default('unknown');
             $table->string('reference_basis', 20)->default('per_100g');
             $table->decimal('calories_kcal', 10, 4)->nullable();
@@ -280,9 +315,13 @@ class NutritionTrackerTest extends TestCase
             $table->decimal('carbs_g', 10, 4)->nullable();
             $table->decimal('fat_g', 10, 4)->nullable();
             $table->decimal('fibre_g', 10, 4)->nullable();
+            $table->decimal('sugar_g', 10, 4)->nullable();
+            $table->decimal('sodium_mg', 10, 4)->nullable();
+            $table->decimal('saturated_fat_g', 10, 4)->nullable();
             $table->string('source_name')->nullable();
             $table->string('source_url')->nullable();
             $table->string('verification_status', 20)->default('unverified');
+            $table->string('nutrient_completeness', 30)->default('incomplete');
             $table->boolean('is_published')->default(false);
             $table->string('import_batch', 80)->nullable();
             $table->string('import_row_ref', 80)->nullable();
@@ -408,6 +447,29 @@ class NutritionTrackerTest extends TestCase
         });
 
         (require database_path('migrations/2026_11_03_220000_create_nutrition_tracker_tables.php'))->up();
+        Schema::table('nutrition_foods', function (Blueprint $table) {
+            if (! Schema::hasColumn('nutrition_foods', 'normalized_name')) {
+                $table->string('normalized_name')->nullable()->after('name');
+            }
+            if (! Schema::hasColumn('nutrition_foods', 'description')) {
+                $table->string('description', 500)->nullable();
+            }
+            if (! Schema::hasColumn('nutrition_foods', 'alternative_names')) {
+                $table->json('alternative_names')->nullable();
+            }
+            if (! Schema::hasColumn('nutrition_foods', 'sugar_g')) {
+                $table->decimal('sugar_g', 10, 4)->nullable();
+            }
+            if (! Schema::hasColumn('nutrition_foods', 'sodium_mg')) {
+                $table->decimal('sodium_mg', 10, 4)->nullable();
+            }
+            if (! Schema::hasColumn('nutrition_foods', 'saturated_fat_g')) {
+                $table->decimal('saturated_fat_g', 10, 4)->nullable();
+            }
+            if (! Schema::hasColumn('nutrition_foods', 'nutrient_completeness')) {
+                $table->string('nutrient_completeness', 30)->default('incomplete');
+            }
+        });
 
         $category = ToolCategory::query()->create(['name' => 'Nutrition', 'slug' => 'nutrition']);
         Tool::query()->create([

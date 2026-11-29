@@ -18,10 +18,21 @@ class AdminLoginController extends Controller
         $credentials = $request->only('email', 'password');
 
         if (Auth::guard('admin')->attempt($credentials)) {
-            return redirect()->intended(route('admin.dashboard'))->with('status', 'You are logged in as admin!');
+            $request->session()->regenerate();
+
+            // Only honour intended URLs inside /admin. A stale customer /login
+            // (or other public) intended URL must not hijack the admin session.
+            $fallback = route('admin.dashboard');
+            $intended = $request->session()->pull('url.intended', $fallback);
+            $path = parse_url((string) $intended, PHP_URL_PATH) ?: '';
+            if (! is_string($path) || ! str_starts_with($path, '/admin')) {
+                $intended = $fallback;
+            }
+
+            return redirect()->to($intended)->with('status', 'You are logged in as admin!');
         }
 
-        return redirect()->back()->withErrors([
+        return redirect()->back()->withInput($request->only('email'))->withErrors([
             'email' => 'The provided credentials do not match our records.',
         ]);
     }

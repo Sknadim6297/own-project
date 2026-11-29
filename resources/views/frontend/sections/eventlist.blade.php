@@ -23,28 +23,25 @@
         'lead' => 'Discover learning experiences and expert-led sessions for your growth.',
         'backHref' => route('categories.index'),
         'backLabel' => 'All Categories',
+        'sectionNav' => 'programmes',
+        'sectionCounts' => ['programmes' => $totalCount],
     ])
 
     <section class="yk-cat-detail__tabs-wrap" aria-label="Programmes catalogue">
         <div class="yk-cat-detail__wrap">
-            @include('frontend.sections.partials.catalog-section-nav', [
-                'active' => 'programmes',
-                'counts' => ['programmes' => $totalCount],
-            ])
-
-            <nav class="yk-cat-detail__tabs yk-cat-detail__tabs--filters" aria-label="Programme timing">
-                <a class="yk-cat-detail__tab{{ ! $activeFilter ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['category' => $activeCategory, 'city' => $activeCity, 'event_mode' => $activeMode, 'price_range' => $activePrice])) }}">All</a>
-                <a class="yk-cat-detail__tab{{ $activeFilter === 'today' ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => 'today', 'category' => $activeCategory])) }}">Today</a>
-                <a class="yk-cat-detail__tab{{ $activeFilter === 'tomorrow' ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => 'tomorrow', 'category' => $activeCategory])) }}">Tomorrow</a>
-                <a class="yk-cat-detail__tab{{ $activeFilter === 'weekend' ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => 'weekend', 'category' => $activeCategory])) }}">This weekend</a>
-                <a class="yk-cat-detail__tab{{ $activeFilter === 'month' ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => 'month', 'category' => $activeCategory])) }}">This month</a>
+            <nav class="yk-filter-chips" aria-label="Programme timing">
+                <a class="yk-filter-chip{{ ! $activeFilter ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['category' => $activeCategory, 'city' => $activeCity, 'event_mode' => $activeMode, 'price_range' => $activePrice])) }}">All</a>
+                <a class="yk-filter-chip{{ $activeFilter === 'today' ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => 'today', 'category' => $activeCategory])) }}">Today</a>
+                <a class="yk-filter-chip{{ $activeFilter === 'tomorrow' ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => 'tomorrow', 'category' => $activeCategory])) }}">Tomorrow</a>
+                <a class="yk-filter-chip{{ $activeFilter === 'weekend' ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => 'weekend', 'category' => $activeCategory])) }}">This weekend</a>
+                <a class="yk-filter-chip{{ $activeFilter === 'month' ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => 'month', 'category' => $activeCategory])) }}">This month</a>
             </nav>
 
             @if (! empty($categories) && count($categories))
-                <nav class="yk-cat-detail__tabs yk-cat-detail__tabs--filters" aria-label="Programme categories">
-                    <a class="yk-cat-detail__tab{{ ! $activeCategory ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => $activeFilter])) }}">All categories</a>
+                <nav class="yk-filter-chips" aria-label="Programme categories">
+                    <a class="yk-filter-chip{{ ! $activeCategory ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['filter' => $activeFilter])) }}">All categories</a>
                     @foreach ($categories as $cat)
-                        <a class="yk-cat-detail__tab{{ $activeCategory === $cat ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['category' => $cat, 'filter' => $activeFilter])) }}">{{ $cat }}</a>
+                        <a class="yk-filter-chip{{ $activeCategory === $cat ? ' is-active' : '' }}" href="{{ route('event.list', array_filter(['category' => $cat, 'filter' => $activeFilter])) }}">{{ $cat }}</a>
                     @endforeach
                 </nav>
             @endif

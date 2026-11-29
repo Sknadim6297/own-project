@@ -146,8 +146,68 @@ class WeightJourneyTest extends TestCase
         $this->assertSame('latest_per_local_day', $chart['aggregation']);
 
         $this->get(route('tools.weight-journey.progress', ['period' => 'month']))
+            ->assertRedirect(route('tools.weight-journey').'#wj-chart');
+    }
+
+    public function test_first_timer_sees_input_form_without_note_and_auto_datetime(): void
+    {
+        $this->storage(true);
+        $user = $this->member('wj-first@example.com');
+        $this->actingAs($user, 'user');
+
+        $this->get(route('tools.weight-journey'))
             ->assertOk()
-            ->assertSee('Weight progress');
+            ->assertSee('Log your first weight')
+            ->assertSee('Save weight')
+            ->assertSee('name="recorded_at"', false)
+            ->assertSee('datetime-local', false)
+            ->assertDontSee('Optional note')
+            ->assertDontSee('name="note"', false)
+            ->assertSee('Save your first weight to initialize this summary');
+
+        $now = now('Asia/Kolkata')->format('Y-m-d\TH:i');
+        $this->post(route('tools.weight-journey.measurements.store'), [
+            'weight' => 72.25,
+            'unit' => 'kg',
+            'recorded_at' => $now,
+            'idempotency_key' => 'first-1',
+        ])->assertRedirect(route('tools.weight-journey').'#wj-history');
+
+        $this->get(route('tools.weight-journey'))
+            ->assertOk()
+            ->assertSee('Log your weight')
+            ->assertSee('72.25 kg')
+            ->assertDontSee('Log your first weight')
+            ->assertDontSee('Optional note');
+    }
+
+    public function test_edit_preserves_historical_note_when_web_omits_note_field(): void
+    {
+        $this->storage(true);
+        $user = $this->member('wj-note@example.com');
+        $this->actingAs($user, 'user');
+
+        $this->post(route('tools.weight-journey.measurements.store'), [
+            'weight' => 70,
+            'unit' => 'kg',
+            'idempotency_key' => 'note-1',
+            'note' => 'api-or-legacy-note',
+        ])->assertRedirect();
+
+        $entry = WeightMeasurement::query()->firstOrFail();
+        $this->assertSame('api-or-legacy-note', $entry->note);
+        $originalAt = $entry->recorded_at->copy();
+
+        $this->put(route('tools.weight-journey.measurements.update', $entry), [
+            'weight' => 69.5,
+            'unit' => 'kg',
+            'recorded_at' => $entry->recorded_at->timezone('Asia/Kolkata')->format('Y-m-d\TH:i'),
+        ])->assertRedirect(route('tools.weight-journey').'#wj-history');
+
+        $fresh = $entry->fresh();
+        $this->assertSame('69.500', (string) $fresh->weight_kg);
+        $this->assertSame('api-or-legacy-note', $fresh->note);
+        $this->assertTrue($originalAt->equalTo($fresh->recorded_at), 'Editing weight must preserve historical timestamp when local minute is unchanged.');
     }
 
     public function test_progress_no_division_by_zero_for_equal_start_target(): void

@@ -36,6 +36,8 @@ class BmiBmrController extends Controller
             'activities' => BmiBmrCatalog::ACTIVITIES,
             'old' => $old,
             'hasResult' => $draft->result() !== null,
+            'editing' => false,
+            'editCalculation' => null,
         ]);
     }
 
@@ -61,18 +63,25 @@ class BmiBmrController extends Controller
             'height_in' => ['nullable'],
             'weight_kg' => ['nullable'],
             'weight_lb' => ['nullable'],
+            'edit_calculation_id' => ['nullable', 'integer'],
         ]);
 
         try {
             $normalized = $normalizer->normalize($request->all());
             $result = $calculator->calculate($normalized);
+            $editId = null;
+            if ($request->filled('edit_calculation_id')) {
+                $calculation = BmiBmrCalculation::query()->findOrFail((int) $request->input('edit_calculation_id'));
+                $this->authorizeRecord($calculation);
+                $editId = (int) $calculation->id;
+            }
         } catch (InvalidArgumentException $exception) {
             return redirect()->route('tools.bmi-bmr')
                 ->withInput()
                 ->withErrors(['calculate' => $exception->getMessage()]);
         }
 
-        $draft->storeResult($result, $normalized);
+        $draft->storeResult($result, $normalized, $editId ?? null);
 
         return redirect()->route('tools.bmi-bmr.results');
     }
@@ -89,6 +98,8 @@ class BmiBmrController extends Controller
 
         return view('frontend.sections.bmi-bmr.results', [
             'result' => $result,
+            'normalized' => $draft->normalized(),
+            'editCalculationId' => $draft->editCalculationId(),
             'authenticated' => Auth::guard('user')->check(),
         ]);
     }
@@ -146,10 +157,12 @@ class BmiBmrController extends Controller
             return redirect()->route('tools.bmi-bmr.guidance')
                 ->withErrors(['save' => 'Your result could not be saved. Please try again.']);
         }
+        $wasEditing = $draft->editCalculationId() !== null;
 
         $draft->forget();
 
-        return redirect()->route('tools.bmi-bmr.history.show', $record);
+        return redirect()->route('tools.bmi-bmr.history.show', $record)
+            ->with('status', $wasEditing ? 'Saved calculation updated.' : 'Calculation saved.');
     }
 
     public function finish(BmiBmrDraft $draft, BmiBmrRecorder $recorder)
@@ -167,10 +180,12 @@ class BmiBmrController extends Controller
             return redirect()->route('tools.bmi-bmr.history')
                 ->withErrors(['save' => 'Your result could not be saved.']);
         }
+        $wasEditing = $draft->editCalculationId() !== null;
 
         $draft->forget();
 
-        return redirect()->route('tools.bmi-bmr.history.show', $record);
+        return redirect()->route('tools.bmi-bmr.history.show', $record)
+            ->with('status', $wasEditing ? 'Saved calculation updated.' : 'Calculation saved.');
     }
 
     public function history()
@@ -196,11 +211,31 @@ class BmiBmrController extends Controller
     {
         $this->authorizeRecord($calculation);
 
+        $payload = is_array($calculation->payload) ? $calculation->payload : [];
+
         return view('frontend.sections.bmi-bmr.show', [
             'calculation' => $calculation,
-            'result' => $calculation->payload,
+            'result' => $payload,
             'timezone' => self::HISTORY_TIMEZONE,
             'categories' => BmiBmrCatalog::BMI_CATEGORIES,
+        ]);
+    }
+
+    public function edit(BmiBmrCalculation $calculation)
+    {
+        $this->authorizeRecord($calculation);
+        $old = $this->displayInputsFromRecord($calculation);
+        if (($old['sex'] ?? null) === BmiBmrCatalog::SEX_UNSPECIFIED) {
+            $old['sex'] = '';
+        }
+
+        return view('frontend.sections.bmi-bmr.form', [
+            'open' => $this->isOpen(),
+            'activities' => BmiBmrCatalog::ACTIVITIES,
+            'old' => $old,
+            'hasResult' => false,
+            'editing' => true,
+            'editCalculation' => $calculation,
         ]);
     }
 
@@ -242,5 +277,26 @@ class BmiBmrController extends Controller
         if (! Auth::guard('user')->check() || (int) $calculation->user_id !== (int) Auth::guard('user')->id()) {
             abort(403);
         }
+    }
+
+    private function displayInputsFromRecord(BmiBmrCalculation $calculation): array
+    {
+        $payload = is_array($calculation->payload) ? $calculation->payload : [];
+        $stored = is_array($payload['stored_inputs'] ?? null) ? $payload['stored_inputs'] : [];
+        $display = is_array($stored['display_inputs'] ?? null) ? $stored['display_inputs'] : [];
+        if ($display !== []) {
+            return $display;
+        }
+
+        return [
+            'age' => $calculation->age,
+            'height_unit' => 'cm',
+            'weight_unit' => 'kg',
+            'height_cm' => rtrim(rtrim(number_format((float) $calculation->height_cm, 2, '.', ''), '0'), '.'),
+            'weight_kg' => rtrim(rtrim(number_format((float) $calculation->weight_kg, 2, '.', ''), '0'), '.'),
+            'sex' => $calculation->sex,
+            'activity' => $calculation->activity,
+            'excluded_population' => (bool) $calculation->excluded_population,
+        ];
     }
 }

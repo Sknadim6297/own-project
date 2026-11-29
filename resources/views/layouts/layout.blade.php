@@ -209,13 +209,13 @@
 	@if (request()->routeIs('explore', 'gridlisting'))
 		<link href="{{ asset('frontend/assets/css/yuktione-explore.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-explore.css')) }}" rel="stylesheet">
 	@endif
-	@if (request()->routeIs('categories.*') || request()->routeIs('tools.index') || request()->routeIs('professionals'))
+	@if (request()->routeIs('categories.*') || request()->routeIs('tools.index') || request()->routeIs('professionals') || request()->routeIs('event.list', 'programmes.*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-brand.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-brand.css')) }}" rel="stylesheet">
 		<link href="{{ asset('frontend/assets/css/yuktione-catalog-rows.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-catalog-rows.css')) }}" rel="stylesheet">
 		<link href="{{ asset('frontend/assets/css/yuktione-tools.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-tools.css')) }}" rel="stylesheet">
 		<link href="{{ asset('frontend/assets/css/yuktione-pro-directory.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-pro-directory.css')) }}" rel="stylesheet">
 	@endif
-	@if (request()->routeIs('categories.*') || request()->routeIs('tools.index') || request()->routeIs('professionals'))
+	@if (request()->routeIs('categories.*') || request()->routeIs('tools.index') || request()->routeIs('professionals') || request()->routeIs('event.list', 'programmes.*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-categories-hub.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-categories-hub.css')) }}" rel="stylesheet">
 	@endif
 	@if (request()->routeIs('categories.*'))
@@ -225,7 +225,7 @@
 		<link href="{{ asset('frontend/assets/css/yuktione-experts.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-experts.css')) }}" rel="stylesheet">
 		<script src="{{ asset('frontend/assets/js/yuktione-experts.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-experts.js')) }}" defer></script>
 	@endif
-	@if (request()->routeIs('tools.index'))
+	@if (request()->routeIs('tools.index') || (request()->routeIs('professionals') && request()->query('view') === 'tools'))
 		<link href="{{ asset('frontend/assets/css/yuktione-tools.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-tools.css')) }}" rel="stylesheet">
 		<link href="{{ asset('frontend/assets/css/yuktione-tools-page.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-tools-page.css')) }}" rel="stylesheet">
 	@endif

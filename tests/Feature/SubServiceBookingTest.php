@@ -69,6 +69,7 @@ class SubServiceBookingTest extends TestCase
             $table->text('description')->nullable();
             $table->string('image')->nullable();
             $table->unsignedTinyInteger('status')->default(1);
+            $table->string('slug')->nullable();
             $table->timestamps();
         });
 

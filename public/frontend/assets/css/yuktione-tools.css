@@ -109,9 +109,13 @@
     cursor: default;
 }
 
-/* Hide arrow controls when every tile already fits. */
+/* Hide arrow controls when every tile already fits, and drop the scrollbar too. */
 .yk-tools-strip:not(.is-carousel-scrollable) .yk-tools-strip__nav {
     display: none;
+}
+
+.yk-tools-strip:not(.is-carousel-scrollable) .yk-tools-strip__track {
+    scrollbar-width: none;
 }
 
 .yk-tools-strip__all {
@@ -160,14 +164,19 @@
     scroll-snap-type: x proximity;
     scroll-behavior: auto;
     -webkit-overflow-scrolling: touch;
-    /* Keep horizontal swipe/arrow scroll; hide native scrollbar (nav arrows remain). */
-    scrollbar-width: none;
+    /* Task 54: keep a thin native scrollbar so overflow stays discoverable alongside the arrows. */
+    scrollbar-width: thin;
+    scrollbar-color: rgba(138, 15, 77, 0.45) #f8eaf1;
 }
 
 .yk-tools-strip__track::-webkit-scrollbar {
-    display: none;
-    height: 0;
-    width: 0;
+    height: 6px;
+    width: 6px;
+}
+
+.yk-tools-strip__track::-webkit-scrollbar-thumb {
+    background: rgba(138, 15, 77, 0.45);
+    border-radius: 999px;
 }
 
 .yk-tools-strip__track > li {

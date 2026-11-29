@@ -22,7 +22,7 @@
         </div>
 
         <p class="yk-tarot__step">
-            @include('frontend.sections.tarot.partials.emoji', ['emoji' => '🔮'])
+            @include('frontend.sections.tarot.partials.emoji', ['icon' => 'sparkles'])
             Full reading
         </p>
         <h1>Your Tarot Reading</h1>

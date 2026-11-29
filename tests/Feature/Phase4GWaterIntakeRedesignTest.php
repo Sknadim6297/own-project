@@ -65,10 +65,12 @@ class Phase4GWaterIntakeRedesignTest extends TestCase
             ->assertOk()
             ->assertSee('data-yk-tools-ds', false)
             ->assertSee('data-yk-water', false)
-            ->assertSee('Quick add')
+            ->assertSee('Daily water goal')
             ->assertSee('data-water-submit-once', false)
-            ->assertSee('Custom amount')
-            ->assertSee('Weekly history')
+            ->assertSee('id="wi-goal"', false)
+            ->assertSee('id="wi-log"', false)
+            ->assertSee('id="wi-history"', false)
+            ->assertSee('id="wi-summary"', false)
             ->assertDontSee('YuktiPoints', false);
 
         $layout = file_get_contents(resource_path('views/layouts/layout.blade.php'));
@@ -107,17 +109,28 @@ class Phase4GWaterIntakeRedesignTest extends TestCase
 
         $this->get(route('tools.water-intake'))
             ->assertOk()
+            ->assertSee('Daily water goal')
+            ->assertSee('Save a daily goal above to enable water logging');
+
+        $this->post(route('tools.water-intake.goal.update'), [
+            'daily_goal_ml' => 2000,
+            'display_unit' => 'ml',
+        ])->assertRedirect(route('tools.water-intake').'#wi-log');
+
+        $this->get(route('tools.water-intake'))
+            ->assertOk()
             ->assertSee('0%')
             ->assertSee('2,000 ml')
+            ->assertSee('+100 ml')
             ->assertSee('+150 ml')
+            ->assertSee('+200 ml')
             ->assertSee('+250 ml')
-            ->assertSee('+500 ml')
-            ->assertSee('+750 ml');
+            ->assertSee('+500 ml');
 
         $this->post(route('tools.water-intake.store'), [
             'amount_ml' => 250,
             'idempotency_key' => '4g-qa-250',
-        ])->assertRedirect(route('tools.water-intake', ['date' => $today]));
+        ])->assertRedirect(route('tools.water-intake', ['date' => $today]).'#wi-history');
 
         $this->assertSame(250, $service->dayTotalMl($user->id, $today));
 
@@ -139,7 +152,7 @@ class Phase4GWaterIntakeRedesignTest extends TestCase
         $this->post(route('tools.water-intake.goal.update'), [
             'daily_goal_ml' => 500,
             'display_unit' => 'ml',
-        ])->assertRedirect(route('tools.water-intake'));
+        ])->assertRedirect(route('tools.water-intake').'#wi-log');
 
         $settings = WaterIntakeSetting::query()->where('user_id', $user->id)->first();
         $this->assertSame(500, $settings->daily_goal_ml);
@@ -150,27 +163,33 @@ class Phase4GWaterIntakeRedesignTest extends TestCase
             'idempotency_key' => '4g-over-1',
         ])->assertRedirect();
 
-        $dash = $service->dashboard($user->id, $today);
+        $dash = $service->dashboard($user->id, $today, false);
         $this->assertSame(650, $dash['total_ml']);
         $this->assertSame(500, $dash['goal_ml']);
         $this->assertSame(130, $dash['percent']);
+        $this->assertSame(100, $dash['visual_percent']);
         $this->assertSame(0, $dash['remaining_ml']);
+        $this->assertSame('goal_reached', $dash['goal_status']);
 
         $this->get(route('tools.water-intake'))
             ->assertOk()
             ->assertSee('130%')
-            ->assertSee('Over goal')
+            ->assertSee('Daily goal reached')
             ->assertSee('+150 ml');
 
         $this->get(route('tools.water-intake.week'))
+            ->assertRedirect(route('tools.water-intake', ['date' => $today]).'#wi-week');
+
+        $this->get(route('tools.water-intake'))
             ->assertOk()
-            ->assertSee('data-yk-tools-ds', false)
-            ->assertSee('Weekly hydration')
-            ->assertSee('No entries');
+            ->assertSee('Previous days')
+            ->assertSee('Daily summary');
 
         $this->get(route('tools.water-intake.today'))
+            ->assertRedirect(route('tools.water-intake', ['date' => $today]).'#wi-history');
+
+        $this->get(route('tools.water-intake', ['date' => $today]))
             ->assertOk()
-            ->assertSee('Day’s intake')
             ->assertSee('250 ml')
             ->assertSee('400 ml');
     }
@@ -185,6 +204,11 @@ class Phase4GWaterIntakeRedesignTest extends TestCase
         $owner = $this->member('water4g-owner@example.com');
         $other = $this->member('water4g-other@example.com');
         $service = app(WaterIntakeService::class);
+
+        $this->actingAs($owner, 'user')->post(route('tools.water-intake.goal.update'), [
+            'daily_goal_ml' => 2000,
+            'display_unit' => 'ml',
+        ]);
 
         $this->actingAs($owner, 'user')->post(route('tools.water-intake.store'), [
             'amount_ml' => 500,
@@ -233,6 +257,9 @@ class Phase4GWaterIntakeRedesignTest extends TestCase
         $this->actingAs($user, 'user');
 
         $this->get(route('tools.water-intake.goal'))
+            ->assertRedirect(route('tools.water-intake').'#wi-goal');
+
+        $this->get(route('tools.water-intake'))
             ->assertOk()
             ->assertSee('Daily water goal')
             ->assertSee((string) WaterIntakeCatalog::GOAL_MIN_ML)
@@ -256,7 +283,7 @@ class Phase4GWaterIntakeRedesignTest extends TestCase
         $this->post(route('tools.water-intake.goal.update'), [
             'daily_goal_ml' => 2500,
             'display_unit' => 'L',
-        ])->assertRedirect(route('tools.water-intake'));
+        ])->assertRedirect(route('tools.water-intake').'#wi-log');
 
         $settings = WaterIntakeSetting::query()->where('user_id', $user->id)->first();
         $this->assertSame(2500, $settings->daily_goal_ml);

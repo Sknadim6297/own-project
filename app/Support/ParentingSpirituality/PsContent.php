@@ -10,19 +10,202 @@ class PsContent
     /**
      * Parenting Stress Check questions (CONTENT 01_Parenting_Stress).
      *
-     * @return list<array{id:int,question:string,area:string,reverse:bool}>
+     * @return list<array{id:int,question:string,area:string,reverse:bool,scale:string}>
      */
     public static function stressQuestions(): array
     {
         return [
-            ['id' => 1, 'question' => 'I feel overwhelmed by the number of things I have to manage as a parent.', 'area' => 'Overload', 'reverse' => false],
-            ['id' => 2, 'question' => 'I feel physically or mentally exhausted by my parenting responsibilities.', 'area' => 'Exhaustion', 'reverse' => false],
-            ['id' => 3, 'question' => 'I often feel guilty that I am not doing enough for my child.', 'area' => 'Guilt', 'reverse' => false],
-            ['id' => 4, 'question' => 'I find it difficult to stay patient when my child is upset or not cooperating.', 'area' => 'Patience', 'reverse' => false],
-            ['id' => 5, 'question' => 'I have someone I can genuinely ask for help when parenting feels difficult.', 'area' => 'Support', 'reverse' => true],
-            ['id' => 6, 'question' => 'I get enough time to rest, recover or do something that helps me recharge.', 'area' => 'Recovery', 'reverse' => true],
-            ['id' => 7, 'question' => 'Work, household responsibilities and parenting often compete for my attention.', 'area' => 'Work/Home Load', 'reverse' => false],
-            ['id' => 8, 'question' => 'I often feel that I am handling parenting challenges mostly on my own.', 'area' => 'Aloneness', 'reverse' => false],
+            ['id' => 1, 'question' => 'I feel overwhelmed by the number of things I have to manage as a parent.', 'area' => 'Overload', 'reverse' => false, 'scale' => 'frequency'],
+            ['id' => 2, 'question' => 'I feel physically or mentally exhausted by my parenting responsibilities.', 'area' => 'Exhaustion', 'reverse' => false, 'scale' => 'frequency'],
+            ['id' => 3, 'question' => 'I often feel guilty that I am not doing enough for my child.', 'area' => 'Guilt', 'reverse' => false, 'scale' => 'frequency'],
+            ['id' => 4, 'question' => 'I find it difficult to stay patient when my child is upset or not cooperating.', 'area' => 'Patience', 'reverse' => false, 'scale' => 'frequency'],
+            ['id' => 5, 'question' => 'I have someone I can genuinely ask for help when parenting feels difficult.', 'area' => 'Support', 'reverse' => true, 'scale' => 'frequency'],
+            ['id' => 6, 'question' => 'I get enough time to rest, recover or do something that helps me recharge.', 'area' => 'Recovery', 'reverse' => true, 'scale' => 'frequency'],
+            ['id' => 7, 'question' => 'Work, household responsibilities and parenting often compete for my attention.', 'area' => 'Work/Home Load', 'reverse' => false, 'scale' => 'frequency'],
+            ['id' => 8, 'question' => 'I often feel that I am handling parenting challenges mostly on my own.', 'area' => 'Aloneness', 'reverse' => false, 'scale' => 'frequency'],
+        ];
+    }
+
+    /**
+     * Human-readable answer labels keyed by scale type and numeric value (1–5).
+     * Scoring still uses the numeric values; labels are presentation only.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function stressScaleLabels(): array
+    {
+        return [
+            'frequency' => [
+                1 => 'Never',
+                2 => 'Rarely',
+                3 => 'Sometimes',
+                4 => 'Often',
+                5 => 'Almost always',
+            ],
+            'agreement' => [
+                1 => 'Strongly disagree',
+                2 => 'Disagree',
+                3 => 'Neither agree nor disagree',
+                4 => 'Agree',
+                5 => 'Strongly agree',
+            ],
+            'intensity' => [
+                1 => 'Not at all',
+                2 => 'Slightly',
+                3 => 'Moderately',
+                4 => 'Very',
+                5 => 'Extremely',
+            ],
+        ];
+    }
+
+    /**
+     * Labels for a single question (falls back to frequency).
+     *
+     * @return array<int, string>
+     */
+    public static function stressLabelsForQuestion(array $question): array
+    {
+        $scales = self::stressScaleLabels();
+        $key = (string) ($question['scale'] ?? 'frequency');
+
+        return $scales[$key] ?? $scales['frequency'];
+    }
+
+    /**
+     * Unique pressure / parenting areas from the question bank (dynamic count).
+     *
+     * @return list<string>
+     */
+    public static function stressPressureAreas(): array
+    {
+        $areas = [];
+        foreach (self::stressQuestions() as $question) {
+            $area = trim((string) ($question['area'] ?? ''));
+            if ($area !== '' && ! in_array($area, $areas, true)) {
+                $areas[] = $area;
+            }
+        }
+
+        return $areas;
+    }
+
+    /**
+     * Age-group routine presets for Child Routine Planner auto-generate.
+     *
+     * @return array<string, array{label:string,min:int,max:int,study:int,play:int,screen:int,family:int,wake:string,bed:string,school_start:string,school_end:string}>
+     */
+    public static function routineAgePresets(): array
+    {
+        return [
+            '3-5' => [
+                'label' => 'Ages 3–5',
+                'min' => 3,
+                'max' => 5,
+                'study' => 20,
+                'play' => 90,
+                'screen' => 20,
+                'family' => 45,
+                'wake' => '07:00',
+                'bed' => '20:00',
+                'school_start' => '09:00',
+                'school_end' => '13:00',
+            ],
+            '6-9' => [
+                'label' => 'Ages 6–9',
+                'min' => 6,
+                'max' => 9,
+                'study' => 40,
+                'play' => 60,
+                'screen' => 30,
+                'family' => 40,
+                'wake' => '07:00',
+                'bed' => '20:30',
+                'school_start' => '08:30',
+                'school_end' => '14:00',
+            ],
+            '10-12' => [
+                'label' => 'Ages 10–12',
+                'min' => 10,
+                'max' => 12,
+                'study' => 60,
+                'play' => 45,
+                'screen' => 45,
+                'family' => 30,
+                'wake' => '06:45',
+                'bed' => '21:00',
+                'school_start' => '08:00',
+                'school_end' => '14:30',
+            ],
+            '13-18' => [
+                'label' => 'Ages 13–18',
+                'min' => 13,
+                'max' => 18,
+                'study' => 90,
+                'play' => 30,
+                'screen' => 60,
+                'family' => 30,
+                'wake' => '06:30',
+                'bed' => '22:00',
+                'school_start' => '08:00',
+                'school_end' => '15:00',
+            ],
+        ];
+    }
+
+    /**
+     * Quick-add activity name suggestions for manual routine tweaks.
+     *
+     * @return list<string>
+     */
+    public static function routineActivitySuggestions(): array
+    {
+        return [
+            'Wake Up',
+            'Morning Hygiene',
+            'Breakfast',
+            'School Preparation',
+            'School Time',
+            'Lunch',
+            'Rest Time',
+            'Homework',
+            'Outdoor Play',
+            'Creative Activities',
+            'Family Time',
+            'Dinner',
+            'Bedtime Preparation',
+            'Sleep',
+        ];
+    }
+
+    /**
+     * Default durations (minutes) for quick-add / custom activities.
+     * Zero means an anchor point (start === end).
+     *
+     * @return array<string, int>
+     */
+    public static function routineDefaultDurations(): array
+    {
+        return [
+            'Wake Up' => 0,
+            'Morning Hygiene' => 20,
+            'Breakfast' => 30,
+            'School Preparation' => 20,
+            'School Time' => 0,
+            'Lunch' => 30,
+            'Rest Time' => 15,
+            'Homework' => 40,
+            'Outdoor Play' => 45,
+            'Creative Activities' => 45,
+            'Family Time' => 30,
+            'Dinner' => 30,
+            'Bedtime Preparation' => 20,
+            'Sleep' => 0,
+            'Screen time' => 30,
+            'Commute to school' => 20,
+            'Commute home' => 20,
+            'Tuition / activity' => 60,
+            'Buffer / free time' => 30,
         ];
     }
 
@@ -89,7 +272,7 @@ class PsContent
     {
         return [
             ['q' => 1, 'a' => 'Freedom', 'b' => 'Security', 'prompt' => 'Which matters more to you right now?'],
-            ['q' => 2, 'a' => 'Connection', 'b' => 'Independence', 'prompt' => 'Which would you protect if you could choose only one?'],
+            ['q' => 2, 'a' => 'Connection', 'b' => 'Independence', 'prompt' => 'Which feels more important to you right now?'],
             ['q' => 3, 'a' => 'Creativity', 'b' => 'Stability', 'prompt' => 'Which gives you more energy?'],
             ['q' => 4, 'a' => 'Growth', 'b' => 'Comfort', 'prompt' => 'Which would you rather move toward?'],
             ['q' => 5, 'a' => 'Contribution', 'b' => 'Achievement', 'prompt' => 'Which feels more meaningful?'],
@@ -99,10 +282,10 @@ class PsContent
             ['q' => 9, 'a' => 'Honesty', 'b' => 'Harmony', 'prompt' => 'Which would you prioritise in a difficult conversation?'],
             ['q' => 10, 'a' => 'Health', 'b' => 'Productivity', 'prompt' => 'Which should influence your schedule more?'],
             ['q' => 11, 'a' => 'Purpose', 'b' => 'Pleasure', 'prompt' => 'Which feels more important when making a major decision?'],
-            ['q' => 12, 'a' => 'Belonging', 'b' => 'Self-expression', 'prompt' => 'Which feels more missing right now?'],
+            ['q' => 12, 'a' => 'Belonging', 'b' => 'Self-expression', 'prompt' => 'Which would you like more of right now?'],
             ['q' => 13, 'a' => 'Compassion', 'b' => 'Fairness', 'prompt' => 'Which principle matters more in conflict?'],
             ['q' => 14, 'a' => 'Curiosity', 'b' => 'Certainty', 'prompt' => 'Which helps you make better decisions?'],
-            ['q' => 15, 'a' => 'Discipline', 'b' => 'Spontaneity', 'prompt' => 'Which quality would improve your life more?'],
+            ['q' => 15, 'a' => 'Discipline', 'b' => 'Spontaneity', 'prompt' => 'Which quality would you like to practise more?'],
             ['q' => 16, 'a' => 'Peace', 'b' => 'Progress', 'prompt' => 'Which would you choose if you could strengthen only one this year?'],
         ];
     }
@@ -232,53 +415,554 @@ class PsContent
     }
 
     /**
-     * @return list<array{state:string,duration:int,practice:string,purpose:string,script:string}>
+     * Selection filters for the mindfulness practice browser.
+     *
+     * @return array<string, string>
+     */
+    public static function mindfulnessSelectionCategories(): array
+    {
+        return [
+            'relax' => 'Relax',
+            'focus' => 'Focus',
+            'stress' => 'Reduce Everyday Stress',
+            'rest' => 'Prepare for Rest',
+            'reflection' => 'Self-Reflection',
+            'emotional' => 'Emotional Balance',
+        ];
+    }
+
+    /**
+     * Human labels for supported session durations (minutes).
+     *
+     * @return array<int, string>
+     */
+    public static function mindfulnessDurationLabels(): array
+    {
+        return [
+            1 => 'Quick Pause',
+            3 => 'Short Reset',
+            5 => 'Daily Practice',
+            10 => 'Extended Practice',
+            15 => 'Longer Reflection',
+        ];
+    }
+
+    /**
+     * Full guided-practice catalogue. Scripts are stored as ordered instruction steps.
+     *
+     * @return list<array{
+     *   id:string,
+     *   name:string,
+     *   description:string,
+     *   category:string,
+     *   category_label:string,
+     *   icon:string,
+     *   durations:list<int>,
+     *   purpose:string,
+     *   steps:list<string>,
+     *   legacy_state:?string,
+     *   legacy_practice:string,
+     *   is_new:bool
+     * }>
+     */
+    public static function mindfulnessCatalogue(): array
+    {
+        $categories = self::mindfulnessSelectionCategories();
+
+        $rows = [
+            [
+                'id' => 'gentle-breathing-awareness',
+                'name' => 'Gentle Breathing Awareness',
+                'description' => 'A soft check-in with your natural breath to settle body and mind.',
+                'category' => 'relax',
+                'icon' => 'leaf',
+                'durations' => [1, 3, 5],
+                'purpose' => 'Settle the body',
+                'legacy_state' => 'stressed',
+                'legacy_practice' => 'Breathing',
+                'is_new' => false,
+                'steps' => [
+                    'Find a comfortable sitting position, or lie down if that feels better.',
+                    'You may keep your eyes open with a soft gaze, or close them if you prefer.',
+                    'Gently let your shoulders drop.',
+                    'Notice your breathing without trying to change it.',
+                    'Slowly breathe in through the nose if that feels comfortable.',
+                    'Slowly breathe out, allowing the exhale to feel easy.',
+                    'If your mind wanders, gently return your attention to the next breath.',
+                    'When you are ready, bring your awareness back to the room.',
+                ],
+            ],
+            [
+                'id' => 'calm-breathing',
+                'name' => 'Calm Breathing',
+                'description' => 'A brief breathing practice with a slightly longer, unforced exhale.',
+                'category' => 'relax',
+                'icon' => 'leaf',
+                'durations' => [1, 3, 5],
+                'purpose' => 'Ease physical tension through gentle breath',
+                'legacy_state' => null,
+                'legacy_practice' => 'Breathing',
+                'is_new' => true,
+                'steps' => [
+                    'Sit in a way that feels supported and upright enough to breathe easily.',
+                    'Rest your hands where they feel natural.',
+                    'Take a normal breath in.',
+                    'Let the breath out a little more slowly than usual, without forcing it.',
+                    'Notice the pause that may appear at the end of the exhale.',
+                    'Continue at a pace that feels comfortable for you.',
+                    'If anything feels strained, return to your ordinary breathing.',
+                    'Finish by taking one easy breath and opening your attention outward.',
+                ],
+            ],
+            [
+                'id' => 'mindful-breathing-break',
+                'name' => 'Mindful Breathing Break',
+                'description' => 'A short reset you can use between tasks or conversations.',
+                'category' => 'focus',
+                'icon' => 'clock',
+                'durations' => [1, 3],
+                'purpose' => 'Create a quick pause in a busy day',
+                'legacy_state' => null,
+                'legacy_practice' => 'Breathing',
+                'is_new' => true,
+                'steps' => [
+                    'Pause what you are doing for a moment.',
+                    'Feel your feet on the floor or your body in the chair.',
+                    'Take three natural breaths.',
+                    'On each breath, notice the air moving in and out.',
+                    'Let your shoulders soften a little if they can.',
+                    'Choose one small next action to return to your day.',
+                ],
+            ],
+            [
+                'id' => 'gentle-body-scan',
+                'name' => 'Gentle Body Scan',
+                'description' => 'Move attention through the body slowly, noticing without fixing.',
+                'category' => 'relax',
+                'icon' => 'heart-pulse',
+                'durations' => [5, 10, 15],
+                'purpose' => 'Slow down and notice',
+                'legacy_state' => 'overwhelmed',
+                'legacy_practice' => 'Body scan',
+                'is_new' => false,
+                'steps' => [
+                    'Find a comfortable position sitting or lying down.',
+                    'You may keep your eyes open or closed.',
+                    'Begin by noticing your feet and any sensations there.',
+                    'Move your attention gently to your legs.',
+                    'Notice your abdomen and the natural movement of breathing.',
+                    'Bring awareness to your chest and shoulders.',
+                    'Notice your face, jaw and forehead, allowing soft space if it appears.',
+                    'At each area, notice tension without needing to change it.',
+                    'Breathe slowly and allow each area to soften if it naturally does.',
+                    'When ready, widen your attention to the whole body resting here.',
+                ],
+            ],
+            [
+                'id' => 'shoulder-jaw-relaxation',
+                'name' => 'Shoulder and Jaw Relaxation',
+                'description' => 'Release common holding patterns in the shoulders, neck and jaw.',
+                'category' => 'relax',
+                'icon' => 'heart-pulse',
+                'durations' => [1, 3, 5],
+                'purpose' => 'Ease tension in the upper body',
+                'legacy_state' => null,
+                'legacy_practice' => 'Body scan',
+                'is_new' => true,
+                'steps' => [
+                    'Sit comfortably with your spine supported.',
+                    'Lift your shoulders gently toward your ears, then let them drop.',
+                    'Repeat that once more, a little slower.',
+                    'Unclench your jaw and let your tongue rest softly.',
+                    'Notice whether your forehead can soften.',
+                    'Take two easy breaths while keeping the shoulders relaxed.',
+                    'Return to your day with a little more space in the upper body.',
+                ],
+            ],
+            [
+                'id' => 'full-body-relaxation',
+                'name' => 'Full Body Relaxation',
+                'description' => 'A longer, unhurried practice for whole-body settling.',
+                'category' => 'rest',
+                'icon' => 'leaf',
+                'durations' => [10, 15],
+                'purpose' => 'Invite deep physical ease',
+                'legacy_state' => null,
+                'legacy_practice' => 'Body scan',
+                'is_new' => true,
+                'steps' => [
+                    'Lie down or sit with full support.',
+                    'Allow your arms and hands to rest heavily.',
+                    'Notice your feet and invite them to feel heavy and warm.',
+                    'Move slowly through the lower body, resting attention without effort.',
+                    'Let the belly rise and fall with natural breath.',
+                    'Soften the chest, shoulders and arms.',
+                    'Let the neck and face release any unnecessary holding.',
+                    'Rest in the feeling of the whole body being supported.',
+                    'There is nothing you need to achieve in this moment.',
+                    'When you finish, move gently as you return to alertness.',
+                ],
+            ],
+            [
+                'id' => 'stress-reset',
+                'name' => 'Stress Reset',
+                'description' => 'A practical pause when everyday pressure feels high.',
+                'category' => 'stress',
+                'icon' => 'shield',
+                'durations' => [3, 5],
+                'purpose' => 'Create breathing room under pressure',
+                'legacy_state' => null,
+                'legacy_practice' => 'Breathing',
+                'is_new' => true,
+                'steps' => [
+                    'Acknowledge that this is a stressful moment without judging it.',
+                    'Place both feet on the floor if you can.',
+                    'Take one steady breath in.',
+                    'Let a longer, gentle exhale follow.',
+                    'Name one sensation in your body right now.',
+                    'Name one thing within your control in the next ten minutes.',
+                    'Return to that next step when you feel ready.',
+                ],
+            ],
+            [
+                'id' => 'grounding-five-senses',
+                'name' => 'Grounding Practice',
+                'description' => 'Use the senses to return to the present moment.',
+                'category' => 'stress',
+                'icon' => 'compass',
+                'durations' => [3, 5],
+                'purpose' => 'Come back to the present',
+                'legacy_state' => 'restless',
+                'legacy_practice' => 'Grounding',
+                'is_new' => false,
+                'steps' => [
+                    'Look around and notice five things you can see.',
+                    'Notice four things you can physically feel.',
+                    'Notice three sounds near or far.',
+                    'Notice two smells or subtle sensations.',
+                    'Notice one thing you are grateful to have in this moment.',
+                    'Finish with three slow, comfortable breaths.',
+                ],
+            ],
+            [
+                'id' => 'mindful-pause',
+                'name' => 'Mindful Pause',
+                'description' => 'Stop, notice and choose a kinder next response.',
+                'category' => 'emotional',
+                'icon' => 'pause',
+                'durations' => [1, 3],
+                'purpose' => 'Create a pause before reacting',
+                'legacy_state' => 'angry',
+                'legacy_practice' => 'Breathing',
+                'is_new' => false,
+                'steps' => [
+                    'You do not need to force strong feelings away.',
+                    'Notice where the feeling is strongest in the body.',
+                    'Breathe in gently.',
+                    'Make the exhale a little longer if that feels okay.',
+                    'Repeat for a few breaths at your own pace.',
+                    'At the end, name one thing you can control in the next ten minutes.',
+                ],
+            ],
+            [
+                'id' => 'emotional-awareness',
+                'name' => 'Emotional Awareness',
+                'description' => 'Notice feelings with curiosity and a little more kindness.',
+                'category' => 'emotional',
+                'icon' => 'heart-pulse',
+                'durations' => [3, 5, 10],
+                'purpose' => 'Meet emotions without overwhelm',
+                'legacy_state' => null,
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => true,
+                'steps' => [
+                    'Sit comfortably and take one settling breath.',
+                    'Ask yourself quietly: what am I feeling right now?',
+                    'Name the feeling with a simple word, such as tired, tense or hopeful.',
+                    'Notice where that feeling appears in the body.',
+                    'Allow the feeling to be present without needing to solve it yet.',
+                    'Offer yourself a kind phrase, such as “this is hard, and I can take one step”.',
+                    'Return to your breath for two more cycles.',
+                    'When ready, continue with one gentle next action.',
+                ],
+            ],
+            [
+                'id' => 'morning-mindfulness',
+                'name' => 'Morning Mindfulness',
+                'description' => 'Begin the day with clarity and a manageable intention.',
+                'category' => 'focus',
+                'icon' => 'sparkle',
+                'durations' => [3, 5],
+                'purpose' => 'Start the day with steady attention',
+                'legacy_state' => null,
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => true,
+                'steps' => [
+                    'Sit upright and notice that a new day has begun.',
+                    'Feel the contact of your body with the chair or floor.',
+                    'Take five natural breaths.',
+                    'Notice one sound in your environment.',
+                    'Ask what would make today feel a little more workable.',
+                    'Choose one small intention for the morning.',
+                    'Carry that intention with you as you begin.',
+                ],
+            ],
+            [
+                'id' => 'focus-reset',
+                'name' => 'Focus Reset',
+                'description' => 'Return attention to one simple anchor when distracted.',
+                'category' => 'focus',
+                'icon' => 'bulb',
+                'durations' => [1, 3, 5],
+                'purpose' => 'Return attention to one anchor',
+                'legacy_state' => 'distracted',
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => false,
+                'steps' => [
+                    'Choose one anchor: a sound, or the feeling of your feet on the floor.',
+                    'Stay with that anchor for one breath at a time.',
+                    'When thoughts pull you away, notice that kindly.',
+                    'Return to the anchor without judging yourself.',
+                    'Continue for a few more breaths.',
+                    'When finished, bring your attention back to your next task.',
+                ],
+            ],
+            [
+                'id' => 'mindful-work-break',
+                'name' => 'Mindful Work Break',
+                'description' => 'A short break to reset posture, eyes and attention.',
+                'category' => 'focus',
+                'icon' => 'clock',
+                'durations' => [1, 3],
+                'purpose' => 'Recover focus during work',
+                'legacy_state' => null,
+                'legacy_practice' => 'Grounding',
+                'is_new' => true,
+                'steps' => [
+                    'Look away from the screen if you have been using one.',
+                    'Roll your shoulders slowly once or twice.',
+                    'Unclench your hands and rest them open.',
+                    'Take three comfortable breaths.',
+                    'Notice one object nearby with fresh attention.',
+                    'Decide whether to continue, pause longer, or switch tasks.',
+                ],
+            ],
+            [
+                'id' => 'evening-reflection',
+                'name' => 'Evening Reflection',
+                'description' => 'Close the day with a calm review and soft release.',
+                'category' => 'reflection',
+                'icon' => 'book',
+                'durations' => [5, 10],
+                'purpose' => 'Reflect without rumination',
+                'legacy_state' => null,
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => true,
+                'steps' => [
+                    'Sit quietly and let the day settle for a moment.',
+                    'Recall one thing that went reasonably well today.',
+                    'Recall one moment that felt difficult, without replaying every detail.',
+                    'Offer yourself appreciation for getting through the day.',
+                    'Choose one thing you can leave unfinished until tomorrow.',
+                    'Take three slow breaths.',
+                    'When ready, transition gently into the rest of your evening.',
+                ],
+            ],
+            [
+                'id' => 'bedtime-wind-down',
+                'name' => 'Bedtime Wind-Down',
+                'description' => 'A restful practice to help the body prepare for sleep.',
+                'category' => 'rest',
+                'icon' => 'moon',
+                'durations' => [5, 10, 15],
+                'purpose' => 'Prepare for rest',
+                'legacy_state' => null,
+                'legacy_practice' => 'Body scan',
+                'is_new' => true,
+                'steps' => [
+                    'Dim bright lights if you can, and settle into bed or a restful seat.',
+                    'Let your breathing become slow and natural.',
+                    'Release the day from your shoulders and hands.',
+                    'If thoughts appear, imagine setting them aside until morning.',
+                    'Feel the support of the surface beneath you.',
+                    'There is nothing you need to solve right now.',
+                    'Rest with the next few breaths.',
+                    'Allow sleepiness to come in its own time.',
+                ],
+            ],
+            [
+                'id' => 'letting-go-of-the-day',
+                'name' => 'Letting Go of the Day',
+                'description' => 'Release unfinished loops with kindness before rest.',
+                'category' => 'rest',
+                'icon' => 'leaf',
+                'durations' => [3, 5],
+                'purpose' => 'Put the day down gently',
+                'legacy_state' => null,
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => true,
+                'steps' => [
+                    'Bring to mind one unfinished thought from today.',
+                    'Acknowledge it without trying to solve it now.',
+                    'Silently say: “I can return to this tomorrow.”',
+                    'Take a slow breath out as if placing that thought down.',
+                    'Do the same with one more thought if needed.',
+                    'Return to the feeling of your body resting.',
+                ],
+            ],
+            [
+                'id' => 'self-compassion-practice',
+                'name' => 'Self-Compassion Practice',
+                'description' => 'Meet yourself with the same kindness you would offer a friend.',
+                'category' => 'emotional',
+                'icon' => 'heart-pulse',
+                'durations' => [3, 5, 10],
+                'purpose' => 'Respond to difficulty with care',
+                'legacy_state' => null,
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => true,
+                'steps' => [
+                    'Place a hand on your chest or abdomen if that feels comforting.',
+                    'Notice that difficulty is part of being human.',
+                    'Silently offer: “May I be kind to myself in this moment.”',
+                    'Breathe gently while staying with that intention.',
+                    'If self-criticism appears, notice it and return to kindness.',
+                    'Finish by thanking yourself for taking this pause.',
+                ],
+            ],
+            [
+                'id' => 'gratitude-reflection',
+                'name' => 'Gratitude Reflection',
+                'description' => 'Notice simple appreciations without forcing positivity.',
+                'category' => 'reflection',
+                'icon' => 'sparkle',
+                'durations' => [3, 5],
+                'purpose' => 'Notice what supports you',
+                'legacy_state' => null,
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => true,
+                'steps' => [
+                    'Take one settling breath.',
+                    'Bring to mind one small thing that supported you today.',
+                    'It can be ordinary: clean water, a message, a quiet moment.',
+                    'Notice how appreciation feels in the body, even briefly.',
+                    'Add a second appreciation if one comes easily.',
+                    'There is no need to invent gratitude if it does not appear.',
+                    'Close with one breath and a soft return to the room.',
+                ],
+            ],
+            [
+                'id' => 'kindness-meditation',
+                'name' => 'Kindness Meditation',
+                'description' => 'Offer simple well-wishes to yourself and others.',
+                'category' => 'emotional',
+                'icon' => 'heart-pulse',
+                'durations' => [5, 10],
+                'purpose' => 'Cultivate warmth without pressure',
+                'legacy_state' => null,
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => true,
+                'steps' => [
+                    'Sit comfortably and soften your gaze.',
+                    'Silently wish for yourself: “May I be safe. May I be at ease.”',
+                    'If that feels difficult, keep the wish gentle and brief.',
+                    'Bring to mind someone you care about.',
+                    'Offer the same simple wishes to them.',
+                    'Widen the wish to people nearby in your life.',
+                    'Return to your own breath and rest for a moment.',
+                ],
+            ],
+            [
+                'id' => 'calm-reset',
+                'name' => 'Calm Reset',
+                'description' => 'A balanced practice for a general calm reset anytime.',
+                'category' => 'relax',
+                'icon' => 'leaf',
+                'durations' => [3, 5, 10],
+                'purpose' => 'Create a calm reset',
+                'legacy_state' => 'general_calm',
+                'legacy_practice' => 'Quiet focus',
+                'is_new' => false,
+                'steps' => [
+                    'Sit or lie comfortably.',
+                    'Notice the contact between your body and the surface supporting you.',
+                    'Follow five natural breaths.',
+                    'Notice sounds around you without needing to label them.',
+                    'Return your attention to your breath.',
+                    'Finish by choosing one small, manageable next step.',
+                ],
+            ],
+        ];
+
+        foreach ($rows as &$row) {
+            $row['category_label'] = $categories[$row['category']] ?? $row['category'];
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public static function mindfulnessPracticeById(string $id): ?array
+    {
+        foreach (self::mindfulnessCatalogue() as $practice) {
+            if ($practice['id'] === $id) {
+                return $practice;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Legacy state-shaped rows for backward-compatible calculator paths and older tests.
+     *
+     * @return list<array{state:string,duration:int,practice:string,purpose:string,script:string,practice_id:string,steps:list<string>}>
      */
     public static function mindfulnessPractices(): array
     {
-        return [
-            [
-                'state' => 'stressed',
-                'duration' => 3,
-                'practice' => 'Breathing',
-                'purpose' => 'Settle the body',
-                'script' => 'Sit comfortably. Let your shoulders drop. Notice your breathing without changing it. Slowly breathe in. Slowly breathe out. Repeat for three minutes. When your mind wanders, gently return to the next breath.',
-            ],
-            [
-                'state' => 'restless',
-                'duration' => 5,
-                'practice' => 'Grounding',
-                'purpose' => 'Come back to the present',
-                'script' => 'Notice 5 things you can see. Notice 4 things you can physically feel. Notice 3 sounds. Notice 2 smells or sensations. Notice 1 thing you are grateful to have in this moment. Finish with three slow breaths.',
-            ],
-            [
-                'state' => 'angry',
-                'duration' => 5,
-                'practice' => 'Breathing',
-                'purpose' => 'Create a pause before reacting',
-                'script' => 'Do not try to force the anger away. Notice where it feels strongest in the body. Breathe in gently and make the exhale a little longer. Repeat. At the end, name one thing you can control in the next ten minutes.',
-            ],
-            [
-                'state' => 'distracted',
-                'duration' => 3,
-                'practice' => 'Quiet focus',
-                'purpose' => 'Return attention to one anchor',
-                'script' => 'Choose one sound or the feeling of your feet on the floor. Stay with it for one breath at a time. When thoughts pull you away, notice that and return without judging yourself.',
-            ],
-            [
-                'state' => 'overwhelmed',
-                'duration' => 10,
-                'practice' => 'Body scan',
-                'purpose' => 'Slow down and notice',
-                'script' => 'Start at your feet and move attention upward: feet, legs, abdomen, chest, shoulders, face. At each area, notice tension without needing to fix it. Breathe slowly and allow each area to soften if it naturally does.',
-            ],
-            [
-                'state' => 'general_calm',
-                'duration' => 5,
-                'practice' => 'Quiet focus',
-                'purpose' => 'Create a calm reset',
-                'script' => 'Sit or lie comfortably. Notice the contact between your body and the surface supporting you. Follow five natural breaths. Notice sounds around you. Return to your breath. Finish by choosing one small, manageable next step.',
-            ],
-        ];
+        $legacy = [];
+        foreach (self::mindfulnessCatalogue() as $practice) {
+            if (empty($practice['legacy_state'])) {
+                continue;
+            }
+            $legacy[] = [
+                'state' => $practice['legacy_state'],
+                'duration' => (int) ($practice['durations'][0] ?? 5),
+                'practice' => $practice['legacy_practice'],
+                'purpose' => $practice['purpose'],
+                'script' => implode(' ', $practice['steps']),
+                'practice_id' => $practice['id'],
+                'steps' => $practice['steps'],
+            ];
+        }
+
+        return $legacy;
+    }
+
+    /**
+     * Split a legacy paragraph script into sentence steps for historical sessions.
+     *
+     * @return list<string>
+     */
+    public static function mindfulnessStepsFromScript(string $script): array
+    {
+        $script = trim(preg_replace('/\s+/', ' ', $script) ?? '');
+        if ($script === '') {
+            return [];
+        }
+
+        $parts = preg_split('/(?<=[.!?])\s+/', $script) ?: [];
+        $steps = [];
+        foreach ($parts as $part) {
+            $part = trim($part);
+            if ($part !== '') {
+                $steps[] = $part;
+            }
+        }
+
+        return $steps !== [] ? $steps : [$script];
     }
 }

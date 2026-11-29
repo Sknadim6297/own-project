@@ -9,6 +9,7 @@
         $levelKey = strtolower($level) ?: 'low';
         $circ = 2 * M_PI * 52;
         $offset = $circ * (1 - max(0, min(100, $score)) / 100);
+        $pressureCount = (int) ($result['pressure_area_count'] ?? count($result['all_pressure_areas'] ?? []));
         $levelCopy = [
             'low' => 'Your answers suggest the pressure feels manageable right now. Keep protecting what is working.',
             'moderate' => 'Some areas are putting steady pressure on you. Small, specific changes can make a real difference.',
@@ -24,17 +25,48 @@
             <div class="yk-ps__ring-read"><strong>{{ $score }}</strong><span>out of 100</span></div>
         </div>
         <div class="yk-ps__score-copy">
-            <p class="yk-ps__kicker">Stress level</p>
+            <p class="yk-ps__kicker">Overall reflection</p>
             <p class="yk-ps__level"><span class="yk-ps__pill yk-ps__pill--{{ $levelKey }}">{{ $level }}</span></p>
             <p>{{ $levelCopy }}</p>
+            <p class="yk-ps__hint">Assessed across <strong data-ps-pressure-count>{{ $pressureCount }}</strong> parenting pressure areas. This is a self-reflection tool, not a medical or psychological diagnosis.</p>
             <div class="yk-ps__meter" aria-hidden="true"><span style="left: {{ max(2, min(98, $score)) }}%"></span></div>
             <div class="yk-ps__meter-labels" aria-hidden="true"><span>Low</span><span>Moderate</span><span>High</span></div>
         </div>
     </div>
 
-    <h2 class="yk-ps__section-title">Pressure areas</h2>
+    @if (! empty($result['all_pressure_areas']))
+        <h2 class="yk-ps__section-title">All {{ $pressureCount }} pressure areas</h2>
+        <ul class="yk-ps__area-chips yk-ps__area-chips--result">
+            @foreach ($result['all_pressure_areas'] as $areaName)
+                <li>{{ $areaName }}</li>
+            @endforeach
+        </ul>
+    @endif
+
+    @if (! empty($result['area_scores']))
+        <h2 class="yk-ps__section-title">Area-by-area snapshot</h2>
+        <ul class="yk-ps__area-scores">
+            @foreach ($result['area_scores'] as $row)
+                @php
+                    $pct = (int) round(((int) ($row['adjusted'] ?? 0) / 5) * 100);
+                    $tone = ! empty($row['needs_attention']) ? 'attention' : (! empty($row['lower_pressure']) ? 'ease' : 'mid');
+                @endphp
+                <li class="yk-ps__area-score yk-ps__area-score--{{ $tone }}">
+                    <div class="yk-ps__area-score-head">
+                        <strong>{{ $row['area'] ?? '' }}</strong>
+                        <span>{{ $row['label'] ?? '' }}</span>
+                    </div>
+                    <div class="yk-ps__area-bar" role="img" aria-label="Adjusted score {{ $row['adjusted'] ?? 0 }} of 5">
+                        <i style="width: {{ $pct }}%"></i>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    @endif
+
+    <h2 class="yk-ps__section-title">Areas needing a little more care</h2>
     <ul class="yk-ps__cards">
-        @foreach (($result['pressure_areas'] ?? []) as $area)
+        @forelse (($result['pressure_areas'] ?? []) as $area)
             <li class="yk-ps__card-item">
                 <span class="yk-ps__rank">{{ $loop->iteration }}</span>
                 <div>
@@ -43,8 +75,36 @@
                     <p class="yk-ps__card-text">{{ $area['action_content'] ?? '' }}</p>
                 </div>
             </li>
-        @endforeach
+        @empty
+            <li class="yk-ps__card-item">
+                <div>
+                    <p class="yk-ps__card-title">No standout pressure cluster</p>
+                    <p class="yk-ps__card-text">Your answers look relatively even. Keep noticing what helps you feel steadier day to day.</p>
+                </div>
+            </li>
+        @endforelse
     </ul>
+
+    @if (! empty($result['lower_pressure_areas']))
+        <h2 class="yk-ps__section-title">Areas with lower reported pressure</h2>
+        <ul class="yk-ps__chips">
+            @foreach ($result['lower_pressure_areas'] as $row)
+                <li class="yk-ps__chip yk-ps__chip--ease">{{ $row['area'] ?? '' }}</li>
+            @endforeach
+        </ul>
+    @endif
+
+    <div class="yk-ps__next-steps">
+        <h2 class="yk-ps__section-title">Practical next steps</h2>
+        <ol class="yk-ps__tips yk-ps__tips--numbered">
+            <li>{!! $icon('check', 18) !!}<span>Pick one pressure area above and try its suggested action this week.</span></li>
+            <li>{!! $icon('users', 18) !!}<span>Share how you are feeling with one trusted person, if that feels safe.</span></li>
+            <li>{!! $icon('heart-pulse', 18) !!}<span>If pressure stays high, consider speaking with a qualified professional.</span></li>
+        </ol>
+        <div class="yk-ps__actions">
+            <a class="yk-ps__btn yk-ps__btn--ghost" href="{{ route('categories.index') }}">Explore expert categories {!! $icon('arrow', 16) !!}</a>
+        </div>
+    </div>
 
     @if (! empty($result['show_support_option']))
         <div class="yk-ps__support" role="note">
@@ -67,23 +127,43 @@
             ['label' => 'Screen', 'value' => ($balance['screen_minutes'] ?? 0).' min', 'pct' => min(100, ($balance['screen_minutes'] ?? 0) / 120 * 100), 'tone' => 'screen'],
             ['label' => 'Family', 'value' => ($balance['family_minutes'] ?? 0).' min', 'pct' => min(100, ($balance['family_minutes'] ?? 0) / 120 * 100), 'tone' => 'family'],
         ];
+        $dayLabel = (($result['day_type'] ?? 'school') === 'holiday') ? 'Holiday / free day' : 'School day';
+        $modeLabel = (($result['planner_mode'] ?? 'auto') === 'manual') ? 'Manual inputs' : 'Auto-generated suggestion';
     @endphp
     @if (! empty($result['conflict']))
         <p class="yk-ps__error" role="status">{!! $icon('alert', 18) !!} <span>Too many activities for the available time. Review the tips below.</span></p>
     @endif
-    <h2 class="yk-ps__section-title">Daily timeline</h2>
-    <ol class="yk-ps__timeline">
-        @foreach (($result['blocks'] ?? []) as $block)
-            <li class="yk-ps__tl-item yk-ps__tl-item--{{ $block['type'] }}">
-                <span class="yk-ps__time">{{ $block['start'] }}@if ($block['end'] !== $block['start'])<small>– {{ $block['end'] }}</small>@endif</span>
-                <span class="yk-ps__tl-dot" aria-hidden="true"></span>
-                <span class="yk-ps__tl-body">
-                    <strong>{{ $block['label'] }}</strong>
-                    <em class="yk-ps__chip yk-ps__chip--{{ $block['type'] }}">{{ $typeLabels[$block['type']] ?? $block['type'] }}</em>
-                </span>
-            </li>
-        @endforeach
-    </ol>
+    <ul class="yk-ps__chips">
+        <li class="yk-ps__chip">{{ $dayLabel }}</li>
+        <li class="yk-ps__chip">{{ $modeLabel }}</li>
+        @if (! empty($result['age_group']))
+            <li class="yk-ps__chip">Age group {{ $result['age_group'] }}</li>
+        @endif
+    </ul>
+    <p class="yk-ps__hint">This schedule is a parent-editable suggestion, not a medically validated plan for every child.</p>
+
+    @if (! empty($editable))
+        @include('frontend.sections.ps.partials.routine-editor', [
+            'result' => $result,
+            'inputs' => $inputs ?? [],
+            'tool' => $tool ?? null,
+            'typeLabels' => $typeLabels,
+        ])
+    @else
+        <h2 class="yk-ps__section-title">Daily timeline</h2>
+        <ol class="yk-ps__timeline">
+            @foreach (($result['blocks'] ?? []) as $block)
+                <li class="yk-ps__tl-item yk-ps__tl-item--{{ $block['type'] }}">
+                    <span class="yk-ps__time">{{ $block['start'] }}@if ($block['end'] !== $block['start'])<small>– {{ $block['end'] }}</small>@endif</span>
+                    <span class="yk-ps__tl-dot" aria-hidden="true"></span>
+                    <span class="yk-ps__tl-body">
+                        <strong>{{ $block['label'] }}</strong>
+                        <em class="yk-ps__chip yk-ps__chip--{{ $block['type'] }}">{{ $typeLabels[$block['type']] ?? $block['type'] }}</em>
+                    </span>
+                </li>
+            @endforeach
+        </ol>
+    @endif
 
     <h2 class="yk-ps__section-title">Balance check</h2>
     <div class="yk-ps__balance">
@@ -149,38 +229,112 @@
     @php
         $target = (int) ($result['target_seconds'] ?? 180);
         $ringCirc = 2 * M_PI * 54;
+        $steps = $result['steps'] ?? null;
+        if (! is_array($steps) || $steps === []) {
+            $steps = \App\Support\ParentingSpirituality\PsContent::mindfulnessStepsFromScript((string) ($result['script'] ?? ''));
+        }
+        $steps = array_values(array_filter(array_map('strval', $steps)));
+        $stepCount = max(1, count($steps));
+        $status = (string) ($result['completion_status'] ?? (($result['completed'] ?? false) ? 'completed' : 'not_started'));
+        $completedSeconds = (int) ($result['completed_seconds'] ?? 0);
+        $showSummary = in_array($status, ['completed', 'ended_early'], true);
+        $canGuide = ($editable ?? true) && ! $showSummary;
+        $practiceTitle = $result['practice_name'] ?? ($result['practice'] ?? 'Mindfulness practice');
+        $sessionRoute = isset($tool['route']) ? route($tool['route'].'.session-progress') : null;
+        $remaining = max(0, $target - $completedSeconds);
     @endphp
     <div class="yk-ps__metrics">
-        <div class="yk-ps__metric yk-ps__metric--primary"><span>Practice</span><strong>{{ $result['practice'] ?? '' }}</strong></div>
+        <div class="yk-ps__metric yk-ps__metric--primary"><span>Practice</span><strong>{{ $practiceTitle }}</strong></div>
         <div class="yk-ps__metric"><span>Duration</span><strong>{{ $result['duration'] ?? 0 }} min</strong></div>
-        @if (! empty($result['state_label']))
-            <div class="yk-ps__metric"><span>Feeling</span><strong>{{ $result['state_label'] }}</strong></div>
-        @endif
+        <div class="yk-ps__metric"><span>Category</span><strong>{{ $result['category_label'] ?? 'Mindfulness' }}</strong></div>
     </div>
     <p class="yk-ps__purpose"><strong>Purpose:</strong> {{ $result['purpose'] ?? '' }}</p>
-    <div class="yk-ps__practice">
-        <div class="yk-ps__script-wrap">
-            <p class="yk-ps__kicker">Guided script</p>
-            <p class="yk-ps__script">{{ $result['script'] ?? '' }}</p>
+
+    @if ($showSummary)
+        <section class="yk-ps__mf-summary" aria-label="Session summary">
+            <p class="yk-ps__kicker">{{ $status === 'completed' ? 'Practice completed' : 'Session ended early' }}</p>
+            <h2 class="yk-ps__section-title">{{ $practiceTitle }}</h2>
+            <ul class="yk-ps__mf-summary-list">
+                <li><span>Selected duration</span><strong>{{ $result['duration'] ?? 0 }} minutes</strong></li>
+                <li><span>Time practised</span><strong>{{ sprintf('%d:%02d', intdiv($completedSeconds, 60), $completedSeconds % 60) }}</strong></li>
+                <li><span>Status</span><strong>{{ $status === 'completed' ? 'Completed' : 'Ended early' }}</strong></li>
+            </ul>
+            @if (! empty($result['reflection']))
+                <p class="yk-ps__mf-reflection"><strong>Your note:</strong> {{ $result['reflection'] }}</p>
+            @endif
+            <p class="yk-ps__hint">Thank you for taking this quiet moment. This practice supports general wellbeing and self-reflection.</p>
+            @if ($editable ?? false)
+                <div class="yk-ps__actions">
+                    <a class="yk-ps__btn yk-ps__btn--ghost" href="{{ route($tool['route']) }}">{!! $icon('refresh', 16) !!} Start another practice</a>
+                </div>
+            @endif
+        </section>
+    @endif
+
+    <div
+        class="yk-ps__practice yk-ps__mf-player {{ $showSummary ? 'is-summary' : '' }}"
+        data-ps-mf-player
+        data-seconds="{{ $target }}"
+        data-elapsed="{{ $completedSeconds }}"
+        data-status="{{ $status }}"
+        data-editable="{{ ($editable ?? true) && $sessionRoute ? '1' : '0' }}"
+        @if ($sessionRoute) data-session-url="{{ $sessionRoute }}" @endif
+    >
+        <div class="yk-ps__mf-player-main">
+            <div class="yk-ps__mf-mode" role="group" aria-label="Reading mode">
+                <button type="button" class="yk-ps__chip-btn is-active" data-ps-mf-mode="guided">Guided</button>
+                <button type="button" class="yk-ps__chip-btn" data-ps-mf-mode="all">Read all</button>
+            </div>
+
+            <div class="yk-ps__mf-guided" data-ps-mf-guided>
+                <p class="yk-ps__mf-step-meta" data-ps-mf-step-meta>Step 1 of {{ $stepCount }}</p>
+                <p class="yk-ps__mf-instruction" data-ps-mf-instruction aria-live="polite">{{ $steps[0] ?? '' }}</p>
+                <div class="yk-ps__mf-step-nav">
+                    <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-prev disabled>{!! $icon('arrow-left', 16) !!} Previous</button>
+                    <button type="button" class="yk-ps__btn" data-ps-mf-next>Next {!! $icon('arrow', 16) !!}</button>
+                </div>
+            </div>
+
+            <ol class="yk-ps__mf-all" data-ps-mf-all hidden>
+                @foreach ($steps as $index => $step)
+                    <li class="yk-ps__mf-all-item" data-ps-mf-all-item data-step-index="{{ $index }}">
+                        <span class="yk-ps__mf-all-num">{{ $index + 1 }}</span>
+                        <span>{{ $step }}</span>
+                    </li>
+                @endforeach
+            </ol>
+            <script type="application/json" data-ps-mf-steps>{!! json_encode(array_values($steps), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
         </div>
-        <div class="yk-ps__timer" data-ps-timer data-seconds="{{ $target }}">
+
+        <div class="yk-ps__timer" data-ps-timer data-seconds="{{ $target }}" data-elapsed-start="{{ $completedSeconds }}">
             <div class="yk-ps__timer-ring">
                 <svg viewBox="0 0 120 120" aria-hidden="true">
                     <circle class="yk-ps__ring-track" cx="60" cy="60" r="54"/>
                     <circle class="yk-ps__ring-bar" data-ps-timer-ring cx="60" cy="60" r="54" stroke-dasharray="{{ round($ringCirc, 2) }}" stroke-dashoffset="{{ round($ringCirc, 2) }}" transform="rotate(-90 60 60)"/>
                 </svg>
-                <p class="yk-ps__timer-display" data-ps-timer-display role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv($target, 60), $target % 60) }}</p>
+                <p class="yk-ps__timer-display" data-ps-timer-display role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv($remaining, 60), $remaining % 60) }}</p>
             </div>
-            <div class="yk-ps__actions yk-ps__actions--center">
-                <button type="button" class="yk-ps__btn" data-ps-timer-start>{!! $icon('play', 16) !!} Start</button>
-                <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-timer-pause hidden>{!! $icon('pause', 16) !!} Pause</button>
-                <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-timer-resume hidden>{!! $icon('play', 16) !!} Resume</button>
-                <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-timer-finish>{!! $icon('check', 16) !!} Mark complete</button>
-            </div>
-            <p class="yk-ps__status yk-ps__status--center" data-ps-timer-status role="status" hidden>{!! $icon('sparkle', 18) !!} <span>Session complete. Well done for taking this time.</span></p>
+            @if ($canGuide)
+                <div class="yk-ps__actions yk-ps__actions--center yk-ps__mf-controls">
+                    <button type="button" class="yk-ps__btn" data-ps-timer-start>{!! $icon('play', 16) !!} Start</button>
+                    <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-timer-pause hidden>{!! $icon('pause', 16) !!} Pause</button>
+                    <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-timer-resume hidden>{!! $icon('play', 16) !!} Resume</button>
+                    <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-restart>{!! $icon('refresh', 16) !!} Restart</button>
+                    <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-end>{!! $icon('check', 16) !!} End session</button>
+                </div>
+                <label class="yk-ps__mf-auto">
+                    <input type="checkbox" data-ps-mf-auto>
+                    <span>Optional: advance instructions automatically while the timer runs</span>
+                </label>
+                <label class="yk-ps__mf-note">
+                    <span>Optional note (private)</span>
+                    <textarea class="yk-ps__input" rows="2" maxlength="500" data-ps-mf-reflection placeholder="A short personal note, if you wish">{{ $result['reflection'] ?? '' }}</textarea>
+                </label>
+            @endif
+            <p class="yk-ps__status yk-ps__status--center" data-ps-timer-status role="status" @if (! $showSummary) hidden @endif>{!! $icon('sparkle', 18) !!} <span>Well done for taking this time for yourself.</span></p>
+            <p class="yk-ps__hint yk-ps__hint--block">Paused time is not counted. Stop whenever you feel uncomfortable. Eyes may stay open if that feels better.</p>
         </div>
     </div>
-
 @elseif ($toolKey === 'purpose-values-finder')
     <h2 class="yk-ps__section-title">Top values</h2>
     <ol class="yk-ps__values">
@@ -198,7 +352,8 @@
         </ul>
     @endif
 
-    <h2 class="yk-ps__section-title">Action plan</h2>
+    <h2 class="yk-ps__section-title">Suggested starting points</h2>
+    <p class="yk-ps__hint yk-ps__hint--block">These are prompts from your selected values. They are not a diagnosis or a required plan.</p>
     <ul class="yk-ps__cards">
         @foreach (($result['actions'] ?? []) as $action)
             <li class="yk-ps__card-item">
@@ -210,5 +365,9 @@
             </li>
         @endforeach
     </ul>
+    @include('frontend.sections.ps.partials.values-plans', [
+        'result' => $result,
+        'plansPostUrl' => $plansPostUrl ?? null,
+    ])
     <blockquote class="yk-ps__reflection"><strong>Reflection</strong>{{ $result['reflection'] ?? '' }}</blockquote>
 @endif

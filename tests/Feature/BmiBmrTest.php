@@ -43,7 +43,9 @@ class BmiBmrTest extends TestCase
             ->assertSee('24.7')
             ->assertSee('Healthy weight')
             ->assertSee('1,780')
-            ->assertSee('2,136');
+            ->assertSee('2,136')
+            ->assertSee('BMI health meter')
+            ->assertSee('Stored inputs');
 
         $this->get(route('tools.bmi-bmr.understand'))
             ->assertOk()
@@ -111,6 +113,9 @@ class BmiBmrTest extends TestCase
             ->get(route('tools.bmi-bmr.history.show', $record))
             ->assertForbidden();
         $this->actingAs($other, 'user')
+            ->get(route('tools.bmi-bmr.history.edit', $record))
+            ->assertForbidden();
+        $this->actingAs($other, 'user')
             ->delete(route('tools.bmi-bmr.history.destroy', $record))
             ->assertForbidden();
         $this->assertSame(1, BmiBmrCalculation::query()->count());
@@ -147,6 +152,68 @@ class BmiBmrTest extends TestCase
             ->assertRedirect();
         $this->assertSame(1, BmiBmrCalculation::query()->count());
         $this->assertSame($key, BmiBmrCalculation::query()->first()->completion_key);
+    }
+
+    public function test_history_detail_shows_meter_and_edit_updates_same_record(): void
+    {
+        $this->storage(true);
+        $member = $this->member('bmi-edit@example.com');
+        $this->actingAs($member, 'user');
+
+        $this->post(route('tools.bmi-bmr.calculate'), [
+            'age' => 30,
+            'height_unit' => 'cm',
+            'height_cm' => 180,
+            'weight_unit' => 'kg',
+            'weight_kg' => 80,
+            'sex' => 'male',
+            'activity' => 'sedentary',
+        ])->assertRedirect(route('tools.bmi-bmr.results'));
+        $this->post(route('tools.bmi-bmr.save'))->assertRedirect();
+
+        $record = BmiBmrCalculation::query()->firstOrFail();
+        $originalId = $record->id;
+        $createdAt = $record->created_at;
+
+        $this->get(route('tools.bmi-bmr.history.show', $record))
+            ->assertOk()
+            ->assertSee('BMI health meter')
+            ->assertSee('Stored inputs')
+            ->assertSee('Male')
+            ->assertSee('80.0 kg')
+            ->assertSee('180.0 cm');
+
+        $this->get(route('tools.bmi-bmr.history.edit', $record))
+            ->assertOk()
+            ->assertSee('Editing saved calculation')
+            ->assertSee('value="'.$record->id.'"', false);
+
+        $this->post(route('tools.bmi-bmr.calculate'), [
+            'edit_calculation_id' => $record->id,
+            'age' => 30,
+            'height_unit' => 'cm',
+            'height_cm' => 180,
+            'weight_unit' => 'kg',
+            'weight_kg' => 75,
+            'sex' => 'male',
+            'activity' => 'sedentary',
+        ])->assertRedirect(route('tools.bmi-bmr.results'));
+
+        $this->get(route('tools.bmi-bmr.results'))
+            ->assertOk()
+            ->assertSee('23.1')
+            ->assertSee('1,730')
+            ->assertSee('2,076');
+
+        $this->post(route('tools.bmi-bmr.save'))->assertRedirect();
+        $this->assertSame(1, BmiBmrCalculation::query()->count());
+
+        $updated = BmiBmrCalculation::query()->firstOrFail();
+        $this->assertSame($originalId, $updated->id);
+        $this->assertEqualsWithDelta(23.1, (float) $updated->bmi_display, 0.05);
+        $this->assertSame(1730, $updated->bmr_kcal);
+        $this->assertSame(2076, $updated->tdee_kcal);
+        $this->assertTrue($createdAt->equalTo($updated->created_at));
     }
 
     public function test_publish_migration_and_other_nutrition_remain_unpublished(): void

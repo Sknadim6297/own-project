@@ -20,14 +20,20 @@
         </header>
 
         <section class="yk-ps__panel yk-ps__panel--result" aria-label="Result details">
+            @if (session('status'))
+                <p class="yk-ps__status" role="status">@include('frontend.sections.ps.partials.icon', ['name' => 'sparkle', 'size' => 18]) <span>{{ session('status') }}</span></p>
+            @endif
             @if ($errors->any())
                 <p class="yk-ps__error" role="alert">@include('frontend.sections.ps.partials.icon', ['name' => 'alert', 'size' => 18]) <span>{{ $errors->first() }}</span></p>
             @endif
 
             @include('frontend.sections.ps.partials.result-body', [
                 'toolKey' => $toolKey,
+                'tool' => $tool,
                 'result' => $result,
                 'inputs' => $inputs ?? [],
+                'editable' => $editable ?? ($toolKey === 'child-routine-planner'),
+                'plansPostUrl' => $toolKey === 'purpose-values-finder' ? route($tool['route'].'.plans') : null,
             ])
 
             <div class="yk-ps__actions yk-ps__actions--result">
@@ -48,9 +54,9 @@
                         <button type="submit" class="yk-ps__btn">@include('frontend.sections.ps.partials.icon', ['name' => 'lock', 'size' => 16]) Save result (sign in)</button>
                     </form>
                 @endif
-                <form method="post" action="{{ route($tool['route'].'.recalculate') }}">
+                <form method="post" action="{{ route($tool['route'].'.recalculate') }}" data-ps-regenerate-form>
                     @csrf
-                    <button type="submit" class="yk-ps__btn yk-ps__btn--ghost">@include('frontend.sections.ps.partials.icon', ['name' => 'edit', 'size' => 16]) Edit &amp; recalculate</button>
+                    <button type="submit" class="yk-ps__btn yk-ps__btn--ghost" data-ps-regenerate>@include('frontend.sections.ps.partials.icon', ['name' => 'edit', 'size' => 16]) Regenerate from inputs</button>
                 </form>
             </div>
         </section>

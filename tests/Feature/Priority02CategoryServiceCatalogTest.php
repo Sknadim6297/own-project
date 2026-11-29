@@ -138,20 +138,30 @@ class Priority02CategoryServiceCatalogTest extends TestCase
             'display_order' => 1,
         ]);
         Service::query()->create([
-            'name' => 'Tools Only',
-            'slug' => 'tools-only',
+            'name' => 'Investments',
+            'slug' => 'investments',
             'status' => 'active',
             'show_on_homepage' => false,
             'show_in_explore_tools' => true,
             'display_order' => 2,
+        ]);
+        // Admin-created non-canonical slug with Explore Tools enabled must appear.
+        Service::query()->create([
+            'name' => 'Custom Parenting Labs',
+            'slug' => 'custom-parenting-labs',
+            'status' => 'active',
+            'show_on_homepage' => false,
+            'show_in_explore_tools' => true,
+            'display_order' => 3,
         ]);
 
         $catalog = app(CategoryCatalog::class);
         Service::clearCatalogCaches();
 
         $this->assertTrue($catalog->forHomepage()->pluck('slug')->contains('home-only'));
-        $this->assertFalse($catalog->forHomepage()->pluck('slug')->contains('tools-only'));
-        $this->assertTrue($catalog->forExploreTools()->pluck('slug')->contains('tools-only'));
+        $this->assertFalse($catalog->forHomepage()->pluck('slug')->contains('investments'));
+        $this->assertTrue($catalog->forExploreTools()->pluck('slug')->contains('investments'));
+        $this->assertTrue($catalog->forExploreTools()->pluck('slug')->contains('custom-parenting-labs'));
         $this->assertFalse($catalog->forExploreTools()->pluck('slug')->contains('home-only'));
     }
 

@@ -287,6 +287,65 @@
     }
 }
 
+.yk-nut__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.65rem 0 0.25rem;
+    max-width: 100%;
+}
+
+.yk-nut__chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--yk-line);
+    background: #fff;
+    color: var(--yk-navy);
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.yk-nut__chip:hover {
+    border-color: var(--yk-teal);
+    color: var(--yk-teal);
+}
+
+.yk-nut__chip.is-active {
+    background: var(--yk-mint);
+    border-color: var(--yk-teal);
+    color: var(--yk-teal);
+}
+
+.yk-nut__chip:focus-visible {
+    outline: 2px solid var(--yk-teal);
+    outline-offset: 2px;
+}
+
+.yk-nut__macros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    margin: 0.35rem 0;
+    font-size: 0.78rem;
+    color: var(--yk-muted);
+    font-weight: 600;
+}
+
+.yk-nut__macros strong {
+    color: var(--yk-navy);
+    font-weight: 800;
+}
+
+.yk-nut__count {
+    margin: 0.75rem 0 0;
+}
+
 .yk-nut__field { margin: 0 0 0.85rem; }
 .yk-nut__field label {
     display: block;

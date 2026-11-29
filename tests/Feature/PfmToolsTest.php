@@ -190,7 +190,7 @@ class PfmToolsTest extends TestCase
             ->assertOk()
             ->assertSee('Save as draft')
             ->assertDontSee('NaN');
-        $results->assertSee($toolKey === 'monthly-money-planner' ? 'Save Calculation' : 'Save result');
+        $results->assertSee(in_array($toolKey, ['monthly-money-planner', 'emergency-fund-calculator'], true) ? 'Save Calculation' : 'Save result');
         $this->assertTrue(
             str_contains($results->getContent(), 'View History')
             || str_contains($results->getContent(), 'View history')

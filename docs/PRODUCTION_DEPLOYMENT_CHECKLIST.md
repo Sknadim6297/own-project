@@ -224,3 +224,11 @@ Use `docs/PRIORITY_05_PRODUCTION_READINESS_REPORT.md` § smoke list and:
 ---
 
 *Do not treat this checklist as authorization to deploy. Wait for explicit approval.*
+
+## 13. 2026-11-29 master pass — still not approved
+
+- [ ] Do not deploy the current dirty working tree
+- [ ] Full `php artisan test` is not green (see `docs/YUKTIONE_FULL_REGRESSION_TEST_REPORT.md`)
+- [ ] If a later approved release includes water goal history, run `2026_11_29_220000_create_water_intake_goal_changes_table` after the existing water migrations
+- [ ] Do not publish nutrition foods until the approved workbook is imported as draft and reviewed
+- [ ] Leave topic layout on the single-row default unless the client approves two-row

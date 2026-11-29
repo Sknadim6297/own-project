@@ -26,9 +26,12 @@ class NutritionFoodController extends Controller
         $foods = NutritionFood::query()
             ->with(['category', 'importBatch'])
             ->when($request->query('q'), function ($query, $q) {
-                $query->where(function ($inner) use ($q) {
-                    $inner->where('name', 'like', '%'.$q.'%')
-                        ->orWhere('brand', 'like', '%'.$q.'%');
+                $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string) $q).'%';
+                $query->where(function ($inner) use ($like) {
+                    $inner->where('name', 'like', $like)
+                        ->orWhere('brand', 'like', $like)
+                        ->orWhere('variant', 'like', $like)
+                        ->orWhere('alternative_names', 'like', $like);
                 });
             })
             ->when($request->query('status'), fn ($q, $s) => $q->where('verification_status', $s))
@@ -153,6 +156,8 @@ class NutritionFoodController extends Controller
             'name' => ['required', 'string', 'max:180'],
             'brand' => ['nullable', 'string', 'max:120'],
             'variant' => ['nullable', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'alternative_names_text' => ['nullable', 'string', 'max:1000'],
             'preparation_state' => ['required', Rule::in(array_keys(NutritionCatalog::PREPARATION_STATES))],
             'reference_basis' => ['required', Rule::in(array_keys(NutritionCatalog::REFERENCE_BASES))],
             'calories_kcal' => ['nullable', 'numeric'],
@@ -178,6 +183,15 @@ class NutritionFoodController extends Controller
                 $data[$field] = null;
             }
         }
+        $aliases = collect(preg_split('/[,;\n]+/', (string) ($data['alternative_names_text'] ?? '')))
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->unique(fn ($name) => Str::lower($name))
+            ->values()
+            ->all();
+        unset($data['alternative_names_text']);
+        $data['alternative_names'] = $aliases === [] ? null : $aliases;
+        $data['description'] = filled($data['description'] ?? null) ? trim((string) $data['description']) : null;
         $data['normalized_name'] = Str::of($data['name'])->lower()->trim()->toString();
 
         return $data;

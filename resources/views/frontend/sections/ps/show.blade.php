@@ -27,12 +27,15 @@
         <section class="yk-ps__panel yk-ps__panel--result" aria-label="Saved result details">
             @include('frontend.sections.ps.partials.result-body', [
                 'toolKey' => $toolKey,
+                'tool' => $tool,
                 'result' => $result,
                 'inputs' => $inputs ?? [],
+                'editable' => false,
+                'plansPostUrl' => $toolKey === 'purpose-values-finder' ? route($tool['route'].'.history.plans', $record) : null,
             ])
 
             <div class="yk-ps__actions yk-ps__actions--result">
-                <a class="yk-ps__btn" href="{{ route($tool['route'].'.continue', $record) }}">@include('frontend.sections.ps.partials.icon', ['name' => 'edit', 'size' => 16]) Edit &amp; recalculate</a>
+                <a class="yk-ps__btn" href="{{ route($tool['route'].'.continue', $record) }}">@include('frontend.sections.ps.partials.icon', ['name' => 'edit', 'size' => 16]) {{ $toolKey === 'daily-mindfulness-calm' ? 'Start again' : ($toolKey === 'child-routine-planner' ? 'Edit schedule' : 'Edit & recalculate') }}</a>
                 <a class="yk-ps__btn yk-ps__btn--ghost" href="{{ route($tool['route'].'.history') }}">@include('frontend.sections.ps.partials.icon', ['name' => 'arrow-left', 'size' => 16]) Back to history</a>
                 <form method="post" action="{{ route($tool['route'].'.history.destroy', $record) }}" onsubmit="return confirm('Delete this saved result?');">
                     @csrf

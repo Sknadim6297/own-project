@@ -122,6 +122,9 @@
                     @if ($errors->any())
                         <p class="yk-bmi__error" role="alert">{{ $errors->first() }}</p>
                     @endif
+                    @if (! empty($editing) && ! empty($editCalculation))
+                        <p class="yk-bmi__status" role="status">Editing saved calculation from {{ optional($editCalculation->calculated_at)->timezone('Asia/Kolkata')->format('d M Y, g:i A') }}.</p>
+                    @endif
 
                     <form
                         method="post"
@@ -131,6 +134,9 @@
                         data-weight-mode="{{ $weightIsKg ? 'kg' : 'lb' }}"
                     >
                         @csrf
+                        @if (! empty($editing) && ! empty($editCalculation))
+                            <input type="hidden" name="edit_calculation_id" value="{{ $editCalculation->id }}">
+                        @endif
 
                         <h2 class="yk-bmi__section"><i class="yk-bmi__section-icon yk-bmi__section-icon--user" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.500 21c0-4 3.400-6 7.500-6s7.500 2 7.500 6"/></svg></i>About You</h2>
                         <div class="yk-bmi__row-about">
@@ -235,9 +241,13 @@
                         <div class="yk-bmi__actions">
                             <button class="yk-bmi__btn yk-bmi__btn--lg" type="submit">
                                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.500 7.500h7M8.500 12h.01M12 12h.01M15.500 12h.01M8.500 16h.01M12 16h.01M15.500 16h.01" stroke-width="2.600"/></svg>
-                                Calculate Results
+                                {{ ! empty($editing) ? 'Recalculate' : 'Calculate Results' }}
                                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                             </button>
+                            @if (! empty($editing) && ! empty($editCalculation))
+                                <a class="yk-bmi__btn-secondary" href="{{ route('tools.bmi-bmr.history.show', $editCalculation) }}">Cancel edit</a>
+                                <button class="yk-bmi__btn-secondary" type="submit" formnovalidate formaction="{{ route('tools.bmi-bmr.recalculate') }}">New calculation</button>
+                            @endif
                             @if ($hasResult)
                                 <a class="yk-bmi__btn-secondary" href="{{ route('tools.bmi-bmr.results') }}">Last result</a>
                             @endif

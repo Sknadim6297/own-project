@@ -6,15 +6,21 @@
 
 @section('content')
 <main class="yk-cat-hub" id="categories">
-    <section class="yk-cat-hub__hero">
+    <header class="yk-cat-head yk-cat-hub__hero">
         <div class="yk-cat-hub__wrap">
-            <nav class="yk-cat-hub__crumb" aria-label="Breadcrumb">
-                <a href="{{ route('home') }}">Home</a>
-                <span aria-hidden="true">›</span>
-                <span aria-current="page">All Categories</span>
-            </nav>
-            <h1><x-yuktione.two-tone text="All Categories" /></h1>
-            <p class="yk-cat-hub__lead">Find tools, experts{{ config('yuktione.programmes_enabled') ? ', and programmes' : '' }} organised around what matters most to you.</p>
+            <a class="yk-cat-head__back" href="{{ route('home') }}">
+                <span class="yk-cat-head__back-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                        <path d="M19 12H5"/>
+                        <path d="m12 19-7-7 7-7"/>
+                    </svg>
+                </span>
+                <span>Home</span>
+            </a>
+            <div class="yk-cat-head__intro">
+                <h1 id="yk-cat-head-title" class="yk-cat-head__title"><x-yuktione.two-tone text="All Categories" /></h1>
+                <p class="yk-cat-head__lead">Find tools, experts{{ config('yuktione.programmes_enabled') ? ', and programmes' : '' }} organised around what matters most to you.</p>
+            </div>
             <form class="yk-cat-hub__search" action="{{ route('categories.index') }}" method="get" role="search">
                 <label class="visually-hidden" for="category-search">Search categories</label>
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
@@ -22,7 +28,7 @@
                 <button type="submit">Search</button>
             </form>
         </div>
-    </section>
+    </header>
 
     <section class="yk-cat-hub__grid-wrap" aria-labelledby="yk-cat-hub-grid-title">
         <div class="yk-cat-hub__wrap">

@@ -36,13 +36,20 @@
                 </div>
                         <p class="h4 mb-2 fw-semibold">Sign In</p>
 
+                        @if (session('status'))
+                            <div class="alert alert-success py-2" role="status">{{ session('status') }}</div>
+                        @endif
+                        @if ($errors->any())
+                            <div class="alert alert-danger py-2" role="alert">{{ $errors->first() }}</div>
+                        @endif
+
                         <!-- Login Form Start -->
                         <form action="{{ route('admin.store') }}" method="POST">
                             @csrf
                             <div class="row gy-3">
                                 <div class="col-xl-12">
                                     <label for="signin-email" class="form-label text-default">Email</label>
-                                    <input type="email" class="form-control" name="email" id="signin-email" placeholder="Email" required>
+                                    <input type="email" class="form-control" name="email" id="signin-email" value="{{ old('email') }}" placeholder="Email" required>
                                 </div>
 
                                 <div class="col-xl-12 mb-2">

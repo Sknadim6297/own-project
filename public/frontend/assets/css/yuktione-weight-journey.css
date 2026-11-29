@@ -684,6 +684,52 @@
     }
 }
 
+.yk-wj__panel {
+    margin-top: 1.35rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid var(--yk-line);
+}
+
+.yk-wj__panel--priority {
+    margin-top: 0.85rem;
+    padding: 0.95rem 0.85rem 1rem;
+    border: 1px solid rgba(138, 15, 77, 0.18);
+    border-radius: 16px;
+    background: rgba(243, 235, 230, 0.45);
+}
+
+.yk-wj__note--tight {
+    margin: 0.35rem 0 0;
+}
+
+.yk-wj__optional {
+    color: var(--yk-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.yk-wj__details {
+    margin-top: 0.75rem;
+}
+
+.yk-wj__details > summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--yk-teal);
+    min-height: var(--yk-touch);
+    display: inline-flex;
+    align-items: center;
+}
+
+.yk-wj__details > summary:focus-visible {
+    outline: 2px solid var(--yk-teal);
+    outline-offset: 2px;
+}
+
+.yk-wj__goal-form {
+    margin-top: 0.85rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .yk-wj__chart,
     .yk-wj.is-ready .yk-wj__chart,

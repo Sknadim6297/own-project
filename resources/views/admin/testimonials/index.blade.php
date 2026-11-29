@@ -51,10 +51,20 @@
                                                         <label for="image" class="form-label">Image</label>
                                                         <input type="file" class="form-control" name="image" id="image" required>
                                                     </div>
+
+                                                    <div class="col-xl-6">
+                                                        <label for="name" class="form-label">Client name</label>
+                                                        <input type="text" class="form-control" name="name" id="name" value="{{ old('name') }}" maxlength="120" placeholder="e.g. Ritika S." required>
+                                                    </div>
+
+                                                    <div class="col-xl-6">
+                                                        <label for="role" class="form-label">Role / title</label>
+                                                        <input type="text" class="form-control" name="role" id="role" value="{{ old('role') }}" maxlength="160" placeholder="e.g. Marketing Professional">
+                                                    </div>
                                     
                                                     <div class="col-xl-12">
-                                                        <label for="description" class="form-label">Description</label>
-                                                        <textarea class="form-control" name="description" id="description" rows="3" placeholder="Enter Description" required></textarea>
+                                                        <label for="description" class="form-label">Testimonial</label>
+                                                        <textarea class="form-control" name="description" id="description" rows="3" placeholder="Enter the client story" required>{{ old('description') }}</textarea>
                                                     </div>
                                     
                                                 </div>
@@ -77,7 +87,9 @@
                                     <tr>
                                         <th style="border: 1px solid #dee2e6;">#</th>
                                         <th style="border: 1px solid #dee2e6;">Image</th>
-                                        <th style="border: 1px solid #dee2e6;">Description</th>
+                                        <th style="border: 1px solid #dee2e6;">Name</th>
+                                        <th style="border: 1px solid #dee2e6;">Role</th>
+                                        <th style="border: 1px solid #dee2e6;">Testimonial</th>
                                         <th style="border: 1px solid #dee2e6;">Action</th>
                                     </tr>
                                 </thead>
@@ -87,12 +99,14 @@
                                             <td style="border: 1px solid #dee2e6;">{{ $index + 1 }}</td>
                                             <td style="border: 1px solid #dee2e6;">
                                                 @if ($testimonial->image)
-                                                    <img src="{{ asset('storage/' . $testimonial->image) }}" width="100">
+                                                    <img src="{{ asset('storage/' . $testimonial->image) }}" width="100" alt="">
                                                 @else
                                                     N/A
                                                 @endif
                                             </td>
-                                            <td style="border: 1px solid #dee2e6;">{{ $testimonial->description ?? 'N/A' }}</td>
+                                            <td style="border: 1px solid #dee2e6;">{{ $testimonial->name ?: '—' }}</td>
+                                            <td style="border: 1px solid #dee2e6;">{{ $testimonial->role ?: '—' }}</td>
+                                            <td style="border: 1px solid #dee2e6;">{{ \Illuminate\Support\Str::limit($testimonial->description ?? '', 120) }}</td>
                                             <td style="border: 1px solid #dee2e6;">
                                                 <a href="{{ route('admin.testimonials.edit', $testimonial->id) }}" class="btn btn-sm btn-info">Edit</a>
                                                 <form action="{{ route('admin.testimonials.destroy', $testimonial->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this?');">
@@ -104,7 +118,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="4" class="text-center" style="border: 1px solid #dee2e6;">No testimonials found</td>
+                                            <td colspan="6" class="text-center" style="border: 1px solid #dee2e6;">No testimonials found</td>
                                         </tr>
                                     @endforelse
                                 </tbody>                                

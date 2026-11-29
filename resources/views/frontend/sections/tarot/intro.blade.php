@@ -30,6 +30,7 @@
                         <p class="yk-tarot__lead" data-yk-tool-page-lead>{{ \App\Support\Tools\ToolPageLeads::for('tarot-reflection') }}</p>
                     </div>
                 </div>
+                <p class="yk-tarot__safety">Reflective guidance without prediction.</p>
                 <p class="yk-tarot__spread-note" aria-label="Available spreads">
                     <span>One-card clarity</span>
                     <span>Three-card reflection</span>

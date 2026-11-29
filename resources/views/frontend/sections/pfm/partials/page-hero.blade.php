@@ -39,7 +39,7 @@
                     <x-yk-icon :name="$heroIcon" class="yk-icon--lg" />
                 </span>
                 <div>
-                    <h1 id="{{ $titleId }}"><x-yuktione.two-tone :text="$title" /></h1>
+                    <h1 id="{{ $titleId }}">{{ $title }}</h1>
                     @if (filled($lead))
                         <p class="yk-pfm__hero-lead" data-yk-tool-page-lead>{{ $lead }}</p>
                     @endif

@@ -6,9 +6,11 @@ use App\Models\Tool;
 use App\Models\ToolCategory;
 use App\Models\User;
 use App\Models\WaterIntakeEntry;
+use App\Models\WaterIntakeGoalChange;
 use App\Models\WaterIntakeSetting;
 use App\Services\WaterIntakeService;
 use App\Support\WaterIntake\WaterIntakeCatalog;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -47,8 +49,25 @@ class WaterIntakeTest extends TestCase
 
         $this->get(route('tools.water-intake'))
             ->assertOk()
+            ->assertSee('Daily water goal')
+            ->assertSee('Save a daily goal above to enable water logging')
+            ->assertDontSee('Quick add');
+
+        $this->post(route('tools.water-intake.store'), [
+            'amount_ml' => 250,
+            'idempotency_key' => 'qa-1',
+        ])->assertRedirect(route('tools.water-intake').'#wi-goal');
+
+        $this->post(route('tools.water-intake.goal.update'), [
+            'daily_goal_ml' => 2000,
+            'display_unit' => 'ml',
+        ])->assertRedirect(route('tools.water-intake').'#wi-log');
+
+        $this->get(route('tools.water-intake'))
+            ->assertOk()
             ->assertSee('0%')
-            ->assertSee('2,000 ml');
+            ->assertSee('2,000 ml')
+            ->assertSee('Quick add');
 
         $this->post(route('tools.water-intake.store'), [
             'amount_ml' => 250,
@@ -87,6 +106,11 @@ class WaterIntakeTest extends TestCase
         $other = $this->member('other-water@example.com');
         $this->actingAs($owner, 'user');
 
+        $this->post(route('tools.water-intake.goal.update'), [
+            'daily_goal_ml' => 2000,
+            'display_unit' => 'ml',
+        ]);
+
         $this->post(route('tools.water-intake.store'), [
             'amount_ml' => 500,
             'idempotency_key' => 'e1',
@@ -122,9 +146,14 @@ class WaterIntakeTest extends TestCase
         $service = app(WaterIntakeService::class);
 
         $this->post(route('tools.water-intake.goal.update'), [
+            'daily_goal_ml' => 2000,
+            'display_unit' => 'ml',
+        ])->assertRedirect();
+
+        $this->post(route('tools.water-intake.goal.update'), [
             'daily_goal_ml' => 3000,
             'display_unit' => 'L',
-        ])->assertRedirect();
+        ])->assertRedirect(route('tools.water-intake').'#wi-log');
 
         $settings = WaterIntakeSetting::query()->where('user_id', $user->id)->first();
         $this->assertSame(3000, $settings->daily_goal_ml);
@@ -143,9 +172,112 @@ class WaterIntakeTest extends TestCase
         $this->assertNotEmpty($empty);
 
         $this->get(route('tools.water-intake.week'))
+            ->assertRedirect(route('tools.water-intake', ['date' => $today->toDateString()]).'#wi-week');
+
+        $this->get(route('tools.water-intake'))
             ->assertOk()
-            ->assertSee('Weekly hydration')
-            ->assertSee('No entries');
+            ->assertSee('Previous days')
+            ->assertSee('Daily summary');
+    }
+
+    public function test_goal_history_keeps_each_local_day_target(): void
+    {
+        $this->storage(true);
+        $user = $this->member('goal-history@example.com');
+        $service = app(WaterIntakeService::class);
+
+        $this->freezeLocal('2026-11-01 10:00:00');
+        $service->updateGoal($user->id, 2000);
+        $service->addEntry($user->id, 1500, 'gh-1', CarbonImmutable::parse('2026-11-01 10:05:00', 'Asia/Kolkata'));
+
+        $this->freezeLocal('2026-11-02 10:00:00');
+        $service->updateGoal($user->id, 2500);
+        $service->addEntry($user->id, 2000, 'gh-2', CarbonImmutable::parse('2026-11-02 10:05:00', 'Asia/Kolkata'));
+
+        $this->freezeLocal('2026-11-03 10:00:00');
+        $service->updateGoal($user->id, 1800);
+        $service->addEntry($user->id, 1800, 'gh-3', CarbonImmutable::parse('2026-11-03 10:05:00', 'Asia/Kolkata'));
+
+        $this->assertSame(2000, $service->goalForDate($user->id, '2026-11-01'));
+        $this->assertSame(2500, $service->goalForDate($user->id, '2026-11-02'));
+        $this->assertSame(1800, $service->goalForDate($user->id, '2026-11-03'));
+        $this->assertSame(1500, $service->dayTotalMl($user->id, '2026-11-01'));
+        $this->assertSame(2000, $service->dayTotalMl($user->id, '2026-11-02'));
+        $this->assertSame(1800, $service->dayTotalMl($user->id, '2026-11-03'));
+        $this->assertNull($service->goalForDate($user->id, '2026-10-31'));
+
+        $before = $service->dashboard($user->id, '2026-10-31', false);
+        $this->assertNull($before['goal_ml']);
+        $this->assertSame('Not recorded', $before['goal_label']);
+        $this->assertFalse($before['goal_recorded']);
+
+        Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_same_day_goal_changes_keep_only_the_latest_target(): void
+    {
+        $this->storage(true);
+        $user = $this->member('same-day-goal@example.com');
+        $service = app(WaterIntakeService::class);
+
+        $this->freezeLocal('2026-11-04 09:00:00');
+        $service->updateGoal($user->id, 2000);
+        $this->freezeLocal('2026-11-04 15:00:00');
+        $service->updateGoal($user->id, 2400);
+        $this->freezeLocal('2026-11-04 18:00:00');
+        $service->updateGoal($user->id, 2600);
+
+        $this->assertSame(1, WaterIntakeGoalChange::query()->where('user_id', $user->id)->count());
+        $this->assertSame('2026-11-04', (string) WaterIntakeGoalChange::query()->where('user_id', $user->id)->value('effective_on'));
+        $this->assertSame(2600, $service->goalForDate($user->id, '2026-11-04'));
+        $this->assertSame(2600, (int) WaterIntakeSetting::query()->where('user_id', $user->id)->value('daily_goal_ml'));
+
+        Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_single_snapshot_uses_known_previous_goal_and_does_not_invent_older_dates(): void
+    {
+        $this->storage(true);
+        $user = $this->member('legacy-goal@example.com');
+        $service = app(WaterIntakeService::class);
+
+        $settings = new WaterIntakeSetting([
+            'daily_goal_ml' => 2200,
+            'display_unit' => 'ml',
+            'previous_goal_ml' => 1800,
+        ]);
+        $settings->user_id = $user->id;
+        $settings->save();
+
+        $change = new WaterIntakeGoalChange([
+            'effective_on' => '2026-11-05',
+            'goal_ml' => 2200,
+        ]);
+        $change->user_id = $user->id;
+        $change->save();
+
+        $this->assertSame(1800, $service->goalForDate($user->id, '2026-11-04'));
+        $this->assertSame(2200, $service->goalForDate($user->id, '2026-11-05'));
+
+        $second = new WaterIntakeGoalChange([
+            'effective_on' => '2026-11-06',
+            'goal_ml' => 2100,
+        ]);
+        $second->user_id = $user->id;
+        $second->save();
+
+        $this->assertNull($service->goalForDate($user->id, '2026-11-04'));
+        $this->assertSame(2200, $service->goalForDate($user->id, '2026-11-05'));
+        $this->assertSame(2100, $service->goalForDate($user->id, '2026-11-06'));
+    }
+
+    private function freezeLocal(string $localDateTime): void
+    {
+        $frozen = CarbonImmutable::parse($localDateTime, 'Asia/Kolkata');
+        Carbon::setTestNow($frozen);
+        CarbonImmutable::setTestNow($frozen);
     }
 
     public function test_midnight_boundary_places_entry_on_correct_local_day(): void
@@ -163,6 +295,59 @@ class WaterIntakeTest extends TestCase
 
         $this->assertSame(100, $service->dayTotalMl($user->id, '2026-11-03'));
         $this->assertSame(200, $service->dayTotalMl($user->id, '2026-11-02'));
+    }
+
+    public function test_first_timer_goal_then_intake_summary_and_over_goal(): void
+    {
+        $this->storage(true);
+        $user = $this->member('wi-first@example.com');
+        $this->actingAs($user, 'user');
+        $service = app(WaterIntakeService::class);
+        $today = $service->today()->toDateString();
+
+        $this->get(route('tools.water-intake'))
+            ->assertOk()
+            ->assertSeeInOrder(['Daily water goal', 'Log water intake', 'intake history', 'Daily summary']);
+
+        $this->post(route('tools.water-intake.goal.update'), [
+            'daily_goal_ml' => 2000,
+            'display_unit' => 'ml',
+        ])->assertRedirect();
+
+        foreach ([['250', 'a'], ['500', 'b'], ['250', 'c']] as [$ml, $key]) {
+            $this->post(route('tools.water-intake.store'), [
+                'amount_ml' => $ml,
+                'idempotency_key' => 'ft-'.$key,
+            ])->assertRedirect();
+        }
+
+        $dash = $service->dashboard($user->id, $today, false);
+        $this->assertSame(1000, $dash['total_ml']);
+        $this->assertSame(1000, $dash['remaining_ml']);
+        $this->assertSame(50, $dash['percent']);
+        $this->assertSame(3, $dash['entry_count']);
+        $this->assertSame('in_progress', $dash['goal_status']);
+
+        $this->post(route('tools.water-intake.store'), [
+            'amount_ml' => 1000,
+            'idempotency_key' => 'ft-d',
+        ]);
+        $this->post(route('tools.water-intake.store'), [
+            'amount_ml' => 250,
+            'idempotency_key' => 'ft-e',
+        ]);
+
+        $dash = $service->dashboard($user->id, $today, false);
+        $this->assertSame(2250, $dash['total_ml']);
+        $this->assertSame(0, $dash['remaining_ml']);
+        $this->assertSame(113, $dash['percent']);
+        $this->assertSame(100, $dash['visual_percent']);
+        $this->assertSame('goal_reached', $dash['goal_status']);
+
+        $yesterday = $service->today()->subDay()->toDateString();
+        $service->addEntry($user->id, 400, 'ft-yday', CarbonImmutable::parse($yesterday.' 10:00:00', 'Asia/Kolkata'));
+        $this->assertSame(2250, $service->dayTotalMl($user->id, $today));
+        $this->assertSame(400, $service->dayTotalMl($user->id, $yesterday));
     }
 
     public function test_publish_keeps_other_nutrition_unpublished(): void
@@ -205,7 +390,7 @@ class WaterIntakeTest extends TestCase
 
     private function storage(bool $open): void
     {
-        foreach (['water_intake_entries', 'water_intake_settings', 'tools', 'tool_categories', 'customer_profiles', 'users'] as $table) {
+        foreach (['water_intake_goal_changes', 'water_intake_entries', 'water_intake_settings', 'tools', 'tool_categories', 'customer_profiles', 'users'] as $table) {
             Schema::dropIfExists($table);
         }
 
@@ -250,6 +435,14 @@ class WaterIntakeTest extends TestCase
             $table->timestamp('goal_changed_at')->nullable();
             $table->string('display_unit', 8)->default('ml');
             $table->timestamps();
+        });
+        Schema::create('water_intake_goal_changes', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->date('effective_on');
+            $table->unsignedInteger('goal_ml');
+            $table->timestamps();
+            $table->unique(['user_id', 'effective_on']);
         });
         Schema::create('water_intake_entries', function (Blueprint $table) {
             $table->id();

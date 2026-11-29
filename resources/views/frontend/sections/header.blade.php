@@ -352,7 +352,7 @@
                             <a class="yk-navbar__dashboard" href="{{ route('user.dashboard') }}">Go to Dashboard</a>
                         @endif
                         @if ($professional && ! $hideDashboardCta)
-                            <a class="yk-navbar__dashboard" href="{{ route('professional.dashboard') }}">Go to Dashboard</a>
+                            <a class="yk-navbar__dashboard" href="{{ route('professional.dashboard') }}">Go to Professional Dashboard</a>
                     @endif
                         <div class="yk-navbar__account" data-account-menu>
                             <button class="yk-navbar__account-toggle" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="tazen-account-menu" data-account-toggle>

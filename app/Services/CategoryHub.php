@@ -32,20 +32,29 @@ class CategoryHub
 
     /**
      * Short, brand-safe taglines for category detail headers.
-     * Keys must match ExploreCatalog::CATEGORIES.
+     * Keys cover ExploreCatalog slugs and canonical Service category slugs.
      */
     public const TAGLINES = [
         'mental-health' => 'Support for a calmer, stronger you',
+        'mental-wellness' => 'Support for a calmer, stronger you',
         'astrology-tarot' => 'Reflective insight for clarity and direction',
+        'astrology' => 'Reflective insight for clarity and direction',
+        'tarot' => 'Reflective insight for clarity and direction',
         'relationships' => 'Guidance for healthier, more connected bonds',
         'career-business' => 'Clarity for work, growth, and next steps',
+        'career-counselling' => 'Clarity for work, growth, and next steps',
         'money-finance' => 'Practical support for calmer money decisions',
+        'tax-matters' => 'Practical support for calmer money decisions',
+        'investments' => 'Practical support for calmer money decisions',
         'health-wellness' => 'Everyday wellness for a brighter balance',
+        'fitness' => 'Everyday wellness for a brighter balance',
         'parenting' => 'Support for raising children with confidence',
         'lifestyle' => 'Inspiration for living with intention',
         'spirituality' => 'Space for grounding, meaning, and stillness',
         'creativity' => 'Spark ideas and creative momentum',
         'nutrition-fitness' => 'Fuel and movement for a healthier you',
+        'nutrition' => 'Fuel and movement for a healthier you',
+        'business-consulting' => 'Clarity for work, growth, and next steps',
     ];
 
     /**
@@ -166,18 +175,30 @@ class CategoryHub
 
         $meta = $discovery[$canonical] ?? ExploreCatalog::CATEGORIES[$slug] ?? ['label' => $canonical, 'tone' => 'mint', 'icon' => 'leaf'];
         $tab = $this->normalizeTab($tab);
+        $label = (string) ($meta['label'] ?? self::DISPLAY_LABELS[$canonical] ?? $canonical);
+        $service = $catalog->findBySlug($canonical);
+        $description = $this->resolveDescription($canonical, $service, $label);
 
         $tools = $this->tools->forExploreCategory($canonical);
-        $experts = $this->expertsForCategory($canonical);
-        $programmes = $this->programmesForCategory($canonical);
+        try {
+            $experts = $this->expertsForCategory($canonical);
+        } catch (\Throwable) {
+            $experts = collect();
+        }
+        try {
+            $programmes = $this->programmesForCategory($canonical);
+        } catch (\Throwable) {
+            $programmes = collect();
+        }
 
         return [
             'category' => [
                 'slug' => $canonical,
-                'label' => $meta['label'] ?? self::DISPLAY_LABELS[$canonical] ?? $canonical,
+                'label' => $label,
                 'tone' => $meta['tone'] ?? 'mint',
                 'icon' => $meta['icon'] ?? 'leaf',
-                'tagline' => self::TAGLINES[$canonical] ?? ($meta['label'] ?? ''),
+                'description' => $description,
+                'tagline' => $description,
             ],
             'tab' => $tab,
             'tabs' => $this->tabs(),
@@ -191,6 +212,50 @@ class CategoryHub
             'programmes' => $programmes,
             'programmesEnabled' => (bool) config('yuktione.programmes_enabled'),
         ];
+    }
+
+    /**
+     * Prefer admin category copy; never repeat the category name as the lead.
+     */
+    private function resolveDescription(string $slug, mixed $service, string $label): string
+    {
+        $candidates = [];
+
+        // Prefer explicit admin short copy, then curated brand lines, then SEO meta.
+        if ($service) {
+            $candidates[] = (string) ($service->short_description ?? '');
+        }
+
+        $candidates[] = self::TAGLINES[$slug] ?? '';
+        $candidates[] = self::SHORT_BLURBS[$slug] ?? '';
+
+        foreach (CategoryCatalog::SLUG_ALIASES as $legacy => $canonical) {
+            if ($canonical !== $slug) {
+                continue;
+            }
+            $candidates[] = self::TAGLINES[$legacy] ?? '';
+            $candidates[] = self::SHORT_BLURBS[$legacy] ?? '';
+        }
+
+        if ($service) {
+            $candidates[] = (string) ($service->meta_description ?? '');
+        }
+
+        $labelNorm = Str::lower(trim($label));
+
+        foreach ($candidates as $raw) {
+            $text = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $raw)) ?? '');
+            if ($text === '') {
+                continue;
+            }
+            if (Str::lower($text) === $labelNorm) {
+                continue;
+            }
+
+            return Str::limit($text, 160, '…');
+        }
+
+        return '';
     }
 
     /**

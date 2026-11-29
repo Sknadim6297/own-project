@@ -222,7 +222,7 @@ class AdminPsychologySettingsTest extends TestCase
             ->assertSee('Daily Mood Check-in')
             ->assertSee('Digital Journal')
             ->assertSee('Gratitude Journal')
-            ->assertSee('Start Check-in')
+            ->assertSee(route('tools.psychology.mood'), false)
             ->assertDontSee('Something good today');
 
         $this->get('/tools/daily-mood-check-in')->assertNotFound();

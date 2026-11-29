@@ -43,15 +43,12 @@
         'lead' => $heroLead,
         'backHref' => route('categories.index'),
         'backLabel' => 'All Categories',
+        'sectionNav' => $isTools ? 'tools' : 'experts',
+        'sectionCounts' => $sectionCounts,
     ])
 
     <section class="yk-cat-detail__tabs-wrap" aria-label="{{ $isTools ? 'Tools' : 'Experts' }} catalogue">
         <div class="yk-cat-detail__wrap">
-            @include('frontend.sections.partials.catalog-section-nav', [
-                'active' => $isTools ? 'tools' : 'experts',
-                'counts' => $sectionCounts,
-            ])
-
             @if ($isTools)
                 @include('frontend.sections.partials.tools-catalog', [
                     'tItems' => $tools['items'],
@@ -62,17 +59,17 @@
                     'tExtra' => ['view' => 'tools'],
                 ])
             @else
-                <nav class="yk-cat-detail__tabs yk-cat-detail__tabs--filters" aria-label="Expert categories" role="tablist" data-experts-filters>
+                <nav class="yk-filter-chips" aria-label="Expert categories" role="tablist" data-experts-filters>
                     <a
                         href="{{ $link([], ['category', 'service', 'sub_service']) }}"
-                        class="yk-cat-detail__tab{{ ($filters['category'] ?? '') === '' ? ' is-active' : '' }}"
+                        class="yk-filter-chip{{ ($filters['category'] ?? '') === '' ? ' is-active' : '' }}"
                         role="tab"
                         aria-selected="{{ ($filters['category'] ?? '') === '' ? 'true' : 'false' }}"
                     >All</a>
                     @foreach ($categories as $slug => $category)
                         <a
                             href="{{ $link(['category' => $slug], ['service', 'sub_service']) }}"
-                            class="yk-cat-detail__tab{{ ($filters['category'] ?? '') === $slug ? ' is-active' : '' }}"
+                            class="yk-filter-chip{{ ($filters['category'] ?? '') === $slug ? ' is-active' : '' }}"
                             role="tab"
                             aria-selected="{{ ($filters['category'] ?? '') === $slug ? 'true' : 'false' }}"
                         >{{ $category['label'] }}</a>

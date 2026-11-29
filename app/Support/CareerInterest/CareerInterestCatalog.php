@@ -249,7 +249,7 @@ class CareerInterestCatalog
     }
 
     /**
-     * @return array<int, array{value:int,label:string,emoji:string}>
+     * @return array<int, array{value:int,label:string,emoji:string,icon:string}>
      */
     public static function scaleOptions(): array
     {
@@ -259,6 +259,7 @@ class CareerInterestCatalog
                 'value' => (int) $value,
                 'label' => $label,
                 'emoji' => self::SCALE_EMOJI[$value] ?? '',
+                'icon' => self::SCALE_ICON[$value] ?? 'meh',
             ];
         }
 

@@ -19,19 +19,26 @@ class WaterIntakeCatalog
 
     /**
      * UI presets only — not medical recommendations.
-     * Amounts preserved; emoji/labels are presentation metadata.
      *
      * @var list<array{ml: int, icon: string, label: string}>
      */
     public const QUICK_ADDS = [
+        ['ml' => 100, 'icon' => 'droplet', 'label' => 'Sip'],
         ['ml' => 150, 'icon' => 'cup-soda', 'label' => 'Small glass'],
+        ['ml' => 200, 'icon' => 'cup-soda', 'label' => 'Cup'],
         ['ml' => 250, 'icon' => 'droplet', 'label' => 'Regular glass'],
-        ['ml' => 500, 'icon' => 'droplets', 'label' => 'Water bottle'],
-        ['ml' => 750, 'icon' => 'package', 'label' => 'Large bottle'],
+        ['ml' => 500, 'icon' => 'droplets', 'label' => 'Bottle'],
     ];
 
     /** @deprecated Prefer QUICK_ADDS; kept for callers that expect bare ml list. */
-    public const QUICK_ADD_ML = [150, 250, 500, 750];
+    public const QUICK_ADD_ML = [100, 150, 200, 250, 500];
+
+    /**
+     * Goal input shortcuts only — not medical recommendations.
+     *
+     * @var list<int>
+     */
+    public const GOAL_PRESETS_ML = [1000, 1500, 2000, 2500, 3000];
 
     public const DISPLAY_UNITS = ['ml', 'L'];
 }

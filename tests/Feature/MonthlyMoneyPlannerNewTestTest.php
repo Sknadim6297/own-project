@@ -192,7 +192,7 @@ class MonthlyMoneyPlannerNewTestTest extends TestCase
         $this->get(route(self::ROUTE.'.results'))
             ->assertOk()
             ->assertSee(route(self::ROUTE.'.new-test'), false)
-            ->assertSee('New Test');
+            ->assertSee('New Calculation');
 
         $this->post(route(self::ROUTE.'.save'))->assertRedirect();
         $saved = PfmCalculation::query()->where('user_id', $user->id)->firstOrFail();

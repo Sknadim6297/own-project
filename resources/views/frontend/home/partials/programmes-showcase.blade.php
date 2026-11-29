@@ -1,28 +1,9 @@
 {{--
-    Static "Programmes" showcase band for the home page (presentation only, no database).
+    Home Programmes showcase — driven by admin All Events (approved + show on homepage).
     Shown while the live programmes feature is switched off (config yuktione.programmes_enabled).
 --}}
 @php
-    $showcaseProgrammes = [
-        [
-            'title' => 'Manage Anxiety & Build Calm',
-            'lessons' => 4,
-            'image' => 'programme-calm.jpg',
-            'alt' => 'A person meditating in a calm, sunlit room',
-        ],
-        [
-            'title' => 'Career Clarity & Next Steps',
-            'lessons' => 6,
-            'image' => 'programme-career.jpg',
-            'alt' => 'An open planner and pen ready for career planning',
-        ],
-        [
-            'title' => 'Healthy Habits, Lasting Change',
-            'lessons' => 5,
-            'image' => 'programme-habits.jpg',
-            'alt' => 'A fresh fruit bowl representing healthy habits',
-        ],
-    ];
+    $programmes = collect($showcaseProgrammes ?? []);
     $showcaseUrl = route('programmes.index');
 @endphp
 
@@ -47,40 +28,66 @@
                 </a>
             </div>
 
-            <ul class="yk-prog-show__cards">
-                @foreach ($showcaseProgrammes as $programme)
-                    <li>
-                        <a class="yk-prog-card" href="{{ $showcaseUrl }}">
-                            <span class="yk-prog-card__media">
-                                <img
-                                    src="{{ asset('frontend/assets/img/programmes/'.$programme['image']) }}"
-                                    alt="{{ $programme['alt'] }}"
-                                    width="720"
-                                    height="360"
-                                    loading="lazy"
-                                    decoding="async"
-                                >
-                            </span>
-                            <h3 class="yk-prog-card__title">{{ $programme['title'] }}</h3>
-                            <p class="yk-prog-card__meta">
-                                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                    <path d="M6 7.5h12a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 18 19.5H6A1.5 1.5 0 0 1 4.5 18V9A1.5 1.5 0 0 1 6 7.5Z"/>
-                                    <path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5"/>
-                                </svg>
-                                <span>{{ $programme['lessons'] }} Lessons</span>
-                                <span class="yk-prog-card__dot" aria-hidden="true">&bull;</span>
-                                <span>Self-paced</span>
-                            </p>
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
+            @if ($programmes->isEmpty())
+                <p class="yk-prog-show__empty">Programmes will appear here when published from the admin Events section (Show on Homepage).</p>
+            @else
+                <ul class="yk-prog-show__cards">
+                    @foreach ($programmes as $programme)
+                        @php
+                            $title = trim((string) ($programme->heading ?? ''));
+                            $meta = trim((string) ($programme->mini_heading ?? ''));
+                            $imagePath = ltrim((string) ($programme->card_image ?? ''), '/');
+                            if ($imagePath !== '' && \Illuminate\Support\Str::startsWith($imagePath, ['http://', 'https://'])) {
+                                $imageUrl = $imagePath;
+                            } elseif ($imagePath !== '') {
+                                $storagePath = \Illuminate\Support\Str::startsWith($imagePath, 'storage/')
+                                    ? \Illuminate\Support\Str::after($imagePath, 'storage/')
+                                    : $imagePath;
+                                $imageUrl = asset('storage/'.$storagePath);
+                            } else {
+                                $imageUrl = null;
+                            }
+                            $programmeUrl = route('programmes.show', $programme->id);
+                        @endphp
+                        <li>
+                            <a class="yk-prog-card" href="{{ $programmeUrl }}">
+                                <span class="yk-prog-card__media">
+                                    @if ($imageUrl)
+                                        <img
+                                            src="{{ $imageUrl }}"
+                                            alt="{{ $title }}"
+                                            width="720"
+                                            height="360"
+                                            loading="lazy"
+                                            decoding="async"
+                                        >
+                                    @else
+                                        <span class="yk-prog-card__media-fallback" aria-hidden="true"></span>
+                                    @endif
+                                </span>
+                                <h3 class="yk-prog-card__title">{{ $title }}</h3>
+                                <p class="yk-prog-card__meta">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                        <path d="M6 7.5h12a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 18 19.5H6A1.5 1.5 0 0 1 4.5 18V9A1.5 1.5 0 0 1 6 7.5Z"/>
+                                        <path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5"/>
+                                    </svg>
+                                    @if ($meta !== '')
+                                        <span>{{ $meta }}</span>
+                                        <span class="yk-prog-card__dot" aria-hidden="true">&bull;</span>
+                                    @endif
+                                    <span>Self-paced</span>
+                                </p>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
 
-            <div class="yk-prog-show__dots" aria-hidden="true">
-                @foreach ($showcaseProgrammes as $programme)
-                    <span></span>
-                @endforeach
-            </div>
+                <div class="yk-prog-show__dots" aria-hidden="true">
+                    @foreach ($programmes as $programme)
+                        <span></span>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
 </section>

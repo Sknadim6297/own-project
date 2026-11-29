@@ -56,7 +56,11 @@ class HomeController extends Controller
         $banners = Banner::latest()->get();
         $about_us = AboutUs::latest()->get();
         $whychooses = Whychoose::latest()->get();
-        $testimonials = Testimonial::latest()->get();
+        $testimonials = Testimonial::query()
+            ->whereNotNull('description')
+            ->where('description', '!=', '')
+            ->latest()
+            ->get();
         $homeblogs = HomeBlog::latest()->get();
         $howworks = Howworks::latest()->get();
         $blogPosts = BlogPost::with('blog')
@@ -168,6 +172,17 @@ class HomeController extends Controller
             ->filter(fn ($eventDetail) => $eventDetail->event_date && $eventDetail->event_date->copy()->startOfDay()->lt($today))
             ->take(6)
             ->values();
+
+        // Home Programmes showcase band (used while programmes_enabled is false).
+        $showcaseProgrammes = AllEvent::query()
+            ->where('status', 'approved')
+            ->where('show_on_homepage', true)
+            ->whereNotNull('heading')
+            ->where('heading', '!=', '')
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->take(6)
+            ->get();
         
         // Priority 2: homepage Explore by Need uses Category records (services table).
         $homepageCategories = app(\App\Services\CategoryCatalog::class)->forHomepage();
@@ -208,7 +223,7 @@ class HomeController extends Controller
             ->orderByDesc('id')
             ->limit(6)
             ->get();
-        return view('frontend.index', compact('services', 'banners', 'about_us', 'whychooses', 'testimonials', 'homeblogs', 'howworks', 'mcqs', 'blogPosts', 'upcomingProgrammeEvents', 'pastProgrammeEvents', 'homepageCategories', 'topicLayout', 'featuredExperts', 'featuredExpertCategories', 'talkExperts', 'faqs'));
+        return view('frontend.index', compact('services', 'banners', 'about_us', 'whychooses', 'testimonials', 'homeblogs', 'howworks', 'mcqs', 'blogPosts', 'upcomingProgrammeEvents', 'pastProgrammeEvents', 'showcaseProgrammes', 'homepageCategories', 'topicLayout', 'featuredExperts', 'featuredExpertCategories', 'talkExperts', 'faqs'));
     }
 
     //     public function getServiceQuestions($serviceId)

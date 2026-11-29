@@ -67,7 +67,10 @@
                                     {{ $actLabel }}
                                     · ×{{ rtrim(rtrim(number_format((float) $item->activity_factor, 3, '.', ''), '0'), '.') }}
                                 </p>
-                                <a class="yk-bmi__history-link" href="{{ route('tools.bmi-bmr.history.show', $item) }}">View details</a>
+                                <div class="yk-bmi__actions" style="margin-top:0;">
+                                    <a class="yk-bmi__history-link" href="{{ route('tools.bmi-bmr.history.show', $item) }}">View details</a>
+                                    <a class="yk-bmi__history-link" href="{{ route('tools.bmi-bmr.history.edit', $item) }}">Edit</a>
+                                </div>
                             </div>
                         </li>
                     @endforeach

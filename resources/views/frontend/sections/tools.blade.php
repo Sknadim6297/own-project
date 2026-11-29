@@ -11,15 +11,12 @@
         'lead' => 'Practical tools for mental, emotional and personal growth — open what you need, when you need it.',
         'backHref' => route('categories.index'),
         'backLabel' => 'All Categories',
+        'sectionNav' => 'tools',
+        'sectionCounts' => ['tools' => $items->total()],
     ])
 
     <section class="yk-cat-detail__tabs-wrap" aria-label="Tools catalogue">
         <div class="yk-cat-detail__wrap">
-            @include('frontend.sections.partials.catalog-section-nav', [
-                'active' => 'tools',
-                'counts' => ['tools' => $items->total()],
-            ])
-
             @include('frontend.sections.partials.tools-catalog', [
                 'tItems' => $items,
                 'tFilters' => $filters,

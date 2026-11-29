@@ -1,43 +1,20 @@
 @extends('layouts.layout')
 
 @section('title', $category['label'] . ' | YuktiOne')
-@section('meta_description', ($category['tagline'] !== '' ? $category['tagline'] : 'Explore tools and experts for '.$category['label'].' on YuktiOne.'))
+@section('meta_description', (($category['description'] ?? $category['tagline'] ?? '') !== '' ? ($category['description'] ?? $category['tagline']) : 'Explore tools and experts for '.$category['label'].' on YuktiOne.'))
 @section('body_class', 'yk-category-page')
 
 @section('content')
 <main class="yk-cat-detail" data-category-detail data-category-slug="{{ $category['slug'] }}">
-    <section class="yk-cat-detail__hero">
-        <div class="yk-cat-detail__wrap">
-            <a class="yk-cat-detail__back" href="{{ route('categories.index') }}">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12l6 6"/></svg>
-                <span>All Categories</span>
-            </a>
-            <h1><x-yuktione.two-tone :text="$category['label']" /></h1>
-            @if ($category['tagline'] !== '')
-                <p class="yk-cat-detail__lead">{{ $category['tagline'] }}</p>
-            @endif
-        </div>
-    </section>
+    @include('frontend.sections.partials.category-detail-header', [
+        'category' => $category,
+        'tabs' => $tabs,
+        'counts' => $counts,
+        'tab' => $tab,
+    ])
 
     <section class="yk-cat-detail__tabs-wrap" aria-label="Category sections">
         <div class="yk-cat-detail__wrap">
-            <div class="yk-cat-detail__tabs" role="tablist" aria-label="{{ $category['label'] }} content">
-                @foreach ($tabs as $key => $label)
-                    <button
-                        type="button"
-                        class="yk-cat-detail__tab {{ $tab === $key ? 'is-active' : '' }}"
-                        role="tab"
-                        id="cat-tab-{{ $key }}"
-                        aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
-                        aria-controls="cat-panel-{{ $key }}"
-                        data-cat-tab="{{ $key }}"
-                    >
-                        {{ $label }}
-                        <span class="yk-cat-detail__count">{{ $counts[$key] ?? 0 }}</span>
-                    </button>
-                @endforeach
-            </div>
-
             <div
                 id="cat-panel-tools"
                 class="yk-cat-detail__panel {{ $tab === 'tools' ? 'is-active' : '' }}"
@@ -155,6 +132,7 @@
             var on = tab.getAttribute('data-cat-tab') === name;
             tab.classList.toggle('is-active', on);
             tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            tab.setAttribute('tabindex', on ? '0' : '-1');
         });
         panels.forEach(function (panel) {
             var on = panel.getAttribute('data-cat-panel') === name;

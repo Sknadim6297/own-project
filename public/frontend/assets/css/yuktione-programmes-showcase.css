@@ -198,6 +198,23 @@
     object-fit: cover;
 }
 
+.yk-prog-card__media-fallback {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 8rem;
+    background: linear-gradient(135deg, #f8eaf1 0%, #f3e4ec 100%);
+}
+
+.yk-prog-show__empty {
+    margin: 0;
+    padding: 1.25rem 1rem;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.98rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
 .yk-prog-card__title {
     margin: 0.85rem 0.45rem 0;
     min-height: 2.56em;

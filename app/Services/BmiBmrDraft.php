@@ -11,12 +11,13 @@ class BmiBmrDraft
 
     public const TTL_MINUTES = 30;
 
-    public function storeResult(array $result, array $normalized): void
+    public function storeResult(array $result, array $normalized, ?int $editCalculationId = null): void
     {
         $this->write([
             'result' => $result,
             'normalized' => $normalized,
             'awaiting_login' => false,
+            'edit_calculation_id' => $editCalculationId,
         ]);
     }
 
@@ -60,6 +61,17 @@ class BmiBmrDraft
         $key = is_array($draft) ? ($draft['completion_key'] ?? null) : null;
 
         return is_string($key) ? $key : null;
+    }
+
+    public function editCalculationId(): ?int
+    {
+        $draft = $this->readable();
+        $id = is_array($draft) ? ($draft['edit_calculation_id'] ?? null) : null;
+        if ($id === null || $id === '') {
+            return null;
+        }
+
+        return (int) $id;
     }
 
     public function markAwaitingLogin(): void
@@ -111,6 +123,7 @@ class BmiBmrDraft
                 'normalized' => $payload['normalized'] ?? null,
                 'completion_key' => $key,
                 'awaiting_login' => (bool) ($payload['awaiting_login'] ?? false),
+                'edit_calculation_id' => $payload['edit_calculation_id'] ?? null,
                 'owner' => $this->owner(),
                 'expires_at' => now()->addMinutes(self::TTL_MINUTES)->getTimestamp(),
             ],

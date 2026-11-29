@@ -8,10 +8,10 @@
 @php
     $partialMap = [
         'parenting-stress-check' => ['partial' => 'stress-fields', 'steps' => ['Intro', 'Questions 1–4', 'Questions 5–8']],
-        'child-routine-planner' => ['partial' => 'routine-fields', 'steps' => ['Profile', 'Fixed schedule', 'Preferences']],
+        'child-routine-planner' => ['partial' => 'routine-fields', 'steps' => ['Mode & child', 'Day schedule', 'Activities']],
         'parent-child-conversation-guide' => ['partial' => 'conversation-fields', 'steps' => ['Situation', 'Age & goal', 'Context']],
-        'daily-mindfulness-calm' => ['partial' => 'mindfulness-fields', 'steps' => ['State', 'Duration', 'Practice']],
-        'purpose-values-finder' => ['partial' => 'values-fields', 'steps' => ['Choices 1–8', 'Choices 9–16', 'Ranking']],
+        'daily-mindfulness-calm' => ['partial' => 'mindfulness-fields', 'steps' => ['Choose practice', 'Choose duration']],
+        'purpose-values-finder' => ['partial' => 'values-fields', 'steps' => ['Choices 1–8', 'Choices 9–16']],
     ];
     $config = $partialMap[$toolKey] ?? null;
     $partial = $config['partial'] ?? null;
@@ -88,7 +88,13 @@
                             <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-prev hidden>@include('frontend.sections.ps.partials.icon', ['name' => 'arrow-left', 'size' => 16]) Back</button>
                             <button type="button" class="yk-ps__btn" data-ps-next hidden>Continue @include('frontend.sections.ps.partials.icon', ['name' => 'arrow', 'size' => 16])</button>
                         @endif
-                        <button type="submit" class="yk-ps__btn" data-ps-submit>Generate result @include('frontend.sections.ps.partials.icon', ['name' => 'sparkle', 'size' => 16])</button>
+                        <button type="submit" class="yk-ps__btn" data-ps-submit>
+                            @if ($toolKey === 'daily-mindfulness-calm')
+                                Start practice @include('frontend.sections.ps.partials.icon', ['name' => 'play', 'size' => 16])
+                            @else
+                                Generate result @include('frontend.sections.ps.partials.icon', ['name' => 'sparkle', 'size' => 16])
+                            @endif
+                        </button>
                         @auth('user')
                             <a class="yk-ps__btn yk-ps__btn--ghost" href="{{ route($tool['route'].'.history') }}">@include('frontend.sections.ps.partials.icon', ['name' => 'history', 'size' => 16]) View history</a>
                         @endauth

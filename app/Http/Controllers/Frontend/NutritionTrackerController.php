@@ -64,15 +64,25 @@ class NutritionTrackerController extends Controller
         $q = trim((string) $request->query('q', ''));
         $category = $request->query('category');
         $state = $request->query('state');
+        $like = $this->searchLikePattern($q);
 
         $foods = NutritionFood::query()
             ->catalogueVisible()
             ->with(['category', 'servings'])
-            ->when($q !== '', function ($query) use ($q) {
-                $query->where(function ($inner) use ($q) {
-                    $inner->where('name', 'like', '%'.$q.'%')
-                        ->orWhere('brand', 'like', '%'.$q.'%')
-                        ->orWhere('variant', 'like', '%'.$q.'%');
+            ->when($q !== '', function ($query) use ($like) {
+                $query->where(function ($inner) use ($like) {
+                    $inner->where('name', 'like', $like)
+                        ->orWhere('normalized_name', 'like', $like)
+                        ->orWhere('brand', 'like', $like)
+                        ->orWhere('variant', 'like', $like)
+                        ->orWhere('description', 'like', $like);
+
+                    // Regional aliases (JSON array). MySQL JSON columns need CAST for LIKE; SQLite stores JSON as text.
+                    if ($inner->getConnection()->getDriverName() === 'mysql') {
+                        $inner->orWhereRaw('CAST(alternative_names AS CHAR) LIKE ?', [$like]);
+                    } else {
+                        $inner->orWhere('alternative_names', 'like', $like);
+                    }
                 });
             })
             ->when($category, fn ($query) => $query->where('nutrition_food_category_id', $category))
@@ -86,12 +96,18 @@ class NutritionTrackerController extends Controller
             'q' => $q,
             'category' => $category,
             'state' => $state,
-            'categories' => NutritionFoodCategory::query()->where('is_active', true)->orderBy('display_order')->orderBy('name')->get(),
+            'categories' => NutritionFoodCategory::query()
+                ->where('is_active', true)
+                ->whereHas('foods', fn ($q) => $q->catalogueVisible())
+                ->orderBy('display_order')
+                ->orderBy('name')
+                ->get(),
             'states' => NutritionCatalog::PREPARATION_STATES,
             'meal' => $request->query('meal', 'breakfast'),
             'authenticated' => Auth::guard('user')->check(),
             'catalogueCount' => $this->catalogueCount(),
             'importWorkbooksMissing' => NutritionCatalog::missingImportWorkbooks() !== [],
+            'filtersActive' => $q !== '' || filled($category) || filled($state),
         ]);
     }
 
@@ -318,5 +334,12 @@ class NutritionTrackerController extends Controller
         } catch (QueryException) {
             return 0;
         }
+    }
+
+    private function searchLikePattern(string $term): string
+    {
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
+
+        return '%'.$escaped.'%';
     }
 }

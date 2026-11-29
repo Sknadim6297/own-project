@@ -216,8 +216,8 @@ class Phase2ATarotFoundationTest extends TestCase
         $registrar->register();
         $registrar->register();
 
-        $this->assertSame(4, ToolCategory::query()->count());
-        $this->assertSame(10, Tool::query()->count());
+        $this->assertSame(7, ToolCategory::query()->count());
+        $this->assertSame(23, Tool::query()->count());
         $this->assertSame(1, Tool::query()->where('slug', 'tarot-reflection')->count());
         $this->assertTrue(ToolCategory::query()->where('slug', 'astrology-tarot')->exists());
 

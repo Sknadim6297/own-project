@@ -57,6 +57,17 @@
                             <label class="form-label" for="variant">Variant</label>
                             <input id="variant" class="form-control" name="variant" value="{{ old('variant', $food->variant) }}" maxlength="120">
                         </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="description">Short description</label>
+                            <input id="description" class="form-control" name="description" value="{{ old('description', $food->description) }}" maxlength="500">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="alternative_names_text">Alternative / regional names</label>
+                            <input id="alternative_names_text" class="form-control" name="alternative_names_text"
+                                   value="{{ old('alternative_names_text', implode(', ', $food->alternativeNameList())) }}"
+                                   maxlength="1000" placeholder="e.g. Bhat, Chawal, Dahi">
+                            <div class="form-text">Comma-separated aliases used by Food Catalogue search. Do not invent nutrition values.</div>
+                        </div>
                         <div class="col-md-4">
                             <label class="form-label" for="nutrition_food_category_id">Category</label>
                             <select id="nutrition_food_category_id" class="form-select" name="nutrition_food_category_id">

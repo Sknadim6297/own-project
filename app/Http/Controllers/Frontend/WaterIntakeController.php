@@ -31,13 +31,31 @@ class WaterIntakeController extends Controller
 
         $userId = (int) Auth::guard('user')->id();
         $date = $this->resolveDate($request->query('date'));
-        $dash = $this->water->dashboard($userId, $date);
+        $dash = $this->water->dashboard($userId, $date, false);
+        $today = $this->water->today()->toDateString();
+        $isToday = $date === $today;
+        $weekEnd = $isToday ? $today : $date;
+        $week = $dash['has_goal']
+            ? $this->water->weekSummary($userId, $weekEnd)
+            : [];
+        $goalValues = array_map(fn (array $day) => (int) ($day['goal_ml'] ?? 0), $week);
+        $weekMax = $week === []
+            ? 1
+            : max(1, ...array_column($week, 'total_ml'), ...$goalValues);
 
         return view('frontend.sections.water-intake.dashboard', [
             'dash' => $dash,
             'entries' => $this->water->dayEntries($userId, $date),
+            'week' => $week,
+            'weekMax' => $weekMax,
             'timezone' => WaterIntakeCatalog::TIMEZONE,
-            'isToday' => $date === $this->water->today()->toDateString(),
+            'isToday' => $isToday,
+            'isFirstTimer' => ! $dash['has_goal'],
+            'prevDate' => CarbonImmutable::createFromFormat('Y-m-d', $date, WaterIntakeCatalog::TIMEZONE)->subDay()->toDateString(),
+            'nextDate' => CarbonImmutable::createFromFormat('Y-m-d', $date, WaterIntakeCatalog::TIMEZONE)->addDay()->toDateString(),
+            'goalMin' => WaterIntakeCatalog::GOAL_MIN_ML,
+            'goalMax' => WaterIntakeCatalog::GOAL_MAX_ML,
+            'goalPresets' => WaterIntakeCatalog::GOAL_PRESETS_ML,
             'status' => session('status'),
         ]);
     }
@@ -47,6 +65,11 @@ class WaterIntakeController extends Controller
         $this->requireOpenAuth();
         $userId = (int) Auth::guard('user')->id();
 
+        if (! $this->water->findSettings($userId)) {
+            return redirect()->to(route('tools.water-intake').'#wi-goal')
+                ->withErrors(['daily_goal_ml' => 'Set a daily water goal before logging intake.']);
+        }
+
         $data = $request->validate([
             'amount_ml' => ['required'],
             'idempotency_key' => ['required', 'string', 'max:64'],
@@ -55,35 +78,26 @@ class WaterIntakeController extends Controller
 
         try {
             $amount = $this->water->normalizeAmountMl($data['amount_ml']);
-            $consumedAt = null;
-            if (! empty($data['consumed_at'])) {
-                $consumedAt = CarbonImmutable::parse($data['consumed_at'], WaterIntakeCatalog::TIMEZONE);
-            }
+            $consumedAt = ! empty($data['consumed_at'])
+                ? CarbonImmutable::parse($data['consumed_at'], WaterIntakeCatalog::TIMEZONE)
+                : null;
             $this->water->addEntry($userId, $amount, $data['idempotency_key'], $consumedAt);
         } catch (InvalidArgumentException $exception) {
             return back()->withInput()->withErrors(['amount_ml' => $exception->getMessage()]);
         }
 
-        return redirect()->route('tools.water-intake', ['date' => $this->water->today()->toDateString()])
+        $date = $this->water->today()->toDateString();
+
+        return redirect()->to(route('tools.water-intake', ['date' => $date]).'#wi-history')
             ->with('status', 'Water entry added.');
     }
 
     public function today(Request $request)
     {
         $this->requireOpenAuth();
-        $userId = (int) Auth::guard('user')->id();
         $date = $this->resolveDate($request->query('date'));
-        $dash = $this->water->dashboard($userId, $date);
-        $entries = $this->water->dayEntries($userId, $date);
 
-        return view('frontend.sections.water-intake.today', [
-            'dash' => $dash,
-            'entries' => $entries,
-            'timezone' => WaterIntakeCatalog::TIMEZONE,
-            'prevDate' => CarbonImmutable::createFromFormat('Y-m-d', $date, WaterIntakeCatalog::TIMEZONE)->subDay()->toDateString(),
-            'nextDate' => CarbonImmutable::createFromFormat('Y-m-d', $date, WaterIntakeCatalog::TIMEZONE)->addDay()->toDateString(),
-            'isToday' => $date === $this->water->today()->toDateString(),
-        ]);
+        return redirect()->to(route('tools.water-intake', ['date' => $date]).'#wi-history');
     }
 
     public function update(Request $request, WaterIntakeEntry $entry)
@@ -98,17 +112,32 @@ class WaterIntakeController extends Controller
 
         try {
             $amount = $this->water->normalizeAmountMl($data['amount_ml']);
-            $consumedAt = ! empty($data['consumed_at'])
-                ? CarbonImmutable::parse($data['consumed_at'], WaterIntakeCatalog::TIMEZONE)
-                : null;
-            $this->water->updateEntry($entry, $amount, $consumedAt);
+            $at = null;
+            if (! empty($data['consumed_at'])) {
+                $existingLocal = CarbonImmutable::parse($entry->consumed_at)
+                    ->timezone(WaterIntakeCatalog::TIMEZONE)
+                    ->format('Y-m-d\TH:i');
+                if ($data['consumed_at'] !== $existingLocal) {
+                    $at = CarbonImmutable::createFromFormat(
+                        'Y-m-d\TH:i',
+                        $data['consumed_at'],
+                        WaterIntakeCatalog::TIMEZONE
+                    );
+                    if ($at === false) {
+                        throw new InvalidArgumentException('Invalid date and time.');
+                    }
+                }
+            }
+            $this->water->updateEntry($entry, $amount, $at);
         } catch (InvalidArgumentException $exception) {
             return back()->withErrors(['amount_ml' => $exception->getMessage()]);
         }
 
-        $localDate = CarbonImmutable::parse($entry->fresh()->consumed_at)->timezone(WaterIntakeCatalog::TIMEZONE)->toDateString();
+        $localDate = CarbonImmutable::parse($entry->fresh()->consumed_at)
+            ->timezone(WaterIntakeCatalog::TIMEZONE)
+            ->toDateString();
 
-        return redirect()->route('tools.water-intake.today', ['date' => $localDate])
+        return redirect()->to(route('tools.water-intake', ['date' => $localDate]).'#wi-history')
             ->with('status', 'Entry updated.');
     }
 
@@ -116,48 +145,28 @@ class WaterIntakeController extends Controller
     {
         $this->requireOpenAuth();
         $this->authorizeEntry($entry);
-        $localDate = CarbonImmutable::parse($entry->consumed_at)->timezone(WaterIntakeCatalog::TIMEZONE)->toDateString();
+        $localDate = CarbonImmutable::parse($entry->consumed_at)
+            ->timezone(WaterIntakeCatalog::TIMEZONE)
+            ->toDateString();
         $this->water->deleteEntry($entry);
 
-        return redirect()->route('tools.water-intake.today', ['date' => $localDate])
+        return redirect()->to(route('tools.water-intake', ['date' => $localDate]).'#wi-history')
             ->with('status', 'Entry deleted.');
     }
 
     public function week(Request $request)
     {
         $this->requireOpenAuth();
-        $userId = (int) Auth::guard('user')->id();
         $end = $this->resolveDate($request->query('end'));
-        $days = $this->water->weekSummary($userId, $end);
-        $daysWithData = array_values(array_filter($days, fn ($d) => $d['has_entries']));
-        $avg = $daysWithData === []
-            ? null
-            : (int) round(array_sum(array_column($daysWithData, 'total_ml')) / count($daysWithData));
-        $settings = $this->water->settingsFor($userId);
 
-        return view('frontend.sections.water-intake.week', [
-            'days' => $days,
-            'end' => $end,
-            'avg_ml' => $avg,
-            'avg_label' => $avg === null ? null : $this->water->formatAmount($avg, $settings->display_unit),
-            'display_unit' => $settings->display_unit,
-            'prevEnd' => CarbonImmutable::createFromFormat('Y-m-d', $end, WaterIntakeCatalog::TIMEZONE)->subDays(7)->toDateString(),
-            'nextEnd' => CarbonImmutable::createFromFormat('Y-m-d', $end, WaterIntakeCatalog::TIMEZONE)->addDays(7)->toDateString(),
-            'today' => $this->water->today()->toDateString(),
-            'max' => max(1, ...array_column($days, 'total_ml'), ...array_column($days, 'goal_ml')),
-        ]);
+        return redirect()->to(route('tools.water-intake', ['date' => $end]).'#wi-week');
     }
 
     public function editGoal()
     {
         $this->requireOpenAuth();
-        $settings = $this->water->settingsFor((int) Auth::guard('user')->id());
 
-        return view('frontend.sections.water-intake.goal', [
-            'settings' => $settings,
-            'min' => WaterIntakeCatalog::GOAL_MIN_ML,
-            'max' => WaterIntakeCatalog::GOAL_MAX_ML,
-        ]);
+        return redirect()->to(route('tools.water-intake').'#wi-goal');
     }
 
     public function updateGoal(Request $request)
@@ -178,7 +187,8 @@ class WaterIntakeController extends Controller
             return back()->withErrors(['daily_goal_ml' => $exception->getMessage()]);
         }
 
-        return redirect()->route('tools.water-intake')->with('status', 'Daily goal updated.');
+        return redirect()->to(route('tools.water-intake').'#wi-log')
+            ->with('status', 'Daily goal saved.');
     }
 
     private function resolveDate(?string $date): string

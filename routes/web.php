@@ -215,6 +215,10 @@ foreach ([
     Route::get($psPrefix.'/finish', [\App\Http\Controllers\Frontend\PsToolController::class, 'finish'])->defaults('toolKey', $psToolKey)->name($psName.'.finish');
     Route::post($psPrefix.'/save', [\App\Http\Controllers\Frontend\PsToolController::class, 'save'])->defaults('toolKey', $psToolKey)->name($psName.'.save');
     Route::post($psPrefix.'/recalculate', [\App\Http\Controllers\Frontend\PsToolController::class, 'recalculate'])->defaults('toolKey', $psToolKey)->name($psName.'.recalculate');
+    Route::post($psPrefix.'/update-schedule', [\App\Http\Controllers\Frontend\PsToolController::class, 'updateSchedule'])->defaults('toolKey', $psToolKey)->name($psName.'.update-schedule');
+    Route::post($psPrefix.'/plans', [\App\Http\Controllers\Frontend\PsToolController::class, 'updatePlans'])->defaults('toolKey', $psToolKey)->name($psName.'.plans');
+    Route::post($psPrefix.'/history/{result}/plans', [\App\Http\Controllers\Frontend\PsToolController::class, 'updatePlans'])->defaults('toolKey', $psToolKey)->name($psName.'.history.plans');
+    Route::post($psPrefix.'/session-progress', [\App\Http\Controllers\Frontend\PsToolController::class, 'sessionProgress'])->defaults('toolKey', $psToolKey)->name($psName.'.session-progress');
     Route::get($psPrefix.'/results', [\App\Http\Controllers\Frontend\PsToolController::class, 'results'])->defaults('toolKey', $psToolKey)->name($psName.'.results');
     Route::post($psPrefix.'/calculate', [\App\Http\Controllers\Frontend\PsToolController::class, 'calculate'])->defaults('toolKey', $psToolKey)->name($psName.'.calculate');
     Route::get($psPrefix, [\App\Http\Controllers\Frontend\PsToolController::class, 'create'])->defaults('toolKey', $psToolKey)->name($psName);
@@ -222,6 +226,7 @@ foreach ([
 
 Route::get('tools/bmi-bmr/history', [\App\Http\Controllers\Frontend\BmiBmrController::class, 'history'])->name('tools.bmi-bmr.history');
 Route::get('tools/bmi-bmr/history/{calculation}', [\App\Http\Controllers\Frontend\BmiBmrController::class, 'show'])->name('tools.bmi-bmr.history.show');
+Route::get('tools/bmi-bmr/history/{calculation}/edit', [\App\Http\Controllers\Frontend\BmiBmrController::class, 'edit'])->name('tools.bmi-bmr.history.edit');
 Route::delete('tools/bmi-bmr/history/{calculation}', [\App\Http\Controllers\Frontend\BmiBmrController::class, 'destroy'])->name('tools.bmi-bmr.history.destroy');
 Route::get('tools/bmi-bmr/finish', [\App\Http\Controllers\Frontend\BmiBmrController::class, 'finish'])->name('tools.bmi-bmr.finish');
 Route::post('tools/bmi-bmr/save', [\App\Http\Controllers\Frontend\BmiBmrController::class, 'save'])->name('tools.bmi-bmr.save');

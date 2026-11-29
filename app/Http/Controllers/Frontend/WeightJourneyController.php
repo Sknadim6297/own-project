@@ -32,7 +32,7 @@ class WeightJourneyController extends Controller
         return view('frontend.sections.weight-journey.welcome', ['open' => true]);
     }
 
-    public function journey()
+    public function journey(Request $request)
     {
         if (! $this->isOpen()) {
             return view('frontend.sections.weight-journey.closed');
@@ -43,28 +43,40 @@ class WeightJourneyController extends Controller
 
         $userId = (int) Auth::guard('user')->id();
         $summary = $this->weights->journeySummary($userId);
-        $recent = WeightMeasurement::query()
-            ->where('user_id', $userId)
-            ->orderByDesc('recorded_at')
-            ->orderByDesc('id')
-            ->limit(8)
-            ->get();
+        $unit = $summary['unit'] ?? 'kg';
+        $period = (string) $request->query('period', 'month');
+        if (! isset(WeightJourneyCatalog::PERIODS[$period])) {
+            $period = 'month';
+        }
 
+        $history = $this->weights->paginateMeasurements($userId, 12);
         $latestChange = null;
-        if ($recent->count() >= 2) {
-            $delta = bcsub((string) $recent[0]->weight_kg, (string) $recent[1]->weight_kg, 3);
+        $newest = $history->getCollection()->first();
+        $previous = $history->getCollection()->get(1);
+        if ($newest && $previous) {
+            $delta = bcsub((string) $newest->weight_kg, (string) $previous->weight_kg, 3);
             $latestChange = [
                 'kg' => $delta,
-                'signed' => $this->weights->formatNetChange($delta, $summary['unit']),
+                'signed' => $this->weights->formatNetChange($delta, $unit),
             ];
         }
 
+        $nowLocal = CarbonImmutable::now(WeightJourneyCatalog::TIMEZONE);
+
         return view('frontend.sections.weight-journey.journey', [
             'summary' => $summary,
-            'recent' => $recent,
+            'history' => $history,
             'latestChange' => $latestChange,
-            'chart' => $this->weights->chart($userId, 'month', $summary['unit']),
+            'chart' => $this->weights->chart($userId, $period, $unit),
+            'period' => $period,
+            'periods' => WeightJourneyCatalog::PERIODS,
+            'unit' => $unit,
+            'directions' => WeightJourneyCatalog::DIRECTIONS,
+            'goalHistory' => $this->weights->goalHistory($userId),
+            'nowLocal' => $nowLocal,
+            'defaultRecordedAt' => $nowLocal->format('Y-m-d\TH:i'),
             'timezone' => WeightJourneyCatalog::TIMEZONE,
+            'isFirstTimer' => $history->total() < 1,
             'status' => session('status'),
         ]);
     }
@@ -72,13 +84,8 @@ class WeightJourneyController extends Controller
     public function goalForm()
     {
         $this->requireOpenAuth();
-        $goal = $this->weights->activeGoal((int) Auth::guard('user')->id());
 
-        return view('frontend.sections.weight-journey.goal', [
-            'goal' => $goal,
-            'directions' => WeightJourneyCatalog::DIRECTIONS,
-            'history' => $this->weights->goalHistory((int) Auth::guard('user')->id()),
-        ]);
+        return redirect()->to(route('tools.weight-journey').'#wj-goal');
     }
 
     public function saveGoal(Request $request)
@@ -98,7 +105,7 @@ class WeightJourneyController extends Controller
             return back()->withInput()->withErrors(['starting_weight' => $exception->getMessage()]);
         }
 
-        return redirect()->route('tools.weight-journey')->with('status', 'Weight goal saved.');
+        return redirect()->to(route('tools.weight-journey').'#wj-goal')->with('status', 'Weight goal saved.');
     }
 
     public function archiveGoal()
@@ -106,27 +113,14 @@ class WeightJourneyController extends Controller
         $this->requireOpenAuth();
         $this->weights->archiveActiveGoal((int) Auth::guard('user')->id());
 
-        return redirect()->route('tools.weight-journey.goal')->with('status', 'Active goal archived. You can set a new one anytime.');
+        return redirect()->to(route('tools.weight-journey').'#wj-goal')->with('status', 'Active goal archived. You can set a new one anytime.');
     }
 
     public function logForm()
     {
         $this->requireOpenAuth();
-        $userId = (int) Auth::guard('user')->id();
-        $goal = $this->weights->activeGoal($userId);
-        $unit = $goal?->display_unit ?? 'kg';
-        $recent = WeightMeasurement::query()
-            ->where('user_id', $userId)
-            ->orderByDesc('recorded_at')
-            ->orderByDesc('id')
-            ->limit(10)
-            ->get();
 
-        return view('frontend.sections.weight-journey.log', [
-            'unit' => $unit,
-            'recent' => $recent,
-            'timezone' => WeightJourneyCatalog::TIMEZONE,
-        ]);
+        return redirect()->to(route('tools.weight-journey').'#wj-log');
     }
 
     public function storeMeasurement(Request $request)
@@ -142,9 +136,17 @@ class WeightJourneyController extends Controller
 
         try {
             $kg = $this->weights->normalizeWeightKg($data['weight'], $data['unit']);
-            $at = ! empty($data['recorded_at'])
-                ? CarbonImmutable::parse($data['recorded_at'], WeightJourneyCatalog::TIMEZONE)
-                : null;
+            $at = null;
+            if (! empty($data['recorded_at'])) {
+                $at = CarbonImmutable::createFromFormat(
+                    'Y-m-d\TH:i',
+                    $data['recorded_at'],
+                    WeightJourneyCatalog::TIMEZONE
+                );
+                if ($at === false) {
+                    throw new InvalidArgumentException('Invalid date and time.');
+                }
+            }
             $this->weights->addMeasurement(
                 (int) Auth::guard('user')->id(),
                 $kg,
@@ -157,7 +159,7 @@ class WeightJourneyController extends Controller
             return back()->withInput()->withErrors(['weight' => $exception->getMessage()]);
         }
 
-        return redirect()->route('tools.weight-journey.log')->with('status', 'Weight logged.');
+        return redirect()->to(route('tools.weight-journey').'#wj-history')->with('status', 'Weight saved.');
     }
 
     public function updateMeasurement(Request $request, WeightMeasurement $measurement)
@@ -173,15 +175,32 @@ class WeightJourneyController extends Controller
 
         try {
             $kg = $this->weights->normalizeWeightKg($data['weight'], $data['unit']);
-            $at = ! empty($data['recorded_at'])
-                ? CarbonImmutable::parse($data['recorded_at'], WeightJourneyCatalog::TIMEZONE)
-                : null;
-            $this->weights->updateMeasurement($measurement, $kg, $at, $data['note'] ?? null, $data['unit']);
+            // Only rewrite recorded_at when the user actually changes the local minute;
+            // otherwise preserve the exact historical UTC instant (incl. seconds).
+            $at = null;
+            if (! empty($data['recorded_at'])) {
+                $existingLocal = $measurement->recorded_at
+                    ->timezone(WeightJourneyCatalog::TIMEZONE)
+                    ->format('Y-m-d\TH:i');
+                if ($data['recorded_at'] !== $existingLocal) {
+                    $at = CarbonImmutable::createFromFormat(
+                        'Y-m-d\TH:i',
+                        $data['recorded_at'],
+                        WeightJourneyCatalog::TIMEZONE
+                    );
+                    if ($at === false) {
+                        throw new InvalidArgumentException('Invalid date and time.');
+                    }
+                }
+            }
+            // Web UI no longer edits notes; preserve historical notes unless explicitly submitted.
+            $note = $request->exists('note') ? ($data['note'] ?? null) : $measurement->note;
+            $this->weights->updateMeasurement($measurement, $kg, $at, $note, $data['unit']);
         } catch (InvalidArgumentException $exception) {
             return back()->withErrors(['weight' => $exception->getMessage()]);
         }
 
-        return redirect()->route('tools.weight-journey.log')->with('status', 'Measurement updated.');
+        return redirect()->to(route('tools.weight-journey').'#wj-history')->with('status', 'Measurement updated.');
     }
 
     public function destroyMeasurement(WeightMeasurement $measurement)
@@ -190,31 +209,22 @@ class WeightJourneyController extends Controller
         $this->authorizeMeasurement($measurement);
         $this->weights->deleteMeasurement($measurement);
 
-        return redirect()->route('tools.weight-journey.log')->with('status', 'Measurement deleted.');
+        return redirect()->to(route('tools.weight-journey').'#wj-history')->with('status', 'Measurement deleted.');
     }
 
     public function progress(Request $request)
     {
         $this->requireOpenAuth();
-        $userId = (int) Auth::guard('user')->id();
         $period = (string) $request->query('period', 'month');
         if (! isset(WeightJourneyCatalog::PERIODS[$period])) {
             $period = 'month';
         }
-        $goal = $this->weights->activeGoal($userId);
-        $unit = $goal?->display_unit ?? 'kg';
-        $chart = $this->weights->chart($userId, $period, $unit);
-        $history = $this->weights->paginateMeasurements($userId, 12);
 
-        return view('frontend.sections.weight-journey.progress', [
-            'chart' => $chart,
-            'period' => $period,
-            'periods' => WeightJourneyCatalog::PERIODS,
-            'unit' => $unit,
-            'history' => $history,
-            'timezone' => WeightJourneyCatalog::TIMEZONE,
-            'aggregation' => WeightJourneyCatalog::CHART_AGGREGATION,
-        ]);
+        $url = route('tools.weight-journey', array_filter([
+            'period' => $period !== 'month' ? $period : null,
+        ]));
+
+        return redirect()->to($url.'#wj-chart');
     }
 
     private function requireOpenAuth(): void

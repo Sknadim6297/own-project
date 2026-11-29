@@ -17,6 +17,8 @@ class NutritionFood extends Model
         'normalized_name',
         'brand',
         'variant',
+        'description',
+        'alternative_names',
         'preparation_state',
         'reference_basis',
         'calories_kcal',
@@ -48,9 +50,26 @@ class NutritionFood extends Model
         'sugar_g' => 'decimal:4',
         'sodium_mg' => 'decimal:4',
         'saturated_fat_g' => 'decimal:4',
+        'alternative_names' => 'array',
         'is_published' => 'boolean',
         'source_verified_at' => 'datetime',
     ];
+
+    /**
+     * @return list<string>
+     */
+    public function alternativeNameList(): array
+    {
+        $names = $this->alternative_names;
+        if (! is_array($names)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(
+            static fn ($name) => is_string($name) ? trim($name) : '',
+            $names
+        )));
+    }
 
     public function category(): BelongsTo
     {

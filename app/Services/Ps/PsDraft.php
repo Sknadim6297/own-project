@@ -13,13 +13,13 @@ class PsDraft
 
     public const TTL_MINUTES = 60;
 
-    public function store(string $toolKey, array $result, array $normalized): void
+    public function store(string $toolKey, array $result, array $normalized, ?string $completionKey = null): void
     {
         $this->write($toolKey, [
             'result' => $result,
             'normalized' => $normalized,
             'awaiting_login' => false,
-        ]);
+        ], $completionKey);
     }
 
     public function readable(string $toolKey): ?array
@@ -107,14 +107,18 @@ class PsDraft
         session()->forget($this->key($toolKey));
     }
 
-    private function write(string $toolKey, array $payload): void
+    private function write(string $toolKey, array $payload, ?string $forcedCompletionKey = null): void
     {
         $key = $this->key($toolKey);
         $current = session($key);
         $owned = is_array($current) && ($current['owner'] ?? null) === $this->owner();
-        $completionKey = $owned && is_string($current['completion_key'] ?? null)
-            ? $current['completion_key']
-            : (string) Str::uuid();
+        if (is_string($forcedCompletionKey) && $forcedCompletionKey !== '') {
+            $completionKey = $forcedCompletionKey;
+        } elseif ($owned && is_string($current['completion_key'] ?? null)) {
+            $completionKey = $current['completion_key'];
+        } else {
+            $completionKey = (string) Str::uuid();
+        }
 
         session([
             $key => [

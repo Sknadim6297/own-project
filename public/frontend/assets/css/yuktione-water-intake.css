@@ -676,6 +676,171 @@
     border: 0 !important;
 }
 
+/* —— Single-page panels (Goal → Log → History → Summary) —— */
+.yk-water__panel {
+    margin: 1.15rem 0 0;
+    padding-top: 1.05rem;
+    border-top: 1px solid var(--yk-line);
+}
+
+.yk-water__panel--priority {
+    margin-top: 0.65rem;
+    padding: 0.95rem 0.9rem 1rem;
+    border: 1px solid rgba(138, 15, 77, 0.22);
+    border-radius: 16px;
+    background: rgba(243, 235, 230, 0.55);
+}
+
+.yk-water__note--tight { margin-bottom: 0.55rem; }
+
+.yk-water__subhead {
+    margin: 0.85rem 0 0.45rem;
+    font-size: 0.88rem;
+    font-weight: 800;
+}
+
+.yk-water__goal-current {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin: 0 0 0.65rem;
+    padding: 0.85rem 1rem;
+    border-radius: 14px;
+    border: 1px solid var(--yk-line);
+    background: #fff;
+}
+
+.yk-water__goal-current strong {
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+}
+
+.yk-water__goal-current span {
+    color: var(--yk-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.yk-water__details {
+    margin: 0.35rem 0 0;
+}
+
+.yk-water__details > summary {
+    cursor: pointer;
+    color: var(--yk-teal);
+    font-weight: 700;
+    font-size: 0.9rem;
+    list-style: none;
+}
+
+.yk-water__details > summary::-webkit-details-marker { display: none; }
+
+.yk-water__goal-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0.35rem 0 0.35rem;
+}
+
+.yk-water__preset {
+    min-height: var(--yk-touch);
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--yk-line);
+    background: #fff;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    color: var(--yk-navy);
+}
+
+.yk-water__preset:hover,
+.yk-water__preset.is-active {
+    border-color: var(--yk-teal);
+    color: var(--yk-teal);
+    background: var(--yk-mint);
+}
+
+.yk-water__log-grid {
+    display: grid;
+    gap: 0.65rem;
+}
+
+@media (min-width: 640px) {
+    .yk-water__log-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.yk-water__progress {
+    max-width: 200px;
+    margin: 0.5rem auto 0.75rem;
+    position: relative;
+}
+
+.yk-water__progress.is-reached .yk-water__ring-fill {
+    stroke: var(--yk-teal);
+}
+
+.yk-water__day-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    justify-content: flex-end;
+}
+
+.yk-water__week-block {
+    margin-top: 1.15rem;
+    padding-top: 0.85rem;
+    border-top: 1px dashed var(--yk-line);
+}
+
+.yk-water__stats--summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+@media (min-width: 640px) {
+    .yk-water__stats--summary {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 900px) {
+    .yk-water__stats--summary {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.yk-water__stats--summary div {
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--yk-line);
+    border-radius: 14px;
+    background: #fff;
+}
+
+.yk-water__stats--summary strong {
+    display: block;
+    font-size: 1.02rem;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.15rem;
+}
+
+.yk-water__stats--summary span {
+    color: var(--yk-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+@media (max-width: 639px) {
+    .yk-water__quick {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .yk-water__ring-fill,
     .yk-water.is-ready .yk-water__ring-fill,

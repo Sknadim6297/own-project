@@ -22,7 +22,7 @@
                 <div class="yk-mood__hero-copy">
                     <p class="yk-mood__badge">
                         <x-yk-icon name="smile" class="yk-icon--sm" />
-                        Mental Wellness
+                        Free tool
                     </p>
                     <div class="yk-mood__title-row">
                         <span class="yk-mood__title-icon" aria-hidden="true">

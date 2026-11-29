@@ -57,8 +57,9 @@ class Phase1ToolRegistryFoundationTest extends TestCase
         $registrar->register();
         $registrar->register();
 
-        $this->assertSame(4, ToolCategory::query()->count());
-        $this->assertSame(10, Tool::query()->count());
+        // Registrar now also registers Money & Finance plus Parenting and Spirituality.
+        $this->assertSame(7, ToolCategory::query()->count());
+        $this->assertSame(23, Tool::query()->count());
         $this->assertSame(1, Tool::query()->where('slug', 'daily-mood-check-in')->count());
         $this->assertSame(count(self::PHASE1_SLUGS), Tool::query()->whereIn('slug', self::PHASE1_SLUGS)->count());
 
@@ -90,7 +91,7 @@ class Phase1ToolRegistryFoundationTest extends TestCase
         $page = $this->get(route('tools.index'));
         $page->assertOk()
             ->assertSee('Daily Mood Check-in')
-            ->assertSee('Start Check-in')
+            ->assertSee(route('tools.psychology.mood'), false)
             ->assertDontSee('Career Interest Test')
             ->assertDontSee('Skills & Strengths Assessment')
             ->assertDontSee('BMI & BMR Calculator')

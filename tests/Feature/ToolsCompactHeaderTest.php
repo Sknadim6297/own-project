@@ -46,9 +46,9 @@ class ToolsCompactHeaderTest extends TestCase
             'tools.pfm.net-worth' => ['Net Worth Calculator', 'chart-pie'],
             'tools.pfm.emergency-fund' => ['Emergency Fund Calculator', 'shield-check'],
             'tools.pfm.debt-emi' => ['Debt', 'calculator'],
-            'tools.pfm.retirement' => ['Retirement', 'calculator'],
+            'tools.pfm.retirement' => ['Retirement', 'wallet'],
             'tools.pfm.inflation' => ['Inflation', 'calculator'],
-            'tools.pfm.savings-investment' => ['Savings', 'calculator'],
+            'tools.pfm.savings-investment' => ['Savings', 'wallet'],
         ] as $route => [$titleNeedle, $icon]) {
             $html = $this->actingAs($user, 'user')
                 ->get(route($route))

@@ -32,16 +32,20 @@ class TestimonialController extends Controller
     {
         $request->validate([
             'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'name' => 'required|string|max:120',
+            'role' => 'nullable|string|max:160',
             'description' => 'required|string',
         ]);
 
-        $data = [];
+        $data = [
+            'name' => $request->input('name'),
+            'role' => $request->input('role'),
+            'description' => $request->description,
+        ];
 
         if ($request->hasFile('image')) {
             $data['image'] = $request->file('image')->store('testimonials', 'public');
         }
-
-        $data['description'] = $request->description;
 
         Testimonial::create($data);
 
@@ -73,10 +77,16 @@ class TestimonialController extends Controller
 
         $request->validate([
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'name' => 'required|string|max:120',
+            'role' => 'nullable|string|max:160',
             'description' => 'required|string',
         ]);
 
-        $data = [];
+        $data = [
+            'name' => $request->input('name'),
+            'role' => $request->input('role'),
+            'description' => $request->description,
+        ];
 
         if ($request->hasFile('image')) {
             if ($testimonial->image) {
@@ -87,8 +97,6 @@ class TestimonialController extends Controller
         } else {
             $data['image'] = $testimonial->image;
         }
-
-        $data['description'] = $request->description;
 
         $testimonial->update($data);
 

@@ -27,7 +27,7 @@ class PsRecorder
             return $this->persist((int) $userId, $toolKey, $key, $result, $normalized, $asDraft);
         } catch (QueryException $exception) {
             if (str_contains(strtolower($exception->getMessage()), 'unique')) {
-                return $this->existingForUser($key, (int) $userId);
+                return $this->existingForUser($key, (int) $userId, $toolKey);
             }
             throw $exception;
         }
@@ -44,7 +44,23 @@ class PsRecorder
         return DB::transaction(function () use ($userId, $toolKey, $key, $result, $normalized, $asDraft) {
             $existing = PsToolResult::query()->where('completion_key', $key)->lockForUpdate()->first();
             if ($existing) {
-                return $this->owned($existing, $userId);
+                $owned = $this->owned($existing, $userId);
+                // Never rewrite another tool's row if a completion key were ever reused.
+                if ($owned->tool_key !== $toolKey) {
+                    abort(403);
+                }
+                // Same completion key = update the intended record (edit → save), not a duplicate.
+                // tool_key and user_id stay unchanged.
+                $owned->fill([
+                    'inputs' => $normalized,
+                    'outputs' => $result,
+                    'summary' => (string) ($result['summary'] ?? ''),
+                    'content_version' => (string) ($result['content_version'] ?? PsCatalog::CONTENT_VERSION),
+                    'is_draft' => $asDraft,
+                ]);
+                $owned->save();
+
+                return $owned;
             }
 
             $meta = PsCatalog::tool($toolKey);
@@ -67,14 +83,19 @@ class PsRecorder
         });
     }
 
-    private function existingForUser(string $key, int $userId): PsToolResult
+    private function existingForUser(string $key, int $userId, string $toolKey): PsToolResult
     {
         $existing = PsToolResult::query()->where('completion_key', $key)->first();
         if (! $existing) {
             throw new RuntimeException('The result could not be saved.');
         }
 
-        return $this->owned($existing, $userId);
+        $owned = $this->owned($existing, $userId);
+        if ($owned->tool_key !== $toolKey) {
+            abort(403);
+        }
+
+        return $owned;
     }
 
     private function owned(PsToolResult $record, int $userId): PsToolResult

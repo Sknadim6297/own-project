@@ -117,6 +117,16 @@ class CategoryCatalog
     }
 
     /**
+     * Canonical Category Management slugs used by Explore Tools filters.
+     *
+     * @return list<string>
+     */
+    public static function toolsCategorySlugs(): array
+    {
+        return array_keys(self::DEFAULT_PRESENTATION);
+    }
+
+    /**
      * @return Collection<int, Service>
      */
     public function forExploreTools(): Collection
@@ -126,7 +136,12 @@ class CategoryCatalog
         }
 
         return Cache::remember('yuktione.catalog.explore-tool-categories', 300, function () {
-            return Service::query()->exploreTools()->get();
+            // Honour admin Explore Tools visibility, including non-canonical custom slugs.
+            // Legacy SEO rows stay out unless an admin explicitly enables show_in_explore_tools.
+            return Service::query()
+                ->exploreTools()
+                ->ordered()
+                ->get();
         });
     }
 

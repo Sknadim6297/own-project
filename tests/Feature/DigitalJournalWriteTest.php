@@ -32,7 +32,7 @@ class DigitalJournalWriteTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Digital Journal')
-            ->assertSee('Express your thoughts in your own words.')
+            ->assertSee('Capture your thoughts and reflect on your experiences in a personal digital journal.')
             ->assertSee('Private · Only you can see this entry')
             ->assertSee('Choose a prompt')
             ->assertSee('My thoughts')

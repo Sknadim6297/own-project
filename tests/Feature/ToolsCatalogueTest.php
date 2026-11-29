@@ -75,13 +75,13 @@ class ToolsCatalogueTest extends TestCase
         $page = $this->get(route('tools.index'));
 
         $page->assertOk()
-            ->assertSee('Try')
+            ->assertSee('yk-cat-head', false)
             ->assertSee('Tools')
             ->assertSee('Daily Mood Check-in')
             ->assertSee('Digital Journal')
             ->assertSee('Gratitude Journal')
-            ->assertSee('yk-tools__grid', false)
-            ->assertSee('yk-tool-card', false)
+            ->assertSee('yk-tools__tiles', false)
+            ->assertSee('yk-tool-tile', false)
             ->assertSee('Mental Wellness')
             ->assertSee('href="'.route('tools.psychology.mood').'"', false)
             ->assertSee('href="'.route('tools.psychology.journal').'"', false)

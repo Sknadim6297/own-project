@@ -27,6 +27,8 @@
         'lock' => '<rect x="4.500" y="10.500" width="15" height="10" rx="3"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
         'book' => '<path d="M4 5.500A2.500 2.500 0 0 1 6.500 3H20v15H6.500A2.500 2.500 0 0 0 4 20.500z"/><path d="M4 20.500A2.500 2.500 0 0 0 6.500 23H20v-5"/>',
         'plus' => '<path d="M12 5v14M5 12h14" stroke-width="2.600"/>',
+        'moon' => '<path d="M20 14.500A8.500 8.500 0 1 1 11 4a7 7 0 0 0 9 10.500z"/>',
+        'list' => '<path d="M9 7h11M9 12h11M9 17h11M5 7h.01M5 12h.01M5 17h.01" stroke-width="2.400"/>',
     ];
 @endphp
 <svg class="yk-ps__icon" viewBox="0 0 24 24" width="{{ $size }}" height="{{ $size }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{!! $paths[$name] ?? '' !!}</svg>

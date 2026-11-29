@@ -46,11 +46,12 @@ class MyWaterIntakeApiTest extends TestCase
             ->assertJsonPath('total_ml', 0)
             ->assertJsonPath('remaining_ml', 2000)
             ->assertJsonPath('percent', 0)
-            ->assertJsonCount(4, 'quick_adds')
-            ->assertJsonPath('quick_adds.0.ml', 150)
-            ->assertJsonPath('quick_adds.1.ml', 250)
-            ->assertJsonPath('quick_adds.2.ml', 500)
-            ->assertJsonPath('quick_adds.3.ml', 750)
+            ->assertJsonCount(5, 'quick_adds')
+            ->assertJsonPath('quick_adds.0.ml', 100)
+            ->assertJsonPath('quick_adds.1.ml', 150)
+            ->assertJsonPath('quick_adds.2.ml', 200)
+            ->assertJsonPath('quick_adds.3.ml', 250)
+            ->assertJsonPath('quick_adds.4.ml', 500)
             ->assertJsonPath('timezone', 'Asia/Kolkata');
     }
 

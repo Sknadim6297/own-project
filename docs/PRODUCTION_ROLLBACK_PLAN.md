@@ -143,3 +143,11 @@ php artisan storage:link
 ---
 
 *Use only with explicit approval. Prefer fix-forward when additive schema is already live and code is the only problem.*
+
+## H. Water goal history (2026-11-29)
+
+If `water_intake_goal_changes` has already been migrated and the new code must be removed:
+
+- Leave the table in place. It does not change intake rows, bookings, payments, or registrations.
+- Drop it only with an approved `php artisan migrate:rollback` of that one migration, after a backup.
+- Do not run `migrate:fresh`.
