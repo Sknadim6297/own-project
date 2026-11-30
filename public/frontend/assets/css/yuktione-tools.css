@@ -164,19 +164,15 @@
     scroll-snap-type: x proximity;
     scroll-behavior: auto;
     -webkit-overflow-scrolling: touch;
-    /* Task 54: keep a thin native scrollbar so overflow stays discoverable alongside the arrows. */
-    scrollbar-width: thin;
-    scrollbar-color: rgba(138, 15, 77, 0.45) #f8eaf1;
+    /* Arrows and swipe move the row. The native bar stays hidden. */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
 }
 
 .yk-tools-strip__track::-webkit-scrollbar {
-    height: 6px;
-    width: 6px;
-}
-
-.yk-tools-strip__track::-webkit-scrollbar-thumb {
-    background: rgba(138, 15, 77, 0.45);
-    border-radius: 999px;
+    display: none;
+    height: 0;
+    width: 0;
 }
 
 .yk-tools-strip__track > li {

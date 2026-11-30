@@ -125,8 +125,8 @@ class BmiBmrTdeeBannerRemovalTest extends TestCase
 
         $toolsCss = file_get_contents(public_path('frontend/assets/css/yuktione-tools.css'));
         $this->assertIsString($toolsCss);
-        // Task 54: overflowing strip shows a thin scrollbar; hide it only when the track does not overflow.
-        $this->assertStringContainsString('scrollbar-width: thin', $toolsCss);
+        // Tools strip scrolls with the arrows. The native scrollbar stays hidden.
+        $this->assertStringNotContainsString('scrollbar-width: thin', $toolsCss);
         $this->assertStringContainsString('scrollbar-width: none', $toolsCss);
         $this->assertMatchesRegularExpression(
             '/\.yk-tools-strip:not\(\.is-carousel-scrollable\) \.yk-tools-strip__track\s*\{[^}]*scrollbar-width:\s*none/s',

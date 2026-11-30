@@ -109,7 +109,7 @@ class TopicLabelFormattingTest extends TestCase
 
         $css = file_get_contents(public_path('frontend/assets/css/yuktione-tools.css'));
         $this->assertIsString($css);
-        $this->assertStringContainsString('scrollbar-width: thin', $css);
+        $this->assertStringContainsString('scrollbar-width: none', $css);
         $this->assertDoesNotMatchRegularExpression(
             '/@media \(max-width: 767px\)[\s\S]*?\.yk-tools-strip__nav\s*\{\s*display:\s*none/s',
             $css

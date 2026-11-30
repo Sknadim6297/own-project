@@ -48,30 +48,29 @@ class ToolsScrollerTest extends TestCase
         }
     }
 
-    public function test_tools_scroller_css_shows_native_scrollbar_when_overflowing(): void
+    public function test_tools_scroller_css_hides_the_native_scrollbar(): void
     {
         $css = file_get_contents(public_path('frontend/assets/css/yuktione-tools.css'));
         $this->assertIsString($css);
 
-        $this->assertStringContainsString('scrollbar-width: thin', $css);
-        $this->assertStringContainsString('scrollbar-color: rgba(138, 15, 77, 0.45) #f8eaf1', $css);
+        $this->assertStringNotContainsString('scrollbar-width: thin', $css);
+        $this->assertStringNotContainsString('scrollbar-color: rgba(138, 15, 77, 0.45) #f8eaf1', $css);
         $this->assertStringContainsString('::-webkit-scrollbar', $css);
-        $this->assertStringContainsString('::-webkit-scrollbar-thumb', $css);
         $this->assertStringContainsString('is-carousel-scrollable', $css);
         $this->assertStringContainsString('scroll-snap-type: x proximity', $css);
         $this->assertStringContainsString('scroll-behavior: auto', $css);
         $this->assertStringContainsString('safe-area-inset-right', $css);
 
-        // Base track rule must expose a thin scroller (hide only when not overflow).
+        // The row still scrolls. The pink native bar stays hidden; arrows remain.
         $this->assertMatchesRegularExpression(
-            '/\.yk-tools-strip__track\s*\{[^}]*scrollbar-width:\s*thin/s',
+            '/\.yk-tools-strip__track\s*\{[^}]*scrollbar-width:\s*none/s',
             $css
         );
         $this->assertStringContainsString(
             '.yk-tools-strip:not(.is-carousel-scrollable) .yk-tools-strip__track',
             $css
         );
-        $this->assertStringNotContainsString(
+        $this->assertStringContainsString(
             ".yk-tools-strip__track::-webkit-scrollbar {\n    display: none;",
             $css
         );
