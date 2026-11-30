@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\ActiveSession;
+use App\Models\Professional;
 use Closure;
 use Illuminate\Http\Request;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -20,6 +21,11 @@ class EnsureApiActiveSession
         $user = $request->user();
 
         if (! $user) {
+            return $next($request);
+        }
+
+        // ActiveSession tracks website customer sessions only — professional Sanctum tokens skip this check.
+        if ($user instanceof Professional) {
             return $next($request);
         }
 

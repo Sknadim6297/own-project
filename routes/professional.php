@@ -26,14 +26,6 @@ Route::middleware(['auth:professional'])->group(function () {
     Route::post('/re-submit', [ProfessionalController::class, 'reSubmit'])->name('register.re-submit');
     Route::get('/pending', [ProfessionalController::class, 'pendingPage'])->name('pending.view');
 
-    // Debug route to test authentication
-    Route::get('/debug-auth', function () {
-        return response()->json([
-            'authenticated' => Auth::guard('professional')->check(),
-            'user_id' => Auth::guard('professional')->id(),
-            'user_name' => Auth::guard('professional')->user()->name ?? 'No user'
-        ]);
-    });
 });
 
 // Routes only for accepted professionals

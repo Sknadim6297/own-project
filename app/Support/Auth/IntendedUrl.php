@@ -181,6 +181,11 @@ class IntendedUrl
 
     private static function toInternalPath(string $url): ?string
     {
+        // Protocol-relative and scheme-less host forms must never be treated as paths.
+        if (str_starts_with($url, '//') || str_starts_with($url, '\\\\')) {
+            return null;
+        }
+
         if (str_starts_with($url, '/')) {
             return $url;
         }
@@ -194,6 +199,7 @@ class IntendedUrl
             return null;
         }
 
+        // Userinfo / unexpected ports are fine; host must still match an allowed host.
         $host = strtolower((string) $parts['host']);
         if (! in_array($host, self::allowedHosts(), true)) {
             return null;
@@ -212,11 +218,21 @@ class IntendedUrl
     }
 
     /**
+     * Hosts whose paths may be accepted from an absolute intended URL.
+     *
+     * Production: only APP_URL and the current request host (plus localhost↔127.0.0.1
+     * when one of those bases is already loopback).
+     *
+     * Local/testing: when APP_URL or the request is itself loopback or a private LAN
+     * address, also accept the classic loopback aliases so XAMPP/LAN/device testing
+     * can share the same session cookie across 127.0.0.1 and the LAN origin.
+     *
      * @return list<string>
      */
     private static function allowedHosts(): array
     {
         $hosts = [];
+        $trustedDevelopmentBase = false;
 
         foreach ([config('app.url'), request()->getSchemeAndHttpHost()] as $base) {
             $host = parse_url((string) $base, PHP_URL_HOST);
@@ -227,14 +243,66 @@ class IntendedUrl
             $host = strtolower($host);
             $hosts[] = $host;
 
-            if ($host === 'localhost') {
+            if (self::isLoopbackHost($host)) {
+                $hosts[] = 'localhost';
                 $hosts[] = '127.0.0.1';
             }
-            if ($host === '127.0.0.1') {
-                $hosts[] = 'localhost';
+
+            if (self::isTrustedDevelopmentHost($host)) {
+                $trustedDevelopmentBase = true;
             }
         }
 
+        if ($trustedDevelopmentBase && self::allowsDevelopmentHostAliases()) {
+            $hosts[] = 'localhost';
+            $hosts[] = '127.0.0.1';
+        }
+
         return array_values(array_unique($hosts));
+    }
+
+    /**
+     * Loopback / private-LAN host aliases are only expanded in local and testing.
+     */
+    private static function allowsDevelopmentHostAliases(): bool
+    {
+        return app()->environment(['local', 'testing']);
+    }
+
+    private static function isLoopbackHost(string $host): bool
+    {
+        return in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+    }
+
+    /**
+     * Hosts that may opt into loopback alias expansion during local/testing work.
+     */
+    private static function isTrustedDevelopmentHost(string $host): bool
+    {
+        if (self::isLoopbackHost($host)) {
+            return true;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return self::isPrivateIp($host);
+        }
+
+        // Common local DNS names used with XAMPP / device testing.
+        return str_ends_with($host, '.local')
+            || str_ends_with($host, '.test')
+            || str_ends_with($host, '.localhost');
+    }
+
+    private static function isPrivateIp(string $ip): bool
+    {
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // IPv6 unique-local / link-local.
+            return (bool) preg_match('/^(fc|fd|fe80)/i', $ip);
+        }
+
+        return (bool) preg_match(
+            '/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/',
+            $ip
+        );
     }
 }

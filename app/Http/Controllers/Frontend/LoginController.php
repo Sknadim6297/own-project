@@ -78,11 +78,24 @@ class LoginController extends Controller
         ]);
 
         try {
-            $credentials = $request->only('email', 'password');
+            $email = \App\Services\AccountRecovery::normalizeEmail($request->email);
+            $credentials = [
+                'email' => $email,
+                'password' => $request->input('password'),
+            ];
             $remember = $request->filled('remember');
 
             if (Auth::guard('user')->validate($credentials)) {
-                $user = User::where('email', $request->email)->first();
+                $user = User::query()
+                    ->whereRaw('LOWER(email) = ?', [$email])
+                    ->first();
+
+                if (! $user) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Incorrect email or password. Please check your details and try again.',
+                    ], 401);
+                }
 
                 if (!$user->registration_completed && $user->password) {
                     $user->update([
@@ -98,8 +111,9 @@ class LoginController extends Controller
                     ], 401);
                 }
 
+                $forceLogin = $request->boolean('force_login');
                 $activeSessions = ActiveSession::where('user_id', $user->id)->count();
-                if ($activeSessions > 0 && !$request->has('force_login')) {
+                if ($activeSessions > 0 && ! $forceLogin) {
                     return response()->json([
                         'status' => 'confirm_logout',
                         'message' => 'You are currently logged in on another device. Would you like to log out from all other devices?',
@@ -109,6 +123,11 @@ class LoginController extends Controller
                 $bookingData = session('booking_data');
                 $selectedServiceName = session('selected_service_name');
 
+                // Clear other web sessions + mobile Sanctum tokens before regenerating.
+                if ($forceLogin) {
+                    $this->invalidateAllCustomerSessionsAndTokens($user);
+                }
+
                 Auth::guard('user')->login($user, $remember);
                 $request->session()->regenerate();
 
@@ -117,11 +136,6 @@ class LoginController extends Controller
                 }
                 if ($selectedServiceName) {
                     session(['selected_service_name' => $selectedServiceName]);
-                }
-
-                $newSessionId = Session::getId();
-                if ($request->has('force_login')) {
-                    $this->invalidateOtherSessions($user->id, $newSessionId);
                 }
 
                 $this->registerUserSession($user->id, $request);
@@ -157,6 +171,7 @@ class LoginController extends Controller
         } catch (Throwable $exception) {
             Log::error('Customer login failed unexpectedly.', [
                 'exception_class' => get_class($exception),
+                'exception_message' => $exception->getMessage(),
                 'exception_code' => $exception->getCode(),
                 'exception_file' => $exception->getFile(),
                 'exception_line' => $exception->getLine(),
@@ -213,29 +228,28 @@ class LoginController extends Controller
         return $session;
     }
 
-    private function invalidateOtherSessions($userId, $currentSessionId)
+    /**
+     * Clear website ActiveSession rows, Laravel session store rows, and Sanctum tokens.
+     * Mirrors mobile AuthController force-login so web and app share one device policy.
+     */
+    private function invalidateAllCustomerSessionsAndTokens(User $user): void
     {
-        // Use a transaction for consistency
         DB::beginTransaction();
         try {
-            // 1. Find all sessions other than the current one
-            $otherSessions = ActiveSession::where('user_id', $userId)
-                ->where('session_id', '!=', $currentSessionId)
-                ->get();
-            
-            foreach ($otherSessions as $session) {
-
-                DB::table('sessions')
-                    ->where('id', $session->session_id)
-                    ->delete();
-                
-                // Delete the active session record
+            $sessions = ActiveSession::query()->where('user_id', $user->id)->get();
+            foreach ($sessions as $session) {
+                $sessionId = (string) $session->session_id;
+                if ($sessionId !== '' && ! str_starts_with($sessionId, 'sanctum:')) {
+                    DB::table('sessions')->where('id', $sessionId)->delete();
+                }
                 $session->delete();
             }
-            
+
+            $user->tokens()->delete();
             DB::commit();
-        } catch (\Exception $e) {
+        } catch (Throwable $exception) {
             DB::rollBack();
+            throw $exception;
         }
     }
     
@@ -369,11 +383,19 @@ class LoginController extends Controller
             
             // Generate and send OTP (normalized email key)
             $otp = $this->otpService->generate($email);
-            
-            return response()->json([
+
+            $payload = [
                 'status' => 'success',
-                'message' => 'OTP has been sent to your email address.'
-            ]);
+                'message' => 'OTP has been sent to your email address.',
+            ];
+            // Local log mailer records the message and does not deliver it.
+            // Return the code only in that case so registration can be tested.
+            if (app()->environment('local') && config('mail.default') === 'log') {
+                $payload['message'] = 'This local server is not delivering email. Use the code shown in the app.';
+                $payload['dev_otp'] = $otp;
+            }
+
+            return response()->json($payload);
         } catch (\Exception $e) {
             Log::error('Failed to send OTP: ' . $e->getMessage(), [
                 'email' => $request->email

@@ -193,6 +193,13 @@ class UpcomingAppointmentController extends Controller
             ]);
 
             $booking = Booking::findOrFail($request->booking_id);
+            $userId = Auth::guard('user')->id();
+            if ((int) $booking->user_id !== (int) $userId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Booking not found.',
+                ], 404);
+            }
 
             if ($request->hasFile('document')) {
                 $file = $request->file('document');
@@ -310,22 +317,47 @@ class UpcomingAppointmentController extends Controller
         try {
             $request->validate([
                 'booking_id' => 'required|exists:bookings,id',
+                'reason' => 'nullable|string|max:500',
             ]);
 
-            $booking = Booking::findOrFail($request->booking_id);
-            $timedate = $booking->timedates()->where('date', '>=', Carbon::today())->first();
-            if (!$timedate) {
+            $booking = Booking::with('timedates')->findOrFail($request->booking_id);
+            if ((int) $booking->user_id !== (int) Auth::guard('user')->id()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'No upcoming timedate found for this booking'
+                    'message' => 'Unauthorized access',
+                ], 403);
+            }
+
+            $today = Carbon::today('Asia/Kolkata')->toDateString();
+            $upcoming = $booking->timedates
+                ->filter(fn ($timedate) => $timedate->date >= $today && ! BookingTimedate::isReleasedStatus($timedate->status));
+
+            if ($upcoming->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No upcoming appointment found for this booking',
                 ], 404);
             }
-            $timedate->status = 'canceled';
-            $timedate->save();
+
+            foreach ($upcoming as $timedate) {
+                $timedate->status = 'cancelled';
+                $timedate->save();
+            }
+
+            // Product policy: cancel releases slots; refund rules are not invented here.
+            if ($request->filled('reason')) {
+                Log::info('Customer cancelled booking', [
+                    'booking_id' => $booking->id,
+                    'user_id' => $booking->user_id,
+                    'reason' => $request->input('reason'),
+                ]);
+            }
 
             return response()->json([
                 'success' => true,
-                'message' => 'Appointment canceled successfully'
+                'message' => 'Appointment cancelled successfully',
+                'booking_id' => $booking->id,
+                'released_slots' => $upcoming->count(),
             ]);
         } catch (\Exception $e) {
             Log::error('Error canceling appointment: ' . $e->getMessage());

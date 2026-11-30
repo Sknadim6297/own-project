@@ -69,10 +69,8 @@ use App\Http\Controllers\Customer\BookingController;
 |
 */
 
-Route::get('/run-plans-seeder', function () {
-    Artisan::call('db:seed', ['--class' => 'PlansSeeder']);
-    return "Plans Seeder ran successfully!";
-});
+// Operational seeding is CLI-only: php artisan db:seed --class=PlansSeeder
+// The former GET /run-plans-seeder HTTP shortcut was removed (Phase 1 security).
 
 Route::get('/csrf-token', function () {
     return response()->json(['csrf_token' => csrf_token()]);

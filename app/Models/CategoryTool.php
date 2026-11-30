@@ -24,6 +24,15 @@ class CategoryTool extends Model
         'is_visible' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        $clear = static function (): void {
+            Service::clearCatalogCaches();
+        };
+        static::saved($clear);
+        static::deleted($clear);
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Service::class, 'service_id');

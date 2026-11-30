@@ -90,7 +90,8 @@ class BookingController extends Controller
                 'document' => 'required|mimes:pdf|max:2048',
             ]);
 
-            $booking = Booking::findOrFail($bookingId);
+            $professionalId = Auth::guard('professional')->id();
+            $booking = Booking::where('professional_id', $professionalId)->findOrFail($bookingId);
 
             if ($request->hasFile('document')) {
                 if ($booking->professional_documents) {
@@ -149,7 +150,10 @@ class BookingController extends Controller
 
     public function details($id)
     {
-        $booking = Booking::with('timedates')->find($id);
+        $professionalId = Auth::guard('professional')->id();
+        $booking = Booking::with('timedates')
+            ->where('professional_id', $professionalId)
+            ->find($id);
 
         if (!$booking) {
             return response()->json(['error' => 'Booking not found'], 404);
@@ -181,6 +185,12 @@ class BookingController extends Controller
 
         if (!$timedate) {
             return response()->json(['success' => false, 'message' => 'Time slot not found.']);
+        }
+
+        $booking = Booking::find($request->booking_id);
+        $professionalId = Auth::guard('professional')->id();
+        if (!$booking || (int) $booking->professional_id !== (int) $professionalId) {
+            return response()->json(['success' => false, 'message' => 'Booking not found.'], 404);
         }
 
         $slots = explode(',', $timedate->time_slot);

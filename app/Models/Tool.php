@@ -10,6 +10,12 @@ use Illuminate\Support\Facades\Route;
 
 class Tool extends Model
 {
+    protected static function booted(): void
+    {
+        static::saved(fn () => Service::clearCatalogCaches());
+        static::deleted(fn () => Service::clearCatalogCaches());
+    }
+
     public const STATUSES = ['coming_soon', 'unavailable', 'active', 'inactive'];
 
     public const ACCESS_TYPES = ['free', 'paid'];

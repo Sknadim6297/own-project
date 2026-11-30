@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Professional;
 use App\Models\ProfessionalOtherInformation;
 use App\Models\Rate;
+use App\Services\CategoryCatalog;
+use App\Services\CategoryHub;
 use App\Services\ExploreCatalog;
 use App\Services\Mobile\ExpertBookingCatalog;
 use App\Support\Explore\CategoryImages;
@@ -88,6 +90,7 @@ class ExpertController extends Controller
             'experts' => $experts,
             'meta' => $meta,
             'experience_buckets' => ExploreCatalog::EXPERIENCE_BUCKETS,
+            // Explore / experts hub keys (legacy discovery).
             'categories' => collect(ExploreCatalog::CATEGORIES)
                 ->map(fn (array $category, string $slug) => [
                     'slug' => $slug,
@@ -95,6 +98,8 @@ class ExpertController extends Controller
                     'image_url' => CategoryImages::url($slug),
                 ])
                 ->values(),
+            // Same homepage "Explore by Need" cards as the website (services.show_on_homepage).
+            'homepage_categories' => $this->homepageCategories(),
         ]);
     }
 
@@ -320,5 +325,43 @@ class ExpertController extends Controller
         }
 
         return asset('storage/'.$path);
+    }
+
+    /**
+     * Homepage "Explore by Need" cards — same source as home/partials/categories.blade.php.
+     *
+     * @return list<array{slug: string, label: string, image_url: string|null, blurb: string|null}>
+     */
+    private function homepageCategories(): array
+    {
+        $imageFallbacks = [
+            'mental-wellness' => 'cat-stones.jpg',
+            'career-counselling' => 'cat-lotus.jpg',
+            'nutrition' => 'cat-fruit.jpg',
+            'fitness' => 'cat-health.jpg',
+            'astrology' => 'cat-moon.jpg',
+            'tarot' => 'cat-moon.jpg',
+            'business-consulting' => 'cat-growth.jpg',
+            'tax-matters' => 'cat-growth.jpg',
+            'investments' => 'cat-growth.jpg',
+        ];
+
+        return app(CategoryCatalog::class)->forHomepage()
+            ->map(function ($category) use ($imageFallbacks) {
+                $slug = (string) $category->slug;
+                $fallback = $imageFallbacks[$slug] ?? 'cat-lotus.jpg';
+
+                return [
+                    'slug' => $slug,
+                    'label' => (string) $category->name,
+                    'image_url' => $category->image
+                        ? asset('storage/'.$category->image)
+                        : asset('frontend/assets/img/home-cats/'.$fallback),
+                    'blurb' => $category->short_description
+                        ?: (CategoryHub::SHORT_BLURBS[$slug] ?? 'Explore trusted guidance'),
+                ];
+            })
+            ->values()
+            ->all();
     }
 }

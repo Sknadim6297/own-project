@@ -41,9 +41,14 @@ class AdminMenuAccess
         // Find menu by route name
         $menu = AdminMenu::where('route_name', $routeName)->first();
 
-        // If no menu matches this route, allow access (could be a common route)
-        // You may want to adjust this logic based on your needs
+        // Unmapped routes: deny known debug/test harness names (QA-18); otherwise allow
+        // through so resource child actions that lack their own AdminMenu row still work.
+        // Mapped routes below still require an explicit menu grant.
         if (!$menu) {
+            if (is_string($routeName) && preg_match('/(?:^|\.)(?:debug|test-verify|test_verify|test-payment|test_payment)(?:\.|$)/i', $routeName)) {
+                abort(403, 'You do not have permission to access that page.');
+            }
+
             return $next($request);
         }
 

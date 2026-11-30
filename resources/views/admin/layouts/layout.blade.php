@@ -4,13 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="user-type" content="admin">
     <meta name="user-id" content="{{ Auth::guard('admin')->id() }}">
     <meta name='viewport' content='width=device-width, initial-scale=1.0'>
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="Description" content="Codeigniter Bootstrap Responsive Admin Web Dashboard Template">
-    <meta name="Author" content="Spruko Technologies Private Limited">
-    <meta name="keywords" content="admin panel template, bootstrap, bootstrap admin template, bootstrap codeigniter, bootstrap dashboard, bootstrap framework, bootstrap template, codeigniter, codeigniter admin, codeigniter dashboard, codeigniter template, codeigniter ui, dashboard bootstrap, framework codeigniter, template codeigniter, template dashboard codeigniter.">
+    <meta name="Description" content="YuktiOne Admin Panel">
+    <meta name="Author" content="YuktiOne">
+    <meta name="keywords" content="YuktiOne admin">
     
     <title>YuktiOne Admin</title>
     @include('partials.dm-sans')

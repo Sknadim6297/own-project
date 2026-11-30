@@ -24,11 +24,32 @@ class BmiBmrRecorder
             throw new InvalidArgumentException('The BMI/BMR draft is incomplete.');
         }
 
+        return $this->storeForUser((int) $userId, $key, $result, $normalized, $editCalculationId);
+    }
+
+    /**
+     * Persist for API / Sanctum customers without a session draft.
+     *
+     * @param  array<string, mixed>  $result
+     * @param  array<string, mixed>  $normalized
+     */
+    public function storeForUser(
+        int $userId,
+        string $completionKey,
+        array $result,
+        array $normalized,
+        ?int $editCalculationId = null,
+    ): BmiBmrCalculation {
+        $key = strtolower(trim($completionKey));
+        if ($userId < 1 || $key === '' || $result === [] || $normalized === []) {
+            throw new InvalidArgumentException('The BMI/BMR draft is incomplete.');
+        }
+
         try {
-            $record = $this->persist((int) $userId, $key, $result, $normalized, $editCalculationId);
+            $record = $this->persist($userId, $key, $result, $normalized, $editCalculationId);
         } catch (QueryException $exception) {
             if (str_contains(strtolower($exception->getMessage()), 'unique')) {
-                $record = $this->existingForUser($key, (int) $userId);
+                $record = $this->existingForUser($key, $userId);
             } else {
                 throw $exception;
             }

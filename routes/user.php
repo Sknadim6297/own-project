@@ -60,9 +60,10 @@ Route::middleware(['auth:user'])->group(function () {
     Route::post('/upload-document', [UpcomingAppointmentController::class, 'uploadDocument'])->name('upload.document');
     Route::get('/document-info/{id}', [UpcomingAppointmentController::class, 'getDocumentInfo'])->name('document.info');
     
-    // Reschedule routes
+    // Reschedule / cancel routes
     Route::post('/upcoming-appointment/{booking}/reschedule', [UpcomingAppointmentController::class, 'reschedule'])->name('upcoming-appointment.reschedule');
     Route::get('/upcoming-appointment/{booking}/professional-availability', [UpcomingAppointmentController::class, 'getProfessionalAvailability'])->name('upcoming-appointment.professional-availability');
+    Route::post('/upcoming-appointment/cancel', [UpcomingAppointmentController::class, 'cancelAppointment'])->name('upcoming-appointment.cancel');
 
     Route::get('appointments/{id}/details', [AppointmentController::class, 'showDetails'])->name('appointment.details');
 

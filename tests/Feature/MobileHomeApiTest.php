@@ -46,7 +46,8 @@ class MobileHomeApiTest extends TestCase
         $this->assertTrue($tools['daily-mood-check-in']['mobile_ready']);
         $this->assertNotEmpty($tools['daily-mood-check-in']['web_url']);
         if (isset($tools['monthly-money-planner'])) {
-            $this->assertFalse($tools['monthly-money-planner']['mobile_ready']);
+            // Phase 5: PFM tools are native-ready on mobile (PfmToolApiController + PfmToolScreen).
+            $this->assertTrue($tools['monthly-money-planner']['mobile_ready']);
             $this->assertNotEmpty($tools['monthly-money-planner']['web_url']);
         }
 

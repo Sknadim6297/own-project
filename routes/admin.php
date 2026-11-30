@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
@@ -46,11 +45,8 @@ use App\Http\Controllers\Admin\FAQController;
 use App\Http\Controllers\Admin\HeaderController;
 use App\Http\Controllers\frontend\HomeController;
 
-Route::get('/run-migrate-seed', function () {
-    Artisan::call('migrate', ['--force' => true]);
-    Artisan::call('db:seed', ['--force' => true]);
-    return '✅ Migration and Seeder executed successfully!';
-});
+// Operational migrate/seed is CLI-only: php artisan migrate --force && php artisan db:seed --force
+// The former GET /admin/run-migrate-seed HTTP shortcut was removed (Phase 1 security).
 
 Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
     Route::get('/dashboard', function () {
@@ -389,38 +385,8 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
         Route::get('/{id}/details', [App\Http\Controllers\Admin\AdminBookingController::class, 'getBookingDetails'])->name('details');
         Route::post('/{id}/mark-paid', [App\Http\Controllers\Admin\AdminBookingController::class, 'markAsPaid'])->name('mark-paid');
     });
-        Route::get('/debug-payment', function () {
-            return response()->json([
-                'route_exists' => true,
-                'session_data' => [
-                    'customer_id' => session('admin_booking_customer_id'),
-                    'professional_id' => session('admin_booking_professional_id'),
-                    'session_id' => session('admin_booking_session_id'),
-                    'service_id' => session('admin_booking_service_id'),
-                    'datetime_selections' => session('admin_booking_datetime_selections')
-                ],
-                'all_session_keys' => array_keys(session()->all())
-            ]);
-        })->name('debug-payment');
+        // Phase 7 (QA-18): debug payment harness routes removed — do not restore in production.
 
-        // Add test verification endpoint to debug payment flow
-        Route::post('/test-verify-payment', function (Request $request) {
-            Log::info('TEST VERIFY ENDPOINT CALLED', [
-                'request_data' => $request->all(),
-                'headers' => $request->headers->all(),
-                'session_id' => session()->getId(),
-                'timestamp' => now()->format('Y-m-d H:i:s')
-            ]);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Test verification endpoint reached successfully',
-                'request_data' => $request->all(),
-                'session_id' => session()->getId(),
-                'booking_id' => 12345,
-                'redirect' => route('admin.admin-booking.index') . '?test_booking=12345'
-            ]);
-        })->name('test-verify-payment');
         Route::get('/success/{booking}', [App\Http\Controllers\Admin\AdminBookingController::class, 'success'])->name('success');
         Route::get('/search-customers', [App\Http\Controllers\Admin\AdminBookingController::class, 'searchCustomers'])->name('search-customers');
         Route::get('/search-professionals', [App\Http\Controllers\Admin\AdminBookingController::class, 'searchProfessionals'])->name('search-professionals');

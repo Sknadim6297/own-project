@@ -93,6 +93,10 @@ class MySpaceApiTest extends TestCase
             ['POST', '/api/v1/my/tarot/pick'],
             ['POST', '/api/v1/my/tarot/reveal'],
             ['POST', '/api/v1/my/tarot/save'],
+            ['GET', '/api/v1/my/bmi-bmr/history'],
+            ['GET', '/api/v1/my/bmi-bmr/calculations/1'],
+            ['POST', '/api/v1/my/bmi-bmr/save'],
+            ['DELETE', '/api/v1/my/bmi-bmr/calculations/1'],
         ] as [$method, $uri]) {
             $this->json($method, $uri)->assertUnauthorized();
         }

@@ -128,6 +128,23 @@ class CustomerLoginHomeRedirectTest extends TestCase
             ->assertJsonPath('redirect_url', route('home'));
     }
 
+    public function test_customer_login_rejects_protocol_relative_redirect_targets(): void
+    {
+        $this->member('proto-login@example.test');
+
+        $response = $this->withSession([
+            'url.intended' => '//evil.example/phish',
+        ])->postJson(route('login.submit'), [
+            'email' => 'proto-login@example.test',
+            'password' => 'password-123',
+            'terms_accepted' => '1',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('redirect_url', route('home'));
+    }
+
     public function test_authenticated_customer_visiting_login_is_sent_to_home(): void
     {
         $member = $this->member('already-in@example.test');

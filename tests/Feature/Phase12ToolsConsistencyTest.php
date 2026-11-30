@@ -136,7 +136,7 @@ class Phase12ToolsConsistencyTest extends TestCase
 
         $this->assertTrue(ToolsSection::isActive());
         $this->assertMatchesRegularExpression(
-            '/aria-current="page"[^>]*>[\s\S]{0,240}?Tools\s*</s',
+            '/aria-current="page"[^>]*>\s*(?:<span[^>]*>\s*)?Tools\s*(?:<\/span>\s*)?</s',
             $html
         );
     }

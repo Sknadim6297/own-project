@@ -196,6 +196,49 @@ class CustomerBookingController extends Controller
             }
 
             Log::info('BOOKING DEBUG: Professional found', ['professional_id' => $professional->id, 'professional_name' => $professional->name]);
+
+            if ($professional->status !== 'accepted' || ! $professional->active) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This expert is no longer available. If money was deducted, please contact support with your payment ID.',
+                    'payment_id' => $request->razorpay_payment_id,
+                    'reconciliation' => 'expert_unavailable',
+                ], 409);
+            }
+
+            $conflicts = [];
+            foreach ($bookingData['bookings'] as $entry) {
+                if (\App\Models\BookingTimedate::isSlotBooked($professional->id, $entry['date'], $entry['time_slot'])) {
+                    $conflicts[] = $entry;
+                }
+            }
+            if ($conflicts !== []) {
+                Log::error('Website booking: slot taken between order and payment — booking not created', [
+                    'payment_id' => $request->razorpay_payment_id,
+                    'conflicts' => $conflicts,
+                    'user_id' => $user->id,
+                ]);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'That time was booked by someone else while you were paying. Your payment needs support review — a duplicate booking was not created.',
+                    'payment_id' => $request->razorpay_payment_id,
+                    'reconciliation' => 'slot_conflict',
+                ], 409);
+            }
+
+            // Idempotent: same Razorpay payment must not create a second booking.
+            $existingPaid = Booking::where('payment_id', $request->razorpay_payment_id)
+                ->where('user_id', $user->id)
+                ->first();
+            if ($existingPaid) {
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Payment already confirmed',
+                    'booking_id' => $existingPaid->id,
+                    'redirect' => route('user.booking.success'),
+                ]);
+            }
             
             // Get service name with fallbacks
             $serviceName = session('selected_service_name');

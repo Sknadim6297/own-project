@@ -11,6 +11,13 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
+/**
+ * Legacy month/weekday availability JSON for the Availability Explorer.
+ *
+ * Authoritative booking slots for website + mobile checkout use
+ * Api\V1\ExpertController::availability → ExpertBookingCatalog (Asia/Kolkata).
+ * Do not use this controller to confirm paid bookings.
+ */
 class ProfessionalAvailabilityController extends Controller
 {
     /**

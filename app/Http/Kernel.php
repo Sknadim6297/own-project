@@ -75,6 +75,9 @@ class Kernel extends HttpKernel
         'admin.menu' => \App\Http\Middleware\AdminMenuAccess::class,
         'terms.accepted' => \App\Http\Middleware\EnsureCustomerTermsAccepted::class,
         'api.active.session' => \App\Http\Middleware\EnsureApiActiveSession::class,
+        'api.token.user' => \App\Http\Middleware\EnsureTokenableIsUser::class,
+        'api.token.professional' => \App\Http\Middleware\EnsureTokenableIsProfessional::class,
+        'api.professional.accepted' => \App\Http\Middleware\EnsureProfessionalAcceptedApi::class,
     ];
 
     /**

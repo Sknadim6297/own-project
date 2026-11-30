@@ -270,6 +270,17 @@ class ToolsCatalog
         return self::CATEGORY_ALIASES[$category] ?? null;
     }
 
+    /**
+     * Website /tools catalogue cards (same rows the public Tools page lists).
+     * Mobile APIs must reuse this rather than inventing a parallel catalogue.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function publicCards(): Collection
+    {
+        return $this->published();
+    }
+
     private function published(): Collection
     {
         try {

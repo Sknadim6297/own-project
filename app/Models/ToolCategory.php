@@ -21,6 +21,12 @@ class ToolCategory extends Model
         'display_order' => 'integer',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => Service::clearCatalogCaches());
+        static::deleted(fn () => Service::clearCatalogCaches());
+    }
+
     public function tools(): HasMany
     {
         return $this->hasMany(Tool::class);

@@ -35,22 +35,31 @@ class BookingTimedate extends Model
         return str_replace(' to ', ' - ', $timeSlot);
     }
 
+    /** Statuses that free a slot for new bookings. */
+    public const RELEASED_STATUSES = ['cancelled', 'canceled'];
+
+    public static function isReleasedStatus(?string $status): bool
+    {
+        return in_array(strtolower((string) $status), self::RELEASED_STATUSES, true);
+    }
+
     /**
-     * Check if a time slot is already booked for a professional
+     * Check if a time slot is already booked for a professional.
+     * Cancelled/canceled timedates do not block the slot.
      */
     public static function isSlotBooked($professionalId, $date, $timeSlot)
     {
         $normalizedTimeSlot = self::normalizeTimeSlot($timeSlot);
-        
+
         return self::whereHas('booking', function ($query) use ($professionalId) {
             $query->where('professional_id', $professionalId);
         })
         ->where('date', $date)
-        ->where(function($query) use ($timeSlot, $normalizedTimeSlot) {
+        ->where(function ($query) use ($timeSlot, $normalizedTimeSlot) {
             $query->where('time_slot', $timeSlot)
-                  ->orWhere('time_slot', $normalizedTimeSlot);
+                ->orWhere('time_slot', $normalizedTimeSlot);
         })
-        ->where('status', '!=', 'cancelled')
+        ->whereNotIn('status', self::RELEASED_STATUSES)
         ->exists();
     }
 
@@ -62,12 +71,11 @@ class BookingTimedate extends Model
         return self::whereHas('booking', function ($query) use ($professionalId) {
             $query->where('professional_id', $professionalId);
         })
-        ->where('status', '!=', 'cancelled')
+        ->whereNotIn('status', self::RELEASED_STATUSES)
         ->get()
         ->groupBy('date')
         ->map(function ($slots) {
             return $slots->pluck('time_slot')->map(function ($timeSlot) {
-                // Normalize time slot format for consistency
                 return self::normalizeTimeSlot($timeSlot);
             })->toArray();
         })

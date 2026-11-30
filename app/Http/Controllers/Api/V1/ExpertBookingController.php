@@ -179,14 +179,72 @@ class ExpertBookingController extends Controller
             }
 
             $professional = Professional::with('profile')->findOrFail($intent['professional_id']);
+            if ($professional->status !== 'accepted' || ! $professional->active) {
+                Log::error('Mobile booking: expert unavailable after payment', [
+                    'order' => $data['razorpay_order_id'],
+                    'professional_id' => $professional->id,
+                ]);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This expert is no longer available. If money was deducted, please contact support with your payment ID.',
+                    'payment_id' => $data['razorpay_payment_id'],
+                    'reconciliation' => 'expert_unavailable',
+                ], 409);
+            }
+
+            $conflicts = [];
             foreach ($intent['bookings'] as $entry) {
-                // Paid already, so the booking is still saved; the team is alerted to resolve the clash.
                 if (BookingTimedate::isSlotBooked($professional->id, $entry['date'], $entry['time_slot'])) {
-                    Log::error('Mobile booking: slot taken between order and payment', ['order' => $data['razorpay_order_id'], 'slot' => $entry]);
+                    $conflicts[] = $entry;
                 }
+            }
+            if ($conflicts !== []) {
+                // Paid callback must not create a conflicting booking. Support reconciles the payment.
+                Log::error('Mobile booking: slot taken between order and payment — booking not created', [
+                    'order' => $data['razorpay_order_id'],
+                    'payment_id' => $data['razorpay_payment_id'],
+                    'conflicts' => $conflicts,
+                ]);
+                try {
+                    PaymentFailureLog::query()->create([
+                        'user_id' => $user->id,
+                        'professional_id' => $professional->id,
+                        'booking_type' => 'consultation',
+                        'razorpay_order_id' => $data['razorpay_order_id'],
+                        'razorpay_payment_id' => $data['razorpay_payment_id'],
+                        'error_code' => 'slot_conflict',
+                        'error_description' => 'Slot taken after payment; booking not created',
+                        'error_reason' => 'slot_conflict',
+                        'amount' => (int) round(((float) ($intent['amounts']['total'] ?? 0)) * 100),
+                        'currency' => 'INR',
+                        'reference_id' => 'APT-CONFLICT-'.time().'-'.$user->id,
+                    ]);
+                } catch (\Throwable $e) {
+                    Log::error('Mobile booking: could not log slot conflict', ['error' => $e->getMessage()]);
+                }
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'That time was booked by someone else while you were paying. Your payment needs support review — please contact YuktiOne with your payment ID. A duplicate booking was not created.',
+                    'payment_id' => $data['razorpay_payment_id'],
+                    'reconciliation' => 'slot_conflict',
+                ], 409);
             }
 
             $booking = DB::transaction(function () use ($intent, $user, $professional, $data) {
+                // Re-check inside the transaction against concurrent confirms.
+                foreach ($intent['bookings'] as $entry) {
+                    if (BookingTimedate::isSlotBooked($professional->id, $entry['date'], $entry['time_slot'])) {
+                        throw new HttpResponseException(response()->json([
+                            'status' => 'error',
+                            'message' => 'That time was just taken. Your payment needs support review — a duplicate booking was not created.',
+                            'payment_id' => $data['razorpay_payment_id'],
+                            'reconciliation' => 'slot_conflict',
+                        ], 409));
+                    }
+                }
+
                 $amounts = $intent['amounts'];
                 $first = Carbon::parse($intent['bookings'][0]['date']);
 
@@ -228,9 +286,51 @@ class ExpertBookingController extends Controller
             $this->sendEmails($booking, $professional);
 
             return $this->confirmed($booking);
+        } catch (HttpResponseException $e) {
+            throw $e;
         } finally {
             $lock->release();
         }
+    }
+
+    /** Customer cancels upcoming consultation timedates (releases slots). No invented refund. */
+    public function cancel(Request $request, int $booking): JsonResponse
+    {
+        $user = $this->customer($request);
+        $row = Booking::with('timedates')->whereKey($booking)->where('user_id', $user->id)->first();
+        if (! $row) {
+            return response()->json(['status' => 'error', 'message' => 'Booking not found.'], 404);
+        }
+
+        $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+
+        $today = Carbon::today(ExpertBookingCatalog::SLOT_TIMEZONE)->toDateString();
+        $upcoming = $row->timedates->filter(
+            fn ($timedate) => $timedate->date >= $today && ! BookingTimedate::isReleasedStatus($timedate->status)
+        );
+        if ($upcoming->isEmpty()) {
+            return response()->json(['status' => 'error', 'message' => 'No upcoming appointment to cancel.'], 404);
+        }
+
+        foreach ($upcoming as $timedate) {
+            $timedate->status = 'cancelled';
+            $timedate->save();
+        }
+
+        if ($request->filled('reason')) {
+            Log::info('API customer cancelled booking', [
+                'booking_id' => $row->id,
+                'user_id' => $user->id,
+                'reason' => $request->input('reason'),
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Appointment cancelled successfully.',
+            'booking_id' => $row->id,
+            'released_slots' => $upcoming->count(),
+        ]);
     }
 
     /** Website paymentFailed: logs the failure for the support team. */

@@ -482,13 +482,20 @@
             if (response.ok && payload.status === 'confirm_logout' && role === 'customer' && !forceLogin) {
                 setLoading(false);
                 signInButton.focus();
-                const confirmed = await window.YuktioneDialog.confirm({
-                    title: "You're signed in elsewhere",
-                    message: 'Another active session was detected. Would you like to sign out of your other sessions and continue on this device?',
-                    cancelText: 'Cancel',
-                    confirmText: 'Continue Here',
-                    variant: 'danger',
-                });
+                let confirmed = false;
+                if (window.YuktioneDialog && typeof window.YuktioneDialog.confirm === 'function') {
+                    confirmed = await window.YuktioneDialog.confirm({
+                        title: "You're signed in elsewhere",
+                        message: 'Another active session was detected. Would you like to sign out of your other sessions and continue on this device?',
+                        cancelText: 'Cancel',
+                        confirmText: 'Continue Here',
+                        variant: 'danger',
+                    });
+                } else {
+                    confirmed = window.confirm(
+                        'Another active session was detected. Sign out of other sessions and continue on this device?'
+                    );
+                }
                 if (confirmed) {
                     loginRequestInProgress = false;
                     await submitLogin(true);

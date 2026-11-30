@@ -4,7 +4,9 @@ Original workbook `yukti one website study (1).xlsx` was **not found** in the pr
 
 Counts: Completed 78 · Partially Completed 0 · Not Implemented 0 · Not Tested 0 · Blocked by Missing Client Data 1 · Pending Client Clarification 5. Total 84.
 
-Browser column means the 2026-11-29 remediation pass on `http://127.0.0.1:8000`. Automated status means the final sqlite `php artisan test` run: 967 passed, 0 failed, 1 skipped, 12308 assertions, 94.57s, exit 0.
+**Phase 4 overlay (2026-11-30):** Browser re-check on `http://127.0.0.1:8001` — login force-session fix, BMI history, tools catalogue (23), nutrition empty state, water, mindfulness (20 practices), values form, tarot intro, customer dashboard, admin login, responsive 360/768/1440. Full suite: **1002 passed**, 1 skipped, 0 failed. Workbook still missing. Client blockers **12, 55, 72, 75, 80** and food **73** unchanged. See `docs/YUKTIONE_PHASE4_COMPLETION_REPORT.md`.
+
+Browser column historically means the 2026-11-29 remediation pass on `http://127.0.0.1:8000`. Automated status for Phase 4 is the MySQL `php artisan test` run: 1002 passed, 0 failed, 1 skipped, 12595 assertions, ~151s, exit 0.
 
 | ID | Excel row | Requirement | Module | Final status | Automated | Browser this pass | Remaining limitation |
 |---|---|---|---|---|---|---|---|
