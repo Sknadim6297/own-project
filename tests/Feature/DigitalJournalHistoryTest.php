@@ -60,13 +60,17 @@ class DigitalJournalHistoryTest extends TestCase
             ->assertSee('October 2026')
             ->assertSee('September 2026')
             ->assertSee('Open Entry')
+            ->assertSee('Category:')
+            ->assertSee('Subject:')
+            ->assertSee('Personal growth')
+            ->assertSee('Relationships')
             ->assertDontSee('Someone else wrote this')
             ->assertDontSee('Hidden title');
 
-        $this->assertStringNotContainsString('yk-journal-history__prompt', $history->getContent());
-        $this->assertStringNotContainsString('>Personal growth<', $history->getContent());
+        $this->assertStringContainsString('yk-journal-history__category', $history->getContent());
+        $this->assertStringContainsString('yk-journal-history__subject', $history->getContent());
 
-        $owned = PsychologyJournalEntry::query()->where('user_id', $member->id)->first();
+        $owned = PsychologyJournalEntry::query()->where('user_id', $member->id)->orderBy('id')->first();
         $foreign = PsychologyJournalEntry::query()->where('user_id', $other->id)->first();
 
         $show = $this->actingAs($member, 'user')
@@ -74,27 +78,31 @@ class DigitalJournalHistoryTest extends TestCase
             ->assertOk()
             ->assertSee('Quiet wins')
             ->assertSee('I felt steady today.')
-            ->assertSee('Private · Only you can see this entry');
+            ->assertSee('Private · Only you can see this entry')
+            ->assertSee('Category:')
+            ->assertSee('Subject:')
+            ->assertSee('Personal growth');
 
-        $this->assertStringNotContainsString('yk-journal-entry__chip', $show->getContent());
-        $this->assertStringNotContainsString('>Personal growth<', $show->getContent());
+        $this->assertStringContainsString('yk-journal-entry__category', $show->getContent());
+        $this->assertStringContainsString('yk-journal-entry__subject', $show->getContent());
 
         $this->actingAs($member, 'user')
             ->get(route('tools.psychology.journal.show', $foreign->id))
             ->assertRedirect(route('tools.psychology.journal.history'));
     }
 
-    public function test_history_and_show_use_subject_only_with_untitled_fallback(): void
+    public function test_history_and_show_display_category_and_subject_with_safe_fallbacks(): void
     {
         $this->storage();
-        $member = $this->member('history-subject-only@example.com');
+        $member = $this->member('history-category-subject@example.com');
 
-        $titled = $this->entry($member, 'personal-growth', 'Morning clarity', 'Subject only heading.', '2026-10-12 10:00:00');
+        $titled = $this->entry($member, 'personal-growth', 'Morning clarity', 'Category and subject heading.', '2026-10-12 10:00:00');
         $untitled = $this->entry($member, 'relationships', null, 'Missing subject body.', '2026-10-11 09:00:00');
+        $legacy = $this->entry($member, 'retired-prompt-key', 'Legacy note', 'Older entry with unknown category.', '2026-10-09 07:00:00');
         $long = $this->entry(
             $member,
             'my-thoughts',
-            'A very long journal subject that should remain readable without showing the prompt category beside it',
+            'A very long journal subject that should remain readable next to its category label',
             'Long subject body.',
             '2026-10-10 08:00:00'
         );
@@ -104,41 +112,72 @@ class DigitalJournalHistoryTest extends TestCase
             ->assertOk()
             ->assertSee('Morning clarity')
             ->assertSee('Untitled entry')
-            ->assertSee('A very long journal subject that should remain readable without showing the prompt category beside it');
+            ->assertSee('Legacy note')
+            ->assertSee('A very long journal subject that should remain readable next to its category label')
+            ->assertSee('Category:')
+            ->assertSee('Subject:')
+            ->assertSee('Personal growth')
+            ->assertSee('Relationships')
+            ->assertSee('My thoughts');
 
         $historyHtml = $history->getContent();
-        $this->assertStringNotContainsString('yk-journal-history__prompt', $historyHtml);
-        $this->assertStringNotContainsString('>Personal growth<', $historyHtml);
-        $this->assertStringNotContainsString('>My thoughts<', $historyHtml);
-        // Prompt labels must not appear as card subtitles (site nav may still mention Relationships).
-        $this->assertDoesNotMatchRegularExpression(
-            '/yk-journal-history__card[\s\S]*?>Personal growth</',
+        $this->assertStringContainsString('yk-journal-history__category', $historyHtml);
+        $this->assertStringContainsString('yk-journal-history__subject', $historyHtml);
+        $this->assertMatchesRegularExpression(
+            '/yk-journal-history__category[\s\S]*?Category:[\s\S]*?Personal growth/',
             $historyHtml
         );
+        $this->assertMatchesRegularExpression(
+            '/yk-journal-history__subject[\s\S]*?Subject:[\s\S]*?Morning clarity/',
+            $historyHtml
+        );
+        // Unknown/legacy prompt keys must not invent a hard-coded category label.
+        $this->assertStringNotContainsString('retired-prompt-key', $historyHtml);
+        $this->assertSame(3, substr_count($historyHtml, 'yk-journal-history__category'));
+        $this->assertSame(4, substr_count($historyHtml, 'yk-journal-history__subject'));
 
         $showTitled = $this->actingAs($member, 'user')
             ->get(route('tools.psychology.journal.show', $titled->id))
             ->assertOk()
             ->assertSee('Morning clarity')
-            ->assertSee('<h1>Morning clarity</h1>', false);
+            ->assertSee('Category:')
+            ->assertSee('Subject:')
+            ->assertSee('Personal growth');
 
-        $this->assertStringNotContainsString('yk-journal-entry__chip', $showTitled->getContent());
-        $this->assertStringNotContainsString('>Personal growth<', $showTitled->getContent());
+        $this->assertStringContainsString('yk-journal-entry__category', $showTitled->getContent());
+        $this->assertStringContainsString('yk-journal-entry__subject', $showTitled->getContent());
+        $this->assertMatchesRegularExpression(
+            '/yk-journal-entry__subject[\s\S]*?Subject:[\s\S]*?Morning clarity/',
+            $showTitled->getContent()
+        );
 
         $showUntitled = $this->actingAs($member, 'user')
             ->get(route('tools.psychology.journal.show', $untitled->id))
             ->assertOk()
-            ->assertSee('<h1>Untitled entry</h1>', false);
+            ->assertSee('Untitled entry')
+            ->assertSee('Relationships')
+            ->assertSee('Category:')
+            ->assertSee('Subject:');
 
-        $this->assertStringNotContainsString('yk-journal-entry__chip', $showUntitled->getContent());
+        $this->assertStringContainsString('yk-journal-entry__category', $showUntitled->getContent());
+
+        $showLegacy = $this->actingAs($member, 'user')
+            ->get(route('tools.psychology.journal.show', $legacy->id))
+            ->assertOk()
+            ->assertSee('Legacy note')
+            ->assertSee('Subject:')
+            ->assertDontSee('Category:');
+
+        $this->assertStringNotContainsString('yk-journal-entry__category', $showLegacy->getContent());
 
         $this->actingAs($member, 'user')
             ->get(route('tools.psychology.journal.show', $long->id))
             ->assertOk()
-            ->assertSee('<h1>A very long journal subject that should remain readable without showing the prompt category beside it</h1>', false)
-            ->assertDontSee('>My thoughts<', false);
+            ->assertSee('A very long journal subject that should remain readable next to its category label')
+            ->assertSee('My thoughts')
+            ->assertSee('Category:')
+            ->assertSee('Subject:');
 
-        // Prompt filter UI still exposes category labels for filtering only.
         $this->actingAs($member, 'user')
             ->get(route('tools.psychology.journal.history', ['filter' => 'prompt', 'prompt' => 'personal-growth']))
             ->assertOk()

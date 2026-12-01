@@ -59,6 +59,11 @@ class GratitudeJournalNavigationTest extends TestCase
         $this->assertStringContainsString('visualViewport', $js);
         $this->assertStringContainsString('navLockUntil', $js);
         $this->assertStringContainsString("addEventListener('pageshow'", $js);
+        $this->assertStringContainsString('yk-gratitude-nav--docked', $js);
+        $this->assertStringContainsString('is-keyboard-open', $js);
+        $this->assertStringContainsString('keyboardLikelyOpen', $js);
+        $this->assertStringContainsString("addEventListener('focus'", $js);
+        $this->assertStringContainsString("addEventListener('blur'", $js);
     }
 
     public function test_gratitude_css_styles_disabled_next_and_reachable_nav(): void
@@ -69,7 +74,10 @@ class GratitudeJournalNavigationTest extends TestCase
 
         $this->assertStringContainsString('.yk-gratitude-nav', $css);
         $this->assertStringContainsString('position: sticky', $css);
+        $this->assertStringContainsString('.yk-gratitude-nav--docked', $css);
         $this->assertStringContainsString('position: fixed', $css);
+        $this->assertStringContainsString('.yk-gratitude-nav.is-keyboard-open', $css);
+        $this->assertStringContainsString('position: static', $css);
         $this->assertStringContainsString('.yk-gratitude-nav__next:disabled', $css);
         $this->assertStringContainsString('cursor: not-allowed', $css);
         $this->assertStringNotContainsString('--yk-lavender', $css);

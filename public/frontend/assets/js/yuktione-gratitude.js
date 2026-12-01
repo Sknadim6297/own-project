@@ -23,6 +23,8 @@
         var answerMax = Number(form.getAttribute('data-answer-max') || 1000);
         var index = 0;
         var navLockUntil = 0;
+        var blurTimer = null;
+        var mobileQuery = window.matchMedia ? window.matchMedia('(max-width: 640px)') : null;
 
         var answerOf = function (card) {
             var field = card.querySelector('[data-gratitude-answer]');
@@ -42,12 +44,62 @@
             return window.innerHeight || document.documentElement.clientHeight || 0;
         };
 
+        var isMobileNav = function () {
+            return !mobileQuery || mobileQuery.matches;
+        };
+
+        var activeAnswerField = function () {
+            var active = document.activeElement;
+            if (!active || !active.matches) return null;
+            return active.matches('[data-gratitude-answer]') ? active : null;
+        };
+
+        var keyboardLikelyOpen = function () {
+            if (activeAnswerField()) return true;
+            if (!window.visualViewport || !window.visualViewport.height) return false;
+            var layoutH = window.innerHeight || document.documentElement.clientHeight || 0;
+            if (layoutH <= 0) return false;
+            // Soft keyboards usually shrink the visual viewport well below the layout height.
+            return window.visualViewport.height < (layoutH * 0.75);
+        };
+
+        var setNavDocked = function (docked) {
+            if (!nav) return;
+            nav.classList.toggle('yk-gratitude-nav--docked', !!docked);
+            if (!docked) {
+                nav.style.bottom = '';
+            }
+        };
+
+        var setKeyboardOpen = function (open) {
+            if (!nav) return;
+            nav.classList.toggle('is-keyboard-open', !!open);
+            if (open) {
+                nav.style.bottom = '';
+            }
+        };
+
         var syncNavToVisualViewport = function () {
-            if (!nav || !window.visualViewport) {
-                if (nav) nav.style.bottom = '';
+            if (!nav) return;
+
+            var keyboardOpen = keyboardLikelyOpen();
+            setKeyboardOpen(keyboardOpen);
+
+            // While typing, keep the nav in normal flow so it cannot cover the textarea.
+            if (!isMobileNav() || keyboardOpen || activeAnswerField()) {
+                setNavDocked(false);
+                nav.style.bottom = '';
                 return;
             }
-            // On mobile the nav is fixed; lift it above the soft keyboard when the visual viewport shrinks.
+
+            setNavDocked(true);
+
+            if (!window.visualViewport) {
+                nav.style.bottom = '';
+                return;
+            }
+
+            // Docked only: lift above residual browser chrome if the visual viewport shrinks.
             var vv = window.visualViewport;
             var inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
             nav.style.bottom = inset > 0 ? inset + 'px' : '';
@@ -56,6 +108,8 @@
         var ensureNavVisible = function () {
             syncNavToVisualViewport();
             if (!nextBtn || nextBtn.hidden || nextBtn.disabled) return;
+            // Never scroll a docked/fixed bar into the middle of the field while typing.
+            if (keyboardLikelyOpen() || activeAnswerField()) return;
             var target = nav || nextBtn;
             var rect = target.getBoundingClientRect();
             var viewH = viewportHeight();
@@ -64,11 +118,29 @@
             }
         };
 
+        var keepFocusedAnswerVisible = function (field) {
+            if (!field) return;
+            window.requestAnimationFrame(function () {
+                try {
+                    field.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+                } catch (err) {
+                    field.scrollIntoView(true);
+                }
+            });
+        };
+
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', syncNavToVisualViewport);
             window.visualViewport.addEventListener('scroll', syncNavToVisualViewport);
         }
         window.addEventListener('resize', syncNavToVisualViewport);
+        if (mobileQuery) {
+            if (typeof mobileQuery.addEventListener === 'function') {
+                mobileQuery.addEventListener('change', syncNavToVisualViewport);
+            } else if (typeof mobileQuery.addListener === 'function') {
+                mobileQuery.addListener(syncNavToVisualViewport);
+            }
+        }
 
         var syncCounts = function () {
             cards.forEach(function (card) {
@@ -114,6 +186,8 @@
 
             if (skipBtn) skipBtn.hidden = hasAnswer || isLast;
 
+            syncNavToVisualViewport();
+
             if (opts.revealNav && hasAnswer && !isLast) {
                 ensureNavVisible();
             }
@@ -139,6 +213,24 @@
             field.addEventListener('input', function () { onAnswerEdit(field); });
             field.addEventListener('change', function () { onAnswerEdit(field); });
             field.addEventListener('compositionend', function () { onAnswerEdit(field); });
+            field.addEventListener('focus', function () {
+                if (blurTimer) {
+                    window.clearTimeout(blurTimer);
+                    blurTimer = null;
+                }
+                setNavDocked(false);
+                setKeyboardOpen(true);
+                keepFocusedAnswerVisible(field);
+                syncNavToVisualViewport();
+            });
+            field.addEventListener('blur', function () {
+                if (blurTimer) window.clearTimeout(blurTimer);
+                // Delay redock so a tap on Next/Skip/Previous still registers.
+                blurTimer = window.setTimeout(function () {
+                    blurTimer = null;
+                    syncNavToVisualViewport();
+                }, 220);
+            });
         });
 
         if (prevBtn) {
@@ -192,11 +284,13 @@
         // Browser-restored / draft values should enable navigation immediately.
         syncCounts();
         show(0, { revealNav: answeredCount() > 0 });
+        syncNavToVisualViewport();
 
         // Re-sync after bfcache restore or delayed autofill.
         window.addEventListener('pageshow', function () {
             syncCounts();
             show(index, { revealNav: answerOf(cards[index]) !== '' });
+            syncNavToVisualViewport();
         });
     }
 

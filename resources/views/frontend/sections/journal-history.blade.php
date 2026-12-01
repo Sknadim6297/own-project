@@ -139,7 +139,18 @@
                                         <span class="yk-journal-history__card-icon" aria-hidden="true"><x-yk-icon :name="$promptIcons[$item['prompt_key'] ?? ''] ?? 'pen-line'" class="yk-icon--md" :decorative="true" /></span>
                                         <div class="yk-journal-history__card-body">
                                             <div class="yk-journal-history__card-top">
-                                                <h3>{{ $item['title'] }}</h3>
+                                                <div class="yk-journal-history__fields">
+                                                    @if (! empty($item['category']))
+                                                        <p class="yk-journal-history__category">
+                                                            <span class="yk-journal-history__label">Category:</span>
+                                                            {{ $item['category'] }}
+                                                        </p>
+                                                    @endif
+                                                    <h3 class="yk-journal-history__subject">
+                                                        <span class="yk-journal-history__label">Subject:</span>
+                                                        {{ $item['title'] }}
+                                                    </h3>
+                                                </div>
                                                 <time datetime="{{ $item['datetime'] }}">{{ $item['when'] }}</time>
                                             </div>
                                             <p class="yk-journal-history__preview">{{ $item['preview'] }}</p>

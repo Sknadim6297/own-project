@@ -193,8 +193,8 @@ class DigitalJournal
     public function presentCard(PsychologyJournalEntry $entry): array
     {
         $at = $entry->written_at->timezone(self::HISTORY_TIMEZONE);
-        $prompt = $this->promptLabel($entry->prompt_key) ?? 'Journal entry';
-        // Subject-only heading: do not fall back to the prompt/category label.
+        // Resolve the saved prompt/category dynamically; older or unknown keys stay null.
+        $category = $this->promptLabel($entry->prompt_key);
         $title = filled($entry->title) ? $entry->title : 'Untitled entry';
         $preview = trim(preg_replace('/\s+/u', ' ', (string) $entry->body) ?? '');
 
@@ -202,7 +202,8 @@ class DigitalJournal
             'id' => $entry->id,
             'title' => $title,
             'prompt_key' => $entry->prompt_key,
-            'prompt' => $prompt,
+            'category' => $category,
+            'prompt' => $category,
             'preview' => mb_strlen($preview) > self::HISTORY_PREVIEW
                 ? mb_substr($preview, 0, self::HISTORY_PREVIEW - 1).'…'
                 : $preview,

@@ -38,7 +38,9 @@ class DigitalJournalManageTest extends TestCase
             ->get(route('tools.psychology.journal.show', $entry->id))
             ->assertOk()
             ->assertSee('Quiet wins')
-            ->assertDontSee('Personal growth')
+            ->assertSee('Personal growth')
+            ->assertSee('Category:')
+            ->assertSee('Subject:')
             ->assertSee('How are you growing or changing lately?')
             ->assertSee('12 Oct 2026', false)
             ->assertSee('Today I noticed progress.')
@@ -54,10 +56,8 @@ class DigitalJournalManageTest extends TestCase
             ->assertSee('name="_token"', false)
             ->assertSee('yuktione-journal.css', false);
 
-        $this->assertStringNotContainsString(
-            'yk-journal-entry__chip',
-            $response->getContent()
-        );
+        $this->assertStringContainsString('yk-journal-entry__category', $response->getContent());
+        $this->assertStringContainsString('yk-journal-entry__subject', $response->getContent());
     }
 
     public function test_j3_edit_prefills_and_updates_while_preserving_date_and_key(): void
