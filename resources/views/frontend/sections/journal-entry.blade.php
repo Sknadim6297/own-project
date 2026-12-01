@@ -22,7 +22,18 @@
         @endif
 
         <p class="yk-journal__badge">Private entry</p>
-        <h1>{{ $title }}</h1>
+        <div class="yk-journal-entry__fields">
+            @if (! empty($prompt))
+                <p class="yk-journal-entry__category">
+                    <span class="yk-journal-entry__label">Category:</span>
+                    {{ $prompt }}
+                </p>
+            @endif
+            <h1 class="yk-journal-entry__subject">
+                <span class="yk-journal-entry__label">Subject:</span>
+                {{ $title }}
+            </h1>
+        </div>
         <p class="yk-journal-entry__meta">
             <time>{{ $when }}</time>
         </p>

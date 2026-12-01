@@ -152,6 +152,10 @@ class ToolsCompactHeaderTest extends TestCase
 
         $gratitude = $this->actingAs($user, 'user')->get(route('tools.psychology.gratitude'))->assertOk()->getContent();
         $this->assertStringContainsString('Gratitude', $gratitude);
+        $this->assertStringContainsString('data-yk-tool-compact-header', $gratitude);
+        $this->assertStringContainsString('Back to Tools', $gratitude);
+        $this->assertStringContainsString('My entries', $gratitude);
+        $this->assertStringNotContainsString('yk-gratitude__hero-art', $gratitude);
     }
 
     /**

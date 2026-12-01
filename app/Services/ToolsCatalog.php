@@ -15,7 +15,7 @@ class ToolsCatalog
 {
     public const TOPICS = ['Anxiety', 'Meditation', 'Sleep', 'Self Care', 'Career', 'Nutrition'];
 
-    private const PER_PAGE = 12;
+    private const PER_PAGE = 15;
 
     private const PRIVATE_ROUTE_MARKERS = ['history', 'complete', 'reflection', 'finish', 'emotions'];
 

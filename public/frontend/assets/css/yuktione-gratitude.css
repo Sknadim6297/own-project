@@ -376,13 +376,36 @@
     .yk-gratitude-card__input { min-height: 110px; }
     .yk-gratitude__form.yk-gratitude__panel,
     .yk-gratitude__form {
-        /* Keep Finish & Save above the fixed mobile navigation bar. */
+        /* Extra room only while the docked (fixed) mobile nav is active. */
+        padding-bottom: 1.25rem;
+    }
+    .yk-gratitude__form.yk-gratitude__panel:has(.yk-gratitude-nav--docked),
+    .yk-gratitude__form:has(.yk-gratitude-nav--docked) {
         padding-bottom: 6.25rem;
     }
     .yk-gratitude-steps {
         padding-bottom: 0.35rem;
     }
+    /*
+     * Default mobile nav stays in document flow (sticky) so the soft keyboard
+     * cannot pin Previous/Next/Skip over the focused textarea.
+     * JS adds --docked only when no answer field is focused.
+     */
     .yk-gratitude-nav {
+        position: sticky;
+        left: auto;
+        right: auto;
+        bottom: 0;
+        z-index: 6;
+        margin: 0.85rem 0 0;
+        padding: 0.7rem 0 calc(0.45rem + env(safe-area-inset-bottom, 0px));
+        border-top: 0;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.94) 34%, #fff 100%);
+        box-shadow: none;
+        backdrop-filter: none;
+        justify-content: flex-end;
+    }
+    .yk-gratitude-nav--docked {
         position: fixed;
         left: 0;
         right: 0;
@@ -394,7 +417,20 @@
         background: rgba(255, 255, 255, 0.98);
         box-shadow: 0 -8px 20px rgba(11, 32, 72, 0.08);
         backdrop-filter: blur(8px);
-        justify-content: flex-end;
+    }
+    .yk-gratitude-nav.is-keyboard-open,
+    .yk-gratitude-nav--docked.is-keyboard-open {
+        position: static;
+        left: auto;
+        right: auto;
+        bottom: auto;
+        z-index: 6;
+        margin: 0.85rem 0 0;
+        padding: 0.7rem 0 0.45rem;
+        border-top: 0;
+        background: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
     }
     .yk-gratitude-nav__next {
         flex: 1 1 auto;
@@ -883,4 +919,258 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
         scroll-behavior: auto !important;
         will-change: auto !important;
     }
+}
+
+/* ==========================================================================
+   Write / edit page — synced with Digital Journal / shared tool shell.
+   Brand plum / magenta / pearl + soft gold accent.
+   ========================================================================== */
+.yk-gratitude[data-yk-gratitude] {
+    --gr-plum: #8a0f4d;
+    --gr-plum-deep: #6e0b3c;
+    --gr-magenta: #c3196b;
+    --gr-violet: #6e0b3c;
+    --gr-lilac: #e0b0c4;
+    --gr-lilac-soft: #f3ebe6;
+    --gr-pink-soft: #f6efe9;
+    --gr-title: #4a0a30;
+    --yk-teal: #8a0f4d;
+    --yk-eucalyptus: #8a0f4d;
+    --yk-eucalyptus-deep: #6e0b3c;
+    --yk-gold: #c4a35a;
+    --yk-gold-soft: rgba(196, 163, 90, 0.18);
+    position: relative;
+    min-height: 70vh;
+    background:
+        radial-gradient(620px 360px at 0% 0%, rgba(232, 224, 214, 0.45), transparent 62%),
+        radial-gradient(560px 340px at 100% 8%, rgba(245, 236, 226, 0.95), transparent 60%),
+        radial-gradient(640px 360px at 70% 100%, rgba(232, 224, 214, 0.35), transparent 60%),
+        linear-gradient(180deg, #f8f3f1 0%, #fbeaf5 100%);
+}
+
+.yk-gratitude[data-yk-gratitude]::before,
+.yk-gratitude[data-yk-gratitude]::after {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    width: 150px;
+    height: 190px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 190' fill='%23d8b4e2'%3E%3Cg opacity='.55'%3E%3Cpath d='M75 188C73 150 74 110 80 70' stroke='%23d8b4e2' stroke-width='4' fill='none'/%3E%3Cpath d='M78 80C52 70 40 44 44 14c28 8 42 34 34 66z'/%3E%3Cpath d='M80 76C106 68 120 44 118 16c-28 6-44 30-38 60z'/%3E%3Cpath d='M76 130C48 124 30 102 30 76c28 4 46 26 46 54z'/%3E%3Cpath d='M76 124C104 118 122 98 124 72c-28 4-48 24-48 52z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+    pointer-events: none;
+}
+
+.yk-gratitude[data-yk-gratitude]::before { left: -52px; top: 130px; transform: rotate(-70deg); }
+.yk-gratitude[data-yk-gratitude]::after { right: -46px; bottom: 90px; transform: rotate(68deg) scaleX(-1); }
+
+.yk-gratitude__wrap--write {
+    position: relative;
+    z-index: 1;
+    width: min(700px, calc(100% - 1.5rem));
+}
+
+.yk-gratitude__topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.yk-gratitude__wrap--write .yk-gratitude__back { color: var(--gr-plum); }
+.yk-gratitude__wrap--write .yk-gratitude__back:hover { color: var(--gr-magenta); }
+
+.yk-gratitude__history-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 40px;
+    padding: 0.4rem 1rem;
+    border: 1.5px solid rgba(138, 15, 77, 0.1);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--gr-plum);
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 6px 16px rgba(138, 15, 77, 0.08);
+    transition: transform var(--yk-ease), border-color var(--yk-ease), box-shadow var(--yk-ease);
+}
+
+.yk-gratitude__history-link:hover {
+    transform: translateY(-1px);
+    border-color: rgba(195, 25, 107, 0.4);
+    box-shadow: 0 10px 20px rgba(138, 15, 77, 0.14);
+}
+
+.yk-gratitude__history-link:focus-visible,
+.yk-gratitude__wrap--write .yk-gratitude__back:focus-visible {
+    outline: 2px solid var(--gr-magenta);
+    outline-offset: 3px;
+}
+
+.yk-gratitude__panel--write {
+    position: relative;
+    margin-top: 0.4rem;
+    padding: 1.5rem 1.15rem 1.35rem;
+    overflow: hidden;
+    border: 1px solid rgba(138, 15, 77, 0.08);
+    border-radius: 28px;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 24px 54px rgba(138, 15, 77, 0.12), 0 4px 14px rgba(138, 15, 77, 0.05);
+    animation: yk-gratitude-write-rise 420ms ease both;
+}
+
+.yk-gratitude__panel--write::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 5px;
+    background: linear-gradient(90deg, var(--gr-plum), var(--gr-magenta) 55%, var(--gr-lilac));
+}
+
+@keyframes yk-gratitude-write-rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+.yk-gratitude__hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.yk-gratitude__hero-main {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.yk-gratitude__hero-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #c3196b, var(--gr-violet));
+    color: #fff;
+    box-shadow: 0 10px 22px rgba(110, 11, 60, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.yk-gratitude__hero-text { min-width: 0; }
+
+.yk-gratitude__hero .yk-gratitude__badge {
+    margin: 0;
+    color: var(--gr-plum);
+}
+
+.yk-gratitude__hero h1 {
+    margin: 0.15rem 0 0;
+    color: var(--gr-title);
+}
+
+.yk-gratitude__hero .yk-gratitude__lead {
+    margin: 0.3rem 0 0;
+    color: #5f5566;
+}
+
+.yk-gratitude__panel--write .yk-gratitude__date {
+    margin: 0.95rem 0 0;
+    color: var(--gr-plum-deep);
+}
+
+.yk-gratitude__panel--write .yk-gratitude__prompt {
+    margin: 0.7rem 0 0;
+    color: var(--gr-title);
+    font-size: 1.18rem;
+}
+
+.yk-gratitude__panel--write .yk-gratitude__support {
+    margin: 0.3rem 0 0;
+    color: #5f5566;
+}
+
+.yk-gratitude__panel--write .yk-gratitude__private {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 1.05rem 0 0;
+    padding: 0.55rem 1rem;
+    border: 1px solid rgba(138, 15, 77, 0.08);
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--gr-pink-soft), var(--gr-lilac-soft));
+    color: var(--gr-plum-deep);
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+.yk-gratitude__panel--write .yk-gratitude__private svg { flex: 0 0 auto; }
+
+.yk-gratitude__panel--write .yk-gratitude-card {
+    border-color: rgba(138, 15, 77, 0.1);
+    background:
+        linear-gradient(165deg, #fff 0%, #fffaf8 58%, rgba(243, 235, 230, 0.7) 100%);
+}
+
+.yk-gratitude__panel--write .yk-gratitude-card__input {
+    border-color: rgba(138, 15, 77, 0.14);
+}
+
+.yk-gratitude__panel--write .yk-gratitude-card__input:focus {
+    border-color: var(--gr-plum);
+    outline-color: var(--yk-gold);
+    box-shadow: 0 0 0 4px var(--yk-gold-soft);
+}
+
+.yk-gratitude__panel--write .yk-gratitude-card__hint,
+.yk-gratitude__panel--write .yk-gratitude-card__count {
+    color: #6b6270;
+}
+
+.yk-gratitude__panel--write .yk-gratitude-dot {
+    background: #e0b0c4;
+}
+
+.yk-gratitude__panel--write .yk-gratitude-dot.is-active {
+    background: var(--gr-plum);
+}
+
+.yk-gratitude__panel--write .yk-gratitude-nav__prev,
+.yk-gratitude__panel--write .yk-gratitude-nav__skip {
+    border-color: rgba(138, 15, 77, 0.16);
+    color: var(--gr-plum-deep);
+}
+
+.yk-gratitude__panel--write .yk-gratitude-nav__next,
+.yk-gratitude__panel--write .yk-gratitude__save {
+    border: 0;
+    background: linear-gradient(135deg, var(--gr-magenta), var(--gr-plum-deep));
+    color: #fff;
+    box-shadow: 0 12px 22px rgba(110, 11, 60, 0.28);
+}
+
+.yk-gratitude__panel--write .yk-gratitude-steps__bar {
+    background: rgba(138, 15, 77, 0.08);
+}
+
+.yk-gratitude__panel--write .yk-gratitude-steps__bar > span {
+    background: linear-gradient(90deg, var(--gr-plum), var(--yk-gold));
+}
+
+@media (min-width: 768px) {
+    .yk-gratitude__panel--write { padding: 1.9rem 2rem 1.7rem; }
+    .yk-gratitude__hero h1 { font-size: 2.15rem; }
+}
+
+@media (max-width: 639.98px) {
+    .yk-gratitude__hero-icon { width: 48px; height: 48px; border-radius: 14px; }
+    .yk-gratitude__hero h1 { font-size: 1.6rem; }
+    .yk-gratitude__hero .yk-gratitude__lead { font-size: 0.9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-gratitude__panel--write { animation: none; }
+    .yk-gratitude__history-link:hover { transform: none; }
 }
