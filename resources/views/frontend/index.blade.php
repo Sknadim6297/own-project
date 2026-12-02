@@ -799,13 +799,10 @@
 		@include('frontend.home.partials.tools')
 		@include('frontend.home.partials.section-divider', ['compact' => true])
 
-		@include('frontend.home.partials.insights')
+		@include('frontend.home.partials.platform-experience')
 		@include('frontend.home.partials.section-divider', ['compact' => true])
 
 		@include('frontend.home.partials.talk-experts')
-		@include('frontend.home.partials.section-divider', ['compact' => true])
-        
-		@include('frontend.home.partials.platform-experience')
 		@include('frontend.home.partials.section-divider', ['compact' => true])
 
 		<!-- /bg_gray -->

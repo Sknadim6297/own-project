@@ -48,7 +48,7 @@
                             </svg>
 
                             <blockquote class="yk-home-testimonial-card__review">
-                                <p>{{ $testimonial->description }}</p>
+                                <p>{{ \App\Support\BrandCopy::publicText($testimonial->description) }}</p>
                             </blockquote>
 
                             <div class="yk-home-testimonial-card__client">

@@ -282,8 +282,7 @@
 .yk-home-cats__media {
     position: relative;
     z-index: 1;
-    display: grid;
-    place-items: center;
+    display: block;
     width: 100%;
     aspect-ratio: 1;
     overflow: hidden;
@@ -293,9 +292,17 @@
         #fff;
 }
 
+/* All Categories compact cards: filled frame handled in yuktione-categories-hub.css */
+
 .yk-home-cats__media img {
+    position: absolute;
+    inset: 0;
+    display: block;
     width: 100%;
     height: 100%;
+    max-width: none;
+    max-height: none;
+    /* Live Explore-by-Need look: photo fills the rounded frame. */
     object-fit: cover;
     object-position: center;
     transition: transform 220ms ease;
@@ -463,7 +470,8 @@
     }
 
     .yk-home-cats--rich .yk-home-cats__media {
-        aspect-ratio: 1.3 / 1;
+        /* Keep square so stock home-cats photos show fully with object-fit: contain. */
+        aspect-ratio: 1 / 1;
     }
 
     .yk-home-cats--rich .yk-home-cats__card--photo {
@@ -598,5 +606,107 @@
     .yk-home-cats--two-row.yk-home-cats--rich .yk-home-cats__track > li {
         width: auto;
         flex: unset;
+    }
+}
+
+/*
+ * Explore by Need head: restore compact row —
+ * [title] … [View more] [lotus on the far right]
+ */
+.yk-home-cats {
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+}
+
+.yk-home-cats__head {
+    position: relative;
+    z-index: 2;
+    overflow: visible;
+}
+
+.yk-home-cats__head-right {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.55rem;
+    flex: 0 0 auto;
+    overflow: visible;
+}
+
+.yk-home-cats__controls {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    margin-right: 0.15rem;
+}
+
+.yk-home-cats__lotus-area {
+    position: relative;
+    z-index: 0;
+    flex: 0 0 auto;
+    width: clamp(7.5rem, 14vw, 11rem);
+    height: 2.65rem;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.yk-home-cats__lotus {
+    /* Same Glossy Pink Lotus as Why Choose, mirrored for the right edge. */
+    --yc-art: clamp(220px, 28vw, 340px);
+    position: absolute;
+    top: 50%;
+    right: -12%;
+    display: block;
+    width: var(--yc-art);
+    max-width: none;
+    height: auto;
+    transform: translateY(-50%) scaleX(-1);
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 48%, transparent 66%);
+    mask-image: linear-gradient(90deg, #000 0, #000 48%, transparent 66%);
+    pointer-events: none;
+    user-select: none;
+}
+
+@media (max-width: 1023.98px) {
+    .yk-home-cats__lotus-area {
+        width: clamp(6rem, 16vw, 9rem);
+        height: 2.4rem;
+    }
+
+    .yk-home-cats__lotus {
+        --yc-art: 260px;
+        -webkit-mask-image: linear-gradient(90deg, #000 0, #000 42%, transparent 60%);
+        mask-image: linear-gradient(90deg, #000 0, #000 42%, transparent 60%);
+    }
+}
+
+@media (max-width: 639.98px) {
+    .yk-home-cats__head-right {
+        gap: 0.3rem;
+        /* Lotus sits absolutely on the far right — free the flex row so View more shifts right. */
+        padding-right: 3.6rem;
+    }
+
+    .yk-home-cats__controls {
+        margin-right: 0;
+    }
+
+    .yk-home-cats__lotus-area {
+        position: absolute;
+        top: 50%;
+        right: -0.15rem;
+        width: 3.6rem;
+        height: 2.2rem;
+        transform: translateY(-50%);
+    }
+
+    .yk-home-cats__lotus {
+        --yc-art: 170px;
+        right: -22%;
+        -webkit-mask-image: linear-gradient(90deg, #000 0, #000 44%, transparent 64%);
+        mask-image: linear-gradient(90deg, #000 0, #000 44%, transparent 64%);
     }
 }

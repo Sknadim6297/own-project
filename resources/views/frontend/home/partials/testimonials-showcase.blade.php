@@ -1,5 +1,6 @@
 {{-- Home testimonials showcase — driven by admin Testimonials Section (DB). --}}
 @php
+    use App\Support\BrandCopy;
     $voices = collect($testimonials ?? []);
 @endphp
 
@@ -23,7 +24,7 @@
                         $name = $voice->displayName();
                         $role = $voice->displayRole();
                         $avatar = $voice->avatarUrl();
-                        $quote = trim((string) $voice->description);
+                        $quote = BrandCopy::publicText(trim((string) $voice->description));
                     @endphp
                     <li>
                         <figure class="yk-voice">

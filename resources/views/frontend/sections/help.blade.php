@@ -35,8 +35,8 @@
             <div class="yk-doc__faq">
                 @foreach ($helps as $help)
                     <details>
-                        <summary>{{ $help->question }}</summary>
-                        <p>{!! nl2br(e($help->answer)) !!}</p>
+                        <summary>{{ \App\Support\BrandCopy::publicText($help->question) }}</summary>
+                        <p>{!! nl2br(e(\App\Support\BrandCopy::publicText($help->answer))) !!}</p>
                     </details>
                 @endforeach
             </div>

@@ -949,6 +949,9 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
 }
 
 .yk-gratitude[data-yk-gratitude]::before,
+.yk-gratitude[data-yk-gratitude]::after { display: none !important; }
+
+.yk-gratitude[data-yk-gratitude]::before-disabled,
 .yk-gratitude[data-yk-gratitude]::after {
     content: "";
     position: absolute;

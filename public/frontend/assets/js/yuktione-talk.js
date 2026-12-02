@@ -38,7 +38,8 @@
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const slides = () => [...track.querySelectorAll('.yk-talk__slide:not([data-talk-clone])')];
     const speed = 36; // px per second, left
-    const resumeDelay = 1500; // ms to wait after a manual scroll before auto-advance continues
+    // After a manual swipe/scroll, pause briefly then keep auto-scrolling.
+    const resumeDelay = 2500;
 
     let halfWidth = 0;
     let offset = 0; // our own float position (scrollLeft can round to whole pixels)
@@ -49,8 +50,18 @@
     let resumeAt = 0;
     let dragState = null;
     let suppressClick = false;
+    let scrollResumeTimer = 0;
 
     const now = () => window.performance.now();
+
+    const pauseForInteraction = () => {
+        paused = true;
+    };
+
+    const scheduleResume = () => {
+        paused = false;
+        resumeAt = now() + resumeDelay;
+    };
 
     const measure = () => {
         halfWidth = track.scrollWidth / (track.querySelector('[data-talk-clone]') ? 2 : 1);
@@ -120,13 +131,25 @@
         const current = viewport.scrollLeft;
         if (Math.abs(current - offset) <= 2) return; // our own auto-advance write
         offset = current;
+        // Keep auto-scroll paused only briefly after manual movement (incl. mobile swipe).
         resumeAt = now() + resumeDelay;
+        if (scrollResumeTimer) window.clearTimeout(scrollResumeTimer);
+        scrollResumeTimer = window.setTimeout(() => {
+            paused = false;
+            resumeAt = now() + 200;
+        }, resumeDelay);
         if (!jumping) normalize();
+    }, { passive: true });
+
+    // Prefer scrollend when available (fires after touch momentum finishes).
+    viewport.addEventListener('scrollend', () => {
+        if (scrollResumeTimer) window.clearTimeout(scrollResumeTimer);
+        scheduleResume();
     }, { passive: true });
 
     const jump = (direction) => {
         if (halfWidth <= 0) return;
-        resumeAt = now() + resumeDelay;
+        scheduleResume();
         jumping = true;
 
         // At the very start, step into the identical second copy first so "previous" loops smoothly.
@@ -161,21 +184,21 @@
         paused = true;
     });
     viewport.addEventListener('mouseleave', () => {
-        paused = false;
+        scheduleResume();
     });
     viewport.addEventListener('focusin', () => {
         paused = true;
     });
     viewport.addEventListener('focusout', () => {
-        paused = false;
+        scheduleResume();
     });
-    viewport.addEventListener('pointerdown', () => {
-        paused = true;
-    });
-    viewport.addEventListener('pointerup', () => {
-        paused = false;
-        resumeAt = now() + resumeDelay;
-    });
+
+    // Mobile browsers often fire pointercancel (not pointerup) when a touch becomes a scroll.
+    viewport.addEventListener('pointerdown', pauseForInteraction);
+    viewport.addEventListener('pointerup', scheduleResume);
+    viewport.addEventListener('pointercancel', scheduleResume);
+    viewport.addEventListener('touchend', scheduleResume, { passive: true });
+    viewport.addEventListener('touchcancel', scheduleResume, { passive: true });
 
     // Mouse drag-to-scroll (touch and trackpad already scroll natively).
     viewport.addEventListener('pointerdown', (event) => {

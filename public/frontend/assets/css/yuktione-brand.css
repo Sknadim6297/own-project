@@ -370,3 +370,14 @@ main h1 > span:not([class]),
         transform: none;
     }
 }
+
+/* Decorative leaf graphics removed sitewide (flowers kept). */
+.yk-mood__leaf,
+.yk-mood__pill-leaf,
+.yk-hub__leaf,
+.yk-bmi__aside-leaf,
+.yk-bmi__leaf,
+.yk-talk__leaves,
+.yk-insight__leaves {
+    display: none !important;
+}

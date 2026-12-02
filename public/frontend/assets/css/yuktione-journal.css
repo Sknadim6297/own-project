@@ -652,6 +652,9 @@ body.yk-journal-dialog-open { overflow: hidden; }
 
 /* Decorative leaves */
 .yk-journal[data-yk-journal]::before,
+.yk-journal[data-yk-journal]::after { display: none !important; }
+
+.yk-journal[data-yk-journal]::before-disabled,
 .yk-journal[data-yk-journal]::after {
     content: "";
     position: absolute;
