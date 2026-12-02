@@ -1,5 +1,5 @@
 {{--
-    Tools catalogue (category pills, search, home-style tiles, pager).
+    Tools catalogue (categories popup, search, home-style tiles, pager).
     Same tool-tile cards as home "Try Our Tools" and /categories/{slug}.
     Expects: $tItems, $tFilters, $tCategories, $tCounts, $tRoute, $tExtra.
 --}}
@@ -25,24 +25,89 @@
     $tFiltering = ($tFilters['q'] ?? '') !== '' || $tHasCategoryFilter;
     $tClearUrl = $tLink([], ['q', 'category']);
     $tAllCount = $tHasCategoryFilter ? collect($tCounts)->sum() : $tItems->total();
+    $tSelectedLabel = 'All';
+    if ($tCategoryActive !== '' && isset($tCategories[$tCategoryActive]['label'])) {
+        $tSelectedLabel = $tCategories[$tCategoryActive]['label'];
+    } elseif (! empty($tFilters['category_any'])) {
+        $firstSlug = $tFilters['category_any'][0] ?? '';
+        $tSelectedLabel = $tCategories[$firstSlug]['label'] ?? 'Selected';
+    }
+    $tDialogId = 'tools-cat-dialog-'.substr(md5($tRoute.($tExtra['view'] ?? '')), 0, 8);
 @endphp
 
-<nav class="yk-filter-chips yk-tools__chips" aria-label="Tool categories" role="tablist">
-    <a
-        href="{{ $tLink([], ['category']) }}"
-        class="yk-tools__chip yk-filter-chip{{ ! $tHasCategoryFilter ? ' is-active' : '' }}"
-        role="tab"
-        aria-selected="{{ ! $tHasCategoryFilter ? 'true' : 'false' }}"
-    >All<span class="yk-filter-chip__count yk-cat-detail__count">{{ $tAllCount }}</span></a>
-    @foreach ($tCategories as $slug => $category)
-        <a
-            href="{{ $tLink(['category' => $slug]) }}"
-            class="yk-tools__chip yk-filter-chip is-{{ $category['tone'] }}{{ $tCategoryActive === $slug || in_array($slug, $tFilters['category_any'] ?? [], true) ? ' is-active' : '' }}"
-            role="tab"
-            aria-selected="{{ $tCategoryActive === $slug || in_array($slug, $tFilters['category_any'] ?? [], true) ? 'true' : 'false' }}"
-        >{{ $category['label'] }}<span class="yk-filter-chip__count yk-cat-detail__count">{{ $tCounts[$slug] ?? 0 }}</span></a>
-    @endforeach
-</nav>
+<div class="yk-tools-cat" data-tools-cat>
+    <button
+        type="button"
+        class="yk-tools-cat__trigger"
+        data-tools-cat-open
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-controls="{{ $tDialogId }}"
+    >
+        <span class="yk-tools-cat__trigger-label">Categories</span>
+        <span class="yk-tools-cat__selected" data-tools-cat-selected>{{ $tSelectedLabel }}</span>
+        <span class="yk-tools-cat__chevron" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" focusable="false"><path d="M5.2 7.4 10 12.2l4.8-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+    </button>
+
+    <div
+        class="yk-tools-cat__backdrop"
+        data-tools-cat-backdrop
+        hidden
+    ></div>
+
+    <div
+        id="{{ $tDialogId }}"
+        class="yk-tools-cat__dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="{{ $tDialogId }}-title"
+        data-tools-cat-dialog
+        hidden
+    >
+        <div class="yk-tools-cat__panel">
+            <div class="yk-tools-cat__head">
+                <h2 id="{{ $tDialogId }}-title" class="yk-tools-cat__title">Categories</h2>
+                <button type="button" class="yk-tools-cat__close" data-tools-cat-close aria-label="Close categories">
+                    <svg viewBox="0 0 24 24" width="20" height="20" focusable="false" aria-hidden="true"><path d="M6.4 6.4 17.6 17.6M17.6 6.4 6.4 17.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+            <p class="yk-tools-cat__hint">Choose a category to filter tools. The list updates when you select one.</p>
+            <ul class="yk-tools-cat__list" role="listbox" aria-label="Tool categories">
+                <li>
+                    <a
+                        href="{{ $tLink([], ['category']) }}"
+                        class="yk-tools-cat__option{{ ! $tHasCategoryFilter ? ' is-active' : '' }}"
+                        role="option"
+                        aria-selected="{{ ! $tHasCategoryFilter ? 'true' : 'false' }}"
+                        data-tools-cat-option
+                    >
+                        <span class="yk-tools-cat__option-label">All</span>
+                        <span class="yk-tools-cat__option-count">{{ $tAllCount }}</span>
+                    </a>
+                </li>
+                @foreach ($tCategories as $slug => $category)
+                    @php
+                        $isActive = $tCategoryActive === $slug || in_array($slug, $tFilters['category_any'] ?? [], true);
+                    @endphp
+                    <li>
+                        <a
+                            href="{{ $tLink(['category' => $slug]) }}"
+                            class="yk-tools-cat__option is-{{ $category['tone'] }}{{ $isActive ? ' is-active' : '' }}"
+                            role="option"
+                            aria-selected="{{ $isActive ? 'true' : 'false' }}"
+                            data-tools-cat-option
+                        >
+                            <span class="yk-tools-cat__option-label">{{ $category['label'] }}</span>
+                            <span class="yk-tools-cat__option-count">{{ $tCounts[$slug] ?? 0 }}</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    </div>
+</div>
 
 <section class="yk-catalog-panel" aria-label="Tool results">
     <div class="yk-catalog-toolbar">
@@ -115,3 +180,9 @@
         @endif
     @endif
 </section>
+
+@once
+    @push('scripts')
+        <script src="{{ asset('frontend/assets/js/yuktione-tools-categories.js') }}?v={{ @filemtime(public_path('frontend/assets/js/yuktione-tools-categories.js')) }}" defer></script>
+    @endpush
+@endonce

@@ -12,18 +12,7 @@
             <span class="yk-mood__glow yk-mood__glow--right"></span>
             <span class="yk-mood__glow yk-mood__glow--left"></span>
             <span class="yk-mood__glow yk-mood__glow--bottom-left"></span>
-            <svg class="yk-mood__leaf" viewBox="0 0 120 230" focusable="false">
-                <path class="yk-mood__leaf-wave" d="M0 150c26 6 52 24 72 46 14 15 30 26 48 34H0Z"/>
-                <path class="yk-mood__leaf-stem" d="M-6 214C8 170 26 120 56 22"/>
-                <path d="M54 26c-2-15 6-28 24-34 3 18-4 30-24 34Z"/>
-                <path d="M44 62C30 48 14 46 0 52c12 14 26 18 44 10Z"/>
-                <path d="M46 66c14-14 34-20 54-14-12 16-30 21-54 14Z"/>
-                <path d="M32 104C18 92 4 90-8 98c12 12 24 14 40 6Z"/>
-                <path d="M36 108c16-12 36-14 54-6-14 14-32 16-54 6Z"/>
-                <path d="M22 148C10 138-2 138-12 146c10 10 22 12 34 2Z"/>
-                <path d="M26 150c14-8 30-8 44 0-12 10-28 11-44 0Z"/>
-            </svg>
-        </div>
+</div>
     @endif
     <div class="yk-mood__wrap @if ($open) yk-mood__wrap--home @endif">
         <a class="yk-mood__back" href="{{ route('tools.psychology.mood.emotions') }}">
@@ -39,12 +28,7 @@
         @else
             <div class="yk-mood__pills yk-reflect__pills">
                 <span class="yk-mood__pill yk-mood__pill--accent">Free tool</span>
-                <span class="yk-mood__pill">
-                    <svg class="yk-mood__pill-leaf" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M4.5 19.5C4 11 9.5 4.6 20.5 3.5 20.3 14 14.6 19.7 4.5 19.5Z" fill="#4caf50"/>
-                        <path d="M5.5 18.5C9 14 12.5 10.6 17 7.5" fill="none" stroke="#e8f5e9" stroke-width="1.5" stroke-linecap="round"/>
-                    </svg>
-                    Psychology &amp; Wellness
+                <span class="yk-mood__pill">Psychology &amp; Wellness
                 </span>
             </div>
 

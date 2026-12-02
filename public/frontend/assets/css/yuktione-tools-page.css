@@ -741,3 +741,206 @@
         transform: none;
     }
 }
+
+/* ——— Tools categories centered popup ——— */
+html.yk-tools-cat-lock {
+    overflow: hidden;
+}
+
+.yk-tools-cat {
+    position: relative;
+    margin: 0 0 1rem;
+}
+
+.yk-tools-cat__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    max-width: 100%;
+    padding: 0.65rem 0.95rem;
+    border: 1px solid rgba(138, 15, 77, 0.16);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--yk-plum, #8a0f4d);
+    box-shadow: 0 8px 20px rgba(120, 40, 80, 0.07);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.yk-tools-cat__trigger:hover,
+.yk-tools-cat__trigger:focus-visible {
+    border-color: rgba(138, 15, 77, 0.32);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(138, 15, 77, 0.12), 0 8px 20px rgba(120, 40, 80, 0.08);
+}
+
+.yk-tools-cat__trigger-label {
+    letter-spacing: 0.02em;
+}
+
+.yk-tools-cat__selected {
+    display: inline-flex;
+    align-items: center;
+    max-width: min(14rem, 46vw);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: rgba(138, 15, 77, 0.08);
+    color: #5b1238;
+    font-size: 0.86rem;
+    font-weight: 650;
+}
+
+.yk-tools-cat__chevron {
+    display: inline-flex;
+    color: currentColor;
+    transition: transform 160ms ease;
+}
+
+.yk-tools-cat.is-open .yk-tools-cat__chevron {
+    transform: rotate(180deg);
+}
+
+.yk-tools-cat__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(42, 18, 30, 0.42);
+}
+
+.yk-tools-cat__dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 1201;
+    display: grid;
+    place-items: center;
+    padding: max(0.85rem, env(safe-area-inset-top)) 0.85rem max(0.85rem, env(safe-area-inset-bottom));
+    pointer-events: none;
+}
+
+.yk-tools-cat__dialog:not([hidden]) {
+    pointer-events: auto;
+}
+
+.yk-tools-cat__panel {
+    width: min(26rem, 100%);
+    max-height: min(78dvh, 34rem);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid rgba(138, 15, 77, 0.14);
+    border-radius: 1.25rem;
+    background: #fff;
+    box-shadow: 0 24px 48px rgba(58, 18, 36, 0.22);
+}
+
+.yk-tools-cat__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.95rem 1rem 0.55rem;
+}
+
+.yk-tools-cat__title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: #1a1a1a;
+}
+
+.yk-tools-cat__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(138, 15, 77, 0.08);
+    color: var(--yk-plum, #8a0f4d);
+    cursor: pointer;
+}
+
+.yk-tools-cat__close:hover,
+.yk-tools-cat__close:focus-visible {
+    background: rgba(138, 15, 77, 0.14);
+    outline: none;
+}
+
+.yk-tools-cat__hint {
+    margin: 0;
+    padding: 0 1rem 0.75rem;
+    color: #6b6b7a;
+    font-size: 0.88rem;
+    line-height: 1.4;
+}
+
+.yk-tools-cat__list {
+    list-style: none;
+    margin: 0;
+    padding: 0 0.65rem 0.85rem;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.yk-tools-cat__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    margin: 0 0 0.35rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid transparent;
+    border-radius: 0.85rem;
+    color: #1a1a1a;
+    text-decoration: none;
+    font-weight: 650;
+}
+
+.yk-tools-cat__option:hover,
+.yk-tools-cat__option:focus-visible {
+    background: rgba(138, 15, 77, 0.06);
+    outline: none;
+}
+
+.yk-tools-cat__option.is-active {
+    border-color: rgba(138, 15, 77, 0.22);
+    background: rgba(138, 15, 77, 0.09);
+    color: var(--yk-plum, #8a0f4d);
+}
+
+.yk-tools-cat__option-count {
+    flex: 0 0 auto;
+    min-width: 1.65rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    background: rgba(138, 15, 77, 0.08);
+    color: #5b1238;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+@media (max-width: 480px) {
+    .yk-tools-cat__trigger {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .yk-tools-cat__selected {
+        max-width: none;
+        flex: 1 1 auto;
+        justify-content: flex-end;
+    }
+
+    .yk-tools-cat__panel {
+        max-height: min(84dvh, 36rem);
+        border-radius: 1.1rem;
+    }
+}

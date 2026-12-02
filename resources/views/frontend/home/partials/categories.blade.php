@@ -64,14 +64,27 @@
     <div class="yk-home-cats__shell">
         <div class="yk-home-cats__head">
             <h2 id="yk-home-cats-title">Explore <span>by Need</span></h2>
-            <div class="yk-home-cats__controls">
-                <button class="yk-home-cats__nav" type="button" data-categories-prev aria-label="Previous categories" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12l6 6"></path></svg>
-                </button>
-                <button class="yk-home-cats__nav" type="button" data-categories-next aria-label="Next categories">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"></path></svg>
-                </button>
-                <a class="yk-home-cats__more" href="{{ route('categories.index') }}">View more</a>
+            <div class="yk-home-cats__head-right">
+                <div class="yk-home-cats__controls">
+                    <button class="yk-home-cats__nav" type="button" data-categories-prev aria-label="Previous categories" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12l6 6"></path></svg>
+                    </button>
+                    <button class="yk-home-cats__nav" type="button" data-categories-next aria-label="Next categories">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"></path></svg>
+                    </button>
+                    <a class="yk-home-cats__more" href="{{ route('categories.index') }}">View more</a>
+                </div>
+                <div class="yk-home-cats__lotus-area" aria-hidden="true">
+                    <img
+                        class="yk-home-cats__lotus"
+                        src="{{ asset('frontend/assets/img/' . rawurlencode('Glossy Pink Lotus Flower.png')) }}"
+                        alt=""
+                        width="2172"
+                        height="724"
+                        loading="lazy"
+                        decoding="async"
+                    >
+                </div>
             </div>
         </div>
 
@@ -92,8 +105,6 @@
                                         alt=""
                                         loading="lazy"
                                         decoding="async"
-                                        width="320"
-                                        height="320"
                                     >
                                 </span>
                                 <span class="yk-home-cats__label">{{ $card['label'] }}</span>

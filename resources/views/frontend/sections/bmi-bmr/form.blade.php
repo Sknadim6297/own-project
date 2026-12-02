@@ -57,13 +57,7 @@
         <div class="yk-bmi__layout">
             {{-- Left: live preview --}}
             <aside class="yk-bmi__aside" aria-label="Live preview" data-bmi-preview data-state="empty">
-                <svg class="yk-bmi__aside-leaf" viewBox="0 0 200 260" aria-hidden="true" focusable="false">
-                    <path d="M100 250C100 160 80 90 20 20c70 20 110 90 80 230z"/>
-                    <path d="M105 250c0-80 30-140 90-190-10 80-40 150-90 190z"/>
-                    <path d="M100 250c-20-50-60-90-98-100 50-10 90 30 98 100z"/>
-                </svg>
-
-                <h2 class="yk-bmi__aside-title">
+<h2 class="yk-bmi__aside-title">
                     <span class="yk-bmi__aside-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.800 5.600a5 5 0 0 0-7.100 0L12 7.300l-1.700-1.700a5 5 0 0 0-7.100 7.100L12 21l8.800-8.300a5 5 0 0 0 0-7.100z" fill="rgba(255,255,255,.18)"/><path d="M3.500 12h4l2-3 3 6 2-3h6"/></svg></span>
                     Your Health at a Glance
                 </h2>

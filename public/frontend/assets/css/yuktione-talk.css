@@ -78,7 +78,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.65rem;
+    align-self: flex-end;
+    margin-left: auto;
 }
 
 .yk-talk__controls {
@@ -541,11 +544,7 @@
 
 @media (min-width: 1200px) {
     .yk-talk__leaves {
-        display: block;
-    }
-
-    .yk-talk__actions {
-        margin-right: 7.5rem;
+        display: none;
     }
 }
 

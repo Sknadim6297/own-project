@@ -58,21 +58,30 @@ class CategoryHub
     ];
 
     /**
-     * Home + All Categories photo card art (frontend/assets/img/home-cats/).
-     * Keys must match ExploreCatalog::CATEGORIES.
+     * Legacy Explore photo map (kept for reference / other callers).
+     * All Categories hub cards no longer use these — only admin-uploaded images.
      */
     public const IMAGES = [
         'mental-health' => 'cat-stones.jpg',
+        'mental-wellness' => 'cat-stones.jpg',
         'astrology-tarot' => 'cat-moon.jpg',
+        'astrology' => 'cat-moon.jpg',
+        'tarot' => 'cat-moon.jpg',
         'relationships' => 'cat-heart.jpg',
-        'career-business' => 'cat-lotus.jpg',
+        'career-business' => 'cat-career.jpg',
+        'career-counselling' => 'cat-career.jpg',
         'money-finance' => 'cat-growth.jpg',
+        'investments' => 'cat-growth.jpg',
+        'tax-matters' => 'cat-growth.jpg',
         'health-wellness' => 'cat-health.jpg',
+        'fitness' => 'cat-health.jpg',
         'parenting' => 'cat-parent.jpg',
         'lifestyle' => 'cat-lifestyle.jpg',
         'spirituality' => 'cat-meditate.jpg',
         'creativity' => 'cat-create.jpg',
         'nutrition-fitness' => 'cat-fruit.jpg',
+        'nutrition' => 'cat-fruit.jpg',
+        'business-consulting' => 'cat-lotus.jpg',
     ];
 
     /**
@@ -80,16 +89,25 @@ class CategoryHub
      */
     public const PHOTO_TONES = [
         'mental-health' => 'violet',
+        'mental-wellness' => 'violet',
         'astrology-tarot' => 'violet',
+        'astrology' => 'violet',
+        'tarot' => 'violet',
         'relationships' => 'magenta',
         'career-business' => 'blue',
+        'career-counselling' => 'blue',
         'money-finance' => 'magenta',
+        'investments' => 'magenta',
+        'tax-matters' => 'magenta',
         'health-wellness' => 'green',
+        'fitness' => 'green',
         'parenting' => 'amber',
         'lifestyle' => 'amber',
         'spirituality' => 'violet',
         'creativity' => 'blue',
         'nutrition-fitness' => 'green',
+        'nutrition' => 'green',
+        'business-consulting' => 'blue',
     ];
 
     /**
@@ -97,16 +115,25 @@ class CategoryHub
      */
     public const SHORT_BLURBS = [
         'mental-health' => 'Calm mind, steady support',
+        'mental-wellness' => 'Calm mind, steady support',
         'astrology-tarot' => 'Insight for your path',
+        'astrology' => 'Insight for your path',
+        'tarot' => 'Insight for your path',
         'relationships' => 'Connect with care',
         'career-business' => 'Clarity for work & growth',
+        'career-counselling' => 'Clarity for work & growth',
         'money-finance' => 'Grow money with clarity',
+        'investments' => 'Grow money with clarity',
+        'tax-matters' => 'Grow money with clarity',
         'health-wellness' => 'Body care that lasts',
+        'fitness' => 'Body care that lasts',
         'parenting' => 'Support for family life',
         'lifestyle' => 'Everyday better living',
         'spirituality' => 'Find quiet & meaning',
         'creativity' => 'Unlock your ideas',
         'nutrition-fitness' => 'Eat well, feel stronger',
+        'nutrition' => 'Eat well, feel stronger',
+        'business-consulting' => 'Clarity for work & growth',
     ];
 
     public function __construct(
@@ -138,14 +165,19 @@ class CategoryHub
             $experts = (int) ($expertCounts[$slug] ?? 0);
             $programmes = (int) ($programmeCounts[$slug] ?? 0);
 
+            $service = $catalog->findBySlug($slug);
+            // Public hub cards use only admin-uploaded category images — no stock/default art.
+            $configuredImage = $this->configuredImageUrl($service?->image, $service?->icon_path);
+
             $rows[] = [
                 'slug' => $slug,
                 'label' => $label,
                 'tone' => $meta['tone'] ?? 'mint',
-                'photo_tone' => self::PHOTO_TONES[$slug] ?? 'magenta',
+                'photo_tone' => self::PHOTO_TONES[$slug] ?? self::PHOTO_TONES[$this->exploreKeyForSlug($slug)] ?? 'magenta',
                 'icon' => $meta['icon'] ?? 'leaf',
-                'image' => self::IMAGES[$slug] ?? null,
-                'blurb' => self::SHORT_BLURBS[$slug] ?? ($meta['label'] ?? ''),
+                'image' => null,
+                'image_url' => $configuredImage,
+                'blurb' => self::SHORT_BLURBS[$slug] ?? self::SHORT_BLURBS[$this->exploreKeyForSlug($slug)] ?? ($meta['label'] ?? ''),
                 'tagline' => self::TAGLINES[$slug] ?? '',
                 'url' => route('categories.show', $slug),
                 'counts' => [
@@ -158,6 +190,74 @@ class CategoryHub
         }
 
         return $rows;
+    }
+
+    /**
+     * Prefer a reverse Explore alias when the canonical Service slug has no art key.
+     */
+    private function exploreKeyForSlug(string $slug): string
+    {
+        foreach (CategoryCatalog::SLUG_ALIASES as $legacy => $canonical) {
+            if ($canonical === $slug) {
+                return $legacy;
+            }
+        }
+
+        return $slug;
+    }
+
+    private function configuredImageUrl(?string $image, ?string $iconPath): ?string
+    {
+        foreach ([$image, $iconPath] as $path) {
+            $path = trim((string) $path);
+            if ($path === '') {
+                continue;
+            }
+            // Absolute remote URLs stay as-is.
+            if (preg_match('#^https?://#i', $path) === 1) {
+                return $path;
+            }
+
+            // Prefer root-relative URLs so images work on 127.0.0.1:8000 even when
+            // APP_URL is http://localhost (or another host without the serve port).
+            $path = str_replace('\\', '/', $path);
+            if (str_starts_with($path, '/storage/')) {
+                $diskRelative = ltrim(substr($path, strlen('/storage/')), '/');
+                if (! is_file(storage_path('app/public/'.$diskRelative))) {
+                    continue;
+                }
+
+                return $path;
+            }
+            if (str_starts_with($path, 'storage/')) {
+                $diskRelative = ltrim(substr($path, strlen('storage/')), '/');
+                if (! is_file(storage_path('app/public/'.$diskRelative))) {
+                    continue;
+                }
+
+                return '/storage/'.$diskRelative;
+            }
+            if (str_starts_with($path, '/frontend/') || str_starts_with($path, 'frontend/')) {
+                $publicRelative = ltrim($path, '/');
+                if (! is_file(public_path($publicRelative))) {
+                    continue;
+                }
+
+                return '/'.$publicRelative;
+            }
+            if (str_starts_with($path, '/')) {
+                return $path;
+            }
+
+            $diskRelative = ltrim($path, '/');
+            if (! is_file(storage_path('app/public/'.$diskRelative))) {
+                continue;
+            }
+
+            return '/storage/'.$diskRelative;
+        }
+
+        return null;
     }
 
     /**

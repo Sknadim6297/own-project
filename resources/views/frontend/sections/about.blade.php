@@ -207,7 +207,7 @@
                                 <img src="{{ $portrait }}" alt="" width="64" height="64">
                                     @endif
                             <blockquote>
-                                <p>{{ $testimonial->description }}</p>
+                                <p>{{ \App\Support\BrandCopy::publicText($testimonial->description) }}</p>
                             </blockquote>
                         </figure>
                     @endforeach

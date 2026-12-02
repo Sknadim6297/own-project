@@ -6,7 +6,7 @@
 
 @section('content')
 <main class="yk-cat-hub" id="categories">
-    <header class="yk-cat-head yk-cat-hub__hero">
+    <header class="yk-cat-hub__hero">
         <div class="yk-cat-hub__wrap">
             <a class="yk-cat-head__back" href="{{ route('home') }}">
                 <span class="yk-cat-head__back-icon" aria-hidden="true">
@@ -17,10 +17,14 @@
                 </span>
                 <span>Home</span>
             </a>
-            <div class="yk-cat-head__intro">
-                <h1 id="yk-cat-head-title" class="yk-cat-head__title"><x-yuktione.two-tone text="All Categories" /></h1>
-                <p class="yk-cat-head__lead">Find tools, experts{{ config('yuktione.programmes_enabled') ? ', and programmes' : '' }} organised around what matters most to you.</p>
+
+            <div class="yk-cat-hub__head">
+                <div class="yk-cat-hub__head-copy">
+                    <h1 id="yk-cat-head-title" class="yk-cat-hub__title">All <span>Categories</span></h1>
+                    <p class="yk-cat-hub__lead">Find tools, experts{{ config('yuktione.programmes_enabled') ? ', and programmes' : '' }} organised around what matters most to you.</p>
+                </div>
             </div>
+
             <form class="yk-cat-hub__search" action="{{ route('categories.index') }}" method="get" role="search">
                 <label class="visually-hidden" for="category-search">Search categories</label>
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
@@ -40,39 +44,38 @@
                     <p>Try another search, or <a href="{{ route('categories.index') }}">browse all categories</a>.</p>
                 </div>
             @else
-                <ul class="yk-cat-hub__grid yk-cat-hub__grid--photo">
+                <ul class="yk-cat-hub__grid yk-cat-hub__grid--home">
                     @foreach ($categories as $category)
+                        @php
+                            $label = (string) ($category['label'] ?? '');
+                            $blurb = trim((string) ($category['blurb'] ?? $category['tagline'] ?? ''));
+                            $showBlurb = $blurb !== '' && strcasecmp($blurb, $label) !== 0;
+                            $initial = mb_strtoupper(mb_substr($label !== '' ? $label : 'Y', 0, 1));
+                            $hasImage = ! empty($category['image_url']);
+                            $tone = $category['photo_tone'] ?? 'magenta';
+                        @endphp
                         <li>
                             <a
-                                class="yk-home-cats__card yk-home-cats__card--photo yk-home-cats__card--{{ $category['photo_tone'] ?? 'magenta' }} yk-cat-hub__photo"
+                                class="yk-home-cats__card yk-home-cats__card--photo yk-home-cats__card--{{ $tone }} yk-cat-hub__card-home{{ $hasImage ? '' : ' yk-cat-hub__card-home--no-image' }}"
                                 href="{{ $category['url'] }}"
                             >
-                                <span class="yk-home-cats__media">
-                                    @if (! empty($category['image']))
+                                <span class="yk-home-cats__media" data-tone="{{ $tone }}">
+                                    @if ($hasImage)
                                         <img
-                                            src="{{ asset('frontend/assets/img/home-cats/' . $category['image']) }}"
+                                            src="{{ $category['image_url'] }}"
                                             alt=""
                                             loading="lazy"
                                             decoding="async"
-                                            width="320"
-                                            height="320"
+                                            onerror="this.closest('.yk-cat-hub__card-home')?.classList.add('yk-cat-hub__card-home--no-image'); this.remove();"
                                         >
                                     @else
-                                        <span class="yk-cat-hub__icon" aria-hidden="true">
-                                            @include('frontend.sections.partials.explore-icon', ['icon' => $category['icon']])
-                                        </span>
+                                        <span class="yk-cat-hub__media-fallback" aria-hidden="true">{{ $initial }}</span>
                                     @endif
                                 </span>
-                                <span class="yk-home-cats__label">{{ $category['label'] }}</span>
-                                @if (($category['blurb'] ?? $category['tagline'] ?? '') !== '')
-                                    <span class="yk-home-cats__blurb">{{ $category['blurb'] ?: $category['tagline'] }}</span>
+                                <span class="yk-home-cats__label">{{ $label }}</span>
+                                @if ($showBlurb)
+                                    <span class="yk-home-cats__blurb">{{ $blurb }}</span>
                                 @endif
-                                <span class="yk-cat-hub__meta yk-cat-hub__meta--photo">
-                                    {{ $category['counts']['tools'] }} tools · {{ $category['counts']['experts'] }} experts
-                                    @if (config('yuktione.programmes_enabled'))
-                                        · {{ $category['counts']['programmes'] }} programmes
-                                    @endif
-                                </span>
                             </a>
                         </li>
                     @endforeach

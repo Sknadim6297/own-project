@@ -53,22 +53,8 @@
     $openCount = collect($tools)->filter(fn ($t) => in_array($t['slug'], $openTools, true))->count();
 @endphp
 <main class="yk-hub" data-yk-hub>
-    <svg class="yk-hub__leaf yk-hub__leaf--left" viewBox="0 0 160 300" aria-hidden="true" focusable="false">
-        <g fill="#e0b0c4" opacity=".45">
-            <path d="M-10 300C-6 240 10 190 50 150c8 50-8 110-60 150Z"/>
-            <path d="M40 300c-4-50 10-100 50-140 10 50-6 100-50 140Z" opacity=".7"/>
-            <path d="M-10 190c10-40 36-70 70-86-2 40-26 72-70 86Z" opacity=".8"/>
-        </g>
-    </svg>
-    <svg class="yk-hub__leaf yk-hub__leaf--right" viewBox="0 0 160 300" aria-hidden="true" focusable="false">
-        <g fill="#e0b0c4" opacity=".45">
-            <path d="M170 300c-4-60-20-110-60-150-8 50 8 110 60 150Z"/>
-            <path d="M120 300c4-50-10-100-50-140-10 50 6 100 50 140Z" opacity=".7"/>
-            <path d="M170 190c-10-40-36-70-70-86 2 40 26 72 70 86Z" opacity=".8"/>
-        </g>
-    </svg>
 
-    <header class="yk-hub__hero">
+<header class="yk-hub__hero">
         <div class="yk-hub__wrap yk-hub__hero-grid">
             <div class="yk-hub__hero-copy">
                 <nav class="yk-hub__crumbs" aria-label="Breadcrumb">
