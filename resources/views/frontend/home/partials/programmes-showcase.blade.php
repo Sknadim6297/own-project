@@ -37,33 +37,44 @@
                             $title = trim((string) ($programme->heading ?? ''));
                             $meta = trim((string) ($programme->mini_heading ?? ''));
                             $imagePath = ltrim((string) ($programme->card_image ?? ''), '/');
+                            $publicFallbacks = [
+                                'frontend/assets/img/programmes/programme-calm.jpg',
+                                'frontend/assets/img/programmes/programme-career.jpg',
+                                'frontend/assets/img/programmes/programme-habits.jpg',
+                            ];
+                            $fallbackUrl = asset($publicFallbacks[$loop->index % count($publicFallbacks)]);
+                            $imageUrl = $fallbackUrl;
+
+                            // Match live: use the admin card_image whenever a storage file is present.
                             if ($imagePath !== '' && \Illuminate\Support\Str::startsWith($imagePath, ['http://', 'https://'])) {
                                 $imageUrl = $imagePath;
                             } elseif ($imagePath !== '') {
                                 $storagePath = \Illuminate\Support\Str::startsWith($imagePath, 'storage/')
                                     ? \Illuminate\Support\Str::after($imagePath, 'storage/')
                                     : $imagePath;
-                                $imageUrl = asset('storage/'.$storagePath);
-                            } else {
-                                $imageUrl = null;
+                                $onDisk = \Illuminate\Support\Facades\Storage::disk('public')->exists($storagePath)
+                                    || is_file(public_path('storage/'.$storagePath));
+                                if ($onDisk) {
+                                    // Root-relative avoids APP_URL host/port mismatches.
+                                    $imageUrl = '/storage/'.$storagePath;
+                                }
                             }
                             $programmeUrl = route('programmes.show', $programme->id);
+                            $onErrorFallback = asset($publicFallbacks[($loop->index + 1) % count($publicFallbacks)]);
                         @endphp
                         <li>
                             <a class="yk-prog-card" href="{{ $programmeUrl }}">
                                 <span class="yk-prog-card__media">
-                                    @if ($imageUrl)
-                                        <img
-                                            src="{{ $imageUrl }}"
-                                            alt="{{ $title }}"
-                                            width="720"
-                                            height="360"
-                                            loading="lazy"
-                                            decoding="async"
-                                        >
-                                    @else
-                                        <span class="yk-prog-card__media-fallback" aria-hidden="true"></span>
-                                    @endif
+                                    <img
+                                        src="{{ $imageUrl }}"
+                                        alt="{{ $title }}"
+                                        width="720"
+                                        height="360"
+                                        loading="lazy"
+                                        decoding="async"
+                                        data-prog-card-image="1"
+                                        onerror="this.onerror=null;this.src='{{ $onErrorFallback }}';"
+                                    >
                                 </span>
                                 <h3 class="yk-prog-card__title">{{ $title }}</h3>
                                 <p class="yk-prog-card__meta">

@@ -613,6 +613,8 @@ $(document).ready(function () {
 				if (!el || el.tagName !== 'IMG') return;
 				// Expert/profile cards handle their own initials fallback.
 				if (el.dataset.initialsFallback === '1') return;
+				// Programme showcase cards use their own public image fallback.
+				if (el.dataset.progCardImage === '1') return;
 				// Prevent infinite loop
 				if (el.dataset.fallbackApplied === '1') return;
 				el.dataset.fallbackApplied = '1';

@@ -740,30 +740,10 @@ body.yk-experts-page {
     background: linear-gradient(135deg, #ffffff 0%, #fffafd 52%, var(--pcard-tint) 100%);
 }
 
-/* Soft curved shape behind the illustration */
-.yk-pcard__wave {
-    position: absolute;
-    right: -2.2rem;
-    bottom: 2.6rem;
-    width: 9.5rem;
-    height: 6.5rem;
-    border-radius: 60% 40% 0 60% / 70% 55% 0 45%;
-    background: radial-gradient(circle at 70% 40%, var(--pcard-wave), transparent 70%);
-    pointer-events: none;
-}
-
-/* Decorative illustration (public/assets/experts/decorations) */
+/* Decorative mood-star / spark marks removed from expert cards. */
+.yk-pcard__wave,
 .yk-pcard__mark {
-    position: absolute;
-    top: 2.7rem;
-    right: 0.9rem;
-    width: 4rem;
-    height: 4rem;
-    object-fit: contain;
-    opacity: 0.9;
-    filter: drop-shadow(0 4px 6px rgba(120, 40, 80, 0.12));
-    pointer-events: none;
-    user-select: none;
+    display: none !important;
 }
 
 .yk-pcard__top,
