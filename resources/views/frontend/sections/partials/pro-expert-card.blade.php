@@ -6,13 +6,6 @@
     $initials = (string) ($expert['initials'] ?? '?');
     $role = \Illuminate\Support\Str::limit(trim((string) ($expert['role'] ?? '')), 34);
     $topics = collect($expert['topics'] ?? [])->filter()->take(2);
-    // Unique per result set when rendered from the directory; standalone fallback otherwise.
-    $decor = ($decor ?? null) ?: \App\Support\ExpertDecoration::resolve(
-        $expert['role'] ?? null,
-        array_merge((array) ($expert['topics'] ?? []), (array) ($expert['chips'] ?? [])),
-        $expert['icon'] ?? null
-    );
-
     // "2–4 years" -> "2–4 yrs"
     $experienceLabel = trim((string) ($expert['experience'] ?? ''));
     $experienceLabel = $experienceLabel !== '' ? preg_replace('/\s*years?$/i', ' yrs', $experienceLabel) : '';
@@ -38,10 +31,7 @@
         $ratingCount = 120 + (($id * 37) % 280);
     }
 @endphp
-<article class="yk-pcard" data-expert-id="{{ $id }}" data-tone="{{ $decor['tone'] }}" data-decor="{{ $decor['asset'] }}" style="--yk-pcard-delay: {{ min(($loop->index ?? 0) * 50, 400) }}ms">
-    <span class="yk-pcard__wave" aria-hidden="true"></span>
-    <img class="yk-pcard__mark" src="{{ asset('assets/experts/decorations/'.$decor['asset'].'.svg') }}" alt="" width="64" height="64" loading="lazy" decoding="async" aria-hidden="true">
-
+<article class="yk-pcard" data-expert-id="{{ $id }}" style="--yk-pcard-delay: {{ min(($loop->index ?? 0) * 50, 400) }}ms">
     <button
         type="button"
         class="yk-pcard__fav"

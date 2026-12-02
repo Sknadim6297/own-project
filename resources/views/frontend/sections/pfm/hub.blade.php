@@ -132,10 +132,10 @@
 
                 <ul class="yk-hub__list">
                     @foreach ($items as $tool)
-                        @php
-                            $open = in_array($tool['slug'], $openTools, true);
+                    @php
+                        $open = in_array($tool['slug'], $openTools, true);
                             $hasResult = in_array($tool['slug'], $resumable, true);
-                        @endphp
+                    @endphp
                         <li class="yk-hub__card {{ $open ? '' : 'is-closed' }}">
                             <span class="yk-hub__icon yk-hub__icon--{{ $tones[$tool['slug']] ?? 'rose' }}" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" focusable="false">{!! $icons[$tool['slug']] ?? $fallbackIcon !!}</svg>
@@ -148,12 +148,12 @@
                                         {{ $tool['name'] }}
                                     @endif
                                 </h3>
-                                <p>{{ $tool['description'] }}</p>
+                        <p>{{ $tool['description'] }}</p>
                             </div>
                             <div class="yk-hub__cta">
                                 @if (! $open)
                                     <span class="yk-hub__badge yk-hub__badge--off">Unavailable</span>
-                                @else
+                        @else
                                     @if ($hasResult)
                                         <a class="yk-hub__resume" href="{{ route($tool['route'].'.results') }}">View Result</a>
                                     @endif
@@ -161,12 +161,12 @@
                                         Open
                                         <svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h14M13.6 6.4 19.2 12l-5.6 5.6"/></svg>
                                     </span>
-                                @endif
+                        @endif
                             </div>
                         </li>
-                    @endforeach
+                @endforeach
                 </ul>
-            </section>
+        </section>
         @endforeach
 
         <p class="yk-hub__note">

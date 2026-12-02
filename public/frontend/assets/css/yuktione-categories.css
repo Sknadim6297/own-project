@@ -1,7 +1,8 @@
 .yk-home-cats {
     box-sizing: border-box;
     margin: 0;
-    padding: 0.2rem 0 1.35rem;
+    /* Extra top space so the lotus sits clearly above the title row. */
+    padding: 0.85rem 0 1.35rem;
     background: var(--y1-pearl);
     font-family: "DM Sans", sans-serif;
 }
@@ -610,8 +611,9 @@
 }
 
 /*
- * Explore by Need head: restore compact row —
- * [title] … [View more] [lotus on the far right]
+ * Explore by Need:
+ * big lotus sits ABOVE the title row (top-right),
+ * head row stays [title] … [arrows + View more] like before.
  */
 .yk-home-cats {
     position: relative;
@@ -619,20 +621,49 @@
     overflow: visible;
 }
 
-.yk-home-cats__head {
+.yk-home-cats__shell {
     position: relative;
-    z-index: 2;
+    z-index: 1;
     overflow: visible;
 }
 
-.yk-home-cats__head-right {
+.yk-home-cats__lotus-area {
     position: relative;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
+    z-index: 0;
+    display: flex;
     justify-content: flex-end;
-    gap: 0.55rem;
-    flex: 0 0 auto;
+    align-items: flex-end;
+    width: 100%;
+    height: clamp(4.5rem, 9vw, 7rem);
+    margin: 0 0 0.15rem;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.yk-home-cats__lotus {
+    --yc-art: clamp(320px, 42vw, 520px);
+    position: absolute;
+    right: -4%;
+    bottom: -18%;
+    display: block;
+    width: var(--yc-art);
+    max-width: none;
+    height: auto;
+    transform: scaleX(-1);
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 52%, transparent 72%);
+    mask-image: linear-gradient(90deg, #000 0, #000 52%, transparent 72%);
+    pointer-events: none;
+    user-select: none;
+}
+
+.yk-home-cats__head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.7rem;
     overflow: visible;
 }
 
@@ -640,73 +671,33 @@
     position: relative;
     z-index: 2;
     flex: 0 0 auto;
-    margin-right: 0.15rem;
-}
-
-.yk-home-cats__lotus-area {
-    position: relative;
-    z-index: 0;
-    flex: 0 0 auto;
-    width: clamp(7.5rem, 14vw, 11rem);
-    height: 2.65rem;
-    overflow: visible;
-    pointer-events: none;
-}
-
-.yk-home-cats__lotus {
-    /* Same Glossy Pink Lotus as Why Choose, mirrored for the right edge. */
-    --yc-art: clamp(220px, 28vw, 340px);
-    position: absolute;
-    top: 50%;
-    right: -12%;
-    display: block;
-    width: var(--yc-art);
-    max-width: none;
-    height: auto;
-    transform: translateY(-50%) scaleX(-1);
-    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 48%, transparent 66%);
-    mask-image: linear-gradient(90deg, #000 0, #000 48%, transparent 66%);
-    pointer-events: none;
-    user-select: none;
 }
 
 @media (max-width: 1023.98px) {
     .yk-home-cats__lotus-area {
-        width: clamp(6rem, 16vw, 9rem);
-        height: 2.4rem;
+        height: clamp(3.75rem, 12vw, 5.5rem);
     }
 
     .yk-home-cats__lotus {
-        --yc-art: 260px;
-        -webkit-mask-image: linear-gradient(90deg, #000 0, #000 42%, transparent 60%);
-        mask-image: linear-gradient(90deg, #000 0, #000 42%, transparent 60%);
+        --yc-art: clamp(260px, 48vw, 400px);
+        right: -6%;
+        bottom: -22%;
+        -webkit-mask-image: linear-gradient(90deg, #000 0, #000 46%, transparent 66%);
+        mask-image: linear-gradient(90deg, #000 0, #000 46%, transparent 66%);
     }
 }
 
 @media (max-width: 639.98px) {
-    .yk-home-cats__head-right {
-        gap: 0.3rem;
-        /* Lotus sits absolutely on the far right — free the flex row so View more shifts right. */
-        padding-right: 3.6rem;
-    }
-
-    .yk-home-cats__controls {
-        margin-right: 0;
-    }
-
     .yk-home-cats__lotus-area {
-        position: absolute;
-        top: 50%;
-        right: -0.15rem;
-        width: 3.6rem;
-        height: 2.2rem;
-        transform: translateY(-50%);
+        height: 3.4rem;
+        margin-bottom: 0.05rem;
     }
 
     .yk-home-cats__lotus {
-        --yc-art: 170px;
-        right: -22%;
-        -webkit-mask-image: linear-gradient(90deg, #000 0, #000 44%, transparent 64%);
-        mask-image: linear-gradient(90deg, #000 0, #000 44%, transparent 64%);
+        --yc-art: 240px;
+        right: -10%;
+        bottom: -28%;
+        -webkit-mask-image: linear-gradient(90deg, #000 0, #000 48%, transparent 68%);
+        mask-image: linear-gradient(90deg, #000 0, #000 48%, transparent 68%);
     }
 }

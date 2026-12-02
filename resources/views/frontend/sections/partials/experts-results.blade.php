@@ -66,10 +66,9 @@
         @endif
     </div>
 @else
-    @php $decorMap = \App\Support\ExpertDecoration::assign($items); @endphp
     <ul class="yk-pro__grid">
         @foreach ($items as $card)
-            <li>@include('frontend.sections.partials.pro-expert-card', ['expert' => $card, 'decor' => $decorMap[$card['id'] ?? null] ?? null])</li>
+            <li>@include('frontend.sections.partials.pro-expert-card', ['expert' => $card])</li>
         @endforeach
     </ul>
 
