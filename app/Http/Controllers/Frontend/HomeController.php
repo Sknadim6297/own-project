@@ -319,6 +319,9 @@ class HomeController extends Controller
         // Skip explore facet counts — professionals UI does not use them and they dominate latency.
         $data = $catalog->browse($request, false);
 
+        // Directory filters by profile specialization (yk-profile__meta), not Explore hub buckets.
+        $data['categories'] = $catalog->specializationFilterCards();
+
         if ($request->boolean('partial') || $request->ajax()) {
             return response()
                 ->view('frontend.sections.partials.experts-results', $data)
@@ -326,18 +329,6 @@ class HomeController extends Controller
         }
 
         $data['stats'] = $catalog->directoryStats();
-
-        // Career Tools tab: same page shell, tools catalogue in place of the expert list.
-        $data['activeTab'] = $request->query('view') === 'tools' ? 'tools' : 'experts';
-        if ($data['activeTab'] === 'tools') {
-            // The experts merge above must not leak into the tools URLs (links, pager, search form).
-            $request->query->remove('type');
-            $request->query->remove('types');
-
-            $tools = app(ToolsCatalog::class)->browse($request);
-            $tools['items'] = $tools['items']->withPath(route('professionals'));
-            $data['tools'] = $tools;
-        }
 
         return view('frontend.sections.experts', $data);
     }

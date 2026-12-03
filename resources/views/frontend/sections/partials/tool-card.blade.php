@@ -22,9 +22,14 @@
         $description = 'Open this tool for practical guidance and a clearer next step.';
     }
 
-    $illustration = \App\Support\Tools\ToolIllustration::for($slug, $icon);
+    $cardImage = $card_image ?? $tool['card_image'] ?? null;
+    $illustrationSrc = \App\Support\Tools\ToolIllustration::resolveSrc(
+        is_string($cardImage) ? $cardImage : null,
+        $slug,
+        $icon
+    );
 @endphp
-<a class="yk-tool-card yk-tool-card--{{ $icon }}{{ $illustration ? '' : ' yk-tool-card--fallback' }}" href="{{ $url }}">
+<a class="yk-tool-card yk-tool-card--{{ $icon }}{{ $illustrationSrc ? '' : ' yk-tool-card--fallback' }}" href="{{ $url }}">
     <div class="yk-tool-card__content">
         <span class="yk-tool-card__icon" aria-hidden="true">
             @include('frontend.sections.partials.tool-icon-svg', ['icon' => $icon])
@@ -39,10 +44,10 @@
     </div>
     <div class="yk-tool-card__art" aria-hidden="true">
         <span class="yk-tool-card__art-wave"></span>
-        @if ($illustration)
+        @if ($illustrationSrc)
             <img
                 class="yk-tool-card__illust"
-                src="{{ asset(\App\Support\Tools\ToolIllustration::DIRECTORY.$illustration) }}"
+                src="{{ $illustrationSrc }}"
                 alt=""
                 width="180"
                 height="140"

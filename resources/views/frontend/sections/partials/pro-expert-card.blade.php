@@ -4,8 +4,10 @@
     $url = (string) ($expert['url'] ?? '#');
     $image = $expert['image'] ?? null;
     $initials = (string) ($expert['initials'] ?? '?');
-    $role = \Illuminate\Support\Str::limit(trim((string) ($expert['role'] ?? '')), 34);
-    $topics = collect($expert['topics'] ?? [])->filter()->take(2);
+    $specialization = trim((string) ($expert['role'] ?? $expert['subtitle'] ?? ''));
+    // Enough chips for a wide card; JS keeps only what fits on one line.
+    $topics = collect($expert['topics'] ?? $expert['chips'] ?? [])->filter()->take(8);
+
     // "2–4 years" -> "2–4 yrs"
     $experienceLabel = trim((string) ($expert['experience'] ?? ''));
     $experienceLabel = $experienceLabel !== '' ? preg_replace('/\s*years?$/i', ' yrs', $experienceLabel) : '';
@@ -22,6 +24,7 @@
     $priceLabel = trim((string) ($expert['price_label'] ?? ''));
     $priceSuffix = trim((string) ($expert['price_suffix'] ?? ''));
     $priceSuffix = $priceSuffix === '/session' ? '/ session' : $priceSuffix;
+    $showPrice = $priceLabel !== '' && ! in_array(mb_strtolower($priceLabel), ['contact for pricing', 'free'], true);
 
     $ratingValue = $expert['rating'] ?? null;
     $ratingCount = (int) ($expert['review_count'] ?? 0);
@@ -46,7 +49,7 @@
     <div class="yk-pcard__top">
         <a class="yk-pcard__photo" href="{{ $url }}" tabindex="-1" aria-hidden="true">
             @if (! empty($image))
-                <img src="{{ $image }}" alt="" width="96" height="108" loading="lazy" decoding="async" onerror="this.hidden=true; if(this.nextElementSibling){this.nextElementSibling.hidden=false;}">
+                <img src="{{ $image }}" alt="" width="118" height="118" loading="lazy" decoding="async" onerror="this.hidden=true; if(this.nextElementSibling){this.nextElementSibling.hidden=false;}">
                 <span class="yk-pcard__initials" hidden>{{ $initials }}</span>
             @else
                 <span class="yk-pcard__initials">{{ $initials }}</span>
@@ -55,8 +58,8 @@
 
         <div class="yk-pcard__info">
             <h2 class="yk-pcard__name" title="{{ $title }}"><a href="{{ $url }}">{{ $title }}</a></h2>
-            @if ($role !== '')
-                <p class="yk-pcard__role" title="{{ $role }}">{{ $role }}</p>
+            @if ($specialization !== '')
+                <p class="yk-profile__meta" title="{{ $specialization }}">{{ $specialization }}</p>
             @endif
             @if ($metaParts !== [])
                 <p class="yk-pcard__meta">{{ implode(' • ', $metaParts) }}</p>
@@ -70,25 +73,30 @@
                     @endif
                 </p>
             @endif
-            @if ($topics->isNotEmpty())
-                <ul class="yk-pcard__chips">
-                    @foreach ($topics as $chip)
-                        <li title="{{ $chip }}">{{ $chip }}</li>
-                    @endforeach
-                </ul>
-            @endif
         </div>
     </div>
 
+    <ul class="yk-pcard__chips{{ $topics->isEmpty() ? ' is-empty' : '' }}" aria-label="Topics" data-pcard-chips @if ($topics->isEmpty()) aria-hidden="true" @endif>
+        @foreach ($topics as $chip)
+            <li title="{{ $chip }}">{{ $chip }}</li>
+        @endforeach
+    </ul>
+
     <div class="yk-pcard__foot">
-        @if ($priceLabel !== '')
+        @if ($showPrice)
             <p class="yk-pcard__price">
+                <span>From</span>
+                <strong>{{ $priceLabel }}</strong>
                 @if ($priceSuffix !== '')
-                    <span>From</span> <strong>{{ $priceLabel }}</strong> <small>{{ $priceSuffix }}</small>
-                @else
-                    <strong>{{ $priceLabel }}</strong>
+                    <small>{{ $priceSuffix }}</small>
                 @endif
             </p>
+        @elseif ($priceLabel !== '')
+            <p class="yk-pcard__price">
+                <strong>{{ $priceLabel }}</strong>
+            </p>
+        @else
+            <p class="yk-pcard__price yk-pcard__price--spacer" aria-hidden="true">&nbsp;</p>
         @endif
         <div class="yk-pcard__actions">
             <a class="yk-pcard__btn yk-pcard__btn--ghost" href="{{ $url }}">View Profile</a>

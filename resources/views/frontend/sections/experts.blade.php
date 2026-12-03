@@ -22,62 +22,129 @@
         return route('professionals', $params);
     };
 
-    $isTools = ($activeTab ?? 'experts') === 'tools';
-    $activeCategory = (! $isTools && ($filters['category'] ?? '') !== '') ? ($categories[$filters['category']] ?? null) : null;
+    $activeCategory = ($filters['category'] ?? '') !== '' ? ($categories[$filters['category']] ?? null) : null;
     $categoryLabel = $activeCategory['label'] ?? null;
-    $heroTitle = $isTools ? 'Tools' : ($categoryLabel ?: 'Experts');
-    $heroLead = $isTools
-        ? 'Practical tools for mental, emotional and personal growth — open what you need, when you need it.'
-        : ($categoryLabel
-            ? 'Verified '.$categoryLabel.' professionals — compare profiles and book a session that fits you.'
-            : 'Find verified professionals across career, wellness, lifestyle and more — then open a profile to book.');
-    $sectionCounts = $isTools
-        ? ['tools' => $tools['items']->total() ?? 0]
-        : ['experts' => $items->total() ?? ($stats['experts'] ?? 0)];
+    $heroTitle = $categoryLabel ?: 'Experts';
+    $heroLead = $categoryLabel
+        ? 'Verified '.$categoryLabel.' professionals — compare profiles and book a session that fits you.'
+        : 'Find verified professionals across career, wellness, lifestyle and more — then open a profile to book.';
+    $sectionCounts = ['experts' => $items->total() ?? ($stats['experts'] ?? 0)];
+    $hasCategoryFilter = ($filters['category'] ?? '') !== '';
+    $allExpertsCount = collect($categories)->sum('count');
+    if ($allExpertsCount <= 0) {
+        $allExpertsCount = (int) ($stats['experts'] ?? ($items->total() ?? 0));
+    }
+    $selectedCategoryLabel = $categoryLabel ?: 'All';
+    $expertsCatDialogId = 'experts-cat-dialog';
 @endphp
 
 @section('content')
-<main class="yk-cat-detail yk-experts{{ $isTools ? ' yk-experts--tools' : '' }}" id="experts"{!! $isTools ? '' : ' data-experts data-experts-endpoint="'.route('professionals').'"' !!}>
+<main class="yk-cat-detail yk-experts" id="experts" data-experts data-experts-endpoint="{{ route('professionals') }}">
     @include('frontend.sections.partials.catalog-page-hero', [
         'title' => $heroTitle,
         'lead' => $heroLead,
         'backHref' => route('categories.index'),
         'backLabel' => 'All Categories',
-        'sectionNav' => $isTools ? 'tools' : 'experts',
+        'sectionNav' => 'experts',
+        'sectionNavOnly' => ['experts'],
         'sectionCounts' => $sectionCounts,
     ])
 
-    <section class="yk-cat-detail__tabs-wrap" aria-label="{{ $isTools ? 'Tools' : 'Experts' }} catalogue">
-        <div class="yk-cat-detail__wrap">
-            @if ($isTools)
-                @include('frontend.sections.partials.tools-catalog', [
-                    'tItems' => $tools['items'],
-                    'tFilters' => $tools['filters'],
-                    'tCategories' => $tools['categories'],
-                    'tCounts' => $tools['counts'],
-                    'tRoute' => 'professionals',
-                    'tExtra' => ['view' => 'tools'],
-                ])
-            @else
-                <nav class="yk-filter-chips" aria-label="Expert categories" role="tablist" data-experts-filters>
-                    <a
-                        href="{{ $link([], ['category', 'service', 'sub_service']) }}"
-                        class="yk-filter-chip{{ ($filters['category'] ?? '') === '' ? ' is-active' : '' }}"
-                        role="tab"
-                        aria-selected="{{ ($filters['category'] ?? '') === '' ? 'true' : 'false' }}"
-                    >All</a>
-                    @foreach ($categories as $slug => $category)
-                        <a
-                            href="{{ $link(['category' => $slug], ['service', 'sub_service']) }}"
-                            class="yk-filter-chip{{ ($filters['category'] ?? '') === $slug ? ' is-active' : '' }}"
-                            role="tab"
-                            aria-selected="{{ ($filters['category'] ?? '') === $slug ? 'true' : 'false' }}"
-                        >{{ $category['label'] }}</a>
-                    @endforeach
-                </nav>
+    <section class="yk-cat-detail__tabs-wrap" aria-label="Experts catalogue">
+        <div class="yk-cat-detail__wrap" data-experts-filters>
+            <div class="yk-experts-filterbar" data-experts-filterbar>
+                <div class="yk-tools-cat yk-experts-filterbar__cats" data-tools-cat>
+                    <button
+                        type="button"
+                        class="yk-experts-filterbar__trigger"
+                        data-tools-cat-open
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        aria-controls="{{ $expertsCatDialogId }}"
+                    >
+                        <span class="yk-experts-filterbar__trigger-label">Categories</span>
+                        <span class="yk-experts-filterbar__chevron" aria-hidden="true">
+                            <svg viewBox="0 0 20 20" width="14" height="14" focusable="false"><path d="M5.2 7.4 10 12.2l4.8-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </span>
+                        <span class="yk-experts-filterbar__selected" data-tools-cat-selected>{{ $selectedCategoryLabel }}</span>
+                    </button>
 
-                <section class="yk-catalog-panel" aria-label="Search and filters">
-                    <form class="yk-catalog-toolbar yk-catalog-toolbar--form" action="{{ route('professionals') }}" method="get" role="search" data-experts-search>
+                    <div class="yk-tools-cat__backdrop" data-tools-cat-backdrop hidden></div>
+
+                    <div
+                        id="{{ $expertsCatDialogId }}"
+                        class="yk-tools-cat__dialog"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="{{ $expertsCatDialogId }}-title"
+                        data-tools-cat-dialog
+                        hidden
+                    >
+                        <div class="yk-tools-cat__panel">
+                            <div class="yk-tools-cat__head">
+                                <h2 id="{{ $expertsCatDialogId }}-title" class="yk-tools-cat__title">Categories</h2>
+                                <button type="button" class="yk-tools-cat__close" data-tools-cat-close aria-label="Close categories">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" focusable="false" aria-hidden="true"><path d="M6.4 6.4 17.6 17.6M17.6 6.4 6.4 17.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                                </button>
+                            </div>
+                            <p class="yk-tools-cat__hint">Choose a specialisation to filter experts. The list updates when you select one.</p>
+                            <ul class="yk-tools-cat__list" role="listbox" aria-label="Expert specialisations">
+                                <li>
+                                    <a
+                                        href="{{ $link([], ['category', 'service', 'sub_service']) }}"
+                                        class="yk-tools-cat__option{{ ! $hasCategoryFilter ? ' is-active' : '' }}"
+                                        role="option"
+                                        aria-selected="{{ ! $hasCategoryFilter ? 'true' : 'false' }}"
+                                        data-tools-cat-option
+                                    >
+                                        <span class="yk-tools-cat__option-label">All</span>
+                                        <span class="yk-tools-cat__option-count">{{ $allExpertsCount }}</span>
+                                    </a>
+                                </li>
+                                @foreach ($categories as $slug => $category)
+                                    @php $isActive = ($filters['category'] ?? '') === $slug; @endphp
+                                    <li>
+                                        <a
+                                            href="{{ $link(['category' => $slug], ['service', 'sub_service']) }}"
+                                            class="yk-tools-cat__option is-{{ $category['tone'] ?? 'lilac' }}{{ $isActive ? ' is-active' : '' }}"
+                                            role="option"
+                                            aria-selected="{{ $isActive ? 'true' : 'false' }}"
+                                            data-tools-cat-option
+                                        >
+                                            <span class="yk-tools-cat__option-label">{{ $category['label'] }}</span>
+                                            <span class="yk-tools-cat__option-count">{{ $category['count'] ?? 0 }}</span>
+                                        </a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="yk-pro__cats yk-experts-filterbar__rail" data-pro-cats>
+                    <button type="button" class="yk-pro__cats-nav yk-pro__cats-nav--prev" data-pro-cats-prev aria-label="Previous specialisations" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12l6 6"/></svg>
+                    </button>
+                    <div class="yk-pro__cats-scroll" data-pro-cats-scroll role="list" aria-label="Browse specialisations">
+                        @foreach ($categories as $slug => $category)
+                            @php $isActive = ($filters['category'] ?? '') === $slug; @endphp
+                            <a
+                                href="{{ $link(['category' => $slug], ['service', 'sub_service']) }}"
+                                class="yk-pro__pill{{ $isActive ? ' is-active' : '' }}"
+                                role="listitem"
+                                aria-current="{{ $isActive ? 'true' : 'false' }}"
+                            >{{ $category['label'] }}</a>
+                        @endforeach
+                    </div>
+                    <button type="button" class="yk-pro__cats-nav yk-pro__cats-nav--next" data-pro-cats-next aria-label="Next specialisations" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <section class="yk-catalog-panel yk-experts__filters" aria-label="Search and filters">
+                <div class="yk-catalog-toolbar yk-catalog-toolbar--experts">
+                    <form class="yk-catalog-toolbar yk-catalog-toolbar--form yk-catalog-toolbar--grow" action="{{ route('professionals') }}" method="get" role="search" data-experts-search>
                         @foreach (['service', 'sub_service'] as $keep)
                             @if (! empty($filters[$keep]))
                                 <input type="hidden" name="{{ $keep }}" value="{{ $filters[$keep] }}">
@@ -141,13 +208,14 @@
                             </select>
                         </div>
                     </form>
-                </section>
+                </div>
+            </section>
 
-                <section class="yk-catalog-panel yk-experts__results" aria-label="Expert results" data-experts-results aria-busy="false">
-                    @include('frontend.sections.partials.experts-results')
-                </section>
-            @endif
+            <section class="yk-catalog-panel yk-experts__results" aria-label="Expert results" data-experts-results aria-busy="false">
+                @include('frontend.sections.partials.experts-results')
+            </section>
         </div>
     </section>
 </main>
+<script src="{{ asset('frontend/assets/js/yuktione-tools-categories.js') }}?v={{ @filemtime(public_path('frontend/assets/js/yuktione-tools-categories.js')) }}" defer></script>
 @endsection

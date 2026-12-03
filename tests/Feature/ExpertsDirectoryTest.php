@@ -68,6 +68,7 @@ class ExpertsDirectoryTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('professional_id');
             $table->string('session_type')->nullable();
+            $table->decimal('rate_per_session', 10, 2)->nullable();
             $table->decimal('final_rate', 10, 2)->nullable();
             $table->timestamps();
         });
@@ -245,6 +246,12 @@ class ExpertsDirectoryTest extends TestCase
             ->assertSee('Experts', false)
             ->assertSee('yuktione-experts.css', false)
             ->assertSee('yuktione-pro-directory.css', false)
+            ->assertSee('yuktione-tools-page.css', false)
+            ->assertSee('yk-experts-filterbar', false)
+            ->assertSee('yk-experts-filterbar__trigger', false)
+            ->assertSee('yk-pro__pill', false)
+            ->assertSee('data-pro-cats', false)
+            ->assertDontSee('yk-pro__cat-card', false)
             ->assertSee('yk-pcard', false)
             ->assertSee('data-pro-fav', false)
             ->assertSee('Book a Session', false)
@@ -254,6 +261,7 @@ class ExpertsDirectoryTest extends TestCase
             ->assertDontSee('Inactive Expert', false)
             ->assertDontSee('Find the right', false)
             ->assertDontSee('yk-toolpage__hero', false)
+            ->assertDontSee('yk-filter-chip', false)
             ->assertSee('View Profile', false)
             ->assertSee('Book', false)
             ->assertSee('yuktione-experts.js', false)
@@ -326,10 +334,10 @@ class ExpertsDirectoryTest extends TestCase
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
     }
 
-    public function test_prefix_search_works_with_category_filter(): void
+    public function test_prefix_search_works_with_specialization_filter(): void
     {
         $this->get(route('professionals', [
-            'category' => 'career-business',
+            'category' => 'career-counsellor',
             'q' => 'a',
         ]))->assertOk()
             ->assertSee('Archana Career Counsellor', false)
@@ -337,24 +345,25 @@ class ExpertsDirectoryTest extends TestCase
             ->assertDontSee('Psych Therapist Bo', false);
     }
 
-    public function test_category_mental_health_filter_and_empty_state(): void
+    public function test_specialization_filter_and_empty_state(): void
     {
         $response = $this->get(route('professionals', [
             'type' => 'experts',
             'types' => ['experts'],
-            'category' => 'mental-health',
+            'category' => 'clinical-psychology',
         ]));
 
         $response->assertOk()
             ->assertSee('Psych Therapist Bo', false)
-            ->assertSee('Mental Health Only Sam', false)
+            ->assertDontSee('Mental Health Only Sam', false)
             ->assertDontSee('Career Coach Ava', false)
             ->assertDontSee('Archana Career Counsellor', false)
             ->assertSee('aria-selected="true"', false)
-            ->assertSee('Mental Health', false);
+            ->assertSee('Clinical psychology', false)
+            ->assertSee('Expert specialisations', false);
 
         $empty = $this->get(route('professionals', [
-            'category' => 'mental-health',
+            'category' => 'clinical-psychology',
             'experience' => '0-2',
         ]));
 
@@ -366,37 +375,46 @@ class ExpertsDirectoryTest extends TestCase
             ->assertDontSee('Archana Career Counsellor', false);
     }
 
-    public function test_mental_health_excludes_career_counsellor_service_even_with_counselling_education(): void
+    public function test_specialization_filter_keeps_exact_profile_meta(): void
     {
-        $response = $this->get(route('professionals', [
+        $clinical = $this->get(route('professionals', [
             'type' => 'experts',
             'types' => ['experts'],
-            'category' => 'mental-health',
+            'category' => 'clinical-psychology',
         ]));
 
-        $response->assertOk()
+        $clinical->assertOk()
+            ->assertSee('Psych Therapist Bo', false)
             ->assertDontSee('Archana Career Counsellor', false);
 
         $career = $this->get(route('professionals', [
             'type' => 'experts',
-            'category' => 'career-business',
+            'category' => 'career-coaching',
         ]));
 
         $career->assertOk()
-            ->assertSee('Archana Career Counsellor', false)
             ->assertSee('Career Coach Ava', false)
+            ->assertDontSee('Archana Career Counsellor', false)
             ->assertDontSee('Psych Therapist Bo', false)
             ->assertDontSee('Mental Health Only Sam', false);
+
+        $counsellor = $this->get(route('professionals', [
+            'category' => 'career-counsellor',
+        ]));
+
+        $counsellor->assertOk()
+            ->assertSee('Archana Career Counsellor', false)
+            ->assertDontSee('Career Coach Ava', false);
     }
 
-    public function test_switching_categories_replaces_result_set(): void
+    public function test_switching_specializations_replaces_result_set(): void
     {
-        $mental = $this->get(route('professionals', ['category' => 'mental-health']));
-        $mental->assertOk()
+        $clinical = $this->get(route('professionals', ['category' => 'clinical-psychology']));
+        $clinical->assertOk()
             ->assertSee('Psych Therapist Bo', false)
             ->assertDontSee('Career Coach Ava', false);
 
-        $career = $this->get(route('professionals', ['category' => 'career-business']));
+        $career = $this->get(route('professionals', ['category' => 'career-coaching']));
         $career->assertOk()
             ->assertSee('Career Coach Ava', false)
             ->assertDontSee('Psych Therapist Bo', false);
@@ -404,7 +422,9 @@ class ExpertsDirectoryTest extends TestCase
         $cleared = $this->get(route('professionals'));
         $cleared->assertOk()
             ->assertSee('Career Coach Ava', false)
-            ->assertSee('Psych Therapist Bo', false);
+            ->assertSee('Psych Therapist Bo', false)
+            ->assertSee('Career coaching', false)
+            ->assertSee('Clinical psychology', false);
     }
 
     public function test_experience_filter_uses_exact_profile_buckets(): void
@@ -425,10 +445,62 @@ class ExpertsDirectoryTest extends TestCase
             ->assertSee('Psych Therapist Bo', false);
     }
 
+    public function test_price_sort_uses_effective_session_price(): void
+    {
+        // Bo has starting_price 1200, but a cheaper live session rate of 300.
+        DB::table('rates')->insert([
+            [
+                'professional_id' => 2,
+                'session_type' => 'single',
+                'rate_per_session' => 300,
+                'final_rate' => 300,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'professional_id' => 1,
+                'session_type' => 'single',
+                'rate_per_session' => 950,
+                'final_rate' => 950,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        // Range strings must use the lower bound for card price + sort.
+        DB::table('profiles')->where('professional_id', 6)->update([
+            'starting_price' => '400-900',
+        ]);
+
+        $asc = $this->get(route('professionals', ['sort' => 'price_asc']));
+        $asc->assertOk();
+        $ascHtml = $asc->getContent();
+        $boPos = strpos($ascHtml, 'Psych Therapist Bo');
+        $avaPos = strpos($ascHtml, 'Career Coach Ava');
+        $this->assertNotFalse($boPos);
+        $this->assertNotFalse($avaPos);
+        $this->assertLessThan($avaPos, $boPos, 'Cheapest effective session price should come first');
+        $asc->assertSee('From', false)->assertSee('300', false);
+
+        $sam = $this->get(route('professionals', [
+            'category' => 'mental-health-counselling-mental-and-emotional-health',
+        ]));
+        $sam->assertOk()->assertSee('From', false)->assertSee('400', false);
+
+        $desc = $this->get(route('professionals', ['sort' => 'price_desc']));
+        $desc->assertOk();
+        $descHtml = $desc->getContent();
+        $boPosDesc = strpos($descHtml, 'Psych Therapist Bo');
+        $archanaPos = strpos($descHtml, 'Archana Career Counsellor');
+        $this->assertNotFalse($boPosDesc);
+        $this->assertNotFalse($archanaPos);
+        $this->assertLessThan($boPosDesc, $archanaPos, 'Highest priced expert should come before cheaper Bo');
+    }
+
     public function test_service_filter_and_combined_filters_persist_in_links(): void
     {
         $response = $this->get(route('professionals', [
-            'category' => 'career-business',
+            'category' => 'career-coaching',
             'service' => 'qa-career-guidance',
             'experience' => '2-4',
         ]));
@@ -440,7 +512,7 @@ class ExpertsDirectoryTest extends TestCase
             ->assertSee('Clear filters', false);
 
         $this->get(route('professionals', [
-            'category' => 'career-business',
+            'category' => 'career-coaching',
             'service' => 'qa-career-guidance',
             'experience' => '10+',
         ]))->assertOk()

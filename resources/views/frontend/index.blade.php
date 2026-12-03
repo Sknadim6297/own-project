@@ -792,6 +792,7 @@
 		@endif
 		
 		@include('frontend.home.partials.hero')
+		@include('frontend.home.partials.hero-lotus-wave')
 
 		@include('frontend.home.partials.categories')
 		@include('frontend.home.partials.section-divider', ['compact' => true])
