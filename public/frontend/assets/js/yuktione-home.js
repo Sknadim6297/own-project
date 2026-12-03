@@ -450,8 +450,32 @@ const bindHomeCarousel = (rootSelector, trackAttr, prevAttr, nextAttr) => {
             window.setTimeout(settle, useSmooth ? 480 : 40);
         };
 
-        previous.addEventListener('click', () => scrollByPage(-1));
-        next.addEventListener('click', () => scrollByPage(1));
+        /** Keep arrow clicks from shifting the page (focus scroll on mobile). */
+        const withPinnedPageScroll = (action) => {
+            const pageY = window.scrollY;
+            const pageX = window.scrollX;
+            action();
+            const restore = () => {
+                if (window.scrollY !== pageY || window.scrollX !== pageX) {
+                    window.scrollTo(pageX, pageY);
+                }
+            };
+            restore();
+            requestAnimationFrame(restore);
+            window.setTimeout(restore, 0);
+            window.setTimeout(restore, 120);
+        };
+
+        previous.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            withPinnedPageScroll(() => scrollByPage(-1));
+        });
+        next.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            withPinnedPageScroll(() => scrollByPage(1));
+        });
         track.addEventListener('scroll', updateControls, { passive: true });
 
         // Keyboard: ArrowLeft / ArrowRight when focus is inside the carousel.
