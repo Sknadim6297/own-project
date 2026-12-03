@@ -38,6 +38,7 @@
                                     'url' => $tool['url'] ?? '#',
                                     'icon' => $tool['icon'] ?? 'leaf',
                                     'slug' => $tool['slug'] ?? '',
+                                    'card_image' => $tool['card_image'] ?? null,
                                 ])
                             </li>
                         @endforeach

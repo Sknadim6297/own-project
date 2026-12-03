@@ -79,6 +79,7 @@ class AdminToolRegistryTest extends TestCase
             $table->string('module_key');
             $table->text('description')->nullable();
             $table->string('icon')->nullable();
+            $table->string('card_image')->nullable();
             $table->string('access_type')->default('free');
             $table->string('status')->default('coming_soon');
             $table->unsignedInteger('display_order')->default(0);
@@ -291,5 +292,183 @@ class AdminToolRegistryTest extends TestCase
         $this->actingAs($admin, 'admin')
             ->get(route('admin.tools.index'))
             ->assertRedirect(route('admin.dashboard'));
+    }
+
+    public function test_admin_can_assign_clear_and_reject_tool_card_images(): void
+    {
+        app(\App\Services\ToolRegistryRegistrar::class)->register();
+
+        $admin = Admin::query()->create([
+            'name' => 'Super',
+            'email' => 'card-image@example.com',
+            'password' => Hash::make('secret'),
+            'role' => 'super_admin',
+        ]);
+
+        $tool = Tool::query()->where('slug', 'daily-mood-check-in')->firstOrFail();
+        $static = \App\Support\Tools\ToolIllustration::staticValue('digital-journal-3d.webp');
+
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.tools.edit', $tool))
+            ->assertOk()
+            ->assertSee('Tool Card Image')
+            ->assertSee('Use current default image')
+            ->assertSee('Browse / Upload in File Manager')
+            ->assertSee('yk-card-dd__remove', false);
+
+        $this->actingAs($admin, 'admin')
+            ->put(route('admin.tools.update', $tool), [
+                'name' => $tool->name,
+                'slug' => $tool->slug,
+                'module_key' => $tool->module_key,
+                'tool_category_id' => $tool->tool_category_id,
+                'description' => $tool->description,
+                'icon' => $tool->icon,
+                'access_type' => $tool->access_type,
+                'status' => $tool->status,
+                'display_order' => $tool->display_order,
+                'route_name' => $tool->route_name,
+                'card_image' => $static,
+            ])
+            ->assertRedirect(route('admin.tools.index'));
+
+        $this->assertSame($static, $tool->fresh()->card_image);
+
+        $html = $this->get(route('tools.index'))->assertOk()->getContent();
+        $this->assertStringContainsString('digital-journal-3d.webp', $html);
+
+        $this->actingAs($admin, 'admin')
+            ->put(route('admin.tools.update', $tool), [
+                'name' => $tool->name,
+                'slug' => $tool->slug,
+                'module_key' => $tool->module_key,
+                'tool_category_id' => $tool->tool_category_id,
+                'description' => $tool->description,
+                'icon' => $tool->icon,
+                'access_type' => $tool->access_type,
+                'status' => $tool->status,
+                'display_order' => $tool->display_order,
+                'route_name' => $tool->route_name,
+                'card_image' => '',
+            ])
+            ->assertRedirect(route('admin.tools.index'));
+
+        $this->assertNull($tool->fresh()->card_image);
+
+        $this->actingAs($admin, 'admin')
+            ->from(route('admin.tools.edit', $tool))
+            ->put(route('admin.tools.update', $tool), [
+                'name' => $tool->name,
+                'slug' => $tool->slug,
+                'module_key' => $tool->module_key,
+                'tool_category_id' => $tool->tool_category_id,
+                'description' => $tool->description,
+                'icon' => $tool->icon,
+                'access_type' => $tool->access_type,
+                'status' => $tool->status,
+                'display_order' => $tool->display_order,
+                'route_name' => $tool->route_name,
+                'card_image' => 'https://evil.example/x.png',
+            ])
+            ->assertSessionHasErrors('card_image');
+
+        $this->actingAs($admin, 'admin')
+            ->put(route('admin.tools.update', $tool), [
+                'name' => 'Mood renamed',
+                'slug' => $tool->slug,
+                'module_key' => $tool->module_key,
+                'tool_category_id' => $tool->tool_category_id,
+                'description' => $tool->description,
+                'icon' => $tool->icon,
+                'access_type' => $tool->access_type,
+                'status' => $tool->status,
+                'display_order' => $tool->display_order,
+                'route_name' => $tool->route_name,
+            ])
+            ->assertRedirect(route('admin.tools.index'));
+
+        $this->assertNull($tool->fresh()->card_image);
+        $this->assertSame('Mood renamed', $tool->fresh()->name);
+    }
+
+    public function test_uploaded_tool_card_image_appears_in_options_for_any_tool(): void
+    {
+        app(\App\Services\ToolRegistryRegistrar::class)->register();
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \App\Support\Tools\ToolIllustration::ensureMediaDirectory();
+
+        $admin = Admin::query()->create([
+            'name' => 'Super',
+            'email' => 'upload-card@example.com',
+            'password' => Hash::make('secret'),
+            'role' => 'super_admin',
+        ]);
+
+        $file = \Illuminate\Http\UploadedFile::fake()->image('custom-card.png', 120, 90);
+
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.tools.card-images.store'), [
+                'image' => $file,
+                'tool' => Tool::query()->where('slug', 'digital-journal')->value('id'),
+            ], [
+                'Accept' => 'application/json',
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('filename', 'custom-card.png')
+            ->assertJsonPath('value', 'media:custom-card.png');
+
+        $dup = \Illuminate\Http\UploadedFile::fake()->image('custom-card.png', 80, 60);
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.tools.card-images.store'), [
+                'image' => $dup,
+            ], [
+                'Accept' => 'application/json',
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('filename', 'custom-card-2.png');
+
+        $mediaValue = 'media:custom-card.png';
+        $other = Tool::query()->where('slug', 'digital-journal')->firstOrFail();
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.tools.card-image-options', ['tool' => $other->id]))
+            ->assertOk()
+            ->assertJsonFragment(['value' => $mediaValue]);
+
+        $this->actingAs($admin, 'admin')
+            ->put(route('admin.tools.update', $other), [
+                'name' => $other->name,
+                'slug' => $other->slug,
+                'module_key' => $other->module_key,
+                'tool_category_id' => $other->tool_category_id,
+                'description' => $other->description,
+                'icon' => $other->icon,
+                'access_type' => $other->access_type,
+                'status' => $other->status,
+                'display_order' => $other->display_order,
+                'route_name' => $other->route_name,
+                'card_image' => $mediaValue,
+            ])
+            ->assertRedirect(route('admin.tools.index'));
+
+        $this->assertSame($mediaValue, $other->fresh()->card_image);
+        $this->get(route('tools.index'))
+            ->assertOk()
+            ->assertSee('storage/tool-card-images/custom-card.png', false);
+
+        $this->actingAs($admin, 'admin')
+            ->deleteJson(route('admin.tools.card-images.destroy'), [
+                'value' => $mediaValue,
+                'tool' => $other->id,
+                'selected' => $mediaValue,
+            ])
+            ->assertOk()
+            ->assertJsonPath('deleted', $mediaValue)
+            ->assertJsonPath('selected', '')
+            ->assertJsonMissing(['value' => $mediaValue]);
+
+        $this->assertNull($other->fresh()->card_image);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing('tool-card-images/custom-card.png');
     }
 }

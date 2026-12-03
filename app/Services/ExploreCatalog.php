@@ -6,6 +6,7 @@ use App\Models\AllEvent;
 use App\Models\Availability;
 use App\Models\BlogPost;
 use App\Models\Professional;
+use App\Models\Profile;
 use App\Models\Review;
 use App\Models\Service;
 use App\Models\SubService;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -158,7 +160,12 @@ class ExploreCatalog
 
         // Expert / explore hub filters keep the 11 ExploreCatalog keys (and mobile
         // API contracts). Do not collapse them into the nine tools Category slugs.
-        $category = $this->normalizeExpertCategory((string) $request->query('category', ''));
+        // Professionals directory also accepts specialization slugs (profile.specialization).
+        $rawCategory = trim((string) $request->query('category', ''));
+        $category = $this->normalizeExpertCategory($rawCategory);
+        if ($category === '' && $this->looksLikeSpecializationSlug($rawCategory)) {
+            $category = $rawCategory;
+        }
 
         $service = (string) $request->query('service', '');
         if (!preg_match('/^[a-z0-9-]{1,160}$/', $service)) {
@@ -239,8 +246,10 @@ class ExploreCatalog
         match ($filters['sort']) {
             'newest' => $sorted->orderByDesc('sort_at'),
             'rating' => $sorted->orderByDesc('rating')->orderByDesc('sort_at'),
-            'price_asc' => $sorted->orderByRaw('price IS NULL')->orderBy('price')->orderByDesc('sort_at'),
-            'price_desc' => $sorted->orderByRaw('price IS NULL')->orderByDesc('price')->orderByDesc('sort_at'),
+            // Cast via +0 so MySQL/SQLite sort numerically (union selects can coerce price to text).
+            // Unknown prices (NULL) always after priced experts.
+            'price_asc' => $sorted->orderByRaw('(price is null) asc, (price + 0) asc, sort_at desc'),
+            'price_desc' => $sorted->orderByRaw('(price is null) asc, (price + 0) desc, sort_at desc'),
             default => $sorted->orderByDesc('relevance')->orderByDesc('sort_at'),
         };
 
@@ -255,13 +264,27 @@ class ExploreCatalog
         $articleIds = $rows->where('kind', 'article')->pluck('item_id')->all();
 
         $experts = Professional::query()
-            ->with(['profile', 'professionalServices.service'])
+            ->with(['profile', 'professionalServices.service', 'professionalServices.subServices'])
             ->withAvg(['reviews as average_rating' => fn ($query) => $query->where('is_approved', 1)], 'rating')
             ->withCount(['reviews as review_count' => fn ($query) => $query->where('is_approved', 1)])
-            ->withMin('rates as min_rate', 'final_rate')
+            // Session price uses rate_per_session (profile page); final_rate is package total.
+            ->withMin('rates as min_rate', 'rate_per_session')
             ->whereIn('id', $expertIds)
             ->get()
             ->keyBy('id');
+
+        $sessionCounts = ($expertIds === [] || ! Schema::hasTable('bookings'))
+            ? collect()
+            : \App\Models\Booking::query()
+                ->whereIn('professional_id', $expertIds)
+                ->where(function ($query) {
+                    $query->where('status', 'completed')
+                        ->orWhere('payment_status', 'paid')
+                        ->orWhere('paid_status', 'paid');
+                })
+                ->selectRaw('professional_id, COUNT(*) as session_count')
+                ->groupBy('professional_id')
+                ->pluck('session_count', 'professional_id');
 
         $programmes = AllEvent::query()
             ->with('eventDetails')
@@ -275,37 +298,46 @@ class ExploreCatalog
             ->get()
             ->keyBy('id');
 
-        return $rows->map(function ($row) use ($experts, $programmes, $articles) {
+        return $rows->map(function ($row) use ($experts, $programmes, $articles, $sessionCounts) {
             return match ($row->kind) {
-                'expert' => $this->expertCard($experts->get($row->item_id)),
+                'expert' => $this->expertCard(
+                    $experts->get($row->item_id),
+                    (int) ($sessionCounts[$row->item_id] ?? 0)
+                ),
                 'programme' => $this->programmeCard($programmes->get($row->item_id)),
                 default => $this->articleCard($articles->get($row->item_id)),
             };
         })->filter()->values();
     }
 
-    private function expertCard(?Professional $expert): ?array
+    private function expertCard(?Professional $expert, int $sessionCount = 0): ?array
     {
         if (!$expert) {
             return null;
         }
 
-        $price = is_numeric($expert->profile?->starting_price)
-            ? (float) $expert->profile->starting_price
-            : (is_numeric($expert->min_rate) ? (float) $expert->min_rate : null);
+        $price = $this->effectiveSessionPrice(
+            $expert->profile?->starting_price,
+            $expert->min_rate ?? null
+        );
         $reviewCount = (int) $expert->review_count;
-        $chips = $this->chipSet($expert->professionalServices
-            ->map(fn ($service) => $service->service?->name ?: $service->service_name));
+        $specialization = $this->plain($expert->profile?->specialization);
+        $role = $specialization !== null && $specialization !== ''
+            ? trim(explode(',', $specialization)[0])
+            : '';
+        $chips = $this->expertChipSet($expert, $role);
         [$priceLabel, $priceSuffix] = $this->priceParts($price, true);
         $experienceKey = is_string($expert->profile?->experience) ? $expert->profile->experience : null;
         $qualification = $this->plain($expert->profile?->education)
             ?: $this->plain($expert->profile?->education2);
 
         return [
+            'id' => $expert->id,
             'kind' => 'expert',
             'kicker' => 'Expert',
             'title' => $expert->name,
-            'subtitle' => $this->plain($expert->profile?->specialization),
+            'subtitle' => $role !== '' ? $role : $specialization,
+            'role' => $role !== '' ? $role : $specialization,
             'excerpt' => null,
             'image' => $this->professionalPhoto($expert->profile?->photo),
             'initials' => $this->initials($expert->name),
@@ -316,13 +348,15 @@ class ExploreCatalog
             'experience' => $experienceKey && isset(self::EXPERIENCE_BUCKETS[$experienceKey])
                 ? self::EXPERIENCE_BUCKETS[$experienceKey]
                 : $this->plain($experienceKey),
+            'sessions' => $sessionCount,
             'qualification' => $qualification,
             'chips' => $chips['chips'],
+            'topics' => $chips['chips'],
             'chip_extra' => $chips['extra'],
             'meta' => null,
             'url' => route('professionals.details', ['id' => $expert->id, 'professional_name' => Str::slug($expert->name)]),
             'cta' => 'View Profile',
-            'book_cta' => 'Book Consultation',
+            'book_cta' => 'Book a Session',
             'verified' => false,
         ];
     }
@@ -403,7 +437,12 @@ class ExploreCatalog
         }
 
         if ($filters['category'] !== '') {
-            $this->whereExpertCategory($query, $filters['category']);
+            $hubCategory = $this->normalizeExpertCategory($filters['category']);
+            if ($hubCategory !== '') {
+                $this->whereExpertCategory($query, $hubCategory);
+            } else {
+                $this->whereExpertSpecialization($query, $filters['category']);
+            }
         }
 
         if ($filters['service'] !== '') {
@@ -437,13 +476,19 @@ class ExploreCatalog
                     $profile->whereNotNull('starting_price')
                         ->where('starting_price', '<=', 0)
                         ->where('starting_price', '!=', '');
-                })->whereDoesntHave('rates', fn (Builder $rate) => $rate->where('final_rate', '>', 0));
+                })->whereDoesntHave('rates', function (Builder $rate) {
+                    $rate->where('rate_per_session', '>', 0)
+                        ->orWhere('final_rate', '>', 0);
+                });
             });
         }
         if (count($prices) === 1 && $prices[0] === 'paid') {
             $query->where(function (Builder $inner) {
                 $inner->whereHas('profile', fn (Builder $profile) => $profile->where('starting_price', '>', 0))
-                    ->orWhereHas('rates', fn (Builder $rate) => $rate->where('final_rate', '>', 0));
+                    ->orWhereHas('rates', function (Builder $rate) {
+                        $rate->where('rate_per_session', '>', 0)
+                            ->orWhere('final_rate', '>', 0);
+                    });
             });
         }
 
@@ -554,6 +599,149 @@ class ExploreCatalog
     public function categoryDefinitions(): array
     {
         return self::CATEGORIES;
+    }
+
+    /**
+     * Distinct profile specializations for the /professionals filter chips
+     * (same text shown under the expert name as yk-profile__meta).
+     *
+     * @return array<string, array{label: string, tone: string, icon: string, needles: list<string>, variants: list<string>}>
+     */
+    public function specializationDefinitions(): array
+    {
+        return Cache::remember('yuktione.expert-specializations', 300, function () {
+            $values = Profile::query()
+                ->whereNotNull('specialization')
+                ->where('specialization', '!=', '')
+                ->whereHas(
+                    'professional',
+                    fn (Builder $professional) => $professional
+                        ->where('status', 'accepted')
+                        ->where('active', true)
+                )
+                ->pluck('specialization');
+
+            $map = [];
+            foreach ($values as $raw) {
+                $raw = trim((string) $raw);
+                if ($raw === '') {
+                    continue;
+                }
+
+                $primary = trim(explode(',', $raw)[0]);
+                if ($primary === '') {
+                    continue;
+                }
+
+                $slug = Str::slug($primary);
+                if ($slug === '') {
+                    continue;
+                }
+
+                if (! isset($map[$slug])) {
+                    $map[$slug] = [
+                        'label' => $primary,
+                        'tone' => 'lilac',
+                        'icon' => 'leaf',
+                        'needles' => [],
+                        'variants' => [],
+                    ];
+                }
+
+                $map[$slug]['variants'][$raw] = $raw;
+            }
+
+            foreach ($map as &$meta) {
+                $meta['variants'] = array_values($meta['variants']);
+            }
+            unset($meta);
+
+            uasort($map, fn (array $a, array $b) => strcasecmp($a['label'], $b['label']));
+
+            return $map;
+        });
+    }
+
+    /**
+     * Specialization filters for /professionals: definitions + live counts.
+     *
+     * @return array<string, array{label: string, tone: string, icon: string, needles: list<string>, variants: list<string>, count: int}>
+     */
+    public function specializationFilterCards(): array
+    {
+        return Cache::remember('yuktione.expert-specialization-cards', 300, function () {
+            $definitions = $this->specializationDefinitions();
+            if ($definitions === []) {
+                return [];
+            }
+
+            $variantToSlug = [];
+            foreach ($definitions as $slug => $meta) {
+                foreach ($meta['variants'] as $variant) {
+                    $variantToSlug[$variant] = $slug;
+                }
+            }
+
+            $counts = array_fill_keys(array_keys($definitions), 0);
+
+            $rows = Profile::query()
+                ->select(['specialization'])
+                ->whereNotNull('specialization')
+                ->where('specialization', '!=', '')
+                ->whereHas(
+                    'professional',
+                    fn (Builder $professional) => $professional
+                        ->where('status', 'accepted')
+                        ->where('active', true)
+                )
+                ->get();
+
+            foreach ($rows as $row) {
+                $raw = trim((string) $row->specialization);
+                $slug = $variantToSlug[$raw] ?? null;
+                if ($slug === null) {
+                    $primary = trim(explode(',', $raw)[0]);
+                    $slug = $primary !== '' ? (Str::slug($primary) ?: null) : null;
+                }
+                if ($slug === null || ! isset($counts[$slug])) {
+                    continue;
+                }
+
+                $counts[$slug]++;
+            }
+
+            $cards = [];
+            foreach ($definitions as $slug => $meta) {
+                $cards[$slug] = array_merge($meta, [
+                    'count' => $counts[$slug] ?? 0,
+                ]);
+            }
+
+            return $cards;
+        });
+    }
+
+    private function looksLikeSpecializationSlug(string $value): bool
+    {
+        return (bool) preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $value)
+            && strlen($value) <= 160
+            && ! array_key_exists($value, self::CATEGORIES);
+    }
+
+    private function whereExpertSpecialization(Builder $query, string $slug): void
+    {
+        $definitions = $this->specializationDefinitions();
+        $variants = $definitions[$slug]['variants'] ?? [];
+        if ($variants === []) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->whereHas(
+            'profile',
+            fn (Builder $profile) => $profile->whereIn('specialization', $variants)
+        );
     }
 
     /**
@@ -759,6 +947,12 @@ class ExploreCatalog
         $profiles = DB::table('profiles')
             ->select('professional_id', DB::raw('MIN(starting_price) as starting_price'))
             ->groupBy('professional_id');
+        $rates = DB::table('rates')
+            ->select(
+                'professional_id',
+                DB::raw('MIN(CASE WHEN rate_per_session > 0 THEN rate_per_session END) as min_session_rate')
+            )
+            ->groupBy('professional_id');
         $ratings = DB::table('reviews')
             ->select('professional_id', DB::raw('AVG(rating) as rating_avg'))
             ->where('is_approved', 1)
@@ -767,6 +961,7 @@ class ExploreCatalog
         $query = DB::table('professionals')
             ->whereIn('professionals.id', $ids)
             ->leftJoinSub($profiles, 'profile_price', 'profile_price.professional_id', '=', 'professionals.id')
+            ->leftJoinSub($rates, 'rate_price', 'rate_price.professional_id', '=', 'professionals.id')
             ->leftJoinSub($ratings, 'rating_stats', 'rating_stats.professional_id', '=', 'professionals.id');
 
         $relevance = '1';
@@ -776,8 +971,21 @@ class ExploreCatalog
             $bindings = [$this->likePrefix($filters['q']), $this->like($filters['q'])];
         }
 
+        // Numeric "from" price: parse range strings like "500-800" (MySQL) / plain numbers (SQLite tests).
+        $startPrice = $this->sqlNumericStartingPrice('profile_price.starting_price');
+        $priceExpr = "CASE
+            WHEN ({$startPrice}) IS NOT NULL AND rate_price.min_session_rate > 0 THEN
+                CASE
+                    WHEN ({$startPrice}) < rate_price.min_session_rate THEN ({$startPrice})
+                    ELSE rate_price.min_session_rate
+                END
+            WHEN ({$startPrice}) IS NOT NULL THEN ({$startPrice})
+            WHEN rate_price.min_session_rate > 0 THEN rate_price.min_session_rate
+            ELSE NULL
+        END";
+
         return $query->selectRaw(
-            "'expert' as kind, professionals.id as item_id, professionals.created_at as sort_at, profile_price.starting_price as price, COALESCE(rating_stats.rating_avg, 0) as rating, {$relevance} as relevance",
+            "'expert' as kind, professionals.id as item_id, professionals.created_at as sort_at, ({$priceExpr}) as price, COALESCE(rating_stats.rating_avg, 0) as rating, {$relevance} as relevance",
             $bindings
         );
     }
@@ -1232,6 +1440,44 @@ class ExploreCatalog
         ];
     }
 
+    /**
+     * Directory card chips: service tags + sub-services + specialization parts,
+     * excluding the primary specialization already shown under the name.
+     *
+     * @return array{chips: list<string>, extra: int}
+     */
+    private function expertChipSet(Professional $expert, string $role): array
+    {
+        $chipSource = collect();
+
+        foreach ($expert->professionalServices as $professionalService) {
+            if (filled($professionalService->tags)) {
+                $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', (string) $professionalService->tags));
+            }
+            $chipSource = $chipSource->merge($professionalService->subServices->pluck('name'));
+            $serviceName = $professionalService->service?->name ?: $professionalService->service_name;
+            if (filled($serviceName)) {
+                $chipSource->push($serviceName);
+            }
+        }
+
+        if (filled($expert->profile?->specialization)) {
+            $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', (string) $expert->profile->specialization));
+        }
+
+        $roleLower = mb_strtolower($role);
+        $chips = $chipSource
+            ->map(fn ($chip) => $this->plain(is_string($chip) ? $chip : null))
+            ->filter(fn ($chip) => $chip !== null && $chip !== '' && mb_strtolower($chip) !== $roleLower)
+            ->unique(fn ($chip) => mb_strtolower($chip))
+            ->values();
+
+        return [
+            'chips' => $chips->take(8)->all(),
+            'extra' => max(0, $chips->count() - 8),
+        ];
+    }
+
     private function priceParts(?float $amount, bool $perSession): array
     {
         if ($amount === null) {
@@ -1248,6 +1494,79 @@ class ExploreCatalog
             getCurrencySymbol().number_format($converted, $decimals),
             $perSession ? '/session' : null,
         ];
+    }
+
+    /**
+     * Lowest bookable session price for directory cards / sort.
+     * Prefers positive starting_price and rate_per_session; 0 means Free.
+     * starting_price may be a range string like "500-800" — use the lower bound.
+     */
+    private function effectiveSessionPrice(mixed $startingPrice, mixed $minSessionRate): ?float
+    {
+        $start = $this->parsePriceValue($startingPrice);
+        $rate = $this->parsePriceValue($minSessionRate);
+
+        $positive = [];
+        if ($start !== null && $start > 0) {
+            $positive[] = $start;
+        }
+        if ($rate !== null && $rate > 0) {
+            $positive[] = $rate;
+        }
+
+        if ($positive !== []) {
+            return min($positive);
+        }
+
+        if ($start !== null && $start <= 0) {
+            return 0.0;
+        }
+
+        return null;
+    }
+
+    private function parsePriceValue(mixed $value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $text = trim((string) $value);
+        if ($text === '') {
+            return null;
+        }
+        if (is_numeric($text)) {
+            return (float) $text;
+        }
+
+        // "500-800", "500 – 1000", "1000 to 1500"
+        if (preg_match('/(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)/i', $text, $m)) {
+            return (float) $m[1];
+        }
+        if (preg_match('/(\d+(?:\.\d+)?)/', str_replace(',', '', $text), $m)) {
+            return (float) $m[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * SQL expression that yields a positive numeric starting price (lower bound of ranges).
+     */
+    private function sqlNumericStartingPrice(string $column): string
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            return "CASE WHEN CAST({$column} AS REAL) > 0 THEN CAST({$column} AS REAL) END";
+        }
+
+        // MySQL: "500-800" / "500–1000" → 500; plain "2000" → 2000.
+        return "CASE
+            WHEN CAST(SUBSTRING_INDEX(REPLACE(REPLACE(TRIM({$column}), '–', '-'), '—', '-'), '-', 1) AS DECIMAL(12,2)) > 0
+            THEN CAST(SUBSTRING_INDEX(REPLACE(REPLACE(TRIM({$column}), '–', '-'), '—', '-'), '-', 1) AS DECIMAL(12,2))
+            END";
     }
 
     private function plain(?string $value): ?string

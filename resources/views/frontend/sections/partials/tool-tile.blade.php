@@ -3,15 +3,20 @@
     $url = (string) ($url ?? $tool['url'] ?? '#');
     $icon = (string) ($icon ?? $tool['icon'] ?? 'leaf');
     $slug = (string) ($slug ?? $tool['slug'] ?? '');
-    // Same 3D illustration the /tools catalogue card uses for this tool.
-    $illustration = \App\Support\Tools\ToolIllustration::for($slug, $icon);
+    $cardImage = $card_image ?? $tool['card_image'] ?? null;
+    // Saved admin card image when eligible; otherwise the original slug/icon illustration.
+    $illustrationSrc = \App\Support\Tools\ToolIllustration::resolveSrc(
+        is_string($cardImage) ? $cardImage : null,
+        $slug,
+        $icon
+    );
 @endphp
 <a class="yk-tool-tile" href="{{ $url }}">
     <span class="yk-tool-tile__icon" aria-hidden="true">
-        @if ($illustration)
+        @if ($illustrationSrc)
             <img
                 class="yk-tool-tile__illust"
-                src="{{ asset(\App\Support\Tools\ToolIllustration::DIRECTORY.$illustration) }}"
+                src="{{ $illustrationSrc }}"
                 alt=""
                 width="180"
                 height="140"

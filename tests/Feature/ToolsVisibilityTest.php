@@ -129,13 +129,13 @@ class ToolsVisibilityTest extends TestCase
             ],
             'tab' => 'tools',
             'tabs' => [
-                'tools' => 'Tools',
                 'experts' => 'Experts',
+                'tools' => 'Tools',
                 'programmes' => 'Programmes',
             ],
             'counts' => [
-                'tools' => 0,
                 'experts' => 0,
+                'tools' => 0,
                 'programmes' => 0,
             ],
             'tools' => collect(),
@@ -169,13 +169,13 @@ class ToolsVisibilityTest extends TestCase
             ],
             'tab' => 'tools',
             'tabs' => [
-                'tools' => 'Tools',
                 'experts' => 'Experts',
+                'tools' => 'Tools',
                 'programmes' => 'Programmes',
             ],
             'counts' => [
-                'tools' => $tools->count(),
                 'experts' => 0,
+                'tools' => $tools->count(),
                 'programmes' => 0,
             ],
             'tools' => $tools,

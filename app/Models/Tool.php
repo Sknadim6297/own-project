@@ -27,6 +27,7 @@ class Tool extends Model
         'module_key',
         'description',
         'icon',
+        'card_image',
         'access_type',
         'status',
         'display_order',

@@ -72,8 +72,61 @@
         });
     }
 
+    function initCategoryRail(cats) {
+        var catsScroll = cats.querySelector('[data-pro-cats-scroll]');
+        if (!catsScroll) {
+            return;
+        }
+
+        var prev = cats.querySelector('[data-pro-cats-prev]');
+        var next = cats.querySelector('[data-pro-cats-next]');
+
+        var syncCats = function () {
+            var max = catsScroll.scrollWidth - catsScroll.clientWidth;
+            var atStart = catsScroll.scrollLeft <= 2;
+            var atEnd = catsScroll.scrollLeft >= max - 2;
+            var overflowing = max > 4;
+            cats.classList.toggle('has-overflow-start', overflowing && !atStart);
+            cats.classList.toggle('has-overflow-end', overflowing && !atEnd);
+            if (prev) {
+                prev.disabled = !(overflowing && !atStart);
+                prev.hidden = false;
+            }
+            if (next) {
+                next.disabled = !(overflowing && !atEnd);
+                next.hidden = false;
+            }
+        };
+
+        var step = function () {
+            return Math.max(160, Math.round(catsScroll.clientWidth * 0.7));
+        };
+
+        if (prev) {
+            prev.addEventListener('click', function () {
+                catsScroll.scrollBy({ left: -step(), behavior: 'smooth' });
+            });
+        }
+        if (next) {
+            next.addEventListener('click', function () {
+                catsScroll.scrollBy({ left: step(), behavior: 'smooth' });
+            });
+        }
+
+        catsScroll.addEventListener('scroll', syncCats, { passive: true });
+        window.addEventListener('resize', syncCats);
+
+        var active = catsScroll.querySelector('.is-active');
+        if (active) {
+            var left = active.offsetLeft - (catsScroll.clientWidth - active.offsetWidth) / 2;
+            catsScroll.scrollTo({ left: Math.max(0, left), behavior: 'auto' });
+        }
+        syncCats();
+    }
+
     function boot() {
         document.querySelectorAll('[data-tools-cat]').forEach(initToolsCategoryPopup);
+        document.querySelectorAll('[data-pro-cats]').forEach(initCategoryRail);
     }
 
     if (document.readyState === 'loading') {

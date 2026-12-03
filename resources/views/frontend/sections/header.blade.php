@@ -75,15 +75,6 @@
             'dropdown' => $exploreDropdown,
         ],
         [
-            'id' => 'solutions',
-            'label' => 'Tools',
-            'href' => route('tools.index'),
-            'active' => \App\Support\Tools\ToolsSection::isActive(),
-            'placeholder' => false,
-            'variant' => 'link',
-            'dropdown' => $solutionsDropdown,
-        ],
-        [
             'id' => 'experts',
             'label' => 'Experts',
             'href' => route('professionals'),
@@ -91,6 +82,15 @@
             'placeholder' => false,
             'variant' => 'link',
             'dropdown' => $expertsDropdown,
+        ],
+        [
+            'id' => 'solutions',
+            'label' => 'Tools',
+            'href' => route('tools.index'),
+            'active' => \App\Support\Tools\ToolsSection::isActive(),
+            'placeholder' => false,
+            'variant' => 'link',
+            'dropdown' => $solutionsDropdown,
         ],
         [
             'id' => 'programmes',

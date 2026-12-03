@@ -9,6 +9,7 @@
     $lead = $lead ?? '';
     $sectionNav = $sectionNav ?? null;
     $sectionCounts = $sectionCounts ?? [];
+    $sectionNavOnly = $sectionNavOnly ?? null;
 @endphp
 <header class="yk-cat-head" @if ($title !== '') aria-labelledby="yk-cat-head-title" @endif>
     <div class="yk-cat-detail__wrap">
@@ -35,6 +36,7 @@
             @include('frontend.sections.partials.catalog-section-nav', [
                 'active' => $sectionNav,
                 'counts' => $sectionCounts,
+                'only' => $sectionNavOnly,
             ])
         @endif
     </div>

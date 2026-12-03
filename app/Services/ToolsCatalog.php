@@ -351,6 +351,7 @@ class ToolsCatalog
             'hub_category' => $placement['hub'],
             'icon' => $this->iconKey($tool),
             'slug' => $tool->slug,
+            'card_image' => $tool->card_image,
         ];
     }
 

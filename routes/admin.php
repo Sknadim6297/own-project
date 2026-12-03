@@ -443,6 +443,10 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
         Route::get('nutrition-imports/{nutritionImportBatch}', [\App\Http\Controllers\Admin\NutritionImportBatchController::class, 'show'])->name('nutrition-imports.show');
 
         Route::get('tools', [\App\Http\Controllers\Admin\ToolRegistryController::class, 'index'])->name('tools.index');
+        Route::get('tools/card-images', [\App\Http\Controllers\Admin\ToolRegistryController::class, 'cardImages'])->name('tools.card-images');
+        Route::post('tools/card-images', [\App\Http\Controllers\Admin\ToolRegistryController::class, 'storeCardImage'])->name('tools.card-images.store');
+        Route::delete('tools/card-images', [\App\Http\Controllers\Admin\ToolRegistryController::class, 'destroyCardImage'])->name('tools.card-images.destroy');
+        Route::get('tools/card-image-options', [\App\Http\Controllers\Admin\ToolRegistryController::class, 'cardImageOptions'])->name('tools.card-image-options');
 
         Route::get('tools/{tool}/edit', [\App\Http\Controllers\Admin\ToolRegistryController::class, 'edit'])->name('tools.edit');
         Route::put('tools/{tool}', [\App\Http\Controllers\Admin\ToolRegistryController::class, 'update'])->name('tools.update');

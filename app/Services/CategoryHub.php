@@ -364,8 +364,8 @@ class CategoryHub
     private function tabs(): array
     {
         return [
-            'tools' => 'Tools',
             'experts' => 'Experts',
+            'tools' => 'Tools',
             'programmes' => 'Programmes',
         ];
     }

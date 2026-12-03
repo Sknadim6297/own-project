@@ -4,6 +4,34 @@
         return;
     }
 
+    // Keep only the chips that fully fit on one centered row; rest live on the profile page.
+    function fitCardChips(scope = root) {
+        scope.querySelectorAll("[data-pcard-chips]").forEach((list) => {
+            if (list.classList.contains("is-empty")) {
+                return;
+            }
+            const chips = Array.from(list.children);
+            chips.forEach((chip) => {
+                chip.hidden = false;
+            });
+            for (let i = chips.length - 1; i >= 1; i -= 1) {
+                if (list.scrollWidth <= list.clientWidth + 1) {
+                    break;
+                }
+                chips[i].hidden = true;
+            }
+        });
+    }
+
+    let chipFitTimer = 0;
+    const scheduleFitCardChips = () => {
+        window.clearTimeout(chipFitTimer);
+        chipFitTimer = window.setTimeout(() => fitCardChips(), 40);
+    };
+
+    fitCardChips();
+    window.addEventListener("resize", scheduleFitCardChips);
+
     // Favourite (heart) — visual toggle only, nothing is stored yet.
     // Delegated so it keeps working after live-search replaces the results.
     root.addEventListener("click", (event) => {
@@ -52,10 +80,12 @@
             cats.classList.toggle("has-overflow-start", overflowing && !atStart);
             cats.classList.toggle("has-overflow-end", overflowing && !atEnd);
             if (prev) {
-                prev.hidden = !(overflowing && !atStart);
+                prev.disabled = !(overflowing && !atStart);
+                prev.hidden = false;
             }
             if (next) {
-                next.hidden = !(overflowing && !atEnd);
+                next.disabled = !(overflowing && !atEnd);
+                next.hidden = false;
             }
         };
 
@@ -201,6 +231,7 @@
             lastQuery = trimmed;
             setClearVisible(trimmed !== "");
             syncFilterLinks(trimmed);
+            fitCardChips(results);
             if (pushUrl) {
                 syncBrowserUrl(trimmed, page);
             }

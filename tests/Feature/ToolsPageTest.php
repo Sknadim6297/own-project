@@ -16,6 +16,9 @@ class ToolsPageTest extends TestCase
             ->assertSee('it will appear in this catalogue')
             ->assertSee('data-tools-cat-open', false)
             ->assertSee('yk-tools-cat__dialog', false)
+            ->assertSee('yk-experts-filterbar', false)
+            ->assertSee('yk-experts-filterbar__trigger', false)
+            ->assertSee('data-pro-cats', false)
             ->assertSee('Categories')
             ->assertDontSee('yk-cat-head__tab', false)
             ->assertDontSee('catalog-section-nav', false)
@@ -39,7 +42,8 @@ class ToolsPageTest extends TestCase
         $this->get(route('tools.index', ['category' => 'mental-wellness']))
             ->assertOk()
             ->assertSee('Mental Wellness')
-            ->assertSee('data-tools-cat-selected>Mental Wellness', false)
+            ->assertSee('data-tools-cat-selected', false)
+            ->assertSee('Mental Wellness')
             ->assertSee('aria-selected="true"', false)
             ->assertSee('No tools match these filters');
     }
