@@ -7,6 +7,7 @@ use App\Models\PsychologyGratitudeEntry;
 use App\Models\PsychologyJournalEntry;
 use App\Models\PsychologyMoodCheckin;
 use App\Models\User;
+use App\Services\DigitalJournal;
 use App\Services\MoodCheckin;
 use App\Support\Psychology\MySpacePresenter;
 use Carbon\CarbonImmutable;
@@ -101,22 +102,68 @@ class MyActivityController extends Controller
         ]);
     }
 
-    public function journal(Request $request, MySpacePresenter $present): JsonResponse
+    public function journal(Request $request, MySpacePresenter $present, DigitalJournal $journal): JsonResponse
     {
         $user = $this->customer($request);
         [$from, $to] = $this->range($request);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
+            'prompt' => ['nullable', 'string', 'max:80'],
+        ]);
+        $search = isset($filters['q']) ? trim((string) $filters['q']) : null;
+        $month = $filters['month'] ?? null;
+        $prompt = filled($filters['prompt'] ?? null) ? (string) $filters['prompt'] : null;
+        if ($prompt !== null && ! in_array($prompt, $journal->promptKeys(), true)) {
+            throw ValidationException::withMessages(['prompt' => 'The selected prompt is invalid.']);
+        }
 
-        $page = $this->within(PsychologyJournalEntry::query()->where('user_id', $user->id), 'written_at', $from, $to)
-            ->orderByDesc('written_at')
-            ->orderByDesc('id')
-            ->paginate($this->perPage($request))
-            ->withQueryString();
+        $page = $this->within(
+            $journal->historyQuery($user->id, $search !== '' ? $search : null, $month, $prompt),
+            'written_at',
+            $from,
+            $to
+        )->paginate($this->perPage($request))->withQueryString();
+
+        $entries = $page->getCollection()->map(fn (PsychologyJournalEntry $entry) => $present->journal($entry))->values();
+        $groups = [];
+        foreach ($entries as $entry) {
+            $key = $entry['month_key'];
+            if (! isset($groups[$key])) {
+                $groups[$key] = [
+                    'key' => $key,
+                    'label' => $entry['month_label'],
+                    'entries' => [],
+                ];
+            }
+            $groups[$key]['entries'][] = $entry;
+        }
 
         return response()->json([
             'status' => 'success',
             'range' => $this->rangePayload($from, $to),
-            'entries' => $page->getCollection()->map(fn (PsychologyJournalEntry $entry) => $present->journal($entry))->values(),
+            'filters' => [
+                'q' => $search !== '' ? $search : null,
+                'month' => $month,
+                'prompt' => $prompt,
+            ],
+            'months' => $journal->availableMonths($user->id),
+            'groups' => array_values($groups),
+            'entries' => $entries,
             'meta' => $this->meta($page),
+        ]);
+    }
+
+    public function showJournal(Request $request, PsychologyJournalEntry $entry, MySpacePresenter $present): JsonResponse
+    {
+        $user = $this->customer($request);
+        if ((int) $entry->user_id !== (int) $user->id) {
+            abort(404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'entry' => $present->journal($entry, true),
         ]);
     }
 

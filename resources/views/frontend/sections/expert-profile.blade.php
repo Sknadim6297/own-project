@@ -372,6 +372,7 @@
                                 class="yk-profile__type select-plan"
                                 type="button"
                                 data-plan="{{ $safeId }}"
+                                data-rate-id="{{ $rate->id }}"
                                 data-sessions="{{ $rate->num_sessions }}"
                                 data-rate="{{ $rate->final_rate }}"
                                 data-original-rate="{{ $rate->final_rate }}"

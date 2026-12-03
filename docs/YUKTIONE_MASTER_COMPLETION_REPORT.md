@@ -97,3 +97,15 @@ Production: **NO-GO**.
 Git commit: not performed.  
 Git push: not performed.  
 Production deployment: not performed.
+
+## Phase 20 addendum (3 December 2026)
+
+Excel Row 27 Daily Mindfulness & Calm — sync + voiceover/video. History API now returns practice/duration/completion fields for mobile parity; website player gained Voiceover (SpeechSynthesis) and optional HTML5 media when files resolve; mobile gained category filters, step nav, voiceover, and media WebView. Browser QA saved Mindful Pause for QA customer; API history matched id `1`. PHPUnit Phase20 + mindfulness filters OK; mobile tsc/Android export OK. See `PHASE_20_MINDFULNESS_REPORT.md`. Status **PASS**. Device Phase 26. No commit/push/deploy.
+
+## Phase 21 addendum (3 December 2026)
+
+Excel Row 28 Digital Journey / journal history (by month, by prompt). Website history was largely present; Phase 21 closed API/mobile parity (`month`/`prompt` filters, groups, detail endpoint), Kolkata month bounds, and JournalScreen history modes. Browser QA on `127.0.0.1:8001` with `qa.customer.01@yuktione.demo`: create, history, prompt filter, search, edit, website↔API sync. PHPUnit filter 8/115 OK; mobile tsc/eslint/Android export OK. Screenshots in `docs/phase-21-digital-journal-screenshots/`. Status **PASS** functionally; device UI Phase 26. Excel not marked. No commit/push/deploy. See `PHASE_21_DIGITAL_JOURNAL_COMPLETE_REPORT.md`.
+
+## Phase 22 addendum (3 December 2026)
+
+Admin, professional, and customer dashboards were audited against Excel rows 44, 45, 46, and 50. Confirmed defects fixed: admin dashboard had no live statistics and an unreadable welcome subtitle; professional earnings counted only legacy `paid_status` and compared lifetime earnings with last month; session counts were labelled as appointments; captured revenue now includes admin `paid_status=paid` rows on MySQL unless `payment_status=failed`. Tools Admin search, edit, disable, and re-enable were verified on an isolated QA tool. Isolated booking fixtures produced matching populated dashboards (admin ₹1,700.00 captured; professional earnings ₹1,700.00; customer 5 upcoming / 7 total sessions). No mobile change. Follow-up PHPUnit filter: 20 passed, 133 assertions, 27 Maatwebsite Excel deprecations. Screenshots in `docs/phase-22-dashboard-screenshots/`. Excel cells were not marked green. Production remains NO-GO. Git commit, push, and deployment were not performed.

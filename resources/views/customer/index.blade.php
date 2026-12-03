@@ -131,6 +131,7 @@
 
     $pfmRows = collect();
     $psRows = collect();
+    $citRows = collect();
     $savedToolsCounts = ['recent' => 0, 'saved' => 0, 'drafts' => 0];
 
     try {
@@ -177,9 +178,33 @@
         $psRows = collect();
     }
 
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('career_interest_attempts')) {
+            $citQuery = \App\Models\CareerInterestAttempt::query()->where('user_id', $userId);
+            $citCount = (clone $citQuery)->count();
+            $savedToolsCounts['recent'] += $citCount;
+            $savedToolsCounts['saved'] += $citCount;
+
+            if ($savedToolsTab !== 'drafts') {
+                $citRows = $wrapToolRows(
+                    $citQuery->orderByDesc('completed_at')->orderByDesc('id')->limit($savedToolsFetchLimit)->get(),
+                    'cit'
+                );
+            }
+        }
+    } catch (\Throwable $e) {
+        $citRows = collect();
+    }
+
     $savedToolsMerged = $pfmRows
         ->concat($psRows)
-        ->sortByDesc(fn ($row) => optional($row->record->updated_at)->getTimestamp() ?? 0)
+        ->concat($citRows)
+        ->sortByDesc(function ($row) {
+            $record = $row->record;
+            $stamp = $record->updated_at ?? $record->completed_at ?? null;
+
+            return optional($stamp)->getTimestamp() ?? 0;
+        })
         ->values();
 
     $savedToolsTotal = $savedToolsMerged->count();
@@ -204,6 +229,31 @@
 
     $resolveSavedToolRow = function (object $row) use ($pfmCatalog, $psCatalog): ?array {
         $item = $row->record;
+
+        if ($row->source === 'cit') {
+            $categories = \App\Support\CareerInterest\CareerInterestCatalog::categories();
+            $tops = collect($item->top_categories ?? [])
+                ->map(fn ($key) => $categories[$key]['label'] ?? $key)
+                ->filter()
+                ->implode(', ');
+            $proxy = (object) [
+                'id' => $item->id,
+                'title' => 'Career Interest Test',
+                'summary' => $tops !== '' ? 'Top interests: '.$tops : 'Interest profile saved to your account.',
+                'updated_at' => $item->updated_at ?? $item->completed_at,
+            ];
+
+            return [
+                'item' => $proxy,
+                'meta' => ['description' => 'RIASEC interest profile'],
+                'category' => 'Career',
+                'is_draft' => false,
+                'history_route' => route('tools.career-interest.result', $item),
+                'continue_route' => route('tools.career-interest'),
+                'delete_route' => route('tools.career-interest.destroy', $item),
+            ];
+        }
+
         $meta = $row->source === 'ps'
             ? ($psCatalog[$item->tool_key] ?? null)
             : ($pfmCatalog[$item->tool_key] ?? null);
@@ -275,16 +325,16 @@
         </div>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <x-tazen-v2.panel.metric-card
-                label="Upcoming appointments"
+                label="Upcoming sessions"
                 :value="$dashboardError ? '—' : $upcomingCount"
                 :hint="$dashboardError ? 'Temporarily unavailable' : $todayCount . ' scheduled today'"
                 :href="route('user.upcoming-appointment.index')"
                 icon="clock"
             />
             <x-tazen-v2.panel.metric-card
-                label="Total appointments"
+                label="Total sessions"
                 :value="$dashboardError ? '—' : $totalAppointments"
-                :hint="$dashboardError ? 'Temporarily unavailable' : $completedAppointments . ' completed'"
+                :hint="$dashboardError ? 'Temporarily unavailable' : $completedAppointments . ' completed sessions'"
                 :href="route('user.all-appointment.index')"
                 icon="calendar"
             />
@@ -313,12 +363,15 @@
                 <p class="text-xs font-semibold uppercase tracking-[0.14em] text-brand-primary">Private workspace</p>
                 <h2 id="my-saved-tools-heading" class="mt-1 font-display text-section-title font-semibold text-brand-secondary">My Saved Tools</h2>
                 <p class="mt-1 max-w-2xl text-sm leading-6 text-text-secondary">
-                    Your latest finance, parenting, and spirituality results—saved privately on this account.
+                    Your latest finance, wellbeing, and career tool results—saved privately on this account.
                 </p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('tools.pfm') }}" class="inline-flex items-center justify-center rounded-control border border-brand-primary/25 bg-surface px-3.5 py-2 text-sm font-semibold text-brand-primary transition hover:border-brand-primary hover:bg-brand-primary/5">
                     Finance tools
+                </a>
+                <a href="{{ route('tools.career-interest') }}" class="inline-flex items-center justify-center rounded-control border border-brand-primary/25 bg-surface px-3.5 py-2 text-sm font-semibold text-brand-primary transition hover:border-brand-primary hover:bg-brand-primary/5">
+                    Career tools
                 </a>
                 <a href="{{ route('tools.ps') }}" class="inline-flex items-center justify-center rounded-control bg-brand-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:brightness-95">
                     Wellbeing tools
@@ -364,6 +417,7 @@
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <a href="{{ route('tools.pfm') }}" class="inline-flex rounded-control border border-border px-3 py-2 text-sm font-semibold text-brand-secondary hover:border-brand-primary hover:text-brand-primary">Open finance</a>
+                        <a href="{{ route('tools.career-interest') }}" class="inline-flex rounded-control border border-border px-3 py-2 text-sm font-semibold text-brand-secondary hover:border-brand-primary hover:text-brand-primary">Open career</a>
                         <a href="{{ route('tools.ps') }}" class="inline-flex rounded-control bg-brand-primary px-3 py-2 text-sm font-semibold text-white hover:brightness-95">Open wellbeing</a>
                     </div>
                 </div>

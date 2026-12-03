@@ -41,7 +41,7 @@
     <section class="w-full max-w-xl rounded-panel border border-divider bg-surface p-4 shadow-card sm:p-6 md:p-8" aria-labelledby="rejected-title">
         <header class="mb-5 sm:mb-6">
             <div class="mb-4 flex items-center justify-between gap-3 sm:mb-5">
-                <a href="{{ route('home') }}" aria-label="Yuktione home" class="inline-flex items-center">
+                <a href="{{ route('home') }}" aria-label="YuktiOne home" class="inline-flex items-center">
                     <img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="Yuktione" class="h-8 w-auto max-w-36 object-contain sm:h-9">
                 </a>
                 <span class="rounded-full bg-error-surface px-2.5 py-1 text-[9px] font-semibold tracking-wide text-error sm:px-3 sm:text-[10px]">UPDATES REQUIRED</span>
@@ -426,7 +426,7 @@
 {{-- Rejection modal --}}
 <div id="rejectionModal" class="custom-modal fixed inset-0 z-[60] items-center justify-center overflow-y-auto bg-brand-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="rejection-modal-title">
     <div class="custom-modal-content w-full max-w-md rounded-panel border border-divider bg-white p-5 text-center shadow-popover sm:p-7">
-        <a href="{{ route('home') }}" aria-label="Yuktione home" class="mx-auto mb-4 flex w-fit items-center">
+        <a href="{{ route('home') }}" aria-label="YuktiOne home" class="mx-auto mb-4 flex w-fit items-center">
             <img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="Yuktione" class="h-9 w-auto max-w-36 object-contain">
         </a>
         <div class="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-error-surface text-error" aria-hidden="true">

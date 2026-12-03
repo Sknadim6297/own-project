@@ -38,6 +38,19 @@
         var kpiBmr = document.querySelector('[data-bmi-kpi-bmr]');
         var kpiTdee = document.querySelector('[data-bmi-kpi-tdee]');
 
+        var setScrollEnabled = function (selector, active) {
+            form.querySelectorAll(selector).forEach(function (el) {
+                el.hidden = !active;
+                if (active) {
+                    el.removeAttribute('aria-hidden');
+                    el.disabled = false;
+                } else {
+                    el.setAttribute('aria-hidden', 'true');
+                    el.disabled = true;
+                }
+            });
+        };
+
         var syncUnits = function () {
             var hu = form.querySelector('input[name="height_unit"]:checked');
             var wu = form.querySelector('input[name="weight_unit"]:checked');
@@ -48,10 +61,39 @@
             setPanel(form.querySelector('[data-bmi-height-ft]'), !heightIsCm);
             setPanel(form.querySelector('[data-bmi-weight-kg]'), weightIsKg);
             setPanel(form.querySelector('[data-bmi-weight-lb]'), !weightIsKg);
+            setScrollEnabled('[data-bmi-height-cm-scroll]', heightIsCm);
+            setScrollEnabled('[data-bmi-height-ft-scroll]', !heightIsCm);
+            setScrollEnabled('[data-bmi-height-ft-scroll] [data-bmi-scroll]', !heightIsCm);
+            setScrollEnabled('[data-bmi-weight-kg-scroll]', weightIsKg);
+            setScrollEnabled('[data-bmi-weight-lb-scroll]', !weightIsKg);
 
             form.setAttribute('data-height-mode', heightIsCm ? 'cm' : 'ft_in');
             form.setAttribute('data-weight-mode', weightIsKg ? 'kg' : 'lb');
         };
+
+        var syncScrollerPair = function (key, fromRange) {
+            var input = form.querySelector('[data-bmi-scroll-input="' + key + '"]');
+            var range = form.querySelector('[data-bmi-scroll="' + key + '"]');
+            if (!input || !range || input.disabled || range.disabled) return;
+            if (fromRange) {
+                input.value = range.value;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            } else if (input.value !== '') {
+                range.value = input.value;
+            }
+        };
+
+        form.querySelectorAll('[data-bmi-scroll]').forEach(function (range) {
+            range.addEventListener('input', function () {
+                syncScrollerPair(range.getAttribute('data-bmi-scroll'), true);
+            });
+        });
+        form.querySelectorAll('[data-bmi-scroll-input]').forEach(function (input) {
+            input.addEventListener('input', function () {
+                syncScrollerPair(input.getAttribute('data-bmi-scroll-input'), false);
+            });
+            syncScrollerPair(input.getAttribute('data-bmi-scroll-input'), false);
+        });
 
         var readKg = function () {
             var wu = form.querySelector('input[name="weight_unit"]:checked');
@@ -145,4 +187,28 @@
     }
 
     initForm();
+
+    function initConnectTabs() {
+        document.querySelectorAll('[data-bmi-connect]').forEach(function (root) {
+            var tabs = root.querySelectorAll('[data-bmi-connect-tab]');
+            var panels = root.querySelectorAll('[data-bmi-connect-panel]');
+            tabs.forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    var key = tab.getAttribute('data-bmi-connect-tab');
+                    tabs.forEach(function (t) {
+                        var on = t === tab;
+                        t.classList.toggle('is-active', on);
+                        t.setAttribute('aria-selected', on ? 'true' : 'false');
+                    });
+                    panels.forEach(function (panel) {
+                        var on = panel.getAttribute('data-bmi-connect-panel') === key;
+                        panel.classList.toggle('is-active', on);
+                        panel.hidden = !on;
+                    });
+                });
+            });
+        });
+    }
+
+    initConnectTabs();
 })();

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\ProfessionalAvailabilityController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CustomerCareController;
 use App\Http\Controllers\Api\V1\ExpertBookingController;
 use App\Http\Controllers\Api\V1\ExpertController;
 use App\Http\Controllers\Api\V1\MyActivityController;
@@ -90,6 +91,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/activity/summary', [MyActivityController::class, 'summary']);
             Route::get('/mood-checkins', [MyActivityController::class, 'moods']);
             Route::get('/journal-entries', [MyActivityController::class, 'journal']);
+            Route::get('/journal-entries/{entry}', [MyActivityController::class, 'showJournal'])
+                ->whereNumber('entry');
             Route::get('/gratitude-entries', [MyActivityController::class, 'gratitude']);
             Route::get('/notifications', [MyNotificationsController::class, 'index']);
             Route::post('/notifications/{notificationId}/read', [MyNotificationsController::class, 'markRead'])
@@ -212,7 +215,25 @@ Route::prefix('v1')->group(function () {
             Route::post('/payment-failed', [ExpertBookingController::class, 'paymentFailed']);
             Route::post('/{booking}/cancel', [ExpertBookingController::class, 'cancel'])->whereNumber('booking');
             Route::get('/{booking}/questions', [ExpertBookingController::class, 'questions'])->whereNumber('booking');
+            Route::get('/{booking}/saved-answers', [ExpertBookingController::class, 'savedAnswers'])->whereNumber('booking');
             Route::post('/{booking}/answers', [ExpertBookingController::class, 'answers'])->whereNumber('booking');
+            Route::post('/{booking}/reschedule', [CustomerCareController::class, 'reschedule'])->whereNumber('booking');
+        });
+
+        Route::prefix('additional-services')->middleware('throttle:30,1')->group(function () {
+            Route::get('/', [CustomerCareController::class, 'additionalServices']);
+            Route::get('/{id}', [CustomerCareController::class, 'additionalService'])->whereNumber('id');
+            Route::post('/{id}/negotiate', [CustomerCareController::class, 'negotiate'])->whereNumber('id');
+            Route::post('/{id}/confirm', [CustomerCareController::class, 'confirmConsultation'])->whereNumber('id');
+            Route::post('/{id}/payment-order', [CustomerCareController::class, 'paymentOrder'])->whereNumber('id');
+            Route::post('/{id}/payment-success', [CustomerCareController::class, 'paymentSuccess'])->whereNumber('id');
+            Route::post('/{id}/payment-failed', [CustomerCareController::class, 'paymentFailed'])->whereNumber('id');
+        });
+
+        Route::prefix('booking-chats')->middleware('throttle:60,1')->group(function () {
+            Route::get('/', [CustomerCareController::class, 'conversations']);
+            Route::get('/{booking}', [CustomerCareController::class, 'messages'])->whereNumber('booking');
+            Route::post('/{booking}', [CustomerCareController::class, 'sendMessage'])->whereNumber('booking');
         });
     });
 

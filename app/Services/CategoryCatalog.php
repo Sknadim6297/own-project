@@ -30,6 +30,7 @@ class CategoryCatalog
     public const SLUG_ALIASES = [
         'mental-health' => 'mental-wellness',
         'career-business' => 'career-counselling',
+        'business-consulting' => 'career-counselling',
         'money-finance' => 'investments',
         'parenting' => 'mental-wellness',
         'spirituality' => 'mental-wellness',

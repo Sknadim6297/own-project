@@ -78,7 +78,7 @@ class PsToolApiController extends Controller
         }
 
         if ($toolKey === 'daily-mindfulness-calm') {
-            $payload['mindfulness_catalogue'] = PsContent::mindfulnessCatalogue();
+            $payload['mindfulness_catalogue'] = PsContent::mindfulnessCatalogueForApi();
             $payload['mindfulness_categories'] = PsContent::mindfulnessSelectionCategories();
             $payload['duration_labels'] = PsContent::mindfulnessDurationLabels();
         }
@@ -575,8 +575,9 @@ class PsToolApiController extends Controller
     private function presentHistoryItem(PsToolResult $record): array
     {
         $outputs = is_array($record->outputs) ? $record->outputs : [];
+        $inputs = is_array($record->inputs) ? $record->inputs : [];
 
-        return [
+        $item = [
             'id' => (int) $record->id,
             'tool_key' => $record->tool_key,
             'title' => $record->title,
@@ -584,6 +585,54 @@ class PsToolApiController extends Controller
             'summary' => (string) ($record->summary ?? ($outputs['summary'] ?? '')),
             'updated_at' => optional($record->updated_at)?->toIso8601String(),
         ];
+
+        // Mindfulness history sync fields — same saved row the website history page shows.
+        if ($record->tool_key === 'daily-mindfulness-calm') {
+            $item['practice_id'] = (string) ($outputs['practice_id'] ?? $inputs['practice_id'] ?? '');
+            $item['practice_name'] = (string) ($outputs['practice_name'] ?? $outputs['practice'] ?? $inputs['practice'] ?? '');
+            $item['duration'] = (int) ($outputs['duration'] ?? $inputs['duration'] ?? 0);
+            $item['completion_status'] = (string) ($outputs['completion_status'] ?? $inputs['completion_status'] ?? '');
+            $item['completed_seconds'] = (int) ($outputs['completed_seconds'] ?? $inputs['completed_seconds'] ?? 0);
+            $item['target_seconds'] = (int) ($outputs['target_seconds'] ?? (($item['duration'] > 0) ? $item['duration'] * 60 : 0));
+        }
+
+        // Parenting Stress Check history sync — level, score, areas needing more care.
+        if ($record->tool_key === 'parenting-stress-check') {
+            $item['level'] = (string) ($outputs['level'] ?? '');
+            $item['score'] = isset($outputs['score']) ? (int) $outputs['score'] : null;
+            $careAreas = [];
+            foreach (($outputs['pressure_areas'] ?? []) as $area) {
+                if (! is_array($area)) {
+                    continue;
+                }
+                $label = trim((string) ($area['label'] ?? $area['area'] ?? ''));
+                if ($label !== '') {
+                    $careAreas[] = $label;
+                }
+            }
+            if ($careAreas === []) {
+                foreach (($outputs['attention_areas'] ?? []) as $area) {
+                    if (! is_array($area)) {
+                        continue;
+                    }
+                    $label = trim((string) ($area['area'] ?? ''));
+                    if ($label !== '') {
+                        $careAreas[] = $label;
+                    }
+                }
+            }
+            $item['care_areas'] = array_values(array_unique($careAreas));
+            $item['pressure_areas'] = array_values(array_filter(
+                is_array($outputs['pressure_areas'] ?? null) ? $outputs['pressure_areas'] : [],
+                'is_array'
+            ));
+            $item['attention_areas'] = array_values(array_filter(
+                is_array($outputs['attention_areas'] ?? null) ? $outputs['attention_areas'] : [],
+                'is_array'
+            ));
+        }
+
+        return $item;
     }
 
     private function customer(Request $request): User

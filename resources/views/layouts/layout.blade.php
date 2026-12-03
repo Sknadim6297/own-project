@@ -314,8 +314,8 @@
 	<x-yuktione.feedback />
 
 	{{-- Right-edge "Need help?" tab (replaces the old WhatsApp float on all public pages) --}}
-	@if (!$isAuthenticationRoute && !request()->routeIs('help.*'))
-		<a href="{{ route('help.index') }}" class="yk-help-tab" aria-label="Need help? Open Help &amp; FAQ">
+	@if (!$isAuthenticationRoute && !request()->routeIs('help.index'))
+		<a href="{{ route('help.index') }}" class="yk-help-tab" aria-label="Need help? Open WhatsApp and support form">
 			<span class="yk-help-tab__text">Need help?</span>
 			<span class="yk-help-tab__chev" aria-hidden="true">&rsaquo;</span>
 		</a>

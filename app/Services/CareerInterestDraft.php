@@ -10,7 +10,8 @@ class CareerInterestDraft
 {
     public const KEY = 'career.interest_draft';
 
-    public const TTL_MINUTES = 30;
+    /** Keep an in-progress assessment long enough to finish + save without losing history. */
+    public const TTL_MINUTES = 120;
 
     public function start(): void
     {

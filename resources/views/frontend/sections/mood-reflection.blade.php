@@ -119,7 +119,7 @@
                                 <svg viewBox="0 0 28 28"><path d="M14 23.4s-8.6-5.1-8.6-11.4a4.6 4.6 0 0 1 8.6-2.4 4.6 4.6 0 0 1 8.6 2.4c0 6.3-8.6 11.4-8.6 11.4Z"/></svg>
                             </span>
                             <div>
-                                <h2><x-yuktione.two-tone text="Your check-in so far" /></h2>
+                                <h2>Your check-in so far</h2>
                                 <p class="yk-mood__side-lead">A quick look at what you picked.</p>
                             </div>
                         </header>
@@ -161,7 +161,7 @@
                                 <svg viewBox="0 0 28 28"><rect x="5" y="14" width="4.4" height="8.5" rx="1.2"/><rect x="11.8" y="9.5" width="4.4" height="13" rx="1.2"/><rect x="18.6" y="5.5" width="4.4" height="17" rx="1.2"/></svg>
                             </span>
                             <div>
-                                <h2><x-yuktione.two-tone text="Your Mood Journey" /></h2>
+                                <h2>Your Mood Journey</h2>
                                 <p class="yk-mood__side-lead">Three short steps for today’s check-in.</p>
                             </div>
                         </header>

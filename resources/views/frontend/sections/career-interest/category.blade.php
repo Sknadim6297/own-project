@@ -77,17 +77,18 @@
 
             @foreach ($questions as $index => $question)
                 @php
-                    $globalNumber = (($step - 1) * $perPage) + $index + 1;
                     $legendId = 'cit-q-'.$question['id'];
                 @endphp
                 <fieldset class="yk-cit__question">
                     <legend class="yk-cit__q-legend" id="{{ $legendId }}">
-                        <span class="yk-cit__q-num">Q{{ $globalNumber }}</span>
                         <span class="yk-cit__q-text">{{ $question['text'] }}</span>
                     </legend>
                     <div class="yk-cit__scale" role="radiogroup" aria-labelledby="{{ $legendId }}">
                         @foreach ($scaleOptions as $option)
-                            <label class="yk-cit__option">
+                            <label
+                                class="yk-cit__option yk-cit__option--scale-{{ $option['value'] }}"
+                                style="--cit-scale: {{ $option['color'] ?? '#c4a35a' }}"
+                            >
                                 <input
                                     type="radio"
                                     name="answers[{{ $question['id'] }}]"
@@ -95,7 +96,7 @@
                                     @checked((string) old('answers.'.$question['id'], $answers[$question['id']] ?? '') === (string) $option['value'])
                                     required
                                 >
-                                <span class="yk-cit__option-value" aria-hidden="true">{{ $option['value'] }}</span>
+                                <span class="yk-cit__option-swatch" aria-hidden="true"></span>
                                 <span class="yk-cit__emoji" aria-hidden="true"><x-yk-icon :name="$option['icon'] ?? 'meh'" class="yk-icon--md" :decorative="true" /></span>
                                 <span class="yk-cit__option-label">{{ $option['label'] }}</span>
                             </label>

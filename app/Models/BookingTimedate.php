@@ -13,6 +13,8 @@ class BookingTimedate extends Model
         'date',
         'time_slot',
         'status',
+        'meeting_link',
+        'remarks',
     ];
 
     public function timedates()

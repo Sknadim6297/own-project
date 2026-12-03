@@ -20,3 +20,15 @@ Started: 2026-11-29. Updated after the final remediation. Local only. No commit,
 | 14 Database | Done locally | Isolated up/down, then the one pending migration on local MySQL. |
 | 15 Security | Partial | Ownership and CSRF stay covered by the suite. No new pentest. |
 | 16–18 Reports | Done | Counts are 78 completed, 0 partial, 0 not implemented, 0 not tested, 1 blocked, 5 pending clarification. |
+
+## Client workbook Phase 20 (3 December 2026)
+
+Excel Row 27 — Daily Mindfulness & Calm (sync missing; video/voiceover). Recorded in `PHASE_20_MINDFULNESS_REPORT.md`. Status: **PASS** (website + shared API + mobile parity code; voiceover live; optional video path ready). Device UI Phase 26. Excel workbook not marked green. No commit, push, or deploy.
+
+## Client workbook Phase 21 (3 December 2026)
+
+Excel Row 28 — Digital Journey / journal history format (by month, by prompt). Recorded in `PHASE_21_DIGITAL_JOURNAL_COMPLETE_REPORT.md`. Status: **PASS** (website + shared API + mobile parity code). Device UI Phase 26. Excel workbook not marked green. No commit, push, or deploy.
+
+## Client workbook Phase 22 (3 December 2026)
+
+This table above is the November remediation checklist. It is not the Excel phase list. Excel rows 44, 45, 46, and 50 are recorded in `PHASE_22_DASHBOARD_COMPLETE_REPORT.md`. Status: PARTIAL. Not marked green. No commit, push, or deploy.

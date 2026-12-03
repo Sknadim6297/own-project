@@ -88,6 +88,8 @@
                 <p class="yk-bmi__note">Flagged outside adult equation use for BMR/TDEE estimates.</p>
             @endif
 
+            @include('frontend.sections.bmi-bmr.partials.connect-experts')
+
             <div class="yk-bmi__actions">
                 <a class="yk-bmi__btn-secondary" href="{{ route('tools.bmi-bmr.history') }}">Back to history</a>
                 <a class="yk-bmi__btn-secondary" href="{{ route('tools.bmi-bmr.history.edit', $calculation) }}">Edit inputs</a>

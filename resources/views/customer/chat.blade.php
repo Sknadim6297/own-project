@@ -13,7 +13,7 @@
 
 @section('content')
 <div class="mx-auto flex max-w-5xl justify-center">
-    <section class="customer-support-chat flex w-full max-w-[420px] flex-col overflow-hidden rounded-panel border border-border bg-surface shadow-popover" aria-label="Yuktione Support conversation">
+    <section class="customer-support-chat flex w-full max-w-[420px] flex-col overflow-hidden rounded-panel border border-border bg-surface shadow-popover" aria-label="YuktiOne Support conversation">
         <header class="flex shrink-0 items-center gap-3 bg-brand-primary px-4 py-3 text-white">
             <div class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/15" aria-hidden="true">
                 <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">

@@ -44,6 +44,7 @@ use App\Http\Controllers\Admin\CategoryBoxController;
 use App\Http\Controllers\Admin\FAQController;
 use App\Http\Controllers\Admin\HeaderController;
 use App\Http\Controllers\frontend\HomeController;
+use App\Services\Dashboard\OperationalDashboard;
 
 // Operational migrate/seed is CLI-only: php artisan migrate --force && php artisan db:seed --force
 // The former GET /admin/run-migrate-seed HTTP shortcut was removed (Phase 1 security).
@@ -64,7 +65,9 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
         $notifications = $admin->unreadNotifications;
         $rescheduleNotifications = $notifications->where('type', 'App\Notifications\AppointmentRescheduled');
 
-        return view('admin.index', compact('rescheduleNotifications'));
+        $dashboardCards = app(OperationalDashboard::class)->adminCards();
+
+        return view('admin.index', compact('rescheduleNotifications', 'dashboardCards'));
     })->name('dashboard');
 
     Route::resource('sub-service', \App\Http\Controllers\Admin\SubServiceController::class);

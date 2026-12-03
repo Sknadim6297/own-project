@@ -75,7 +75,11 @@
                     $unreadNotifications = collect();
                     if ($professional) {
                         $unreadNotifications = $professional->unreadNotifications()
-                            ->where('type', 'App\Notifications\AdditionalServiceNotification')
+                            ->whereIn('type', [
+                                'App\Notifications\AdditionalServiceNotification',
+                                'App\Notifications\MeetingLinkReadyNotification',
+                                'App\Notifications\MeetingReminderNotification',
+                            ])
                             ->orderBy('created_at', 'desc')
                             ->get();
                     }

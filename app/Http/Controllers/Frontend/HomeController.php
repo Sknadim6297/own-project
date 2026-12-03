@@ -37,6 +37,7 @@ use App\Models\EventDetail;
 use App\Models\Review;
 use App\Models\CategoryBox;
 use App\Services\ExploreCatalog;
+use App\Services\Mobile\ExpertBookingCatalog;
 use App\Services\PsychologyHome;
 use App\Services\ToolsCatalog;
 use App\Models\Help;
@@ -784,11 +785,12 @@ class HomeController extends Controller
                 'professional_id' => 'required|exists:professionals,id',
                 'plan_type' => 'required|string',
                 'bookings' => 'required|array',
-                'total_amount' => 'required|numeric',
+                'total_amount' => 'nullable|numeric',
+                'rate_id' => 'nullable|integer',
             ]);
 
             $bookingData = [];
-            $professionalId = $request->professional_id;
+            $professionalId = (int) $request->professional_id;
             $conflictingSlots = [];
 
             foreach ($request->bookings as $date => $slots) {
@@ -822,11 +824,48 @@ class HomeController extends Controller
                 ], 422);
             }
 
+            $catalog = app(ExpertBookingCatalog::class);
+            $rates = $catalog->rates($professionalId);
+            $rate = null;
+            if ($request->filled('rate_id')) {
+                $rate = $rates->firstWhere('id', (int) $request->rate_id);
+            }
+            if (! $rate) {
+                $requestedPlan = strtolower(str_replace(' ', '_', (string) $request->plan_type));
+                $rate = $rates->first(function ($candidate) use ($catalog, $requestedPlan) {
+                    return $catalog->planType($candidate) === $requestedPlan;
+                });
+            }
+            if (! $rate instanceof Rate) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Selected consultation plan is no longer available. Please choose another plan.',
+                ], 422);
+            }
+
+            $expectedSessions = max(1, (int) $rate->num_sessions);
+            $uniqueDates = [];
+            foreach ($bookingData as $entry) {
+                $uniqueDates[$entry['date']] = true;
+            }
+            if (count($bookingData) !== $expectedSessions || count($uniqueDates) !== $expectedSessions) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $expectedSessions === 1
+                        ? 'Please choose one date and time for this plan.'
+                        : "Please choose {$expectedSessions} different dates, one time for each session.",
+                ], 422);
+            }
+
+            // Never trust client-supplied total_amount for checkout.
+            $serverAmount = round((float) $rate->final_rate, 2);
+
             session(['booking_data' => [
-                'professional_id' => $request->professional_id,
-                'plan_type' => $request->plan_type,
+                'professional_id' => $professionalId,
+                'plan_type' => $catalog->planType($rate),
+                'rate_id' => $rate->id,
                 'bookings' => $bookingData,
-                'total_amount' => $request->total_amount,
+                'total_amount' => $serverAmount,
                 'service_id' => session('selected_service_id'),
                 'service_name' => session('selected_service_name'),
                 'professional_name' => $request->professional_name ?? null,

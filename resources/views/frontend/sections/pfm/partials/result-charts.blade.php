@@ -6,23 +6,25 @@
 
 @if ($toolKey === 'monthly-money-planner')
     @php
+        $entered = static fn (string $key): bool => array_key_exists($key, $inputs) && $inputs[$key] !== null && $inputs[$key] !== '';
         $income = max(0, (float) ($inputs['monthly_income'] ?? 0));
         $essential = max(0, (float) ($inputs['essential_expenses'] ?? 0));
         $lifestyle = max(0, (float) ($inputs['lifestyle_expenses'] ?? 0));
-        $emis = max(0, (float) ($inputs['emis'] ?? 0));
-        $other = max(0, (float) ($inputs['other_recurring'] ?? 0));
+        $emis = $entered('emis') ? max(0, (float) $inputs['emis']) : null;
+        $other = $entered('other_recurring') ? max(0, (float) $inputs['other_recurring']) : null;
         $investments = max(0, (float) ($inputs['investments'] ?? 0));
         $freeCash = (float) ($result['free_cash'] ?? 0);
-        $bars = [
-            ['label' => 'Income', 'value' => $income, 'color' => '#1f1f1f'],
-            ['label' => 'Essential', 'value' => $essential, 'color' => '#6e0b3c'],
-            ['label' => 'Lifestyle', 'value' => $lifestyle, 'color' => '#c3196b'],
-            ['label' => 'EMIs', 'value' => $emis, 'color' => '#e0a73f'],
-            ['label' => 'Other', 'value' => $other, 'color' => '#efe0e8'],
-            ['label' => 'Invested', 'value' => $investments, 'color' => '#8a0f4d'],
-            ['label' => 'Free cash', 'value' => max(0, $freeCash), 'color' => '#2fa37c'],
-        ];
+        $bars = array_values(array_filter([
+            ['label' => 'Income', 'value' => $income, 'color' => '#2fa37c', 'show_zero' => true],
+            ['label' => 'Essential', 'value' => $essential, 'color' => '#6e0b3c', 'show_zero' => true],
+            ['label' => 'Lifestyle', 'value' => $lifestyle, 'color' => '#c3196b', 'show_zero' => true],
+            $emis === null ? null : ['label' => 'EMIs', 'value' => $emis, 'color' => '#e0a73f', 'show_zero' => true],
+            $other === null ? null : ['label' => 'Other', 'value' => $other, 'color' => '#efe0e8', 'show_zero' => true],
+            ['label' => 'Invested', 'value' => $investments, 'color' => '#8a0f4d', 'show_zero' => true],
+            ['label' => 'Free cash', 'value' => max(0, $freeCash), 'color' => '#1f1f1f', 'show_zero' => $freeCash >= 0],
+        ]));
         $max = max(1, $income, ...array_column($bars, 'value'));
+        $slot = count($bars) > 0 ? min(48, 340 / count($bars)) : 48;
         // Compact Indian labels for the values above the bars (₹50K, ₹1.2L).
         $short = function (float $v): string {
             $trim = fn (float $x, int $d) => rtrim(rtrim(number_format($x, $d, '.', ''), '0'), '.');
@@ -46,12 +48,15 @@
             @foreach ($bars as $i => $bar)
                 @php
                     $h = ($bar['value'] / $max) * 118;
-                    $x = 10 + ($i * 48);
+                    $x = 10 + ($i * $slot);
                     $y = 150 - $h;
+                    $label = ($bar['value'] <= 0 && empty($bar['show_zero'])) ? '' : $short($bar['value']);
                 @endphp
-                <rect x="{{ $x }}" y="{{ $y }}" width="34" height="{{ max(1, $h) }}" rx="6" fill="{{ $bar['color'] }}"></rect>
-                <text x="{{ $x + 17 }}" y="{{ max(12, $y - 6) }}" text-anchor="middle" font-size="10" font-weight="700" fill="#1f1f1f">{{ $short($bar['value']) }}</text>
-                <text x="{{ $x + 17 }}" y="168" text-anchor="middle" font-size="10" fill="#6b6b7a">{{ $bar['label'] }}</text>
+                <rect x="{{ $x }}" y="{{ $y }}" width="{{ max(24, $slot - 14) }}" height="{{ max(1, $h) }}" rx="6" fill="{{ $bar['color'] }}"></rect>
+                @if ($label !== '')
+                    <text x="{{ $x + max(12, ($slot - 14) / 2) }}" y="{{ max(12, $y - 6) }}" text-anchor="middle" font-size="10" font-weight="700" fill="#1f1f1f">{{ $label }}</text>
+                @endif
+                <text x="{{ $x + max(12, ($slot - 14) / 2) }}" y="168" text-anchor="middle" font-size="10" fill="#6b6b7a">{{ $bar['label'] }}</text>
             @endforeach
         </svg>
         <p class="yk-pfm__chart-note">Monthly income {{ $money($income) }}. Bars use your entered amounts{{ $freeCash < 0 ? '; free cash is negative so that bar is empty.' : '.' }}</p>

@@ -917,6 +917,62 @@ class PsContent
     }
 
     /**
+     * Optional guided media for a practice. Files live under public/; missing files return null
+     * so the text/voiceover player still works without broken URLs.
+     *
+     * Catalogue shape: 'media' => ['type' => 'video'|'audio', 'path' => 'frontend/assets/mindfulness/foo.mp4']
+     *
+     * @param  array<string, mixed>|null  $practice
+     * @return array{type:string,path:string,url:string}|null
+     */
+    public static function resolveMindfulnessMedia(?array $practice): ?array
+    {
+        if ($practice === null) {
+            return null;
+        }
+
+        $media = $practice['media'] ?? null;
+        if (! is_array($media)) {
+            return null;
+        }
+
+        $type = strtolower(trim((string) ($media['type'] ?? '')));
+        $path = ltrim(str_replace('\\', '/', trim((string) ($media['path'] ?? ''))), '/');
+        if (! in_array($type, ['video', 'audio'], true) || $path === '' || str_contains($path, '..')) {
+            return null;
+        }
+
+        $absolute = public_path($path);
+        if (! is_file($absolute)) {
+            return null;
+        }
+
+        return [
+            'type' => $type,
+            'path' => $path,
+            'url' => asset($path),
+        ];
+    }
+
+    /**
+     * Catalogue rows with resolved media URLs for API / mobile clients.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function mindfulnessCatalogueForApi(): array
+    {
+        $rows = [];
+        foreach (self::mindfulnessCatalogue() as $practice) {
+            $resolved = self::resolveMindfulnessMedia($practice);
+            unset($practice['media']);
+            $practice['media'] = $resolved;
+            $rows[] = $practice;
+        }
+
+        return $rows;
+    }
+
+    /**
      * Legacy state-shaped rows for backward-compatible calculator paths and older tests.
      *
      * @return list<array{state:string,duration:int,practice:string,purpose:string,script:string,practice_id:string,steps:list<string>}>

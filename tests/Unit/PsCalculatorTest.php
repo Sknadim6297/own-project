@@ -33,6 +33,14 @@ class PsCalculatorTest extends TestCase
         $this->assertArrayHasKey('q1', $high['result']['answer_details']);
         $this->assertSame('Almost always', $high['result']['answer_details']['q1']['label']);
         $this->assertStringContainsString('not a diagnosis', strtolower($high['result']['disclaimer']));
+
+        // All 3s → total 24 → score 50 → Moderate (approved ≤33 Low / ≤66 Moderate / else High)
+        $moderate = $calculator->calculate('parenting-stress-check', [
+            'q1' => 3, 'q2' => 3, 'q3' => 3, 'q4' => 3,
+            'q5' => 3, 'q6' => 3, 'q7' => 3, 'q8' => 3,
+        ]);
+        $this->assertSame(50, $moderate['result']['score']);
+        $this->assertSame('Moderate', $moderate['result']['level']);
     }
 
     public function test_stress_check_preserves_reverse_scoring_with_labels(): void

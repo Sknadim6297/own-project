@@ -3,13 +3,32 @@
 @endphp
 
 @if ($toolKey === 'monthly-money-planner')
-    @php $freeCash = (float) ($result['free_cash'] ?? 0); @endphp
+    @php
+        $freeCash = (float) ($result['free_cash'] ?? 0);
+        $tones = is_array($result['metric_tones'] ?? null) ? $result['metric_tones'] : [];
+        $incomeTone = $tones['income'] ?? 'good';
+        $outflowTone = $tones['total_outflow'] ?? 'neutral';
+        $savingsTone = $tones['savings_rate'] ?? ($result['health_tone'] ?? 'neutral');
+        $guidances = is_array($result['guidances'] ?? null) ? $result['guidances'] : [];
+        $incomeValue = (float) ($result['monthly_income'] ?? $inputs['monthly_income'] ?? 0);
+    @endphp
     <div class="yk-pfm__metrics">
+        <div class="yk-pfm__metric yk-pfm__metric--{{ $incomeTone }}"><span>Income</span><strong>{{ $money($incomeValue) }}</strong></div>
+        <div class="yk-pfm__metric yk-pfm__metric--{{ $outflowTone }}"><span>Cash outflow</span><strong>{{ $money($result['total_outflow']) }}</strong></div>
+        <div class="yk-pfm__metric yk-pfm__metric--{{ $savingsTone }}"><span>Savings rate</span><strong>{{ number_format((float) $result['savings_rate_percent'], 2) }}%</strong></div>
         <div class="yk-pfm__metric yk-pfm__metric--primary {{ $freeCash < 0 ? 'yk-pfm__metric--bad' : '' }}"><span>Free cash</span><strong>{{ $freeCash < 0 ? '−'.$money(abs($freeCash)) : $money($freeCash) }}</strong></div>
-        <div class="yk-pfm__metric"><span>Savings rate</span><strong>{{ number_format((float) $result['savings_rate_percent'], 2) }}%</strong></div>
         <div class="yk-pfm__metric yk-pfm__metric--{{ $result['health_tone'] }}"><span>Health</span><strong>{{ $result['health_label'] }}</strong></div>
-        <div class="yk-pfm__metric"><span>Total outflow</span><strong>{{ $money($result['total_outflow']) }}</strong></div>
     </div>
+    @if ($guidances !== [])
+        <ul class="yk-pfm__guidances" aria-label="Money planner guidance">
+            @foreach ($guidances as $tip)
+                <li class="yk-pfm__guidance yk-pfm__guidance--{{ $tip['tone'] ?? 'neutral' }}">
+                    <p>{{ $tip['text'] ?? '' }}</p>
+                    <a class="yk-pfm__guidance-link" href="{{ route('categories.index') }}">Connect to a financial advisor</a>
+                </li>
+            @endforeach
+        </ul>
+    @endif
 @elseif ($toolKey === 'net-worth-calculator')
     <div class="yk-pfm__metrics">
         <div class="yk-pfm__metric yk-pfm__metric--primary"><span>Net worth</span><strong>{{ $money($result['net_worth']) }}</strong></div>

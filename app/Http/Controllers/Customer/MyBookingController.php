@@ -17,7 +17,7 @@ class MyBookingController extends Controller
             abort(401);
         }
 
-        $bookings = Booking::with(['professional', 'service'])
+        $bookings = Booking::with(['professional', 'service', 'timedates'])
             ->where('user_id', $userId)
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc')

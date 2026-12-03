@@ -1179,6 +1179,36 @@ class AdminBookingController extends Controller
             $api->utility->verifyPaymentSignature($attributes);
             Log::info('Payment signature verified successfully');
 
+            $existingPaid = Booking::where('payment_id', $request->razorpay_payment_id)->first();
+            if ($existingPaid) {
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Payment already confirmed',
+                    'booking_id' => $existingPaid->id,
+                    'redirect' => route('admin.admin-booking.index').'?booking_created='.$existingPaid->id,
+                ]);
+            }
+
+            $sessionOrderId = session('admin_booking_razorpay_order_id');
+            if ($sessionOrderId && $sessionOrderId !== $request->razorpay_order_id) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Payment order mismatch. Please restart checkout.',
+                ], 422);
+            }
+
+            $gstDetails = session('admin_booking_gst_details', []);
+            $expectedPaise = (int) round(((float) ($gstDetails['total_with_gst'] ?? 0)) * 100);
+            if ($expectedPaise > 0) {
+                $payment = $api->payment->fetch($request->razorpay_payment_id);
+                if ((int) ($payment['amount'] ?? 0) !== $expectedPaise) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Payment amount mismatch. Booking was not confirmed.',
+                    ], 422);
+                }
+            }
+
             // Payment verification successful, now create the booking
             DB::beginTransaction();
 

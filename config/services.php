@@ -34,6 +34,9 @@ return [
     'razorpay' => [
         'key' => env('RAZORPAY_KEY'),
         'secret' => env('RAZORPAY_SECRET'),
+        // Webhook secret is server-only. Leave empty until the Razorpay dashboard
+        // webhook is registered for final production activation.
+        'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
     ],
     'currency' => [
         'api_url' => env('CURRENCY_API_URL', 'https://api.exchangerate-api.com/v4/latest/INR'),

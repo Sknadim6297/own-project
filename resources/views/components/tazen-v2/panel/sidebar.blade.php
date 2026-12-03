@@ -19,7 +19,7 @@
         <a href="{{ $brandHref }}" class="inline-flex min-h-11 items-center rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
             <img
                 src="{{ asset('frontend/assets/Yuktione_logo.png') }}"
-                alt="Yuktione"
+                alt="YuktiOne"
                 width="155"
                 height="64"
                 class="h-10 w-auto max-w-40 object-contain object-left"

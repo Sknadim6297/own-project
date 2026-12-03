@@ -164,22 +164,25 @@
                                     <label class="yk-bmi__unit-option"><input type="radio" name="weight_unit" value="lb" @checked(! $weightIsKg) data-bmi-weight-unit> lb</label>
                                 </div>
                                 <div class="yk-bmi__bigfield" data-bmi-weight-kg @if (! $weightIsKg) hidden aria-hidden="true" @endif>
-                                    <input type="number" name="weight_kg" min="10" max="400" step="0.1" inputmode="decimal" placeholder="70" aria-label="Weight in kilograms" value="{{ old('weight_kg', $old['weight_kg'] ?? '') }}" @disabled(! $weightIsKg)>
+                                    <input type="number" name="weight_kg" min="10" max="400" step="0.1" inputmode="decimal" placeholder="70" aria-label="Weight in kilograms" value="{{ old('weight_kg', $old['weight_kg'] ?? '') }}" @disabled(! $weightIsKg) data-bmi-scroll-input="weight_kg">
                                     <span aria-hidden="true">kg</span>
                                 </div>
+                                <input class="yk-bmi__scroller" type="range" min="10" max="400" step="0.1" value="{{ old('weight_kg', $old['weight_kg'] ?? 70) }}" aria-label="Weight scroller (kg)" data-bmi-scroll="weight_kg" data-bmi-weight-kg-scroll @if (! $weightIsKg) hidden aria-hidden="true" disabled @endif>
                                 <div class="yk-bmi__bigfield" data-bmi-weight-lb @if ($weightIsKg) hidden aria-hidden="true" @endif>
-                                    <input type="number" name="weight_lb" min="22" max="880" step="0.1" inputmode="decimal" placeholder="154" aria-label="Weight in pounds" value="{{ old('weight_lb', $old['weight_lb'] ?? '') }}" @disabled($weightIsKg)>
+                                    <input type="number" name="weight_lb" min="22" max="880" step="0.1" inputmode="decimal" placeholder="154" aria-label="Weight in pounds" value="{{ old('weight_lb', $old['weight_lb'] ?? '') }}" @disabled($weightIsKg) data-bmi-scroll-input="weight_lb">
                                     <span aria-hidden="true">lb</span>
                                 </div>
+                                <input class="yk-bmi__scroller" type="range" min="22" max="880" step="0.1" value="{{ old('weight_lb', $old['weight_lb'] ?? 154) }}" aria-label="Weight scroller (lb)" data-bmi-scroll="weight_lb" data-bmi-weight-lb-scroll @if ($weightIsKg) hidden aria-hidden="true" disabled @endif>
                             </fieldset>
 
                             {{-- Task 57: Age follows Weight in DOM (visual + keyboard order). --}}
                             <div class="yk-bmi__metric yk-bmi__metric--age">
                                 <label for="bmi-age">Age</label>
                                 <div class="yk-bmi__input-unit">
-                                    <input id="bmi-age" type="number" name="age" min="1" max="120" step="1" inputmode="numeric" placeholder="e.g. 30" value="{{ old('age', $old['age'] ?? '') }}" required>
+                                    <input id="bmi-age" type="number" name="age" min="1" max="120" step="1" inputmode="numeric" placeholder="e.g. 30" value="{{ old('age', $old['age'] ?? '') }}" required data-bmi-scroll-input="age">
                                     <span>yrs</span>
                                 </div>
+                                <input class="yk-bmi__scroller" type="range" min="1" max="120" step="1" value="{{ old('age', $old['age'] ?? 30) }}" aria-label="Age scroller" data-bmi-scroll="age">
                                 <p class="yk-bmi__hint">Adult categories from age 18+.</p>
                             </div>
 
@@ -193,18 +196,23 @@
                                     <label class="yk-bmi__unit-option"><input type="radio" name="height_unit" value="ft_in" @checked(! $heightIsCm) data-bmi-height-unit> ft/in</label>
                                 </div>
                                 <div class="yk-bmi__bigfield" data-bmi-height-cm @if (! $heightIsCm) hidden aria-hidden="true" @endif>
-                                    <input type="number" name="height_cm" min="50" max="250" step="0.1" inputmode="decimal" placeholder="170" aria-label="Height in centimetres" value="{{ old('height_cm', $old['height_cm'] ?? '') }}" @disabled(! $heightIsCm)>
+                                    <input type="number" name="height_cm" min="50" max="250" step="0.1" inputmode="decimal" placeholder="170" aria-label="Height in centimetres" value="{{ old('height_cm', $old['height_cm'] ?? '') }}" @disabled(! $heightIsCm) data-bmi-scroll-input="height_cm">
                                     <span aria-hidden="true">cm</span>
                                 </div>
+                                <input class="yk-bmi__scroller" type="range" min="50" max="250" step="0.1" value="{{ old('height_cm', $old['height_cm'] ?? 170) }}" aria-label="Height scroller (cm)" data-bmi-scroll="height_cm" data-bmi-height-cm-scroll @if (! $heightIsCm) hidden aria-hidden="true" disabled @endif>
                                 <div class="yk-bmi__ftin" data-bmi-height-ft @if ($heightIsCm) hidden aria-hidden="true" @endif>
                                     <div class="yk-bmi__bigfield">
-                                        <input type="number" name="height_ft" min="1" max="8" step="1" inputmode="numeric" placeholder="5" aria-label="Height feet" value="{{ old('height_ft', $old['height_ft'] ?? '') }}" @disabled($heightIsCm)>
+                                        <input type="number" name="height_ft" min="1" max="8" step="1" inputmode="numeric" placeholder="5" aria-label="Height feet" value="{{ old('height_ft', $old['height_ft'] ?? '') }}" @disabled($heightIsCm) data-bmi-scroll-input="height_ft">
                                         <span aria-hidden="true">ft</span>
                                     </div>
                                     <div class="yk-bmi__bigfield">
-                                        <input type="number" name="height_in" min="0" max="11.99" step="0.01" inputmode="decimal" placeholder="7" aria-label="Height inches" value="{{ old('height_in', $old['height_in'] ?? '') }}" @disabled($heightIsCm)>
+                                        <input type="number" name="height_in" min="0" max="11.99" step="0.01" inputmode="decimal" placeholder="7" aria-label="Height inches" value="{{ old('height_in', $old['height_in'] ?? '') }}" @disabled($heightIsCm) data-bmi-scroll-input="height_in">
                                         <span aria-hidden="true">in</span>
                                     </div>
+                                </div>
+                                <div class="yk-bmi__ftin-scroll" data-bmi-height-ft-scroll @if ($heightIsCm) hidden aria-hidden="true" @endif>
+                                    <input class="yk-bmi__scroller" type="range" min="1" max="8" step="1" value="{{ old('height_ft', $old['height_ft'] ?? 5) }}" aria-label="Height feet scroller" data-bmi-scroll="height_ft" @disabled($heightIsCm)>
+                                    <input class="yk-bmi__scroller" type="range" min="0" max="11.99" step="0.01" value="{{ old('height_in', $old['height_in'] ?? 7) }}" aria-label="Height inches scroller" data-bmi-scroll="height_in" @disabled($heightIsCm)>
                                 </div>
                             </fieldset>
                         </div>

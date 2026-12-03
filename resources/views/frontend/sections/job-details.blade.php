@@ -144,10 +144,9 @@
                                 <div class="row">
                                     <div class="col-4">
                                         <select class="form-control" id="phone_country" name="phone_country">
-                                            <option value="44" selected>🇬🇧 +44</option>
-                                            <option value="91">🇮🇳 +91</option>
-                                            <option value="1">🇺🇸 +1</option>
-                                            <option value="86">🇨🇳 +86</option>
+                                            <option value="91" selected>+91</option>
+                                            <option value="44">+44</option>
+                                            <option value="1">+1</option>
                                         </select>
                                     </div>
                                     <div class="col-8">
@@ -163,8 +162,8 @@
                             <p class="mb-4" style="color: #636e72;">Please fill in additional questions</p>
 
                             <div class="mb-3">
-                                <label for="compensation_expectation" class="form-label" style="color: #8a0f4d;">What is your compensation expectation for this role? (GBP/gross) <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="compensation_expectation" name="compensation_expectation" required placeholder="e.g., £30,000 - £40,000">
+                                <label for="compensation_expectation" class="form-label" style="color: #8a0f4d;">What is your compensation expectation for this role? <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="compensation_expectation" name="compensation_expectation" required placeholder="Share your expected range">
                             </div>
 
                             <div class="mb-3">

@@ -10,6 +10,7 @@ use App\Services\Ps\PsDraft;
 use App\Services\Ps\PsRecorder;
 use App\Support\ParentingSpirituality\PsCatalog;
 use App\Support\ParentingSpirituality\PsContent;
+use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -305,19 +306,26 @@ class PsToolController extends Controller
             return redirect()->route('login');
         }
 
+        $userId = Auth::guard('user')->id();
+
         $items = PsToolResult::query()
-            ->where('user_id', Auth::guard('user')->id())
+            ->where('user_id', $userId)
             ->where('tool_key', $toolKey)
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->paginate(self::HISTORY_PAGE_SIZE)
             ->withQueryString();
 
+        $stressCalendar = $toolKey === 'parenting-stress-check'
+            ? $this->stressHistoryCalendar((int) $userId)
+            : null;
+
         return view('frontend.sections.ps.history', [
             'tool' => $meta,
             'toolKey' => $toolKey,
             'items' => $items,
             'timezone' => self::HISTORY_TIMEZONE,
+            'stressCalendar' => $stressCalendar,
         ]);
     }
 
@@ -575,5 +583,112 @@ class PsToolController extends Controller
             $payload['normalized'],
             $draft->completionKey($toolKey)
         );
+    }
+
+    /**
+     * Mood-style calendar summary for Parenting Stress Check history.
+     *
+     * @return array{total:int,week:int,months:list<array{key:string,label:string,cells:list<?array{day:int,count:int,level:?string,title:string}>}>}
+     */
+    private function stressHistoryCalendar(int $userId): array
+    {
+        $tz = self::HISTORY_TIMEZONE;
+        $now = Carbon::now($tz);
+
+        $rows = PsToolResult::query()
+            ->where('user_id', $userId)
+            ->where('tool_key', 'parenting-stress-check')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get(['id', 'updated_at', 'outputs', 'summary']);
+
+        $byDay = [];
+        foreach ($rows as $row) {
+            if (! $row->updated_at) {
+                continue;
+            }
+            $local = $row->updated_at->timezone($tz);
+            $dayKey = $local->format('Y-m-d');
+            $outputs = is_array($row->outputs) ? $row->outputs : [];
+            $level = strtolower((string) ($outputs['level'] ?? ''));
+            if (! in_array($level, ['low', 'moderate', 'high'], true)) {
+                $level = '';
+            }
+            if (! isset($byDay[$dayKey])) {
+                $byDay[$dayKey] = [
+                    'count' => 0,
+                    'level' => $level !== '' ? $level : null,
+                    'title' => '',
+                ];
+            }
+            $byDay[$dayKey]['count']++;
+            // Keep the newest level of the day (rows are newest-first).
+            if ($byDay[$dayKey]['count'] === 1) {
+                $byDay[$dayKey]['level'] = $level !== '' ? $level : null;
+                $score = $outputs['score'] ?? null;
+                $byDay[$dayKey]['title'] = trim(sprintf(
+                    '%s%s',
+                    $level !== '' ? ucfirst($level) : 'Saved check',
+                    $score !== null ? ' · '.(int) $score.'/100' : ''
+                ));
+            }
+        }
+
+        $weekStart = $now->copy()->subDays(6)->startOfDay();
+        $week = 0;
+        foreach ($byDay as $dayKey => $info) {
+            if (Carbon::createFromFormat('Y-m-d', $dayKey, $tz)->gte($weekStart)) {
+                $week += $info['count'];
+            }
+        }
+
+        $monthKeys = [];
+        if ($rows->isNotEmpty()) {
+            $latest = $rows->first()->updated_at?->timezone($tz) ?? $now;
+            $oldest = $rows->last()->updated_at?->timezone($tz) ?? $latest;
+            $cursor = $latest->copy()->startOfMonth();
+            $floor = $oldest->copy()->startOfMonth();
+            $guard = 0;
+            while ($cursor->gte($floor) && $guard < 6) {
+                $monthKeys[] = $cursor->format('Y-m');
+                $cursor->subMonthNoOverflow();
+                $guard++;
+            }
+        } else {
+            $monthKeys[] = $now->format('Y-m');
+        }
+
+        $months = [];
+        foreach ($monthKeys as $monthKey) {
+            $start = Carbon::createFromFormat('Y-m', $monthKey, $tz)->startOfMonth();
+            $daysInMonth = $start->daysInMonth;
+            $pad = (int) $start->dayOfWeek; // Sunday = 0
+            $cells = [];
+            for ($i = 0; $i < $pad; $i++) {
+                $cells[] = null;
+            }
+            for ($day = 1; $day <= $daysInMonth; $day++) {
+                $dayKey = $start->copy()->day($day)->format('Y-m-d');
+                $info = $byDay[$dayKey] ?? null;
+                $cells[] = [
+                    'day' => $day,
+                    'count' => $info['count'] ?? 0,
+                    'level' => $info['level'] ?? null,
+                    'title' => $info['title'] ?? ($info ? 'Saved check' : $start->copy()->day($day)->format('d M Y')),
+                ];
+            }
+            $months[] = [
+                'key' => $monthKey,
+                'label' => $start->format('F Y'),
+                'cells' => $cells,
+            ];
+        }
+
+        return [
+            'total' => $rows->count(),
+            'week' => $week,
+            'months' => $months,
+        ];
     }
 }

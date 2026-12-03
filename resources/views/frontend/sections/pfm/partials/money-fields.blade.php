@@ -16,19 +16,19 @@
     <div class="yk-pfm__grid">
         <div class="yk-pfm__field">
             <label for="pfm-essential">Essential expenses (₹)</label>
-            <input id="pfm-essential" type="number" name="essential_expenses" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('essential_expenses', '0') }}" required>
+            <input id="pfm-essential" type="number" name="essential_expenses" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('essential_expenses') }}" placeholder="" required>
         </div>
         <div class="yk-pfm__field">
             <label for="pfm-lifestyle">Lifestyle / other expenses (₹)</label>
-            <input id="pfm-lifestyle" type="number" name="lifestyle_expenses" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('lifestyle_expenses', '0') }}" required>
+            <input id="pfm-lifestyle" type="number" name="lifestyle_expenses" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('lifestyle_expenses') }}" placeholder="" required>
         </div>
         <div class="yk-pfm__field">
             <label for="pfm-emis">EMIs (₹) <span class="yk-pfm__optional">optional</span></label>
-            <input id="pfm-emis" type="number" name="emis" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('emis', '0') }}">
+            <input id="pfm-emis" type="number" name="emis" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('emis') }}" placeholder="">
         </div>
         <div class="yk-pfm__field">
             <label for="pfm-other">Other recurring (₹) <span class="yk-pfm__optional">optional</span></label>
-            <input id="pfm-other" type="number" name="other_recurring" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('other_recurring', '0') }}">
+            <input id="pfm-other" type="number" name="other_recurring" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('other_recurring') }}" placeholder="">
         </div>
     </div>
 </div>
@@ -37,7 +37,7 @@
     <div class="yk-pfm__grid">
         <div class="yk-pfm__field yk-pfm__field--full">
             <label for="pfm-investments">Monthly investments (₹)</label>
-            <input id="pfm-investments" type="number" name="investments" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('investments', '0') }}" required>
+            <input id="pfm-investments" type="number" name="investments" min="0" step="0.01" inputmode="decimal" autocomplete="off" value="{{ $v('investments') }}" placeholder="" required>
         </div>
     </div>
 </div>

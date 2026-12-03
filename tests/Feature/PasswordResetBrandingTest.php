@@ -146,6 +146,14 @@ class PasswordResetBrandingTest extends TestCase
         $this->assertStringNotContainsString("support@tazen.in", $mailConfig);
         $this->assertStringNotContainsString('Support Tazen', $mailConfig);
         $this->assertStringContainsString("'name' => env('MAIL_FROM_NAME', 'YuktiOne')", $mailConfig);
+
+        $appConfig = file_get_contents(base_path('config/app.php'));
+        $this->assertStringContainsString("env('APP_NAME', 'YuktiOne')", $appConfig);
+
+        $invoice = file_get_contents(resource_path('views/customer/billing/invoice.blade.php'));
+        $this->assertStringNotContainsString('tazen_logo.png', $invoice);
+        $this->assertFileDoesNotExist(public_path('customer-css/assets/images/tazen_logo.png'));
+        $this->assertFileDoesNotExist(public_path('tazen-favicon.png'));
     }
 
     private function storage(): void

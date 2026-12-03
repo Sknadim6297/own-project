@@ -49,7 +49,13 @@ class LoginController extends Controller
                 return redirect()->route('terms.accept.show');
             }
 
-            return redirect(IntendedUrl::resolve('user'));
+            // Phase 12 / Excel Row 16: logged-in customers must see a clear message,
+            // with Join as a Professional still available.
+            return view('frontend.login.already-logged-in', [
+                'context' => 'login',
+                'dashboardUrl' => route('user.dashboard'),
+                'professionalRegisterUrl' => route('professional.register'),
+            ]);
         }
 
         if (Auth::guard('professional')->check()) {
@@ -264,6 +270,28 @@ class LoginController extends Controller
 
     public function showRegisterForm()
     {
+        if (Auth::guard('user')->check()) {
+            return view('frontend.login.already-logged-in', [
+                'context' => 'register',
+                'dashboardUrl' => route('user.dashboard'),
+                'professionalRegisterUrl' => route('professional.register'),
+            ]);
+        }
+
+        if (Auth::guard('professional')->check()) {
+            $professional = Auth::guard('professional')->user();
+
+            if ($professional->status === 'accepted' && $professional->active) {
+                return redirect(IntendedUrl::resolve('professional'));
+            }
+
+            if ($professional->status === 'rejected') {
+                return redirect()->route('professional.rejected.view');
+            }
+
+            return redirect()->route('professional.pending.view');
+        }
+
         return view('frontend.login.register');
     }
 

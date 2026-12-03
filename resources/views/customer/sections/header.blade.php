@@ -48,7 +48,11 @@
             $unreadChatCount = $unreadBookingChats->sum('unread_count');
 
             $unreadNotifications = $user->unreadNotifications()
-                ->where('type', 'App\Notifications\AdditionalServiceNotification')
+                ->whereIn('type', [
+                    'App\Notifications\AdditionalServiceNotification',
+                    'App\Notifications\MeetingLinkReadyNotification',
+                    'App\Notifications\MeetingReminderNotification',
+                ])
                 ->orderBy('created_at', 'desc')
                 ->get();
 
@@ -66,8 +70,13 @@
             $unreadAdminMessagesCount = $unreadAdminMessages->count();
 
             foreach ($unreadNotifications as $notification) {
+                $type = match ($notification->type) {
+                    'App\\Notifications\\MeetingLinkReadyNotification',
+                    'App\\Notifications\\MeetingReminderNotification' => 'meeting_notification',
+                    default => 'service_notification',
+                };
                 $allNotifications->push([
-                    'type' => 'service_notification',
+                    'type' => $type,
                     'timestamp' => $notification->created_at,
                     'data' => $notification,
                 ]);
@@ -120,7 +129,7 @@
             <a href="{{ route('home') }}" class="inline-flex items-center lg:hidden" aria-label="YuktiOne home">
                 <img
                     src="{{ asset('frontend/assets/Yuktione_logo.png') }}"
-                    alt="Yuktione"
+                    alt="YuktiOne"
                     width="120"
                     height="48"
                     class="h-8 w-auto object-contain object-left"
@@ -170,6 +179,24 @@
                                             @if ($serviceId)
                                                 <x-tazen-v2.ui.button href="{{ route('user.additional-services.show', $serviceId) }}" size="sm" variant="outline">View details</x-tazen-v2.ui.button>
                                             @endif
+                                            <button type="button" class="mark-read-btn rounded-control border border-border px-3 py-2 text-sm font-semibold" data-notification-id="{{ $notification->id }}">Mark as read</button>
+                                        </div>
+                                    </article>
+                                @elseif ($notificationItem['type'] === 'meeting_notification')
+                                    @php
+                                        $notification = $notificationItem['data'];
+                                        $data = $notification->data;
+                                        $meetingLink = $data['meeting_link'] ?? null;
+                                    @endphp
+                                    <article class="notification-item mb-2 rounded-card border border-brand-200 bg-brand-50/40 p-3" data-notification-id="{{ $notification->id }}">
+                                        <p class="text-sm font-semibold text-text-primary">{{ $data['title'] ?? 'Meeting update' }}</p>
+                                        <p class="mt-1 text-sm text-text-secondary">{{ $data['message'] ?? 'You have an upcoming YuktiOne meeting.' }}</p>
+                                        <p class="mt-1 text-xs text-text-muted">{{ $data['service_name'] ?? 'Consultation' }} · {{ $notification->created_at->diffForHumans() }}</p>
+                                        <div class="mt-3 flex flex-wrap gap-2">
+                                            @if ($meetingLink)
+                                                <x-tazen-v2.ui.button href="{{ $meetingLink }}" size="sm" target="_blank" rel="noopener noreferrer">Join meeting</x-tazen-v2.ui.button>
+                                            @endif
+                                            <x-tazen-v2.ui.button href="{{ route('user.upcoming-appointment.index') }}" size="sm" variant="outline">Appointments</x-tazen-v2.ui.button>
                                             <button type="button" class="mark-read-btn rounded-control border border-border px-3 py-2 text-sm font-semibold" data-notification-id="{{ $notification->id }}">Mark as read</button>
                                         </div>
                                     </article>

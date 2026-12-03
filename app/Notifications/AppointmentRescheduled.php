@@ -52,9 +52,10 @@ class AppointmentRescheduled extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-                    ->line('An appointment has been rescheduled.')
-                    ->action('View Details', url('/'))
-                    ->line('Thank you for using our application!');
+                    ->subject('Appointment rescheduled — YuktiOne')
+                    ->line('An appointment has been rescheduled on YuktiOne.')
+                    ->action('View Details', url('/professional/booking'))
+                    ->line('Thank you for using YuktiOne.');
     }
 
     /**

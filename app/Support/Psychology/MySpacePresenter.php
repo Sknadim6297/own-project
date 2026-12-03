@@ -38,16 +38,24 @@ class MySpacePresenter
         ];
     }
 
-    public function journal(PsychologyJournalEntry $entry): array
+    public function journal(PsychologyJournalEntry $entry, bool $includeBody = false): array
     {
-        return [
+        $payload = [
             'id' => $entry->id,
             'prompt_key' => $entry->prompt_key,
             'prompt_label' => $this->journal->promptLabel($entry->prompt_key),
             'title' => $entry->title,
             'excerpt' => Str::limit(trim((string) $entry->body), self::EXCERPT),
             'written_at' => $entry->written_at->timezone(self::TIMEZONE)->toIso8601String(),
+            'month_key' => $entry->written_at->timezone(self::TIMEZONE)->format('Y-m'),
+            'month_label' => $entry->written_at->timezone(self::TIMEZONE)->format('F Y'),
         ];
+
+        if ($includeBody) {
+            $payload['body'] = (string) $entry->body;
+        }
+
+        return $payload;
     }
 
     public function gratitude(PsychologyGratitudeEntry $entry): array

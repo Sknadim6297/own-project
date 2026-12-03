@@ -167,93 +167,37 @@
             <div class="yk-doc__wrap">
                 <header class="yk-about__intro" data-reveal>
                     <h2 id="about-expertise"><x-yuktione.two-tone text="Our Expertise" /></h2>
-                    <p>Services that are active on YuktiOne now.</p>
+                    <p>Active categories with icons, plus tools you can open for each area.</p>
                 </header>
-                <div class="yk-about__services">
+                <div class="yk-about__services yk-about__services--icons">
                     @foreach ($services as $service)
                         @php
-                            $serviceImage = ($service->image && is_file(public_path('storage/'.$service->image)))
-                                ? asset('storage/'.$service->image)
-                                : null;
+                            $slug = (string) ($service->slug ?? '');
+                            $canonical = \App\Services\CategoryCatalog::SLUG_ALIASES[$slug] ?? $slug;
+                            if ($canonical === 'business-consulting') {
+                                $canonical = 'career-counselling';
+                            }
+                            $presentation = \App\Services\CategoryCatalog::DEFAULT_PRESENTATION[$canonical]
+                                ?? \App\Services\CategoryCatalog::DEFAULT_PRESENTATION[$slug]
+                                ?? ['tone' => 'lilac', 'icon' => 'career'];
+                            $categoryUrl = \Illuminate\Support\Facades\Route::has('categories.show')
+                                ? route('categories.show', ['category' => $canonical ?: $slug, 'tab' => 'tools'])
+                                : route('service.show', $service);
                         @endphp
-                        <a class="yk-about__service" href="{{ route('service.show', $service) }}" data-reveal style="--reveal-delay: {{ ($loop->index % 4) * 70 }}ms">
-                            @if ($serviceImage)
-                                <img src="{{ $serviceImage }}" alt="" width="480" height="320">
-                            @endif
-                            <span>{{ $service->name }}</span>
+                        <a class="yk-about__service yk-about__service--icon tone-{{ $presentation['tone'] }}" href="{{ $categoryUrl }}" data-reveal style="--reveal-delay: {{ ($loop->index % 4) * 70 }}ms">
+                            <span class="yk-about__service-icon" aria-hidden="true">
+                                @include('frontend.partials.category-glyph', ['icon' => $presentation['icon']])
+                            </span>
+                            <span class="yk-about__service-copy">
+                                <strong>{{ $service->name }}</strong>
+                                <em>View tools</em>
+                            </span>
                         </a>
                     @endforeach
                 </div>
             </div>
         </section>
     @endif
-
-    @if ($testimonials->isNotEmpty())
-        <section class="yk-about__section" aria-labelledby="about-stories">
-            <div class="yk-doc__wrap">
-                <header class="yk-about__intro" data-reveal>
-                    <h2 id="about-stories"><x-yuktione.two-tone text="What clients have shared" /></h2>
-                    <p>Comments published on YuktiOne. Names appear only when they were included in the original comment.</p>
-                </header>
-                <div class="yk-about__quotes">
-                    @foreach ($testimonials as $testimonial)
-                        @php
-                            $portrait = ($testimonial->image && is_file(public_path('storage/'.$testimonial->image)))
-                                ? asset('storage/'.$testimonial->image)
-                                : null;
-                    @endphp
-                        <figure class="yk-about__quote" data-reveal style="--reveal-delay: {{ ($loop->index % 3) * 70 }}ms">
-                            @if ($portrait)
-                                <img src="{{ $portrait }}" alt="" width="64" height="64">
-                                    @endif
-                            <blockquote>
-                                <p>{{ \App\Support\BrandCopy::publicText($testimonial->description) }}</p>
-                            </blockquote>
-                        </figure>
-                    @endforeach
-                </div>
-            </div>
-        </section>
-    @endif
-
-    <section class="yk-about__section" aria-labelledby="about-faq">
-        <div class="yk-doc__wrap yk-about__faq-wrap">
-            <header class="yk-about__intro" data-reveal>
-                <h2 id="about-faq"><x-yuktione.two-tone text="Frequently Asked Questions" /></h2>
-                <p>How browsing, booking, payment, and your account work today.</p>
-            </header>
-            <div class="yk-about__faq" data-reveal>
-                <details open>
-                    <summary>Why choose YuktiOne?</summary>
-                    <div class="yk-about__answer"><p>YuktiOne brings published professionals into one place. You can browse by service, open a profile, and book an available consultation instead of searching for each specialist separately.</p></div>
-                </details>
-                <details>
-                    <summary>How can I book a professional?</summary>
-                    <div class="yk-about__answer"><p>Open a professional from Explore, sign in, and choose an open date and time on their calendar. Complete checkout to confirm the booking. If payment does not succeed, you can retry it.</p></div>
-                </details>
-                <details>
-                    <summary>What services are available?</summary>
-                    <div class="yk-about__answer"><p>The active services are listed in Our Expertise on this page. Each card opens that service. Explore then shows the professionals connected to the services you select.</p></div>
-                </details>
-                <details>
-                    <summary>How do payments work?</summary>
-                    <div class="yk-about__answer"><p>Payment is taken at checkout, using the rate and consultation plan published for that booking. The appointment is confirmed after payment succeeds. A payment that fails can be retried from your account.</p></div>
-                </details>
-                <details>
-                    <summary>Can I manage my bookings?</summary>
-                    <div class="yk-about__answer"><p>Yes, after you sign in. My Bookings lists your appointments. You can review a booking, reschedule an upcoming appointment when another time is open, and send a message on that booking.</p></div>
-                </details>
-            </div>
-        </div>
-    </section>
-
-    <section class="yk-about__close" aria-labelledby="about-next" data-reveal>
-        <div class="yk-doc__wrap">
-            <h2 id="about-next"><x-yuktione.two-tone text="Ready to Take the Next Step?" /></h2>
-            <p>Explore professionals and find guidance suited to your goals.</p>
-            <a class="yk-doc__button" href="{{ route('professionals') }}">Explore Professionals</a>
-        </div>
-    </section>
 </main>
 @endsection
 
@@ -264,25 +208,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const items = document.querySelectorAll('.yk-about [data-reveal]');
     if (reduce || !('IntersectionObserver' in window)) {
         items.forEach(function (item) { item.classList.add('is-in'); });
-    } else {
-        const observer = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-                if (!entry.isIntersecting) return;
-                entry.target.classList.add('is-in');
-                observer.unobserve(entry.target);
-            });
-        }, { threshold: 0.16 });
-        items.forEach(function (item) { observer.observe(item); });
+        return;
     }
-
-    document.querySelectorAll('.yk-about__faq details').forEach(function (item) {
-        item.addEventListener('toggle', function () {
-            if (!item.open) return;
-            document.querySelectorAll('.yk-about__faq details').forEach(function (other) {
-                if (other !== item) other.open = false;
-            });
+    const observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-in');
+            observer.unobserve(entry.target);
         });
-    });
+    }, { threshold: 0.16 });
+    items.forEach(function (item) { observer.observe(item); });
 });
 </script>
 @endpush

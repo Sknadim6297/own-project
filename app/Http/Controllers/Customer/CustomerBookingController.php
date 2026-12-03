@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Customer;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Booking;
+use App\Models\Rate;
 use Razorpay\Api\Api;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use App\Models\McqAnswer;
@@ -18,10 +20,12 @@ use App\Mail\PaymentFailureMail;
 use App\Models\PaymentFailureLog;
 use App\Models\ProfessionalService;
 use App\Notifications\PaymentFailureNotification;
+use App\Services\Mobile\ExpertBookingCatalog;
+use App\Services\Payments\RazorpayPaymentGuard;
 
 class CustomerBookingController extends Controller
 {
-    public function __construct()
+    public function __construct(private readonly RazorpayPaymentGuard $payments)
     {
         $this->middleware('auth:user');
     }
@@ -59,13 +63,44 @@ class CustomerBookingController extends Controller
                 ], 401);
             }
 
-            // Calculate GST
-            $baseAmount = $bookingData['total_amount'];
-            $cgst = $baseAmount * 0.09; // 9% CGST
-            $sgst = $baseAmount * 0.09; // 9% SGST
-            $igst = 0; // 0% IGST
-            $totalWithGst = $baseAmount + $cgst + $sgst + $igst;
-            
+            $catalog = app(ExpertBookingCatalog::class);
+            $professionalId = (int) ($bookingData['professional_id'] ?? 0);
+            $rates = $catalog->rates($professionalId);
+            $rate = null;
+            if (! empty($bookingData['rate_id'])) {
+                $rate = $rates->firstWhere('id', (int) $bookingData['rate_id']);
+            }
+            if (! $rate) {
+                $requestedPlan = strtolower(str_replace(' ', '_', (string) ($bookingData['plan_type'] ?? '')));
+                $rate = $rates->first(fn ($candidate) => $catalog->planType($candidate) === $requestedPlan);
+            }
+            if (! $rate instanceof Rate) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Selected consultation plan is no longer available. Please start the booking again.',
+                ], 422);
+            }
+
+            // Recalculate payable amount on the server from the published rate.
+            $amounts = $catalog->amounts($rate);
+            $baseAmount = $amounts['base_amount'];
+            $cgst = $amounts['cgst'];
+            $sgst = $amounts['sgst'];
+            $igst = $amounts['igst'];
+            $totalWithGst = $amounts['total'];
+
+            if ($totalWithGst < 1) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "This plan can't be booked online yet. Please choose another plan.",
+                ], 422);
+            }
+
+            $bookingData['rate_id'] = $rate->id;
+            $bookingData['plan_type'] = $catalog->planType($rate);
+            $bookingData['total_amount'] = $baseAmount;
+            session(['booking_data' => $bookingData]);
+
             // Store GST details in session for later use
             session(['booking_gst_details' => [
                 'base_amount' => $baseAmount,
@@ -75,7 +110,7 @@ class CustomerBookingController extends Controller
                 'total_with_gst' => $totalWithGst
             ]]);
 
-            $amount = $totalWithGst * 100; // Convert to paise for Razorpay
+            $amount = (int) round($totalWithGst * 100); // Convert to paise for Razorpay
             
             // Check Razorpay credentials
             $razorpayKey = config('services.razorpay.key');
@@ -99,12 +134,30 @@ class CustomerBookingController extends Controller
             $order = $api->order->create([
                 'amount' => $amount,
                 'currency' => 'INR',
-                'payment_capture' => 1
+                'payment_capture' => 1,
+                'notes' => [
+                    'source' => 'web_consultation',
+                    'user_id' => (string) $user->id,
+                    'professional_id' => (string) $professionalId,
+                    'rate_id' => (string) $rate->id,
+                ],
             ]);
 
             // Store order details in session
             session(['razorpay_order_id' => $order->id]);
             session(['customer_phone' => $request->phone]);
+
+            $this->payments->rememberOrder($order->id, [
+                'source' => 'web_consultation',
+                'user_id' => $user->id,
+                'professional_id' => $professionalId,
+                'rate_id' => $rate->id,
+                'plan_type' => $bookingData['plan_type'],
+                'bookings' => $bookingData['bookings'],
+                'amounts' => $amounts,
+                'paise' => $amount,
+                'phone' => $request->phone,
+            ]);
 
             return response()->json([
                 'status' => 'success',
@@ -118,7 +171,6 @@ class CustomerBookingController extends Controller
         } catch (\Exception $e) {
             Log::error('Payment initiation failed: ' . $e->getMessage(), [
                 'user_id' => Auth::guard('user')->id(),
-                'request_data' => $request->all(),
                 'stack_trace' => $e->getTraceAsString()
             ]);
             
@@ -132,16 +184,15 @@ class CustomerBookingController extends Controller
     public function verifyPayment(Request $request)
     {
         try {
-            Log::info('BOOKING DEBUG: Payment verification started', [
-                'request_data' => $request->all(),
-                'session_booking_data' => session('booking_data'),
-                'session_gst_details' => session('booking_gst_details'),
-                'session_phone' => session('customer_phone')
+            Log::info('BOOKING: Payment verification started', [
+                'order_id' => $request->razorpay_order_id,
+                'payment_id' => $request->razorpay_payment_id,
+                'user_id' => Auth::guard('user')->id(),
             ]);
 
             // Check if user is authenticated
             if (!Auth::guard('user')->check()) {
-                Log::error('BOOKING DEBUG: User not authenticated');
+                Log::error('BOOKING: User not authenticated during payment verify');
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Authentication failed. Please login to continue.',
@@ -151,7 +202,7 @@ class CustomerBookingController extends Controller
 
             $user = Auth::guard('user')->user();
             if (!$user) {
-                Log::error('BOOKING DEBUG: User object is null');
+                Log::error('BOOKING: User object is null during payment verify');
                 return response()->json([
                     'status' => 'error',
                     'message' => 'User authentication failed. Please login again.',
@@ -159,43 +210,118 @@ class CustomerBookingController extends Controller
                 ], 401);
             }
 
-            Log::info('BOOKING DEBUG: User authenticated', ['user_id' => $user->id, 'user_email' => $user->email]);
+            $request->validate([
+                'razorpay_order_id' => 'required|string|max:64',
+                'razorpay_payment_id' => 'required|string|max:64',
+                'razorpay_signature' => 'required|string|max:256',
+            ]);
 
-            $api = new Api(config('services.razorpay.key'), config('services.razorpay.secret'));
+            $sessionOrderId = session('razorpay_order_id');
+            if ($sessionOrderId && $sessionOrderId !== $request->razorpay_order_id) {
+                $this->payments->logRejected('web consultation order mismatch', [
+                    'user_id' => $user->id,
+                    'session_order' => $sessionOrderId,
+                    'request_order' => $request->razorpay_order_id,
+                ]);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Payment order mismatch. Please restart checkout.',
+                ], 422);
+            }
+
             $attributes = [
                 'razorpay_order_id' => $request->razorpay_order_id,
                 'razorpay_payment_id' => $request->razorpay_payment_id,
                 'razorpay_signature' => $request->razorpay_signature
             ];
 
-            Log::info('BOOKING DEBUG: Verifying Razorpay signature', $attributes);
-            $api->utility->verifyPaymentSignature($attributes);
-            Log::info('BOOKING DEBUG: Razorpay signature verified successfully');
+            $this->payments->verifyCheckoutSignature($attributes);
+
+            $intent = $this->payments->recallOrder($request->razorpay_order_id);
+            if (is_array($intent) && (int) ($intent['user_id'] ?? 0) !== (int) $user->id) {
+                $this->payments->logRejected('web consultation ownership mismatch', [
+                    'user_id' => $user->id,
+                    'order' => $request->razorpay_order_id,
+                ]);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This payment does not belong to your account.',
+                ], 403);
+            }
 
             // Get booking data from session
             $bookingData = session('booking_data');
             $gstDetails = session('booking_gst_details');
             $phone = session('customer_phone');
 
-            Log::info('BOOKING DEBUG: Session data retrieved', [
-                'booking_data' => $bookingData,
-                'gst_details' => $gstDetails,
-                'phone' => $phone
-            ]);
-
             if (!$bookingData) {
-                Log::error('BOOKING DEBUG: No booking data in session');
+                Log::error('BOOKING: No booking data in session');
                 throw new \Exception('No booking data found in session');
             }
+
+            $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) ($gstDetails['total_with_gst'] ?? 0)) * 100));
+            if ($expectedPaise > 0) {
+                $this->payments->assertCapturedAmount($request->razorpay_payment_id, $expectedPaise);
+            }
+
+            $lock = Cache::lock('web-booking-verify:'.$request->razorpay_order_id, 30);
+            if (! $lock->get()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This payment is already being confirmed. Please wait a moment.',
+                ], 409);
+            }
+
+            try {
+                return $this->completeVerifiedWebBooking($request, $user, $bookingData, $gstDetails, $phone, $intent);
+            } finally {
+                $lock->release();
+            }
+        } catch (\Razorpay\Api\Errors\SignatureVerificationError $e) {
+            $this->payments->logRejected('web consultation invalid signature', [
+                'user_id' => Auth::guard('user')->id(),
+                'order' => $request->razorpay_order_id,
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Payment verification failed. If money was deducted, please contact support with your payment ID.',
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('BOOKING: Payment verification failed', [
+                'user_id' => Auth::guard('user')->id(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Payment verification failed. Please try again or contact support.',
+            ], 500);
+        }
+    }
+
+    private function completeVerifiedWebBooking(Request $request, $user, array $bookingData, $gstDetails, $phone, ?array $intent)
+    {
+        try {
+            if (is_array($intent) && ! empty($intent['amounts']) && is_array($intent['amounts'])) {
+                $gstDetails = [
+                    'base_amount' => $intent['amounts']['base_amount'] ?? ($gstDetails['base_amount'] ?? null),
+                    'cgst' => $intent['amounts']['cgst'] ?? ($gstDetails['cgst'] ?? 0),
+                    'sgst' => $intent['amounts']['sgst'] ?? ($gstDetails['sgst'] ?? 0),
+                    'igst' => $intent['amounts']['igst'] ?? ($gstDetails['igst'] ?? 0),
+                    'total_with_gst' => $intent['amounts']['total'] ?? ($gstDetails['total_with_gst'] ?? null),
+                ];
+            }
+            $gstDetails = is_array($gstDetails) ? $gstDetails : [];
 
             // Get professional details
             $professional = \App\Models\Professional::with('profile')->find($bookingData['professional_id']);
             if (!$professional) {
-                Log::error('BOOKING DEBUG: Professional not found', ['professional_id' => $bookingData['professional_id']]);
+                Log::error('BOOKING: Professional not found', ['professional_id' => $bookingData['professional_id']]);
                 throw new \Exception('Professional not found');
             }
-
-            Log::info('BOOKING DEBUG: Professional found', ['professional_id' => $professional->id, 'professional_name' => $professional->name]);
 
             if ($professional->status !== 'accepted' || ! $professional->active) {
                 return response()->json([
@@ -352,6 +478,16 @@ class CustomerBookingController extends Controller
                 ]);
             }
 
+            // Auto-generate free meeting links, notify parties, schedule reminders.
+            try {
+                app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking->fresh('timedates'), true);
+            } catch (\Throwable $e) {
+                Log::error('Meeting link provisioning failed after booking payment', [
+                    'booking_id' => $booking->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
             // Link MCQ answers if any
             $serviceId = session('selected_service_id');
             if ($serviceId) {
@@ -361,7 +497,7 @@ class CustomerBookingController extends Controller
                     ->update(['booking_id' => $booking->id]);
             }
             
-            // Get booking time dates for email
+            // Get booking time dates for email (includes saved meeting links)
             $bookingTimeDates = BookingTimedate::where('booking_id', $booking->id)->get();
             
             // Send booking summary emails to all parties
@@ -456,25 +592,25 @@ class CustomerBookingController extends Controller
                 'booking_id' => $booking->id
             ];
 
-            Log::info('BOOKING DEBUG: Payment verification completed successfully', [
+            Log::info('BOOKING: Payment verification completed successfully', [
                 'booking_id' => $booking->id,
                 'professional_id' => $booking->professional_id,
-                'response' => $response
             ]);
 
             // Clear booking session data including GST details
             session()->forget(['booking_data', 'booking_gst_details', 'razorpay_order_id', 'customer_phone']);
+            $this->payments->forgetOrder((string) $request->razorpay_order_id);
 
             return response()->json($response);
         } catch (\Exception $e) {
-            Log::error('BOOKING DEBUG: Payment verification failed', [
+            Log::error('BOOKING: Payment verification failed', [
                 'error_message' => $e->getMessage(),
-                'error_trace' => $e->getTraceAsString(),
-                'request_data' => $request->all()
+                'user_id' => $user->id ?? null,
+                'payment_id' => $request->razorpay_payment_id,
             ]);
             return response()->json([
                 'status' => 'error',
-                'message' => 'Payment verification failed: ' . $e->getMessage()
+                'message' => 'Payment verification failed. Please contact support if money was deducted.',
             ], 500);
         }
     }
@@ -573,33 +709,61 @@ class CustomerBookingController extends Controller
             ]);
 
             $userId = Auth::guard('user')->id();
-            $serviceId = $request->service_id;
+            $serviceId = (int) $request->service_id;
             $answers = $request->answers;
+            $questions = \App\Models\ServiceMCQ::getQuestionsForService($serviceId)->keyBy('id');
+            if ($questions->isEmpty()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This service has no questionnaire.',
+                ], 422);
+            }
 
-            // Save each answer
+            $bookingId = session('booking_success.booking_id');
+            if ($bookingId) {
+                $ownsBooking = Booking::whereKey($bookingId)->where('user_id', $userId)->exists();
+                if (! $ownsBooking) {
+                    $bookingId = null;
+                }
+            }
+
+            $saved = 0;
             foreach ($answers as $answer) {
-                $mcqId = $answer['mcq_id'];
-                $selectedAnswer = $answer['answer'];
-                $otherAnswer = $answer['other_answer'] ?? null;
+                $question = $questions->get((int) $answer['mcq_id']);
+                if (! $question) {
+                    continue;
+                }
+                $selectedAnswer = trim((string) $answer['answer']);
+                $otherAnswer = isset($answer['other_answer']) ? trim((string) $answer['other_answer']) : null;
+                if ($selectedAnswer === '') {
+                    continue;
+                }
 
-                // If "Other" was selected and other_answer provided, use that
                 if ($selectedAnswer === 'Other' && $otherAnswer) {
                     $selectedAnswer = $otherAnswer;
                 }
 
-                // Create or update the answer
                 \App\Models\McqAnswer::updateOrCreate(
                     [
                         'user_id' => $userId,
-                        'service_mcq_id' => $mcqId,
+                        'service_mcq_id' => $question->id,
                         'service_id' => $serviceId
                     ],
                     [
-                        'question' => $answer['question'],
+                        'question' => strip_tags((string) $question->question),
                         'selected_answer' => $selectedAnswer,
-                        'other_answer' => $otherAnswer
+                        'other_answer' => $otherAnswer ?: null,
+                        'booking_id' => $bookingId,
                     ]
                 );
+                $saved++;
+            }
+
+            if ($saved === 0) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'None of the answers match this questionnaire.',
+                ], 422);
             }
 
             return response()->json([

@@ -56,6 +56,8 @@ class MyCareerInterestController extends Controller
             'value' => $opt['value'],
             'label' => $opt['label'],
             'emoji' => $opt['emoji'],
+            'icon' => $opt['icon'],
+            'color' => $opt['color'],
         ]);
 
         return response()->json([

@@ -15,6 +15,8 @@
             'moderate' => 'Some areas are putting steady pressure on you. Small, specific changes can make a real difference.',
             'high' => 'Pressure looks high right now. Gentle steps and support can help—you do not have to carry it alone.',
         ][$levelKey] ?? '';
+        $resultSavedAt = $savedAt ?? null;
+        $resultTimezone = $timezone ?? 'Asia/Kolkata';
     @endphp
     <div class="yk-ps__score yk-ps__score--{{ $levelKey }}">
         <div class="yk-ps__ring" role="img" aria-label="Stress score {{ $score }} out of 100">
@@ -25,12 +27,21 @@
             <div class="yk-ps__ring-read"><strong>{{ $score }}</strong><span>out of 100</span></div>
         </div>
         <div class="yk-ps__score-copy">
-            <p class="yk-ps__kicker">Overall reflection</p>
-            <p class="yk-ps__level"><span class="yk-ps__pill yk-ps__pill--{{ $levelKey }}">{{ $level }}</span></p>
+            <div class="yk-ps__score-top">
+                <div>
+                    <p class="yk-ps__kicker">Overall reflection</p>
+                    <p class="yk-ps__level">
+                        <span class="yk-ps__pill yk-ps__pill--{{ $levelKey }} @if ($levelKey === 'moderate') yk-ps__pill--emphasize @endif">{{ $level }}</span>
+                    </p>
+                </div>
+                @if ($resultSavedAt)
+                    <time class="yk-ps__score-date" datetime="{{ optional($resultSavedAt)->toIso8601String() }}">{{ optional($resultSavedAt)->timezone($resultTimezone)->format('d M Y, h:i A') }}</time>
+                @endif
+            </div>
             <p>{{ $levelCopy }}</p>
             <p class="yk-ps__hint">Assessed across <strong data-ps-pressure-count>{{ $pressureCount }}</strong> parenting pressure areas. This is a self-reflection tool, not a medical or psychological diagnosis.</p>
             <div class="yk-ps__meter" aria-hidden="true"><span style="left: {{ max(2, min(98, $score)) }}%"></span></div>
-            <div class="yk-ps__meter-labels" aria-hidden="true"><span>Low</span><span>Moderate</span><span>High</span></div>
+            <div class="yk-ps__meter-labels" aria-hidden="true"><span>Low</span><span class="yk-ps__meter-labels__moderate">Moderate</span><span>High</span></div>
         </div>
     </div>
 
@@ -271,6 +282,12 @@
         </section>
     @endif
 
+    @php
+        $media = is_array($result['media'] ?? null) ? $result['media'] : null;
+        $mediaType = is_string($media['type'] ?? null) ? $media['type'] : null;
+        $mediaUrl = is_string($media['url'] ?? null) ? $media['url'] : null;
+        $hasMedia = $mediaUrl && in_array($mediaType, ['video', 'audio'], true);
+    @endphp
     <div
         class="yk-ps__practice yk-ps__mf-player {{ $showSummary ? 'is-summary' : '' }}"
         data-ps-mf-player
@@ -279,8 +296,37 @@
         data-status="{{ $status }}"
         data-editable="{{ ($editable ?? true) && $sessionRoute ? '1' : '0' }}"
         @if ($sessionRoute) data-session-url="{{ $sessionRoute }}" @endif
+        @if ($hasMedia) data-media-type="{{ $mediaType }}" data-media-url="{{ $mediaUrl }}" @endif
     >
         <div class="yk-ps__mf-player-main">
+            @if ($hasMedia)
+                <div class="yk-ps__mf-media" data-ps-mf-media>
+                    @if ($mediaType === 'video')
+                        <video
+                            class="yk-ps__mf-video"
+                            data-ps-mf-av
+                            playsinline
+                            preload="metadata"
+                            controls
+                            src="{{ $mediaUrl }}"
+                        >
+                            Your browser does not support guided video playback.
+                        </video>
+                    @else
+                        <audio
+                            class="yk-ps__mf-audio"
+                            data-ps-mf-av
+                            preload="metadata"
+                            controls
+                            src="{{ $mediaUrl }}"
+                        >
+                            Your browser does not support guided audio playback.
+                        </audio>
+                    @endif
+                    <p class="yk-ps__hint">Guided {{ $mediaType }} is optional. Pause or stop anytime. Text instructions stay available below.</p>
+                </div>
+            @endif
+
             <div class="yk-ps__mf-mode" role="group" aria-label="Reading mode">
                 <button type="button" class="yk-ps__chip-btn is-active" data-ps-mf-mode="guided">Guided</button>
                 <button type="button" class="yk-ps__chip-btn" data-ps-mf-mode="all">Read all</button>
@@ -292,7 +338,9 @@
                 <div class="yk-ps__mf-step-nav">
                     <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-prev disabled>{!! $icon('arrow-left', 16) !!} Previous</button>
                     <button type="button" class="yk-ps__btn" data-ps-mf-next>Next {!! $icon('arrow', 16) !!}</button>
+                    <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-voice>{!! $icon('sparkle', 16) !!} Voiceover</button>
                 </div>
+                <p class="yk-ps__hint yk-ps__mf-voice-hint" data-ps-mf-voice-hint>Optional voiceover reads the current instruction on this device. It pauses with the timer.</p>
             </div>
 
             <ol class="yk-ps__mf-all" data-ps-mf-all hidden>

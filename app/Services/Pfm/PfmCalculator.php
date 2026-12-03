@@ -38,8 +38,11 @@ class PfmCalculator
         $income = $this->money($input['monthly_income'] ?? null, 'Monthly income');
         $essential = $this->money($input['essential_expenses'] ?? null, 'Essential expenses', true);
         $lifestyle = $this->money($input['lifestyle_expenses'] ?? null, 'Lifestyle expenses', true);
-        $emis = $this->money($input['emis'] ?? null, 'EMIs', true);
-        $other = $this->money($input['other_recurring'] ?? null, 'Other recurring', true);
+        // Optional fields: blank stays null in saved inputs (do not coerce to displayed 0).
+        $emisEntered = $this->optionalMoney($input['emis'] ?? null, 'EMIs');
+        $otherEntered = $this->optionalMoney($input['other_recurring'] ?? null, 'Other recurring');
+        $emis = $emisEntered ?? 0.0;
+        $other = $otherEntered ?? 0.0;
         $investments = $this->money($input['investments'] ?? null, 'Investments', true);
 
         $totalExpenses = $essential + $lifestyle + $emis + $other;
@@ -50,32 +53,78 @@ class PfmCalculator
             : 0.0;
 
         $health = $this->healthStatus($savingsRate);
+        $savingsPct = round($savingsRate * 100, 2);
+        $expenseRatio = $income > 0 ? $totalExpenses / $income : 0.0;
+        $emiRatio = $income > 0 ? $emis / $income : 0.0;
+        $expensePct = round($expenseRatio * 100, 2);
+        $emiPct = round($emiRatio * 100, 2);
+
+        $guidances = [];
+        if ($savingsPct >= 25.0 && $savingsPct <= 55.0) {
+            $guidances[] = [
+                'code' => 'savings_advisable',
+                'tone' => 'good',
+                'text' => 'Savings rate of 25%–55% is advisable. Connect to a financial advisor to help in alignment.',
+            ];
+        }
+        if ($expenseRatio > 0.60) {
+            $guidances[] = [
+                'code' => 'expense_caution',
+                'tone' => 'caution',
+                'text' => '>60% expenses warrants a caution. You may connect with our financial advisor for discussion.',
+            ];
+        }
+        if ($emiRatio > 0.40) {
+            $guidances[] = [
+                'code' => 'emi_caution',
+                'tone' => 'caution',
+                'text' => 'EMI of >40% warrants caution; you may connect with our advisor for discussion.',
+            ];
+        }
+
+        $outflowTone = $totalOutflow > $income
+            ? 'bad'
+            : ($expenseRatio > 0.60 ? 'warn' : 'neutral');
+        $savingsTone = ($savingsPct >= 25.0 && $savingsPct <= 55.0)
+            ? 'good'
+            : ($savingsPct < 10.0 ? 'bad' : 'warn');
 
         $normalized = [
             'monthly_income' => $income,
             'essential_expenses' => $essential,
             'lifestyle_expenses' => $lifestyle,
-            'emis' => $emis,
-            'other_recurring' => $other,
+            'emis' => $emisEntered,
+            'other_recurring' => $otherEntered,
             'investments' => $investments,
         ];
 
         $result = [
             'tool_key' => 'monthly-money-planner',
             'content_version' => PfmCatalog::CONTENT_VERSION,
+            'monthly_income' => PfmMath::roundMoney($income),
             'total_expenses' => PfmMath::roundMoney($totalExpenses),
             'total_outflow' => PfmMath::roundMoney($totalOutflow),
             'free_cash' => PfmMath::roundMoney($freeCash),
             'savings_rate' => PfmMath::roundRate($savingsRate),
-            'savings_rate_percent' => round($savingsRate * 100, 2),
+            'savings_rate_percent' => $savingsPct,
+            'expense_ratio' => PfmMath::roundRate($expenseRatio),
+            'expense_ratio_percent' => $expensePct,
+            'emi_ratio' => PfmMath::roundRate($emiRatio),
+            'emi_ratio_percent' => $emiPct,
             'health_status' => $health['status'],
             'health_label' => $health['label'],
             'health_tone' => $health['tone'],
+            'metric_tones' => [
+                'income' => 'good',
+                'total_outflow' => $outflowTone,
+                'savings_rate' => $savingsTone,
+            ],
+            'guidances' => $guidances,
             'summary' => sprintf(
                 'Free cash %s₹%s · Savings rate %s%% · %s',
                 $freeCash < 0 ? '−' : '',
                 number_format(abs(PfmMath::roundMoney($freeCash)), 2),
-                number_format(round($savingsRate * 100, 2), 2),
+                number_format($savingsPct, 2),
                 $health['label']
             ),
         ];

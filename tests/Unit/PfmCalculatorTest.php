@@ -55,6 +55,36 @@ class PfmCalculatorTest extends TestCase
 
         $this->assertSame(15000.0, $payload['result']['free_cash']);
         $this->assertSame(37.5, $payload['result']['savings_rate_percent']);
+        $this->assertContains('savings_advisable', array_column($payload['result']['guidances'], 'code'));
+        $this->assertSame('good', $payload['result']['metric_tones']['savings_rate']);
+    }
+
+    public function test_mp_blank_optional_fields_stay_null_and_cautions_fire(): void
+    {
+        $payload = $this->calculator->calculate('monthly-money-planner', [
+            'monthly_income' => 100000,
+            'essential_expenses' => 50000,
+            'lifestyle_expenses' => 20000,
+            'emis' => '',
+            'other_recurring' => null,
+            'investments' => 5000,
+        ]);
+
+        $this->assertNull($payload['normalized']['emis']);
+        $this->assertNull($payload['normalized']['other_recurring']);
+        $this->assertSame(70000.0, $payload['result']['total_expenses']);
+        $this->assertContains('expense_caution', array_column($payload['result']['guidances'], 'code'));
+
+        $highEmi = $this->calculator->calculate('monthly-money-planner', [
+            'monthly_income' => 100000,
+            'essential_expenses' => 20000,
+            'lifestyle_expenses' => 10000,
+            'emis' => 45000,
+            'other_recurring' => '',
+            'investments' => 5000,
+        ]);
+        $this->assertSame(45000.0, $highEmi['normalized']['emis']);
+        $this->assertContains('emi_caution', array_column($highEmi['result']['guidances'], 'code'));
     }
 
     public function test_mp02_income_zero_is_blocked(): void

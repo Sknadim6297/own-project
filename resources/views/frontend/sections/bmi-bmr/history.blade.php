@@ -61,6 +61,11 @@
                                     <span>TDEE</span>
                                 </div>
                             </div>
+                            <div class="yk-bmi__history-inputs" aria-label="Stored body inputs">
+                                <div><strong>{{ (int) $item->age }} yrs</strong><span>Age</span></div>
+                                <div><strong>{{ number_format((float) $item->height_cm, 1) }} cm</strong><span>Height</span></div>
+                                <div><strong>{{ number_format((float) $item->weight_kg, 1) }} kg</strong><span>Weight</span></div>
+                            </div>
                             <div class="yk-bmi__history-foot">
                                 <p class="yk-bmi__history-activity">
                                     @if ($actIcon)<span aria-hidden="true"><x-yk-icon :name="$actIcon" class="yk-icon--md" :decorative="true" /></span> @endif

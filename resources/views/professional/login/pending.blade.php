@@ -40,7 +40,7 @@
             $displayName = \App\Helpers\DisplayName::present($professional->name ?? null);
         @endphp
         <section class="w-full max-w-[430px] rounded-panel border border-divider bg-white p-5 text-center shadow-card sm:p-7" aria-labelledby="application-status-title">
-            <a href="{{ route('home') }}" class="mb-5 inline-flex items-center justify-center" aria-label="Yuktione home">
+            <a href="{{ route('home') }}" class="mb-5 inline-flex items-center justify-center" aria-label="YuktiOne home">
                 <img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="Yuktione" class="h-9 w-auto max-w-36 object-contain">
             </a>
 

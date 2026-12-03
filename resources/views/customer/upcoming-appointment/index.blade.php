@@ -284,9 +284,12 @@
                                     <td class="whitespace-nowrap px-4 py-4">{{ $booking->sessions_remaining ?? 0 }}</td>
                                     <td class="whitespace-nowrap px-4 py-4">
                                         @if($upcomingTimedate->meeting_link)
-                                            <a href="{{ $upcomingTimedate->meeting_link }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center gap-2 rounded-control border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-primary hover:bg-brand-100">
-                                                <span aria-hidden="true">↗</span> Join
-                                            </a>
+                                            <div class="flex flex-col gap-1">
+                                                <span class="inline-flex w-fit items-center rounded-full bg-brand-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Meeting</span>
+                                                <a href="{{ $upcomingTimedate->meeting_link }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center gap-2 rounded-control border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-primary hover:bg-brand-100">
+                                                    <span aria-hidden="true">↗</span> Join
+                                                </a>
+                                            </div>
                                         @else
                                             <span class="text-text-muted">No link</span>
                                         @endif

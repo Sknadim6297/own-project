@@ -62,10 +62,17 @@
                             <p class="yk-mood__error" role="alert">{{ $errors->first() }}</p>
                         @endif
 
+                        @php
+                            $emotionFieldCount = collect($groups ?? [])->sum(fn ($items) => is_countable($items) ? count($items) : 0);
+                        @endphp
+                        @if ($emotionFieldCount === 0)
+                            <p class="yk-mood__error" role="alert">Emotion options are unavailable for this mood. Go back and choose your mood again.</p>
+                        @endif
+
                         @foreach ($groupLabels as $bucket => $groupLabel)
                             @continue(empty($groups[$bucket] ?? []))
                             <fieldset class="yk-emotion__group is-{{ $bucket }}">
-                                <legend>
+                                <legend class="yk-emotion__legend">
                                     <span class="yk-emotion__group-icon" aria-hidden="true">
                                         @switch($bucket)
                                             @case('positive')
@@ -78,9 +85,9 @@
                                                 <svg viewBox="0 0 24 24" focusable="false"><path d="M6.6 15.6h11a3.9 3.9 0 0 0 .4-7.8A5.6 5.6 0 0 0 7.3 6.9a4.4 4.4 0 0 0-.7 8.7Z" fill="#3471b4"/><path d="M8.6 9.2a3.6 3.6 0 0 1 3.4-2" fill="none" stroke="#8fb8e6" stroke-width="1.1" stroke-linecap="round"/><path d="M12.8 13.2 9.8 18h2.7l-1.5 4.4 4.4-5.9h-2.7l1.5-3.3Z" fill="#ffc531"/></svg>
                                         @endswitch
                                     </span>
-                                    {{ $groupLabel }}
+                                    <span class="yk-emotion__legend-text">{{ $groupLabel }}</span>
                                 </legend>
-                                <div class="yk-emotion__chips">
+                                <div class="yk-emotion__chips" role="group" aria-label="{{ $groupLabel }} emotions">
                                     @foreach ($groups[$bucket] as $emotion)
                                         <label class="yk-emotion__chip is-{{ $bucket }} is-emotion-{{ $emotion['key'] }} @if (in_array($emotion['key'], $selected, true)) is-selected @endif" data-emotion-chip @if (in_array($emotion['key'], $selected, true)) data-selected="true" @endif>
                                             <input class="yk-emotion__input" type="checkbox" name="emotions[]" value="{{ $emotion['key'] }}" @checked(in_array($emotion['key'], $selected, true))>
@@ -108,9 +115,9 @@
                 <aside class="yk-mood__aside" aria-label="About this check-in">
                     <section class="yk-mood__side-card yk-emotion__art-card">
                         <div class="yk-emotion__art" aria-hidden="true">
-                            <img src="{{ asset('frontend/assets/img/' . rawurlencode('Cozy Lavender Portrait with Mug and Plant.png')) }}" alt="" width="1278" height="1230" decoding="async">
+                            <img src="{{ asset('frontend/assets/img/Cozy Lavender Portrait with Mug and Plant.png') }}" alt="" width="1278" height="1230" decoding="async">
                         </div>
-                        <h2><x-yuktione.two-tone text="Name it to tame it" /></h2>
+                        <h2>Name it to tame it</h2>
                         <p class="yk-mood__side-lead">Putting feelings into words can make them feel lighter and easier to understand.</p>
                     </section>
 
@@ -120,7 +127,7 @@
                                 <svg viewBox="0 0 28 28"><rect x="5" y="14" width="4.4" height="8.5" rx="1.2"/><rect x="11.8" y="9.5" width="4.4" height="13" rx="1.2"/><rect x="18.6" y="5.5" width="4.4" height="17" rx="1.2"/></svg>
                             </span>
                             <div>
-                                <h2><x-yuktione.two-tone text="Your Mood Journey" /></h2>
+                                <h2>Your Mood Journey</h2>
                                 <p class="yk-mood__side-lead">Three short steps for today’s check-in.</p>
                             </div>
                         </header>

@@ -7,12 +7,18 @@ use App\Models\Plan;
 use App\Models\ProfessionalPlanPurchase;
 use App\Models\Admin;
 use App\Notifications\PlanPurchaseNotification;
+use App\Services\Payments\RazorpayPaymentGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
 
     class PlanController extends Controller
     {
+        public function __construct(private readonly RazorpayPaymentGuard $payments)
+        {
+        }
+
         public function index()
         {
             $professionalId = Auth::id();
@@ -217,6 +223,14 @@ use Carbon\Carbon;
                 ];
 
                 $razorpayOrder = $api->order->create($orderData);
+
+                $this->payments->rememberOrder($razorpayOrder['id'], [
+                    'source' => 'professional_plan',
+                    'user_id' => null,
+                    'professional_id' => $purchase->professional_id,
+                    'purchase_id' => $purchase->id,
+                    'paise' => (int) round(((float) $purchase->price) * 100),
+                ]);
                 
                 // Razorpay order created successfully (logging removed)
                 
@@ -265,8 +279,31 @@ use Carbon\Carbon;
 
                 $purchase = ProfessionalPlanPurchase::findOrFail($request->purchase_id);
 
-                // Verify Razorpay signature
-                $api = new \Razorpay\Api\Api(config('services.razorpay.key'), config('services.razorpay.secret'));
+                if ((int) $purchase->professional_id !== (int) Auth::id()) {
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'This purchase does not belong to your account.',
+                        ], 403);
+                    }
+
+                    return redirect()->route('professional.plans.index')
+                        ->with('error', 'This purchase does not belong to your account.');
+                }
+
+                if ($purchase->payment_status === 'success') {
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'success' => true,
+                            'status' => 'success',
+                            'message' => 'Payment already confirmed.',
+                            'redirect' => route('professional.plans.success', $purchase->id),
+                        ]);
+                    }
+
+                    return redirect()->route('professional.plans.success', $purchase->id)
+                        ->with('success', 'Payment already confirmed.');
+                }
 
                 $attributes = [
                     'razorpay_order_id' => $request->razorpay_order_id,
@@ -274,8 +311,44 @@ use Carbon\Carbon;
                     'razorpay_signature' => $request->razorpay_signature
                 ];
 
-                $api->utility->verifyPaymentSignature($attributes);
+                $this->payments->verifyCheckoutSignature($attributes);
 
+                $intent = $this->payments->recallOrder($request->razorpay_order_id);
+                if (is_array($intent) && (int) ($intent['purchase_id'] ?? 0) !== (int) $purchase->id) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Payment order mismatch for this purchase.',
+                    ], 422);
+                }
+
+                $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) $purchase->price) * 100));
+                if ($expectedPaise > 0) {
+                    $this->payments->assertCapturedAmount($request->razorpay_payment_id, $expectedPaise);
+                }
+
+                $duplicate = ProfessionalPlanPurchase::where('payment_id', $request->razorpay_payment_id)->first();
+                if ($duplicate) {
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'success' => true,
+                            'status' => 'success',
+                            'message' => 'Payment already confirmed.',
+                            'redirect' => route('professional.plans.success', $duplicate->id),
+                        ]);
+                    }
+
+                    return redirect()->route('professional.plans.success', $duplicate->id);
+                }
+
+                $lock = Cache::lock('plan-verify:'.$request->razorpay_order_id, 30);
+                if (! $lock->get()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'This payment is already being confirmed. Please wait a moment.',
+                    ], 409);
+                }
+
+                try {
                 // Payment successful
                 $purchase->update([
                     'payment_status' => 'success',
@@ -301,6 +374,7 @@ use Carbon\Carbon;
                 }
 
                 $purchase->save();
+                $this->payments->forgetOrder((string) $request->razorpay_order_id);
 
                 // Razorpay payment verified successfully (logging removed)
 
@@ -315,6 +389,9 @@ use Carbon\Carbon;
 
                 return redirect()->route('professional.plans.success', $purchase->id)
                     ->with('success', 'Payment successful! Your plan is now active.');
+                } finally {
+                    $lock->release();
+                }
 
             } catch (\Razorpay\Api\Errors\SignatureVerificationError $e) {
                 if (isset($purchase)) {

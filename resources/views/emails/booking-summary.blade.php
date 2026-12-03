@@ -23,10 +23,15 @@
             <td style="padding:16px 18px;">
                 <p style="margin:0 0 12px;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#8a0f4d;">Scheduled sessions</p>
                 @foreach ($bookingTimeDates as $timeDate)
-                    <p style="margin:0 0 {{ $loop->last ? '0' : '8px' }};font-size:14px;color:#142B4D;">
+                    <p style="margin:0 0 {{ $loop->last && empty($timeDate->meeting_link) ? '0' : '8px' }};font-size:14px;color:#142B4D;">
                                     <strong>{{ \Carbon\Carbon::parse($timeDate->date)->format('d M, Y') }}</strong>
                         &nbsp;·&nbsp;{{ $timeDate->time_slot }}
                     </p>
+                    @if (!empty($timeDate->meeting_link))
+                        <p style="margin:0 0 {{ $loop->last ? '0' : '10px' }};font-size:13px;">
+                            <a href="{{ $timeDate->meeting_link }}" style="color:#8a0f4d;word-break:break-all;">Join meeting</a>
+                        </p>
+                    @endif
                             @endforeach
             </td>
         </tr>

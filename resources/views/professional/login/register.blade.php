@@ -57,8 +57,8 @@
         <section class="w-full max-w-xl rounded-panel border border-divider bg-surface p-4 shadow-card sm:p-6 md:p-8" aria-labelledby="registration-title">
             <header class="mb-5 sm:mb-7">
                 <div class="mb-4 flex items-center justify-between gap-3 sm:mb-6">
-                    <a href="{{ route('home') }}" aria-label="Yuktione home" class="inline-flex items-center">
-                        <img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="Yuktione" class="h-8 w-auto max-w-36 object-contain sm:h-9">
+                    <a href="{{ route('home') }}" aria-label="YuktiOne home" class="inline-flex items-center">
+                        <img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="YuktiOne" class="h-8 w-auto max-w-36 object-contain sm:h-9">
                     </a>
                     <span class="rounded-full bg-brand-50 px-2.5 py-1 text-[9px] font-semibold tracking-wide text-brand-800 sm:px-3 sm:text-[10px]">PROFESSIONAL ONBOARDING</span>
                 </div>

@@ -944,6 +944,7 @@ class PsCalculator
             'steps' => $steps,
             'step_count' => count($steps),
             'script' => $script,
+            'media' => PsContent::resolveMindfulnessMedia($catalogueEntry),
             'target_seconds' => $targetSeconds,
             'completed_seconds' => $completed,
             'completion_status' => $completionStatus,

@@ -145,8 +145,35 @@ class MyBookingsIndexTest extends TestCase
             $table->string('payment_status')->nullable();
             $table->decimal('amount', 10, 2)->nullable();
             $table->date('booking_date')->nullable();
+            $table->string('meeting_link')->nullable();
             $table->timestamps();
         });
+
+        Schema::create('booking_timedates', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('booking_id');
+            $table->date('date')->nullable();
+            $table->string('time_slot')->nullable();
+            $table->string('status')->nullable();
+            $table->string('meeting_link')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    public function test_my_bookings_shows_join_meeting_when_link_exists(): void
+    {
+        $this->storage();
+
+        $owner = $this->member('join-link@example.com');
+        $professional = $this->professional();
+        $booking = $this->booking($owner, $professional, 'Meeting Link Consult');
+        $booking->forceFill(['meeting_link' => 'https://meet.jit.si/yuktione-test-room'])->save();
+
+        $this->actingAs($owner, 'user')
+            ->get(route('user.my-bookings'))
+            ->assertOk()
+            ->assertSee('Join meeting')
+            ->assertSee('https://meet.jit.si/yuktione-test-room');
     }
 
     private function member(string $email): User

@@ -594,10 +594,13 @@
             }
 
             // Function to actually select the plan (for authenticated users)
+            let selectedRateId = null;
+
             function selectPlan(planButton) {
                 const plan = planButton.getAttribute('data-plan');
                 sessionCount = parseInt(planButton.getAttribute('data-sessions')); 
                 selectedRate = parseFloat(planButton.getAttribute('data-rate'));
+                selectedRateId = planButton.getAttribute('data-rate-id');
                 selectedPlanInput.value = plan;
                 
                 // Format the plan name for display
@@ -707,6 +710,7 @@
                         professional_address: professionalAddress,
                         professional_id: professionalId,
                         plan_type: planType,
+                        rate_id: selectedRateId,
                         bookings: formattedBookings,
                         total_amount: selectedRate
                     })

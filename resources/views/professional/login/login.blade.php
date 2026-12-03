@@ -55,7 +55,7 @@
 <body class="yuktione-auth-page professional-login-page font-sans text-text-primary">
     <div id="login">
         <figure>
-            <a href="{{ route('home') }}" aria-label="Yuktione home"><img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="Yuktione" class="logo_sticky"></a>
+            <a href="{{ route('home') }}" aria-label="YuktiOne home"><img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="YuktiOne" class="logo_sticky"></a>
         </figure>
         <aside>
             <h1 class="text-center">Professional Login</h1>

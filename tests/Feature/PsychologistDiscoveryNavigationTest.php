@@ -83,6 +83,31 @@ class PsychologistDiscoveryNavigationTest extends TestCase
         );
     }
 
+    public function test_discovery_skips_mental_wellness_hub_service_slug(): void
+    {
+        $this->servicesTable();
+
+        Service::query()->create([
+            'name' => 'Mental Wellness',
+            'slug' => 'mental-wellness',
+        ]);
+        Service::query()->create([
+            'name' => 'Career Counselling',
+            'slug' => 'career-counselling',
+        ]);
+
+        $discovery = app(PsychologyHome::class)->psychologistDiscovery();
+
+        $this->assertNull($discovery['service']);
+        $this->assertSame('category', $discovery['resolved_via']);
+        $this->assertSame(
+            route('professionals', ['category' => 'mental-health']),
+            $discovery['url']
+        );
+        $this->assertStringNotContainsString('service=mental-wellness', $discovery['url']);
+        $this->assertStringNotContainsString('service=career-counselling', $discovery['url']);
+    }
+
     public function test_experts_listing_marks_mental_health_selected_from_query(): void
     {
         $this->servicesTable();

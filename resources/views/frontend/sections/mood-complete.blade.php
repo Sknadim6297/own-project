@@ -60,7 +60,7 @@
                     <section class="yk-complete__summary" aria-label="Your check-in">
                         <div class="yk-complete__grid">
                             <div class="yk-complete__block">
-                                <h2><x-yuktione.two-tone text="Your mood today" /></h2>
+                                <h2>Your mood today</h2>
                                 <div class="yk-complete__mood-row">
                                     <span class="yk-complete__mood-face" aria-hidden="true">@include('frontend.sections.partials.mood-face', ['mood' => $moodKey])</span>
                                     <p class="yk-complete__mood">{{ $mood }}</p>
@@ -68,7 +68,7 @@
                             </div>
 
                             <div class="yk-complete__block">
-                                <h2><x-yuktione.two-tone text="Your emotions" /></h2>
+                                <h2>Your emotions</h2>
                                 @if ($emotions === [])
                                     <p class="yk-complete__empty">No emotions selected.</p>
                                 @else
@@ -85,7 +85,7 @@
                         </div>
 
                         <div class="yk-complete__block yk-complete__block--note">
-                            <h2><x-yuktione.two-tone text="Your reflection" /></h2>
+                            <h2>Your reflection</h2>
                             @if (filled($reflection))
                                 <div class="yk-complete__quote">
                                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.6 6.4C6.4 7.6 4.6 10 4.6 13.4v4.2h5.6v-5.4H7.4c.2-1.9 1.2-3.2 3-3.9ZM19 6.4c-3.2 1.2-5 3.6-5 7v4.2h5.6v-5.4h-2.8c.2-1.9 1.2-3.2 3-3.9Z"/></svg>
@@ -95,6 +95,19 @@
                                 <p class="yk-complete__empty">No reflection added.</p>
                             @endif
                         </div>
+                    </section>
+
+                    <section class="yk-complete__connect yk-complete__connect--inline" aria-label="Talk to someone">
+                        <span class="yk-mood__side-icon" aria-hidden="true">
+                            <svg viewBox="0 0 28 28"><path d="M4.5 7.8a3.3 3.3 0 0 1 3.3-3.3h9.4a3.3 3.3 0 0 1 3.3 3.3v5.4a3.3 3.3 0 0 1-3.3 3.3h-5.6l-4.2 3.4v-3.4a3.3 3.3 0 0 1-2.9-3.3Z"/><path d="M22.2 10.4a2.6 2.6 0 0 1 1.6 2.4v4.6a2.6 2.6 0 0 1-2.4 2.6v2.6l-3.4-2.6h-4.4a2.6 2.6 0 0 1-2-1" opacity=".55"/></svg>
+                        </span>
+                        @include('frontend.sections.partials.psychology-connect', [
+                            'heading' => 'Would you like to talk to someone?',
+                            'copy' => 'A supportive conversation with a psychologist can help you explore your feelings and thoughts.',
+                            'cta' => 'Connect with a Psychologist',
+                            'url' => $psychologistsUrl,
+                            'headingId' => 'mood-connect-heading',
+                        ])
                     </section>
                 </div>
 
@@ -115,26 +128,13 @@
             </div>
 
             <aside class="yk-mood__aside" aria-label="What's next">
-                <section class="yk-mood__side-card yk-complete__connect">
-                    <span class="yk-mood__side-icon" aria-hidden="true">
-                        <svg viewBox="0 0 28 28"><path d="M4.5 7.8a3.3 3.3 0 0 1 3.3-3.3h9.4a3.3 3.3 0 0 1 3.3 3.3v5.4a3.3 3.3 0 0 1-3.3 3.3h-5.6l-4.2 3.4v-3.4a3.3 3.3 0 0 1-2.9-3.3Z"/><path d="M22.2 10.4a2.6 2.6 0 0 1 1.6 2.4v4.6a2.6 2.6 0 0 1-2.4 2.6v2.6l-3.4-2.6h-4.4a2.6 2.6 0 0 1-2-1" opacity=".55"/></svg>
-                    </span>
-                    @include('frontend.sections.partials.psychology-connect', [
-                        'heading' => 'Would you like to talk to someone?',
-                        'copy' => 'A supportive conversation with a psychologist can help you explore your feelings and thoughts.',
-                        'cta' => 'Connect with a Psychologist',
-                        'url' => $psychologistsUrl,
-                        'headingId' => 'mood-connect-heading',
-                    ])
-                </section>
-
                 <section class="yk-mood__side-card">
                     <header class="yk-mood__side-head">
                         <span class="yk-mood__side-icon" aria-hidden="true">
                             <svg viewBox="0 0 28 28"><rect x="5" y="14" width="4.4" height="8.5" rx="1.2"/><rect x="11.8" y="9.5" width="4.4" height="13" rx="1.2"/><rect x="18.6" y="5.5" width="4.4" height="17" rx="1.2"/></svg>
                         </span>
                         <div>
-                            <h2><x-yuktione.two-tone text="Your Mood Journey" /></h2>
+                            <h2>Your Mood Journey</h2>
                             <p class="yk-mood__side-lead">All four steps done today.</p>
                         </div>
                     </header>

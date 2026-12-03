@@ -55,11 +55,15 @@
                 <a class="yk-cit__btn-secondary" href="{{ route('tools.career-interest.profile') }}">{!! $icon('arrow-left', 18) !!} Back to profile</a>
                 <form method="post" action="{{ route('tools.career-interest.save') }}">
                     @csrf
-                    <button class="yk-cit__btn" type="submit">
-                        {!! $icon($authenticated ? 'bookmark' : 'lock', 18) !!} {{ $authenticated ? 'Save to profile' : 'Log in to save' }}
+                    <button class="yk-cit__btn" type="submit" data-cit-save>
+                        {!! $icon($authenticated ? 'bookmark' : 'lock', 18) !!}
+                        {{ $authenticated ? 'Save to history' : 'Log in to save' }}
                     </button>
                 </form>
             </div>
+            @auth('user')
+                <p class="yk-cit__meta">Saved results appear in Assessment history and on your dashboard under My Saved Tools.</p>
+            @endauth
         </section>
     </div>
 </main>

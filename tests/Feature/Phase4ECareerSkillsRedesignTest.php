@@ -129,7 +129,11 @@ class Phase4ECareerSkillsRedesignTest extends TestCase
             $response->assertSee('Not at all')
                 ->assertSee('Love it')
                 ->assertSee('yk-cit__option-label', false)
-                ->assertSee('yk-cit__option-value', false);
+                ->assertSee('yk-cit__option-swatch', false)
+                ->assertSee('yk-cit__option--scale-1', false)
+                ->assertDontSee('>Q1<', false)
+                ->assertDontSee('yk-cit__option-value', false)
+                ->assertDontSee('yk-cit__q-num', false);
 
             $payload = ['answers' => []];
             foreach (CareerInterestCatalog::questionIdsFor($category) as $id) {

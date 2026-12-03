@@ -30,6 +30,14 @@
                     $status = strtolower((string) ($booking->status ?? 'pending'));
                     $professionalName = $booking->professional->name ?? 'Not Assigned';
                     $serviceName = $booking->service_name ?? optional($booking->service)->name ?? 'N/A';
+                    $today = \Carbon\Carbon::today('Asia/Kolkata')->toDateString();
+                    $joinLink = $booking->meeting_link
+                        ?: optional($booking->timedates->first(function ($timedate) use ($today) {
+                            return filled($timedate->meeting_link)
+                                && $timedate->date >= $today
+                                && ! \App\Models\BookingTimedate::isReleasedStatus($timedate->status);
+                        }))->meeting_link
+                        ?: optional($booking->timedates->first(fn ($timedate) => filled($timedate->meeting_link)))->meeting_link;
                 @endphp
                 <article class="rounded-panel border border-border bg-surface p-5 shadow-card sm:p-6">
                     <div class="flex flex-col gap-4 border-b border-divider pb-4 sm:flex-row sm:items-start sm:justify-between">
@@ -66,6 +74,17 @@
                     </dl>
 
                     <div class="mt-5 flex flex-wrap gap-2 border-t border-divider pt-4">
+                        @if($joinLink)
+                            <a
+                                href="{{ $joinLink }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-primary transition-colors hover:bg-brand-100"
+                            >
+                                <span class="inline-flex items-center rounded-full bg-brand-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Meeting</span>
+                                Join meeting
+                            </a>
+                        @endif
                         <a
                             href="{{ route('user.all-appointment.index') }}"
                             class="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-surface px-3 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-muted"

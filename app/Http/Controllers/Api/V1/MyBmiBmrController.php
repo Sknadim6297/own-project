@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\BmiBmrCalculator;
 use App\Services\BmiBmrInputNormalizer;
 use App\Services\BmiBmrRecorder;
+use App\Services\ExpertsDiscovery;
 use App\Support\BmiBmr\BmiBmrCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -68,7 +69,39 @@ class MyBmiBmrController extends Controller
                 'label' => $row['label'],
             ])->values(),
             'disclaimer' => 'Educational screening estimates from your measurements—not medical advice.',
+            'connect' => $this->connectTabs(),
         ]);
+    }
+
+    /**
+     * Nutritionist + fitness trainer tabs (same Explore category; dual CTAs match the website).
+     *
+     * @return array{tabs: list<array{key: string, label: string, cta: string, category: ?string, url: string}>}
+     */
+    private function connectTabs(): array
+    {
+        $discovery = app(ExpertsDiscovery::class);
+        $nutritionist = $discovery->nutritionist();
+        $fitness = $discovery->fitnessTrainer();
+
+        return [
+            'tabs' => [
+                [
+                    'key' => 'nutritionist',
+                    'label' => 'Nutritionist',
+                    'cta' => $nutritionist['label'],
+                    'category' => $nutritionist['category'],
+                    'url' => $nutritionist['url'],
+                ],
+                [
+                    'key' => 'fitness_trainer',
+                    'label' => 'Fitness trainer',
+                    'cta' => $fitness['label'],
+                    'category' => $fitness['category'],
+                    'url' => $fitness['url'],
+                ],
+            ],
+        ];
     }
 
     /** Score without saving (guest preview). */

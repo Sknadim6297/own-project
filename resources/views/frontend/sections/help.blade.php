@@ -1,71 +1,118 @@
 @extends('layouts.layout')
 
-@section('title', 'Help and Support | YuktiOne')
-@section('meta_description', 'Search questions and useful articles about bookings, payments, and your YuktiOne account.')
+@section('title', 'Need Help | YuktiOne')
+@section('meta_description', 'Contact YuktiOne support on WhatsApp or send a message through the help form.')
+
+@push('head')
+    <script>document.documentElement.classList.add('yk-js')</script>
+@endpush
 
 @section('content')
+@php
+    $whatsappUrl = 'https://wa.me/+919147421560?text=' . rawurlencode('Hello ' . config('yuktione.name', 'YuktiOne') . '! I need assistance with your services.');
+@endphp
 <x-yuktione.page
-    title="Help and support"
-    lead="Search questions or useful articles."
+    class="yk-contact yk-help-support"
+    title="Need help?"
+    lead="Message us on WhatsApp for a quick reply, or fill in the form and our team will get back to you."
     crumb="Help"
 >
-    <form class="yk-doc__search" action="{{ route('help.index') }}" method="get" role="search">
-        <label class="visually-hidden" for="help-search">What are you looking for?</label>
-        <input id="help-search" type="search" name="search" value="{{ request('search') }}" placeholder="What are you looking for?" maxlength="120">
-        <button class="yk-doc__button" type="submit">Search</button>
-    </form>
+    @if (session('success'))
+        <p class="yk-doc__status" role="status">{{ session('success') }}</p>
+    @endif
 
-    <section class="yk-doc__topics" aria-labelledby="help-topics">
-        <h2 id="help-topics"><x-yuktione.two-tone text="Select a topic" /></h2>
-        <div class="yk-doc__grid cols-topics">
-            @foreach (App\Models\Help::CATEGORIES as $category)
-                <a class="yk-doc__card" href="{{ route('help.index', ['category' => $category]) }}" data-help-topic>
-                    <h3>{{ $category === 'Events' ? 'Programmes' : $category }}</h3>
-                    <p>{{ $helps->where('category', $category)->count() }} articles available</p>
-                </a>
-            @endforeach
-        </div>
-    </section>
-
-    <section class="yk-doc__topics" aria-labelledby="help-faqs">
-        <h2 id="help-faqs"><x-yuktione.two-tone :text="request('category') ? (request('category') === 'Events' ? 'Programmes' : request('category')).' FAQs' : 'All FAQs'" /></h2>
-        @if ($helps->isEmpty())
-            <p class="yk-doc__empty">No FAQs found{{ request('search') ? ' for “'.request('search').'”' : '' }}.</p>
-        @else
-            <div class="yk-doc__faq">
-                @foreach ($helps as $help)
-                    <details>
-                        <summary>{{ \App\Support\BrandCopy::publicText($help->question) }}</summary>
-                        <p>{!! nl2br(e(\App\Support\BrandCopy::publicText($help->answer))) !!}</p>
-                    </details>
-                @endforeach
+    <div class="yk-contact__cards">
+        <article class="yk-contact__card" data-reveal>
+            <span class="yk-contact__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5a9.3 9.3 0 0 0-8 14l-1.2 4.4 4.5-1.2A9.5 9.5 0 1 0 12 2.5Z"/><path d="M9.2 9.6c.2-.5.5-.5.8-.5h.6c.2 0 .4.1.5.4l.7 1.6c0 .2 0 .3-.1.5l-.2.4-.4.5c-.1.1-.1.3 0 .5.1.2.6.9 1.2 1.4.9.8 1.6 1 1.8 1.1.2.1.4.1.5-.1.2-.1.6-.7.8-.9.1-.2.3-.2.5-.1.2.1 1.3.7 1.5.8.2.1.3.2.4.3.1.1.1.5-.1 1-.2.5-1 .9-1.5 1-.4.1-1 .1-1.6-.1-.3-.1-.8-.2-1.4-.5-2.5-1.1-4.2-3.6-4.3-3.8-.1-.1-1-1.1-1-2.5s.7-1.9.9-2.1Z"/></svg>
+            </span>
+            <div>
+                <h2><x-yuktione.two-tone text="WhatsApp support" :words="1" /></h2>
+                <p>Ask about bookings, payments, or your account.</p>
+                <div class="yk-doc__actions">
+                    <a class="yk-doc__button" href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+                </div>
             </div>
-        @endif
-    </section>
+        </article>
+        <article class="yk-contact__card" data-reveal style="--reveal-delay: 80ms">
+            <span class="yk-contact__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+            </span>
+            <div>
+                <h2><x-yuktione.two-tone text="Browse FAQs" :words="1" /></h2>
+                <p>Find answers about bookings, payments, and accounts.</p>
+                <div class="yk-doc__actions">
+                    <a class="yk-doc__button-secondary" href="{{ route('faq.index') }}">Open FAQ</a>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <div class="yk-contact__layout">
+        <form class="yk-contact__form" method="post" action="{{ route('contact.store') }}" data-reveal data-contact-form novalidate>
+            @csrf
+            <h2><x-yuktione.two-tone text="Send a message" /></h2>
+            <div class="yk-contact__field">
+                <label for="help_name"><span>Full name <abbr title="required">*</abbr></span></label>
+                <input id="help_name" name="name_contact" type="text" value="{{ old('name_contact') }}" autocomplete="name" maxlength="255" required aria-invalid="{{ $errors->has('name_contact') ? 'true' : 'false' }}" @if($errors->has('name_contact')) aria-describedby="help_name-error" @endif>
+                @error('name_contact')<p class="yk-contact__error" id="help_name-error" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <div class="yk-contact__field">
+                <label for="help_email"><span>Email address <abbr title="required">*</abbr></span></label>
+                <input id="help_email" name="email_contact" type="email" value="{{ old('email_contact') }}" autocomplete="email" maxlength="255" required aria-invalid="{{ $errors->has('email_contact') ? 'true' : 'false' }}" @if($errors->has('email_contact')) aria-describedby="help_email-error" @endif>
+                @error('email_contact')<p class="yk-contact__error" id="help_email-error" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <div class="yk-contact__field">
+                <label for="help_phone"><span>Phone number</span></label>
+                <input id="help_phone" name="phone_contact" type="tel" value="{{ old('phone_contact') }}" autocomplete="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" aria-invalid="{{ $errors->has('phone_contact') ? 'true' : 'false' }}">
+                <p class="yk-contact__hint">Optional. Use 10 digits if you add it.</p>
+                @error('phone_contact')<p class="yk-contact__error" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <div class="yk-contact__field">
+                <label for="help_subject"><span>Subject</span></label>
+                <input id="help_subject" name="subject_contact" type="text" value="{{ old('subject_contact', 'Help request') }}" maxlength="255">
+                @error('subject_contact')<p class="yk-contact__error" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <div class="yk-contact__field">
+                <label for="help_message"><span>Message <abbr title="required">*</abbr></span></label>
+                <textarea id="help_message" name="message_contact" maxlength="5000" required aria-invalid="{{ $errors->has('message_contact') ? 'true' : 'false' }}" @if($errors->has('message_contact')) aria-describedby="help_message-error" @endif>{{ old('message_contact') }}</textarea>
+                @error('message_contact')<p class="yk-contact__error" id="help_message-error" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <div class="yk-contact__field">
+                <label for="help_verify"><span>Verification <abbr title="required">*</abbr></span></label>
+                <input id="help_verify" name="verify_contact" type="text" value="{{ old('verify_contact') }}" inputmode="numeric" autocomplete="off" required aria-describedby="help_verify-hint" aria-invalid="{{ $errors->has('verify_contact') ? 'true' : 'false' }}">
+                <p class="yk-contact__hint" id="help_verify-hint">What is 3 + 1?</p>
+                @error('verify_contact')<p class="yk-contact__error" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <button class="yk-doc__button yk-contact__submit" type="submit">Send Message</button>
+        </form>
+
+        <aside class="yk-contact__location" data-reveal style="--reveal-delay: 100ms">
+            <h2><x-yuktione.two-tone text="Other ways to reach us" /></h2>
+            <p class="yk-contact__hint">Email <a href="mailto:{{ config('yuktione.email') }}">{{ config('yuktione.email') }}</a>@if(config('yuktione.phone_display')) or call <a href="tel:{{ config('yuktione.phone_tel') }}">{{ config('yuktione.phone_display') }}</a>@endif.</p>
+            <p class="yk-contact__hint">YuktiOne is not an emergency service. If you are in crisis, call your local emergency number.</p>
+        </aside>
+    </div>
 </x-yuktione.page>
 @endsection
 
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const form = document.querySelector('.yk-doc__search');
-    const input = form?.querySelector('input[name="search"]');
-    form?.addEventListener('submit', function (event) {
-        if (!input.value.trim()) {
-            event.preventDefault();
-        }
-    });
-
-    document.querySelectorAll('[data-help-topic]').forEach(function (link) {
-        link.addEventListener('click', function (event) {
-            const current = new URLSearchParams(window.location.search).get('category');
-            const next = new URL(link.href).searchParams.get('category');
-            if (current && current === next) {
-                event.preventDefault();
-                window.location.href = @json(route('help.index'));
-            }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const items = document.querySelectorAll('.yk-help-support [data-reveal]');
+    if (reduce || !('IntersectionObserver' in window)) {
+        items.forEach(function (item) { item.classList.add('is-in'); });
+        return;
+    }
+    const observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-in');
+            observer.unobserve(entry.target);
         });
-    });
+    }, { threshold: 0.16 });
+    items.forEach(function (item) { observer.observe(item); });
 });
 </script>
 @endpush

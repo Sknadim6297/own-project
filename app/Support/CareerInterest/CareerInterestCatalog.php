@@ -49,6 +49,18 @@ class CareerInterestCatalog
         5 => 'laugh',
     ];
 
+    /**
+     * Presentation-only accent colours for the interest scale (replace numeric badges).
+     * Keys match SCALE values; scoring still uses the integers.
+     */
+    public const SCALE_COLOR = [
+        1 => '#c45c6a',
+        2 => '#d48a5a',
+        3 => '#c4a35a',
+        4 => '#5aaa8a',
+        5 => '#2fa56a',
+    ];
+
     public const AGE_GROUPS = [
         'below-15' => 'Below 15',
         '15-18' => '15–18',
@@ -249,7 +261,7 @@ class CareerInterestCatalog
     }
 
     /**
-     * @return array<int, array{value:int,label:string,emoji:string,icon:string}>
+     * @return array<int, array{value:int,label:string,emoji:string,icon:string,color:string}>
      */
     public static function scaleOptions(): array
     {
@@ -260,6 +272,7 @@ class CareerInterestCatalog
                 'label' => $label,
                 'emoji' => self::SCALE_EMOJI[$value] ?? '',
                 'icon' => self::SCALE_ICON[$value] ?? 'meh',
+                'color' => self::SCALE_COLOR[$value] ?? '#c4a35a',
             ];
         }
 

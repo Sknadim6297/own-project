@@ -339,9 +339,11 @@ class UpcomingAppointmentController extends Controller
                 ], 404);
             }
 
+            $meetings = app(\App\Services\Meetings\MeetingSessionService::class);
             foreach ($upcoming as $timedate) {
                 $timedate->status = 'cancelled';
                 $timedate->save();
+                $meetings->cancelRemindersForTimedate($timedate);
             }
 
             // Product policy: cancel releases slots; refund rules are not invented here.
@@ -524,10 +526,13 @@ class UpcomingAppointmentController extends Controller
                 ], 404);
             }
 
+            $oldDate = $upcomingTimedate->date;
+            $oldTime = $upcomingTimedate->time_slot;
+
             // Store original booking details if this is the first reschedule
             if ($booking->reschedule_count === 0) {
-                $booking->original_date = $upcomingTimedate->date;
-                $booking->original_time_slot = $upcomingTimedate->time_slot;
+                $booking->original_date = $oldDate;
+                $booking->original_time_slot = $oldTime;
             }
 
             // Update booking reschedule info
@@ -543,12 +548,36 @@ class UpcomingAppointmentController extends Controller
             $upcomingTimedate->status = 'confirmed'; // Confirm the new slot
             $upcomingTimedate->save();
 
+            // Keep the same meeting room; refresh reminder schedule for the new start time.
+            app(\App\Services\Meetings\MeetingSessionService::class)->rescheduleReminders($upcomingTimedate);
+
+            try {
+                $customer = Auth::guard('user')->user();
+                $professional = Professional::query()->find($booking->professional_id);
+                if ($customer && $professional) {
+                    $professional->notify(new \App\Notifications\AppointmentRescheduled(
+                        $booking,
+                        $upcomingTimedate,
+                        $customer,
+                        $oldDate,
+                        $oldTime,
+                        $upcomingTimedate->date,
+                        $upcomingTimedate->time_slot
+                    ));
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Failed to notify professional of reschedule', [
+                    'booking_id' => $booking->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
             // Log the reschedule action
             Log::info('Appointment rescheduled', [
                 'booking_id' => $booking->id,
                 'user_id' => Auth::guard('user')->id(),
-                'old_date' => $booking->original_date ?? 'unknown',
-                'old_time' => $booking->original_time_slot ?? 'unknown',
+                'old_date' => $oldDate,
+                'old_time' => $oldTime,
                 'new_date' => $newDate->format('Y-m-d'),
                 'new_time' => $newTimeSlot,
                 'reason' => $request->reschedule_reason

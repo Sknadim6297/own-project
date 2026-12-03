@@ -14,21 +14,12 @@
         $newBookings = (clone $bookingsQuery)->where('created_at', '>=', $yesterday)->count();
         $activeClients = (clone $bookingsQuery)->distinct('user_id')->count('user_id');
 
-        $totalRevenue = (clone $bookingsQuery)
-            ->where('paid_status', 'paid')
-            ->sum('amount');
+        $dashboard = app(\App\Services\Dashboard\OperationalDashboard::class);
         $marginRate = $professional->margin ?? 20;
-        $actualEarnings = $totalRevenue * ((100 - $marginRate) / 100);
-
-        $previousMonth = now()->subMonth();
-        $previousEarningsRaw = (clone $bookingsQuery)
-            ->where('paid_status', 'paid')
-            ->whereBetween('paid_date', [$previousMonth->copy()->startOfMonth(), $previousMonth->copy()->endOfMonth()])
-            ->sum('amount');
-        $previousEarnings = $previousEarningsRaw * ((100 - $marginRate) / 100);
-        $percentChange = $previousEarnings > 0
-            ? (($actualEarnings - $previousEarnings) / $previousEarnings) * 100
-            : 0;
+        $actualEarnings = $dashboard->capturedAmount($professionalId) * ((100 - $marginRate) / 100);
+        $earningsChange = $dashboard->earningsChangePercent($professionalId, $marginRate);
+        $previousEarnings = $earningsChange['previous'];
+        $percentChange = $earningsChange['change'];
 
         $pendingAppointments = \App\Models\Booking::where('professional_id', $professionalId)
             ->whereHas('timedates', fn ($query) => $query->where('status', 'pending'))
@@ -133,7 +124,7 @@
                     label="Your earnings"
                     :value="'₹' . number_format($actualEarnings, 2)"
                     icon="wallet"
-                    :hint="$previousEarnings > 0 ? number_format(abs($percentChange), 1) . '% ' . ($percentChange >= 0 ? 'up' : 'down') . ' from last month' : 'No earnings recorded last month'"
+                    :hint="$previousEarnings > 0 ? number_format(abs($percentChange), 1) . '% ' . ($percentChange >= 0 ? 'up' : 'down') . ' versus last month' : 'No captured earnings last month'"
                 />
                 <x-tazen-v2.panel.metric-card
                     label="Active clients"
@@ -142,7 +133,7 @@
                     hint="Unique customers with bookings"
                 />
                 <x-tazen-v2.panel.metric-card
-                    label="Pending appointments"
+                    label="Pending sessions"
                     :value="number_format($pendingCount)"
                     icon="clock"
                     :hint="$todayPendingCount . ' today · ' . $futurePendingCount . ' upcoming'"

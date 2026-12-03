@@ -33,6 +33,7 @@ class MyBookingsController extends Controller
         $data = $request->validate([
             'scope' => ['nullable', 'string', 'in:all,upcoming,past'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'booking_id' => ['nullable', 'integer'],
         ]);
         $scope = $data['scope'] ?? 'all';
         $perPage = (int) ($data['per_page'] ?? 10);
@@ -44,6 +45,10 @@ class MyBookingsController extends Controller
             ->with(['professional.profile', 'service', 'timedates' => fn ($q) => $q->orderBy('date')->orderBy('id')])
             ->orderByDesc('created_at')
             ->orderByDesc('id');
+
+        if (! empty($data['booking_id'])) {
+            $query->where('id', (int) $data['booking_id']);
+        }
 
         if ($scope === 'upcoming') {
             $query->where(fn (Builder $q) => $this->upcoming($q, $today));
@@ -93,12 +98,23 @@ class MyBookingsController extends Controller
             'date' => $this->date($slot->date),
             'time_slot' => $slot->time_slot,
             'status' => $slot->status,
+            'meeting_link' => $this->plain($slot->getAttribute('meeting_link')),
         ])->values();
 
         $next = $sessions->first(fn ($slot) => $slot['status'] === 'pending' && $slot['date'] !== null && $slot['date'] >= $today);
         $bookingDate = $this->date($booking->booking_date);
         if (! $next && $sessions->isEmpty() && $bookingDate !== null && $bookingDate >= $today) {
-            $next = ['date' => $bookingDate, 'time_slot' => $booking->time_slot];
+            $next = [
+                'date' => $bookingDate,
+                'time_slot' => $booking->time_slot,
+                'meeting_link' => $this->plain($booking->getAttribute('meeting_link')),
+            ];
+        } elseif (is_array($next)) {
+            $next = [
+                'date' => $next['date'],
+                'time_slot' => $next['time_slot'],
+                'meeting_link' => $next['meeting_link'] ?? null,
+            ];
         }
 
         $professional = $booking->professional;
@@ -124,6 +140,13 @@ class MyBookingsController extends Controller
                 'specialization' => $this->plain($professional->profile?->specialization),
                 'photo_url' => $this->photoUrl($professional->profile?->photo),
             ] : null,
+            'meeting_link' => $this->plain($booking->getAttribute('meeting_link')),
+            'reschedule_count' => (int) ($booking->getAttribute('reschedule_count') ?? 0),
+            'reschedules_remaining' => max(
+                0,
+                (int) ($booking->getAttribute('max_reschedules_allowed') ?? 0)
+                    - (int) ($booking->getAttribute('reschedule_count') ?? 0)
+            ),
             'sessions' => $sessions,
             'sessions_total' => $sessions->count(),
             'sessions_completed' => $sessions->where('status', 'completed')->count(),

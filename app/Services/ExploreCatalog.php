@@ -1041,6 +1041,7 @@ class ExploreCatalog
 
     /**
      * Find a psychologist-related Service from the live catalogue (no hardcoded IDs).
+     * Avoids broad Mental Wellness hub slugs that empty the Experts listing when used as a service filter.
      */
     public function resolvePsychologistService(): ?Service
     {
@@ -1052,7 +1053,8 @@ class ExploreCatalog
             return $preferred;
         }
 
-        $needles = self::CATEGORIES[self::PSYCHOLOGY_CATEGORY]['needles'] ?? ['psycholog', 'therap', 'mental', 'psychiatr'];
+        // Psychologist/therapist wording only — never hubs (mental-wellness) or career counselling.
+        $needles = ['psycholog', 'therap', 'psychiatr'];
 
         return Service::query()
             ->where(function (Builder $query) use ($needles) {
@@ -1062,6 +1064,9 @@ class ExploreCatalog
                         ->orWhere('name', 'like', $like);
                 }
             })
+            ->where('slug', '!=', 'mental-wellness')
+            ->where('slug', 'not like', '%career%')
+            ->where('name', 'not like', '%career%')
             ->orderBy('id')
             ->first();
     }

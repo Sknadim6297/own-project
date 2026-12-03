@@ -50,30 +50,6 @@
         </div>
     </section>
     
-    <section class="yk-doc__topics" aria-labelledby="service-stories">
-        <h2 id="service-stories">What clients say</h2>
-        @if ($testimonials->isEmpty())
-            <p class="yk-doc__empty">Client stories will appear here when they are published.</p>
-        @else
-            <div class="yk-doc__grid cols-topics">
-                @foreach ($testimonials->take(6) as $testimonial)
-                    <article class="yk-doc__card">
-                        <h3>{{ $testimonial->name ?? 'Client' }}</h3>
-                        <p>{{ $testimonial->description }}</p>
-                    </article>
-                @endforeach
-            </div>
-        @endif
-    </section>
-
-    <section class="yk-doc__panel" style="display: grid; gap: 0.7rem; margin-top: 1rem; padding: 1.15rem;">
-        <h2 style="margin: 0; font-size: 1.35rem;">Are you a professional?</h2>
-        <p class="yk-doc__lead" style="margin: 0;">Join YuktiOne to reach people who are looking for a professional service or consultation.</p>
-        <div>
-            <a class="yk-doc__button" href="{{ route('professional.register') }}">Start onboarding</a>
-        </div>
-    </section>
-
     <section class="yk-doc__topics" aria-labelledby="service-share">
         <h2 id="service-share">Share this service</h2>
         <ul class="yk-doc__share">

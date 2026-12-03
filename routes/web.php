@@ -37,7 +37,6 @@ use App\Http\Controllers\OnboardingController;
 // Models
 use App\Models\AboutUs;
 use App\Models\Whychoose;
-use App\Models\Testimonial;
 use App\Models\AboutBanner;
 use App\Models\AboutExperience;
 use App\Models\AboutHowWeWork;
@@ -75,6 +74,11 @@ use App\Http\Controllers\Customer\BookingController;
 Route::get('/csrf-token', function () {
     return response()->json(['csrf_token' => csrf_token()]);
 });
+
+// Razorpay server-to-server webhook (CSRF excluded). Register URL only after activation approval.
+Route::post('/webhooks/razorpay', \App\Http\Controllers\Webhooks\RazorpayWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.razorpay');
 
 // Route to check login status (no authentication required)
 Route::post('/check-login', [BookingController::class, 'checkLogin'])->name('check.login');
@@ -318,11 +322,10 @@ Route::get('about', function () {
     $storyImage = is_file(public_path('frontend/assets/img/professionals_photos/about-work-section.jpeg'))
         ? asset('frontend/assets/img/professionals_photos/about-work-section.jpeg')
         : $aboutImage;
-    $services = Service::query()->where('status', 'active')->orderBy('name')->get();
-    $testimonials = Testimonial::query()
-        ->whereNotNull('description')
-        ->where('description', '!=', '')
-        ->latest()
+    $services = Service::query()
+        ->where('status', 'active')
+        ->where('slug', '!=', 'business-consulting')
+        ->orderBy('name')
         ->get();
     $listedProfessionals = Professional::query()
         ->where('status', 'accepted')
@@ -333,7 +336,6 @@ Route::get('about', function () {
         'aboutImage',
         'storyImage',
         'services',
-        'testimonials',
         'listedProfessionals'
     ));
 })->name('about');
@@ -681,6 +683,7 @@ Route::get('job', function () {
 });
 Route::get('career', function () {
     $careers = \App\Models\Career::where('status', 'active')->latest()->get();
+
     return view('frontend.sections.career', compact('careers'));
 })->name('career');
 Route::get('job-details/{id}', function ($id) {
@@ -912,6 +915,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
 // Frontend Help & FAQ Route
 Route::get('/help', [\App\Http\Controllers\Admin\HelpController::class, 'frontend'])->name('help.index');
+Route::get('/faq', [\App\Http\Controllers\Admin\HelpController::class, 'faq'])->name('faq.index');
 Route::get('/check-auth-status', function () {
     return response()->json([
         'authenticated' => Auth::guard('user')->check()

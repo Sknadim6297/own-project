@@ -15,6 +15,7 @@ use App\Models\Rate;
 use App\Models\ServiceMCQ;
 use App\Models\User;
 use App\Services\Mobile\ExpertBookingCatalog;
+use App\Services\Payments\RazorpayPaymentGuard;
 use App\Services\Terms\TermsAcceptanceService;
 use Carbon\Carbon;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -39,6 +40,7 @@ class ExpertBookingController extends Controller
     public function __construct(
         private readonly ExpertBookingCatalog $catalog,
         private readonly TermsAcceptanceService $terms,
+        private readonly RazorpayPaymentGuard $payments,
     ) {
     }
 
@@ -106,7 +108,8 @@ class ExpertBookingController extends Controller
             ], 502);
         }
 
-        Cache::put($this->orderKey($order->id), [
+        $intent = [
+            'source' => 'mobile_consultation',
             'user_id' => $user->id,
             'professional_id' => $professional->id,
             'rate_id' => $rate->id,
@@ -116,7 +119,9 @@ class ExpertBookingController extends Controller
             'service_name' => $summary['service_name'],
             'phone' => $request->input('phone'),
             'paise' => $paise,
-        ], now()->addMinutes(self::ORDER_TTL_MINUTES));
+        ];
+        Cache::put($this->orderKey($order->id), $intent, now()->addMinutes(self::ORDER_TTL_MINUTES));
+        $this->payments->rememberOrder($order->id, $intent, self::ORDER_TTL_MINUTES);
 
         return response()->json([
             'status' => 'success',
@@ -156,10 +161,17 @@ class ExpertBookingController extends Controller
         }
 
         try {
-            (new Api(config('services.razorpay.key'), config('services.razorpay.secret')))
-                ->utility->verifyPaymentSignature($data);
+            $this->payments->verifyCheckoutSignature($data);
+            $expectedPaise = (int) ($intent['paise'] ?? 0);
+            if ($expectedPaise > 0) {
+                $this->payments->assertCapturedAmount($data['razorpay_payment_id'], $expectedPaise);
+            }
         } catch (\Throwable $e) {
-            Log::warning('Mobile booking: signature check failed', ['user_id' => $user->id, 'order' => $data['razorpay_order_id']]);
+            Log::warning('Mobile booking: signature/amount check failed', [
+                'user_id' => $user->id,
+                'order' => $data['razorpay_order_id'],
+                'error' => $e->getMessage(),
+            ]);
 
             return response()->json([
                 'status' => 'error',
@@ -279,10 +291,21 @@ class ExpertBookingController extends Controller
                     ]);
                 }
 
-                return $booking;
+                try {
+                    app(\App\Services\Meetings\MeetingSessionService::class)
+                        ->provisionBooking($booking->fresh('timedates'), true);
+                } catch (\Throwable $e) {
+                    Log::error('Mobile booking: meeting link provisioning failed', [
+                        'booking_id' => $booking->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+
+                return $booking->fresh('timedates');
             });
 
             Cache::forget($this->orderKey($data['razorpay_order_id']));
+            $this->payments->forgetOrder($data['razorpay_order_id']);
             $this->sendEmails($booking, $professional);
 
             return $this->confirmed($booking);
@@ -312,9 +335,11 @@ class ExpertBookingController extends Controller
             return response()->json(['status' => 'error', 'message' => 'No upcoming appointment to cancel.'], 404);
         }
 
+        $meetings = app(\App\Services\Meetings\MeetingSessionService::class);
         foreach ($upcoming as $timedate) {
             $timedate->status = 'cancelled';
             $timedate->save();
+            $meetings->cancelRemindersForTimedate($timedate);
         }
 
         if ($request->filled('reason')) {
@@ -444,6 +469,33 @@ class ExpertBookingController extends Controller
         }
 
         return response()->json(['status' => 'success', 'message' => 'Thank you, your answers were shared with your expert.']);
+    }
+
+    /** Saved questionnaire rows for this customer and service. Same updateOrCreate key as the website. */
+    public function savedAnswers(Request $request, int $booking): JsonResponse
+    {
+        $user = $this->customer($request);
+        $owned = $this->ownedBooking($user, $booking);
+        $serviceId = ProfessionalService::where('professional_id', $owned->professional_id)->value('service_id');
+        $rows = $serviceId
+            ? McqAnswer::query()
+                ->where('user_id', $user->id)
+                ->where('service_id', $serviceId)
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        return response()->json([
+            'status' => 'success',
+            'answers' => $rows->map(fn (McqAnswer $row) => [
+                'mcq_id' => $row->service_mcq_id,
+                'question' => $row->question,
+                'selected_answer' => $row->selected_answer,
+                'other_answer' => $row->other_answer,
+                'booking_id' => $row->booking_id,
+                'updated_at' => optional($row->updated_at)->toIso8601String(),
+            ])->values(),
+        ]);
     }
 
     private function customer(Request $request): User

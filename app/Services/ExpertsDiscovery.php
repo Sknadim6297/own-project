@@ -62,6 +62,44 @@ class ExpertsDiscovery
     }
 
     /**
+     * Nutritionist tab CTA (Nutrition & Fitness explore category).
+     *
+     * @return array{url: string, category: ?string, service: ?string, resolved_via: string, label: string}
+     */
+    public function nutritionist(): array
+    {
+        $base = $this->resolveCategory(
+            'nutrition-fitness',
+            'Connect with a Nutritionist',
+            'Browse Nutrition Experts'
+        );
+        $base['label'] = array_key_exists('nutrition-fitness', ExploreCatalog::CATEGORIES)
+            ? 'Connect with a Nutritionist'
+            : $base['label'];
+
+        return $base;
+    }
+
+    /**
+     * Fitness trainer tab CTA (same verified Nutrition & Fitness category; no invented services).
+     *
+     * @return array{url: string, category: ?string, service: ?string, resolved_via: string, label: string}
+     */
+    public function fitnessTrainer(): array
+    {
+        $base = $this->resolveCategory(
+            'nutrition-fitness',
+            'Connect with a Fitness Trainer',
+            'Browse Fitness Experts'
+        );
+        $base['label'] = array_key_exists('nutrition-fitness', ExploreCatalog::CATEGORIES)
+            ? 'Connect with a Fitness Trainer'
+            : $base['label'];
+
+        return $base;
+    }
+
+    /**
      * Tarot Reflection expert CTA → Astrology & Tarot professional field.
      *
      * Reading themes (love, career, …) are intentionally not used as Explore
@@ -178,4 +216,5 @@ class ExpertsDiscovery
             return null;
         }
     }
+
 }

@@ -189,6 +189,10 @@ class ApiV1PsToolsTest extends TestCase
 
         $history = $this->getJson('/api/v1/my/ps/stress-check/history');
         $history->assertOk()->assertJsonPath('meta.total', 1);
+        $history->assertJsonPath('results.0.level', 'Moderate');
+        $history->assertJsonPath('results.0.score', 50);
+        $this->assertIsArray($history->json('results.0.care_areas'));
+        $this->assertIsArray($history->json('results.0.pressure_areas'));
 
         $other = User::query()->create([
             'name' => 'Other PS',

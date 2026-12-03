@@ -7,6 +7,7 @@ use App\Models\EventBooking;
 use App\Models\Service;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\EventBookingSummaryMail;
@@ -14,10 +15,14 @@ use App\Mail\PaymentFailureMail;
 use Razorpay\Api\Api;
 use App\Models\PaymentFailureLog;
 use App\Notifications\PaymentFailureNotification;
+use App\Services\Payments\RazorpayPaymentGuard;
 use Carbon\Carbon;
 
 class BookingController extends Controller
 {
+    public function __construct(private readonly RazorpayPaymentGuard $payments)
+    {
+    }
 
     public function checkLogin(Request $request)
     {
@@ -60,6 +65,11 @@ class BookingController extends Controller
                     'message' => 'Event not found. Please contact support.'
                 ], 404);
             }
+
+            $persons = max(1, (int) ($request->input('persons') ?? 1));
+            $unitPrice = round((float) ($allEvent->starting_fees ?? 0), 2);
+            $totalPrice = round($unitPrice * $persons, 2);
+
             session([
                 'event_booking_data' => [
                     'event_id' => $allEvent->id,
@@ -67,10 +77,10 @@ class BookingController extends Controller
                     'location' => $request->input('location') ?? $allEvent->city ?? 'Kolkata',
                     'type' => $request->input('type') ?? 'offline',
                     'event_date' => $request->input('event_date'),
-                    'price' => $request->input('amount'),
-                    'total_price' => $request->input('total_price'),
+                    'price' => $unitPrice,
+                    'total_price' => $totalPrice,
                     'phone' => $request->input('phone'),
-                    'persons' => $request->input('persons'),
+                    'persons' => $persons,
                     'additional_info' => $request->input('additional_info')
                 ]
             ]);
@@ -107,17 +117,62 @@ public function bookingSummary()
         $booking = session('event_booking_data');
         $user = Auth::guard('user')->user();
 
-        $api = new Api(env('RAZORPAY_KEY'), env('RAZORPAY_SECRET'));
-        $amount = ($booking['total_price'] ?? 500) * 100;
+        if (! $user || ! $booking) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized or no booking data found'], 403);
+        }
+
+        if (! $this->payments->configured()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Payment gateway configuration error. Please contact support.',
+            ], 500);
+        }
+
+        $event = \App\Models\AllEvent::find($booking['event_id'] ?? null);
+        if (! $event) {
+            return response()->json(['status' => 'error', 'message' => 'Event not found.'], 404);
+        }
+
+        $persons = max(1, (int) ($booking['persons'] ?? 1));
+        $unitPrice = round((float) ($event->starting_fees ?? 0), 2);
+        $totalPrice = round($unitPrice * $persons, 2);
+        if ($totalPrice < 1) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "This event can't be booked online yet.",
+            ], 422);
+        }
+
+        $booking['price'] = $unitPrice;
+        $booking['total_price'] = $totalPrice;
+        session(['event_booking_data' => $booking]);
+
+        $amount = (int) round($totalPrice * 100);
+        $api = $this->payments->api();
 
         $order = $api->order->create([
-            'receipt' => uniqid(),
+            'receipt' => uniqid('event_', true),
             'amount' => $amount,
             'currency' => 'INR',
+            'notes' => [
+                'source' => 'event_booking',
+                'user_id' => (string) $user->id,
+                'event_id' => (string) $event->id,
+            ],
+        ]);
+
+        $this->payments->rememberOrder($order->id, [
+            'source' => 'event_booking',
+            'user_id' => $user->id,
+            'event_id' => $event->id,
+            'paise' => $amount,
+            'persons' => $persons,
+            'price' => $unitPrice,
+            'total_price' => $totalPrice,
         ]);
 
         return response()->json([
-            'key' => env('RAZORPAY_KEY'),
+            'key' => config('services.razorpay.key'),
             'order_id' => $order->id,
             'amount' => $amount,
         ]);
@@ -139,7 +194,6 @@ public function bookingSummary()
         }
 
         try {
-            $api = new Api(env('RAZORPAY_KEY'), env('RAZORPAY_SECRET'));
             $attributes = [
                 'razorpay_order_id' => $request->razorpay_order_id,
                 'razorpay_payment_id' => $request->razorpay_payment_id,
@@ -147,10 +201,9 @@ public function bookingSummary()
             ];
             
             try {
-                $api->utility->verifyPaymentSignature($attributes);
+                $this->payments->verifyCheckoutSignature($attributes);
             } catch (\Exception $e) {
                 Log::error('Payment signature verification failed', [
-                    'error' => $e->getMessage(),
                     'payment_id' => $request->razorpay_payment_id,
                     'order_id' => $request->razorpay_order_id,
                     'user_id' => $user->id
@@ -160,6 +213,40 @@ public function bookingSummary()
                     'message' => 'Payment verification failed. Please contact support if amount was deducted.'
                 ], 400);
             }
+
+            $intent = $this->payments->recallOrder($request->razorpay_order_id);
+            if (is_array($intent) && (int) ($intent['user_id'] ?? 0) !== (int) $user->id) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This payment does not belong to your account.',
+                ], 403);
+            }
+
+            $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) ($bookingData['total_price'] ?? 0)) * 100));
+            if ($expectedPaise > 0) {
+                $this->payments->assertCapturedAmount($request->razorpay_payment_id, $expectedPaise);
+            }
+
+            $existing = EventBooking::where('razorpay_payment_id', $request->razorpay_payment_id)
+                ->where('user_id', $user->id)
+                ->first();
+            if ($existing) {
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Payment already confirmed',
+                    'redirect' => route('user.event.booking.success'),
+                ]);
+            }
+
+            $lock = Cache::lock('event-booking-verify:'.$request->razorpay_order_id, 30);
+            if (! $lock->get()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This payment is already being confirmed. Please wait a moment.',
+                ], 409);
+            }
+
+            try {
             $eventId = $bookingData['event_id'] ?? null;
             $event = null;
 
@@ -309,16 +396,19 @@ public function bookingSummary()
                 ],
             ]);
             session()->forget('event_booking_data');
+            $this->payments->forgetOrder((string) $request->razorpay_order_id);
 
             return response()->json([
                 'status' => 'success', 
                 'message' => 'Booking confirmed successfully!',
                 'booking_id' => $booking->id
             ]);
+            } finally {
+                $lock->release();
+            }
         } catch (\Exception $e) {
             Log::error('Payment verification error', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
                 'payment_id' => $request->razorpay_payment_id ?? null,
                 'order_id' => $request->razorpay_order_id ?? null,
                 'user_id' => $user->id ?? null
@@ -327,7 +417,6 @@ public function bookingSummary()
             return response()->json([
                 'status' => 'error',
                 'message' => 'Payment verification failed. Please contact support if amount was deducted.',
-                'error_details' => env('APP_DEBUG') ? $e->getMessage() : null
             ], 500);
         }
     }

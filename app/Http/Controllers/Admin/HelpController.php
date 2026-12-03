@@ -94,26 +94,39 @@ class HelpController extends Controller
     }
 
     /**
-     * Display the frontend help page.
+     * Need Help — WhatsApp + support form (Excel Row 14).
      */
     public function frontend(Request $request)
     {
+        // Legacy FAQ bookmarks on /help?search|category redirect to /faq.
+        if ($request->filled('search') || $request->filled('category')) {
+            return redirect()->route('faq.index', $request->only(['search', 'category']));
+        }
+
+        return view('frontend.sections.help');
+    }
+
+    /**
+     * FAQ listing (former Help FAQ content — Excel Row 15 rename Help → FAQ).
+     */
+    public function faq(Request $request)
+    {
         $query = Help::where('status', 'active');
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('question', 'like', "%{$search}%")
-                  ->orWhere('answer', 'like', "%{$search}%");
+                    ->orWhere('answer', 'like', "%{$search}%");
             });
         }
-        if ($request->has('category')) {
+        if ($request->filled('category')) {
             $query->where('category', $request->category);
         }
 
         $helps = $query->orderBy('category')
-                      ->orderBy('created_at', 'desc')
-                      ->get();
+            ->orderBy('created_at', 'desc')
+            ->get();
 
-        return view('frontend.sections.help', compact('helps'));
+        return view('frontend.sections.faq', compact('helps'));
     }
 }

@@ -28,7 +28,9 @@ class RazorpayConfigSafetyTest extends TestCase
         $this->assertNotFalse($example);
         $this->assertStringContainsString('RAZORPAY_KEY=', $example);
         $this->assertStringContainsString('RAZORPAY_SECRET=', $example);
+        $this->assertStringContainsString('RAZORPAY_WEBHOOK_SECRET=', $example);
         $this->assertStringContainsString('server-only', $example);
+        $this->assertTrue(array_key_exists('webhook_secret', config('services.razorpay')));
 
         // No accidental committed key material in the example file.
         $this->assertDoesNotMatchRegularExpression('/RAZORPAY_KEY=.+/', $example);

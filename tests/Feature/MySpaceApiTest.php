@@ -142,7 +142,9 @@ class MySpaceApiTest extends TestCase
 
         $body = $response->getContent();
         $this->assertStringNotContainsString('Other Private Consult', $body);
-        foreach (['razorpay', 'transaction_id', 'payment_screenshot', 'customer_document', 'remarks_for_professional', 'meeting_link', 'customer_email'] as $field) {
+        // Owners may receive their own meeting_link (Phase 13). Keep other sensitive fields private.
+        $response->assertJsonPath('bookings.0.meeting_link', 'https://meet.example/secret');
+        foreach (['razorpay', 'transaction_id', 'payment_screenshot', 'customer_document', 'remarks_for_professional', 'customer_email'] as $field) {
             $this->assertStringNotContainsString($field, $body, "Booking payload must not expose {$field}");
         }
     }

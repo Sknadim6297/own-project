@@ -115,6 +115,8 @@
                 <p class="yk-bmi__note">{{ $result['guidance']['minor_notice'] }}</p>
             @endif
 
+            @include('frontend.sections.bmi-bmr.partials.connect-experts')
+
             <div class="yk-bmi__actions">
                 <a class="yk-bmi__btn-secondary" href="{{ route('tools.bmi-bmr.understand') }}">Understand BMI</a>
                 <a class="yk-bmi__btn-secondary" href="{{ route('tools.bmi-bmr.guidance') }}">Energy guidance</a>

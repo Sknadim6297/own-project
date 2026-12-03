@@ -42,7 +42,10 @@ class MyBmiBmrApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('open', true)
             ->assertJsonPath('formula_version', BmiBmrCatalog::FORMULA_VERSION)
-            ->assertJsonCount(2, 'sex_options');
+            ->assertJsonCount(2, 'sex_options')
+            ->assertJsonCount(2, 'connect.tabs')
+            ->assertJsonPath('connect.tabs.0.key', 'nutritionist')
+            ->assertJsonPath('connect.tabs.1.key', 'fitness_trainer');
 
         $this->postJson('/api/v1/bmi-bmr/preview', $this->input())
             ->assertOk()

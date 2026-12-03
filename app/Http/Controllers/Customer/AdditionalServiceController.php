@@ -8,8 +8,10 @@ use App\Models\Professional;
 use App\Models\Admin;
 use App\Notifications\AdditionalServiceNotification;
 use App\Traits\AdditionalServiceNotificationTrait;
+use App\Services\Payments\RazorpayPaymentGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Razorpay\Api\Api;
@@ -17,6 +19,11 @@ use Razorpay\Api\Api;
 class AdditionalServiceController extends Controller
 {
     use AdditionalServiceNotificationTrait;
+
+    public function __construct(private readonly RazorpayPaymentGuard $payments)
+    {
+    }
+
     /**
      * Display a listing of additional services for the user
      */
@@ -242,20 +249,42 @@ class AdditionalServiceController extends Controller
         }
 
         try {
-            $api = new Api(config('services.razorpay.key'), config('services.razorpay.secret'));
+            if (! $this->payments->configured()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Payment gateway configuration error. Please contact support.',
+                ], 500);
+            }
+
+            $api = $this->payments->api();
             
-            $finalPrice = $additionalService->final_price;
-            $amountInPaise = $finalPrice * 100; // Convert to paise
+            $finalPrice = round((float) $additionalService->final_price, 2);
+            $amountInPaise = (int) round($finalPrice * 100); // Convert to paise
+            if ($amountInPaise < 100) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "This service can't be paid online yet.",
+                ], 422);
+            }
             
             $order = $api->order->create([
                 'receipt' => 'add_service_' . $additionalService->id . '_' . time(),
                 'amount' => $amountInPaise,
                 'currency' => 'INR',
                 'notes' => [
+                    'source' => 'additional_service',
                     'additional_service_id' => $additionalService->id,
                     'user_id' => Auth::guard('user')->id(),
                     'service_name' => $additionalService->service_name,
                 ]
+            ]);
+
+            $this->payments->rememberOrder($order['id'], [
+                'source' => 'additional_service',
+                'user_id' => Auth::guard('user')->id(),
+                'professional_id' => $additionalService->professional_id,
+                'additional_service_id' => $additionalService->id,
+                'paise' => $amountInPaise,
             ]);
 
             return response()->json([
@@ -271,7 +300,7 @@ class AdditionalServiceController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to create payment order: ' . $e->getMessage()
+                'message' => 'Failed to create payment order. Please try again or contact support.',
             ], 500);
         }
     }
@@ -292,18 +321,67 @@ class AdditionalServiceController extends Controller
             ->firstOrFail();
 
         try {
-            $api = new Api(config('services.razorpay.key'), config('services.razorpay.secret'));
-            
-            // Verify payment signature
+            if ($additionalService->payment_status === 'paid') {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Payment already confirmed.',
+                    'redirect' => route('user.additional-services.show', $id),
+                ]);
+            }
+
             $attributes = [
                 'razorpay_order_id' => $request->razorpay_order_id,
                 'razorpay_payment_id' => $request->razorpay_payment_id,
                 'razorpay_signature' => $request->razorpay_signature
             ];
             
-            $api->utility->verifyPaymentSignature($attributes);
+            $this->payments->verifyCheckoutSignature($attributes);
 
+            $intent = $this->payments->recallOrder($request->razorpay_order_id);
+            if (is_array($intent)) {
+                if ((int) ($intent['user_id'] ?? 0) !== (int) Auth::guard('user')->id()) {
+                    return response()->json(['success' => false, 'message' => 'This payment does not belong to your account.'], 403);
+                }
+                if ((int) ($intent['additional_service_id'] ?? 0) !== (int) $additionalService->id) {
+                    return response()->json(['success' => false, 'message' => 'Payment order mismatch for this service.'], 422);
+                }
+            }
+
+            $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) $additionalService->final_price) * 100));
+            if ($expectedPaise > 0) {
+                $this->payments->assertCapturedAmount($request->razorpay_payment_id, $expectedPaise);
+            }
+
+            $duplicate = AdditionalService::where('payment_id', $request->razorpay_payment_id)->first();
+            if ($duplicate) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Payment already confirmed.',
+                    'redirect' => route('user.additional-services.show', $duplicate->id),
+                ]);
+            }
+
+            $lock = Cache::lock('additional-service-verify:'.$request->razorpay_order_id, 30);
+            if (! $lock->get()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This payment is already being confirmed. Please wait a moment.',
+                ], 409);
+            }
+
+            try {
             DB::beginTransaction();
+
+            $additionalService = AdditionalService::whereKey($additionalService->id)->lockForUpdate()->firstOrFail();
+            if ($additionalService->payment_status === 'paid') {
+                DB::commit();
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Payment already confirmed.',
+                    'redirect' => route('user.additional-services.show', $id),
+                ]);
+            }
 
             // Update service with payment details
             $additionalService->update([
@@ -334,19 +412,23 @@ class AdditionalServiceController extends Controller
             }
 
             DB::commit();
+            $this->payments->forgetOrder((string) $request->razorpay_order_id);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Payment successful! Professional and Admin have been notified.',
                 'redirect' => route('user.additional-services.show', $id)
             ]);
+            } finally {
+                $lock->release();
+            }
 
         } catch (\Exception $e) {
             DB::rollBack();
             
             return response()->json([
                 'success' => false,
-                'message' => 'Payment verification failed: ' . $e->getMessage()
+                'message' => 'Payment verification failed. Please contact support if money was deducted.',
             ], 500);
         }
     }

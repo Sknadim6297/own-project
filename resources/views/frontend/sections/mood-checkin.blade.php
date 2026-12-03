@@ -94,7 +94,7 @@
                                 <svg viewBox="0 0 28 28"><rect x="5" y="14" width="4.4" height="8.5" rx="1.2"/><rect x="11.8" y="9.5" width="4.4" height="13" rx="1.2"/><rect x="18.6" y="5.5" width="4.4" height="17" rx="1.2"/></svg>
                             </span>
                             <div>
-                                <h2><x-yuktione.two-tone text="Your Mood Journey" /></h2>
+                                <h2>Your Mood Journey</h2>
                                 <p class="yk-mood__side-lead">Three short steps for today’s check-in.</p>
                             </div>
                         </header>

@@ -132,8 +132,9 @@ class DigitalJournal
         }
 
         if (is_string($month) && preg_match('/^\d{4}-\d{2}$/', $month)) {
-            $start = Carbon::createFromFormat('Y-m-d', $month.'-01', config('app.timezone'))->startOfDay();
-            $end = $start->copy()->addMonth();
+            // History months follow Asia/Kolkata, matching groupByMonth labels.
+            $start = Carbon::createFromFormat('Y-m-d', $month.'-01', self::HISTORY_TIMEZONE)->startOfDay()->utc();
+            $end = Carbon::createFromFormat('Y-m-d', $month.'-01', self::HISTORY_TIMEZONE)->startOfDay()->addMonth()->utc();
             $query->where('written_at', '>=', $start)->where('written_at', '<', $end);
         }
 

@@ -145,13 +145,15 @@ class CustomerLoginHomeRedirectTest extends TestCase
             ->assertJsonPath('redirect_url', route('home'));
     }
 
-    public function test_authenticated_customer_visiting_login_is_sent_to_home(): void
+    public function test_authenticated_customer_visiting_login_sees_already_logged_in(): void
     {
         $member = $this->member('already-in@example.test');
 
         $this->actingAs($member, 'user')
             ->get(route('login'))
-            ->assertRedirect(route('home'));
+            ->assertOk()
+            ->assertSee('You are already logged in')
+            ->assertSee('Join as a Professional');
     }
 
     public function test_public_header_exposes_customer_dashboard_cta(): void
@@ -172,10 +174,9 @@ class CustomerLoginHomeRedirectTest extends TestCase
     {
         $member = $this->member('guest-mw@example.test');
 
-        // Exercise RedirectIfAuthenticated directly — /forgot-password is registered
-        // twice in web.php and the first match is not behind `guest`.
+        // Exercise RedirectIfAuthenticated via a guest-only recovery route.
         $this->actingAs($member, 'user')
-            ->get(route('login'))
+            ->get(route('forgot.form'))
             ->assertRedirect(route('home'));
     }
 

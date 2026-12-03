@@ -20,7 +20,9 @@
                 <p class="yk-ps__badge">@include('frontend.sections.ps.partials.icon', ['name' => 'lock', 'size' => 14]) Saved privately @if ($record->is_draft) · Draft @endif</p>
                 <h1 id="ps-show-heading">{{ $tool['name'] }}</h1>
                 <p class="yk-ps__lead">{{ $result['summary'] ?? $record->summary }}</p>
-                <p class="yk-ps__meta">@include('frontend.sections.ps.partials.icon', ['name' => 'clock', 'size' => 14]) Saved on {{ optional($record->updated_at)->timezone($timezone)->format('d M Y, h:i A') }}</p>
+                @if ($toolKey !== 'parenting-stress-check')
+                    <p class="yk-ps__meta">@include('frontend.sections.ps.partials.icon', ['name' => 'clock', 'size' => 14]) Saved on {{ optional($record->updated_at)->timezone($timezone)->format('d M Y, h:i A') }}</p>
+                @endif
             </div>
         </header>
 
@@ -31,6 +33,8 @@
                 'result' => $result,
                 'inputs' => $inputs ?? [],
                 'editable' => false,
+                'savedAt' => $record->updated_at,
+                'timezone' => $timezone,
                 'plansPostUrl' => $toolKey === 'purpose-values-finder' ? route($tool['route'].'.history.plans', $record) : null,
             ])
 

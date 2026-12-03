@@ -29,7 +29,7 @@
             <ul>
                 <li><a href="{{ url('/') }}">Home</a></li>
                 <li><a href="{{ url('/about') }}">About Us</a></li>
-                <li><a href="{{ route('professional.login') }}">Join Us as professional</a></li>
+                <li><a href="{{ route('professional.register') }}">Join Us as professional</a></li>
                 <li><a href="{{ route('login') }}">Customer Login</a></li>
                 <li><a href="{{ route('career') }}">Careers</a></li>
             </ul>
@@ -39,7 +39,8 @@
             <h2>Services &amp; Resources</h2>
             <ul>
                 <li><a href="{{ route('categories.index') }}">All Categories</a></li>
-                <li><a href="{{ url('/help') }}">Help</a></li>
+                <li><a href="{{ route('faq.index') }}">FAQ</a></li>
+                <li><a href="{{ route('help.index') }}">Need Help</a></li>
                 <li><a href="{{ route('blog.index') }}">Articles</a></li>
                 @if (config('yuktione.programmes_enabled'))
                     <li><a href="{{ route('programmes.index') }}">Programmes</a></li>

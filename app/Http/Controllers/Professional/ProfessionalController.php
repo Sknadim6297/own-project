@@ -25,8 +25,13 @@ class ProfessionalController extends Controller
 
     public function showLoginForm()
     {
+        // Logged-in customers keep access to Join as Professional (Excel Row 16).
         if (Auth::guard('user')->check()) {
-            return redirect(IntendedUrl::resolve('user'));
+            return view('frontend.login.already-logged-in', [
+                'context' => 'login',
+                'dashboardUrl' => route('user.dashboard'),
+                'professionalRegisterUrl' => route('professional.register'),
+            ]);
         }
 
         if (Auth::guard('professional')->check()) {
@@ -48,6 +53,21 @@ class ProfessionalController extends Controller
 
     public function registerForm()
     {
+        // Customer sessions may open professional registration (dual-path Join Us).
+        if (Auth::guard('professional')->check()) {
+            $professional = Auth::guard('professional')->user();
+
+            if ($professional->status === 'accepted' && $professional->active) {
+                return redirect(IntendedUrl::resolve('professional'));
+            }
+
+            if ($professional->status === 'rejected') {
+                return redirect()->route('professional.rejected.view');
+            }
+
+            return redirect()->route('professional.pending.view');
+        }
+
         $services = Service::query()->active()->ordered()->get();
         return view('professional.login.register', compact('services'));
     }

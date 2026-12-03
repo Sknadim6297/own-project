@@ -51,7 +51,7 @@
                 <h1 class="truncate text-sm font-semibold leading-5">{{ $otherParticipant }}</h1>
                 <p class="truncate text-xs text-white/80">Booking #{{ $booking->id }}@if($serviceName) · {{ $serviceName }}@endif</p>
             </div>
-            <a href="{{ route('home') }}" class="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Yuktione home">
+            <a href="{{ route('home') }}" class="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="YuktiOne home">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 10.5 12 3.75l8.25 6.75v9a.75.75 0 0 1-.75.75h-5.25v-6h-4.5v6H4.5a.75.75 0 0 1-.75-.75v-9Z" />
                 </svg>

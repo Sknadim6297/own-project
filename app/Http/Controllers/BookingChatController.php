@@ -91,9 +91,16 @@ class BookingChatController extends Controller
     public function sendMessage(Request $request, $bookingId)
     {
         $request->validate([
-            'message' => 'required_without:attachment|string|max:5000',
-            'attachment' => 'nullable|file|max:10240' // 10MB max
+            'message' => 'required_without:attachment|nullable|string|max:5000',
+            'attachment' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,pdf,doc,docx',
         ]);
+
+        if (trim((string) $request->input('message', '')) === '' && ! $request->hasFile('attachment')) {
+            return response()->json([
+                'error' => 'Message required',
+                'message' => 'Enter a message or attach an allowed file.',
+            ], 422);
+        }
 
         // Check for personal information in message
         if ($request->has('message') && $request->message) {
@@ -146,7 +153,7 @@ class BookingChatController extends Controller
             'booking_id' => $bookingId,
             'sender_id' => $senderId,
             'sender_type' => $senderType,
-            'message' => $request->message,
+            'message' => trim((string) $request->input('message', '')) ?: null,
             'attachment' => $attachmentPath,
             'is_read' => false
         ]);

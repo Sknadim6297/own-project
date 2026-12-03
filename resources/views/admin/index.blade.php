@@ -46,9 +46,63 @@
     .dashboard-welcome {
         border-radius: 15px;
         padding: 40px;
-        color: white;
+        color: #1f1f1f;
+        background: #fff;
         text-align: center;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    .dashboard-welcome h1,
+    .dashboard-welcome p {
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-welcome h1 {
+        font-size: clamp(28px, 4vw, 42px) !important;
+        line-height: 1.15;
+    }
+
+    .dashboard-welcome p {
+        color: #5c5c66 !important;
+    }
+
+    .dashboard-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+    }
+
+    .dashboard-stat {
+        display: block;
+        min-height: 112px;
+        padding: 16px;
+        border: 1px solid #e6e6ea;
+        border-radius: 12px;
+        background: #fff;
+        color: inherit;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-stat:hover {
+        border-color: #8A0F4D;
+        color: inherit;
+    }
+
+    .dashboard-stat strong {
+        display: block;
+        margin-top: 6px;
+        font-size: 22px;
+        line-height: 1.2;
+    }
+
+    .dashboard-stat span {
+        display: block;
+        margin-top: 6px;
+        color: #5c5c66;
+        font-size: 13px;
+        line-height: 1.4;
     }
 </style>
 @endsection
@@ -64,6 +118,16 @@
                 Manage your platform with ease and efficiency
             </p>
         </div>
+
+        <section class="dashboard-stat-grid" aria-label="Dashboard statistics">
+            @foreach ($dashboardCards as $card)
+                <a class="dashboard-stat" href="{{ $card['href'] }}">
+                    {{ $card['label'] }}
+                    <strong>{{ $card['value'] }}</strong>
+                    <span>{{ $card['hint'] }}</span>
+                </a>
+            @endforeach
+        </section>
 
         <!-- Notifications Section -->
         @if(isset($rescheduleNotifications) && $rescheduleNotifications->count() > 0)

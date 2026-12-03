@@ -77,8 +77,9 @@ a.yk-tool-back.yk-ssa__btn-secondary {
     min-height: 44px;
     padding: 0.65rem 1.1rem;
     border: 1px solid var(--yk-teal, var(--y1-plum));
-    border-radius: 12px;
-    background: var(--yk-teal, var(--y1-plum));
+    border-radius: 999px;
+    background-color: var(--yk-teal, var(--y1-plum, #8a0f4d));
+    background-image: none;
     color: #fff;
     font-family: "DM Sans", system-ui, sans-serif;
     font-size: 0.9375rem;

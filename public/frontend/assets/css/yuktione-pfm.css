@@ -1236,6 +1236,58 @@
     background: #fdeceb;
 }
 
+.yk-pfm__metric--neutral {
+    border-color: var(--yk-line);
+    background: #fff;
+}
+
+.yk-pfm__guidances {
+    display: grid;
+    gap: 0.7rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.yk-pfm__guidance {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--yk-line);
+    border-radius: 14px;
+    background: #fffafd;
+}
+
+.yk-pfm__guidance p {
+    margin: 0 0 0.45rem;
+    color: var(--yk-ink-soft, #4a4a57);
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+
+.yk-pfm__guidance--good {
+    border-color: #bfe3d2;
+    background: #eef9f3;
+}
+
+.yk-pfm__guidance--caution {
+    border-color: #ecd6a0;
+    background: #fdf6e3;
+}
+
+.yk-pfm__guidance-link {
+    color: var(--yk-magenta, #8a0f4d);
+    font-size: 0.86rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.yk-pfm__guidance-link:hover {
+    text-decoration: underline;
+}
+
+.yk-pfm__input-grid-item--good dd { color: #11623a; }
+.yk-pfm__input-grid-item--warn dd { color: #7a4a05; }
+.yk-pfm__input-grid-item--neutral dd { color: inherit; }
+
 /* ---- Charts ---- */
 .yk-pfm__chart {
     margin-top: 0;

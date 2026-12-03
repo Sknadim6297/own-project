@@ -300,31 +300,33 @@ public function freeHandBooking(Request $request)
         $request->validate([
             'timedate_id' => 'required_without:id|exists:booking_timedates,id',
             'id' => 'required_without:timedate_id|exists:bookings,id',
-            'meeting_link' => 'required|url',
+            'meeting_link' => 'nullable|url',
+            'generate' => 'nullable|boolean',
         ]);
 
         try {
-            if ($request->has('timedate_id')) {
+            $meetings = app(\App\Services\Meetings\MeetingSessionService::class);
+            $timedate = null;
+
+            if ($request->filled('timedate_id')) {
                 $timedate = BookingTimedate::findOrFail($request->timedate_id);
-                $timedate->meeting_link = $request->meeting_link;
-                $timedate->save();
-
-                return redirect()->back()->with('success', 'Meeting link added successfully for the selected date.');
-            } else if ($request->has('id')) {
-                $booking = Booking::findOrFail($request->id);
+            } elseif ($request->filled('id')) {
+                $booking = Booking::with('timedates')->findOrFail($request->id);
                 $timedate = $booking->timedates->first();
-
-                if ($timedate) {
-                    $timedate->meeting_link = $request->meeting_link;
-                    $timedate->save();
-
-                    return redirect()->back()->with('success', 'Meeting link added successfully for the booking.');
-                } else {
-                    return redirect()->back()->with('error', 'No timedate found for this booking.');
-                }
             }
 
-            return redirect()->back()->with('error', 'Missing required parameters.');
+            if (! $timedate) {
+                return redirect()->back()->with('error', 'No timedate found for this booking.');
+            }
+
+            $manual = trim((string) $request->input('meeting_link', ''));
+            if ($manual !== '') {
+                $meetings->assignManualLink($timedate, $manual, true);
+            } else {
+                $meetings->ensureLink($timedate, true);
+            }
+
+            return redirect()->back()->with('success', 'Meeting link saved and shared with customer, professional and admin.');
         } catch (\Exception $e) {
 
             return redirect()->back()->with('error', 'Failed to save meeting link: ' . $e->getMessage());

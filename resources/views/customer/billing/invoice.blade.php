@@ -321,7 +321,6 @@
                         @php
                             $logoCandidates = [
                                 public_path('frontend/assets/Yuktione_logo.png'),
-                                public_path('customer-css/assets/images/tazen_logo.png'),
                             ];
                             $logoPath = null;
                             foreach ($logoCandidates as $candidate) {

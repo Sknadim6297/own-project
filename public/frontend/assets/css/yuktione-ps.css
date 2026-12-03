@@ -1164,6 +1164,26 @@
 .yk-ps__score-copy .yk-ps__level { margin: 0 0 0.6rem; }
 .yk-ps__score-copy .yk-ps__kicker { margin-bottom: 0.3rem; }
 
+.yk-ps__score-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    margin-bottom: 0.35rem;
+}
+
+.yk-ps__score-top .yk-ps__level { margin-bottom: 0; }
+.yk-ps__score-date {
+    flex: 0 0 auto;
+    margin: 0.15rem 0 0;
+    color: var(--ps-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: right;
+    white-space: nowrap;
+}
+
 .yk-ps__pill {
     display: inline-flex;
     padding: 0.3rem 0.95rem;
@@ -1176,6 +1196,17 @@
 .yk-ps__pill--low { background: #d8f5e5; color: #11623a; }
 .yk-ps__pill--moderate { background: #fde8c4; color: #7a4a05; }
 .yk-ps__pill--high { background: #ffd3e6; color: #8a0f4d; }
+.yk-ps__pill--emphasize {
+    font-size: 1.35rem;
+    padding: 0.42rem 1.15rem;
+    letter-spacing: -0.02em;
+    box-shadow: 0 0 0 3px rgba(232, 168, 56, 0.28);
+}
+
+.yk-ps__meter-labels__moderate {
+    font-size: 1.05em;
+    font-weight: 800;
+}
 
 .yk-ps__meter {
     position: relative;
@@ -1498,6 +1529,21 @@
     background: linear-gradient(160deg, #fdeaf4 0%, #f7f1ea 100%);
     border: 1px solid #f0dce8;
 }
+.yk-ps__mf-media { margin-bottom: 1rem; }
+.yk-ps__mf-video,
+.yk-ps__mf-audio {
+    display: block;
+    width: 100%;
+    border-radius: 14px;
+    background: #1a1220;
+}
+.yk-ps__mf-video { max-height: 280px; }
+.yk-ps__mf-voice-hint { margin-top: 0.75rem; }
+.yk-ps__mf-step-nav [data-ps-mf-voice].is-active {
+    background: var(--ps-brand, #7a2144);
+    color: #fff;
+    border-color: var(--ps-brand, #7a2144);
+}
 .yk-ps__mf-mode { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
 .yk-ps__mf-step-meta {
     margin: 0 0 0.65rem;
@@ -1661,6 +1707,235 @@
 .yk-ps__history-card:hover { border-color: #e4bde3; box-shadow: 0 12px 26px rgba(138, 15, 77, 0.09); }
 .yk-ps__history-title { margin: 0; color: var(--ps-ink); font-size: 1.02rem; font-weight: 800; }
 .yk-ps__history-summary { margin: 0.25rem 0 0; color: var(--ps-ink-soft); font-size: 0.92rem; line-height: 1.5; }
+
+.yk-ps__history-card--stress .yk-ps__history-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+}
+
+.yk-ps__history-level-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
+    min-width: 0;
+}
+
+.yk-ps__history-score {
+    color: var(--ps-ink-soft);
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.yk-ps__history-date {
+    flex: 0 0 auto;
+    margin: 0.2rem 0 0;
+    color: var(--ps-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.yk-ps__history-care {
+    margin-top: 0.7rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid #f3e4f1;
+}
+
+.yk-ps__history-care-label {
+    margin: 0 0 0.4rem;
+    color: var(--ps-ink);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.yk-ps__history-care-empty {
+    margin: 0;
+    color: var(--ps-muted);
+    font-size: 0.86rem;
+}
+
+.yk-ps__history-care-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.yk-ps__history-care-list li {
+    padding: 0.28rem 0.7rem;
+    border-radius: 999px;
+    background: #fff1e4;
+    color: #7a4a05;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.yk-ps__stress-cal {
+    margin: 0 0 1.15rem;
+    padding: 1.1rem 1.15rem 1.2rem;
+    border: 1px solid #f0e0ef;
+    border-radius: 22px;
+    background: linear-gradient(180deg, #fffafd 0%, #fff 100%);
+}
+
+.yk-ps__stress-cal-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    margin-bottom: 0.9rem;
+}
+
+.yk-ps__stress-cal-icon {
+    display: inline-flex;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: #f7e8f4;
+    color: var(--ps-magenta);
+}
+
+.yk-ps__stress-cal-icon svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+}
+
+.yk-ps__stress-cal-head h2 {
+    margin: 0;
+    color: var(--ps-ink);
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.yk-ps__stress-cal-head p {
+    margin: 0.2rem 0 0;
+    color: var(--ps-muted);
+    font-size: 0.86rem;
+}
+
+.yk-ps__stress-cal-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin: 0 0 1rem;
+}
+
+.yk-ps__stress-cal-stats div {
+    padding: 0.7rem 0.85rem;
+    border-radius: 14px;
+    background: #faf4f9;
+}
+
+.yk-ps__stress-cal-stats dt {
+    margin: 0;
+    color: var(--ps-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.yk-ps__stress-cal-stats dd {
+    margin: 0.15rem 0 0;
+    color: var(--ps-ink);
+    font-size: 1.35rem;
+    font-weight: 800;
+}
+
+.yk-ps__stress-cal-month + .yk-ps__stress-cal-month { margin-top: 1rem; }
+
+.yk-ps__stress-cal-month h3 {
+    margin: 0 0 0.55rem;
+    color: var(--ps-ink);
+    font-size: 0.92rem;
+    font-weight: 800;
+}
+
+.yk-ps__stress-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.28rem;
+}
+
+.yk-ps__stress-cal-dow {
+    color: var(--ps-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.yk-ps__stress-cal-day {
+    position: relative;
+    display: flex;
+    min-height: 2.15rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: #faf6f9;
+    color: var(--ps-ink-soft);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.yk-ps__stress-cal-day.is-empty { background: transparent; }
+.yk-ps__stress-cal-day.is-marked { color: var(--ps-ink); font-weight: 800; }
+.yk-ps__stress-cal-day.is-level-low.is-marked { background: #d8f5e5; }
+.yk-ps__stress-cal-day.is-level-moderate.is-marked { background: #fde8c4; }
+.yk-ps__stress-cal-day.is-level-high.is-marked { background: #ffd3e6; }
+
+.yk-ps__stress-cal-day i {
+    position: absolute;
+    right: 0.28rem;
+    bottom: 0.28rem;
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: 0.55;
+}
+
+.yk-ps__stress-cal-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    margin: 0.85rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--ps-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.yk-ps__stress-cal-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.yk-ps__stress-cal-legend span {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 999px;
+}
+
+.yk-ps__stress-cal-legend .is-level-low span { background: #7bc99a; }
+.yk-ps__stress-cal-legend .is-level-moderate span { background: #e8a838; }
+.yk-ps__stress-cal-legend .is-level-high span { background: #d45a8c; }
 
 .yk-ps__empty { padding: 2rem 1rem 1.2rem; text-align: center; }
 .yk-ps__empty p { margin: 0 0 1rem; color: var(--ps-muted); }
