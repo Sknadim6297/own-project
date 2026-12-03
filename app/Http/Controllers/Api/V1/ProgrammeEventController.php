@@ -23,18 +23,24 @@ class ProgrammeEventController extends Controller
 
         $query = AllEvent::query()
             ->with(['professional', 'eventDetails'])
-            ->where('status', 'approved')
-            ->latest();
+            ->where('status', 'approved');
 
         if ($homepageOnly) {
-            $query->where('show_on_homepage', true);
+            // Same source + order as the website home Programmes showcase.
+            $query->where('show_on_homepage', true)
+                ->whereNotNull('heading')
+                ->where('heading', '!=', '')
+                ->orderByDesc('date')
+                ->orderByDesc('id');
+        } else {
+            $query->latest();
         }
 
         if ($category !== '') {
             $catalog->constrainProgrammesToCategory($query, $category);
         }
 
-        $events = $query->limit(24)->get()->map(function (AllEvent $event) {
+        $events = $query->limit($homepageOnly ? 6 : 24)->get()->map(function (AllEvent $event) {
             return [
                 'id' => $event->id,
                 'heading' => $event->heading,
