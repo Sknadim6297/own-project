@@ -185,8 +185,11 @@
                                 : route('service.show', $service);
                         @endphp
                         <a class="yk-about__service yk-about__service--icon tone-{{ $presentation['tone'] }}" href="{{ $categoryUrl }}" data-reveal style="--reveal-delay: {{ ($loop->index % 4) * 70 }}ms">
-                            <span class="yk-about__service-icon" aria-hidden="true">
-                                @include('frontend.partials.category-glyph', ['icon' => $presentation['icon']])
+                            <span class="yk-about__service-icon category-icon-circle" aria-hidden="true">
+                                @include('frontend.partials.category-glyph', [
+                                    'icon' => $presentation['icon'],
+                                    'categorySlug' => $slug,
+                                ])
                             </span>
                             <span class="yk-about__service-copy">
                                 <strong>{{ $service->name }}</strong>

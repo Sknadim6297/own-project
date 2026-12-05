@@ -1,6 +1,12 @@
 @php
     $icon = $icon ?? 'career';
+    $categoryIconSrc = $categoryIconSrc ?? app(\App\Support\CategoryIconResolver::class)->resolve(
+        isset($categorySlug) ? (string) $categorySlug : null
+    );
 @endphp
+@if ($categoryIconSrc)
+    <img class="yk-category-icon-svg" src="{{ $categoryIconSrc }}" alt="" width="36" height="36" decoding="async">
+@else
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 @switch($icon)
     @case('lotus')
@@ -38,3 +44,4 @@
         <path d="M4 19V5M4 19h16"/><path d="M8 16l3-5 3 3 4-7"/>
 @endswitch
 </svg>
+@endif
