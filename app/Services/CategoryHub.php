@@ -220,10 +220,25 @@ class CategoryHub
     }
 
     /**
-     * Prefer curated studio art so hub cards match the reference look.
+     * Prefer admin-panel category images; fall back to curated studio art only when none set / missing on disk.
      */
     private function cardImageUrl(string $slug, string $label, string $icon, ?string $configured): ?string
     {
+        if ($configured !== null && $configured !== '') {
+            if (preg_match('#^https?://#i', $configured) === 1) {
+                return $configured;
+            }
+
+            if (str_starts_with($configured, '/storage/')) {
+                $relative = ltrim(substr($configured, strlen('/storage/')), '/');
+                if (is_file(storage_path('app/public/'.$relative))) {
+                    return $configured;
+                }
+            } else {
+                return $configured;
+            }
+        }
+
         $art = self::CARD_ART[$slug]
             ?? self::CARD_ART[$this->exploreKeyForSlug($slug)]
             ?? $this->cardArtForLabel($label, $icon);
@@ -232,7 +247,7 @@ class CategoryHub
             return asset('frontend/assets/img/categories/'.$art);
         }
 
-        return $configured;
+        return null;
     }
 
     private function cardArtForLabel(string $label, string $icon): ?string
@@ -318,20 +333,10 @@ class CategoryHub
             // APP_URL is http://localhost (or another host without the serve port).
             $path = str_replace('\\', '/', $path);
             if (str_starts_with($path, '/storage/')) {
-                $diskRelative = ltrim(substr($path, strlen('/storage/')), '/');
-                if (! is_file(storage_path('app/public/'.$diskRelative))) {
-                    continue;
-                }
-
                 return $path;
             }
             if (str_starts_with($path, 'storage/')) {
-                $diskRelative = ltrim(substr($path, strlen('storage/')), '/');
-                if (! is_file(storage_path('app/public/'.$diskRelative))) {
-                    continue;
-                }
-
-                return '/storage/'.$diskRelative;
+                return '/storage/'.ltrim(substr($path, strlen('storage/')), '/');
             }
             if (str_starts_with($path, '/frontend/') || str_starts_with($path, 'frontend/')) {
                 $publicRelative = ltrim($path, '/');
@@ -345,12 +350,9 @@ class CategoryHub
                 return $path;
             }
 
-            $diskRelative = ltrim($path, '/');
-            if (! is_file(storage_path('app/public/'.$diskRelative))) {
-                continue;
-            }
-
-            return '/storage/'.$diskRelative;
+            // Admin Service / Category uploads are stored on the public disk.
+            // Trust the DB path so /categories prefers admin images over curated art.
+            return '/storage/'.ltrim($path, '/');
         }
 
         return null;

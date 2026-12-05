@@ -38,6 +38,7 @@
                                     'url' => $tool['url'] ?? '#',
                                     'icon' => $tool['icon'] ?? 'leaf',
                                     'slug' => $tool['slug'] ?? '',
+                                    'category_slug' => $category['slug'] ?? '',
                                     'card_image' => $tool['card_image'] ?? null,
                                 ])
                             </li>

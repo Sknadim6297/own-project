@@ -101,15 +101,6 @@
             'variant' => 'link',
             'dropdown' => [],
         ],
-        [
-            'id' => 'community',
-            'label' => 'Community',
-            'href' => '#',
-            'active' => false,
-            'placeholder' => true,
-            'variant' => 'link',
-            'dropdown' => [],
-        ],
     ];
 
     // Whichever menu item belongs to the page being viewed gets the gradient pill; all others stay normal links.

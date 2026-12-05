@@ -55,6 +55,25 @@
         <div class="yk-cat-hub__wrap">
             <h2 class="visually-hidden" id="yk-cat-hub-grid-title">Category list</h2>
 
+            <svg class="yk-cat-card__clip-defs" width="0" height="0" aria-hidden="true" focusable="false">
+                <defs>
+                    <clipPath id="yk-cat-wave-clip" clipPathUnits="objectBoundingBox">
+                        <path d="M 0 0 H 1 V .709
+                            C .966 .713 .932 .724 .9 .732
+                            C .866 .748 .833 .766 .8 .780
+                            C .766 .794 .733 .817 .7 .832
+                            C .667 .848 .633 .862 .6 .873
+                            C .567 .884 .533 .894 .5 .900
+                            C .467 .906 .433 .911 .4 .913
+                            C .367 .915 .333 .915 .3 .914
+                            C .267 .913 .233 .908 .2 .902
+                            C .167 .895 .133 .885 .1 .875
+                            C .073 .866 .047 .855 .02 .846
+                            C .013 .844 .006 .842 0 .840 V 0 Z"/>
+                    </clipPath>
+                </defs>
+            </svg>
+
             @if (empty($categories))
                 <div class="yk-cat-hub__empty" role="status">
                     <h3>No categories found</h3>
@@ -79,8 +98,11 @@
                                 <span class="yk-cat-card__glow" aria-hidden="true"></span>
 
                                 <span class="yk-cat-card__top">
-                                    <span class="yk-cat-card__icon" aria-hidden="true">
-                                        @include('frontend.partials.category-glyph', ['icon' => $icon])
+                                    <span class="yk-cat-card__icon category-icon-circle" aria-hidden="true">
+                                        @include('frontend.partials.category-glyph', [
+                                            'icon' => $icon,
+                                            'categorySlug' => $category['slug'] ?? null,
+                                        ])
                                     </span>
                                 </span>
 
@@ -105,7 +127,10 @@
                                         >
                                     @endif
                                     <span class="yk-cat-card__mark">
-                                        @include('frontend.partials.category-glyph', ['icon' => $icon])
+                                        @include('frontend.partials.category-glyph', [
+                                            'icon' => $icon,
+                                            'categorySlug' => $category['slug'] ?? null,
+                                        ])
                                     </span>
                                 </span>
 

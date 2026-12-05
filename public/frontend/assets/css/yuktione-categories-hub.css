@@ -498,7 +498,7 @@ body.yk-categories-page .yk-cat-hub__lead {
 
 /* Reference-matched category cards: soft tile, product shot right, wave + CTA */
 .yk-cat-hub__grid--wave {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.15rem;
 }
 
@@ -509,6 +509,9 @@ body.yk-categories-page .yk-cat-hub__lead {
 
 .yk-cat-card {
     --yk-cat-card-accent: #8a0f4d;
+    /* Match the PNG-derived objectBoundingBox clip path in categories-index.blade.php. */
+    --yk-cat-wave-top: 62%;
+    --yk-cat-wave-height: 40%;
     position: relative;
     display: block;
     width: 100%;
@@ -570,10 +573,10 @@ body.yk-categories-page .yk-cat-hub__lead {
 }
 
 .yk-cat-card__body {
+    display: block;
     position: relative;
     z-index: 3;
     width: min(48%, 13.5rem);
-    padding: 0;
     min-height: 0;
 }
 
@@ -584,6 +587,7 @@ body.yk-categories-page .yk-cat-hub__lead {
 }
 
 .yk-cat-card__title {
+    display: block;
     margin: 0;
     color: #1c1c1f;
     font-family: "DM Sans", system-ui, sans-serif;
@@ -595,6 +599,7 @@ body.yk-categories-page .yk-cat-hub__lead {
 }
 
 .yk-cat-card__blurb {
+    display: block;
     margin: 0;
     color: #5c5660;
     font-family: "DM Sans", system-ui, sans-serif;
@@ -604,29 +609,32 @@ body.yk-categories-page .yk-cat-hub__lead {
     letter-spacing: 0.01em;
 }
 
-/* Large product shot — soft blend into card, no hard frame */
+/* The full-card image layer uses the same normalized contour as the wave PNG. */
 .yk-cat-card__visual {
     position: absolute;
-    top: 0.35rem;
-    right: 0;
-    bottom: 1.6rem;
+    inset: 0;
     z-index: 1;
-    width: 58%;
     overflow: hidden;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
     pointer-events: none;
+    -webkit-clip-path: url(#yk-cat-wave-clip);
+    clip-path: url(#yk-cat-wave-clip);
 }
 
 .yk-cat-card__photo {
     position: absolute;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     display: block;
-    width: 100%;
+    width: 58%;
     height: 100%;
     object-fit: cover;
     object-position: 62% 50%;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 100%);
     transition: transform 280ms ease;
 }
 
@@ -658,31 +666,27 @@ body.yk-categories-page .yk-cat-hub__lead {
     height: 3.5rem;
 }
 
-/* Wave ribbon across the lower card + CTA on top */
 .yk-cat-card__shelf {
     position: absolute;
-    left: -4%;
-    right: -4%;
-    bottom: 0;
+    inset: 0;
     z-index: 2;
-    height: 3.1rem;
     pointer-events: none;
-    background: linear-gradient(180deg, transparent 0%, rgba(251, 247, 248, 0.55) 35%, #fbf7f8 78%);
+    background: transparent;
 }
 
 .yk-cat-card__wave {
     position: absolute;
     left: 0;
-    right: 0;
-    bottom: 0.35rem;
+    top: var(--yk-cat-wave-top);
+    z-index: 1;
     display: block;
     width: 100%;
-    height: 3.85rem;
+    height: var(--yk-cat-wave-height);
     max-width: none;
-    object-fit: cover;
-    object-position: 70% 55%;
+    object-fit: fill;
     filter: drop-shadow(0 6px 12px rgba(88, 24, 52, 0.08));
     user-select: none;
+    pointer-events: none;
 }
 
 .yk-cat-card__go {
@@ -753,7 +757,7 @@ body.yk-categories-page .yk-cat-hub__lead {
     }
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1024px) {
     .yk-cat-hub__grid--wave {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 1.25rem;
@@ -768,25 +772,48 @@ body.yk-categories-page .yk-cat-hub__lead {
         min-height: 13.75rem;
         padding: 1.4rem 1.3rem 2.95rem;
     }
-
-    .yk-cat-card__visual {
-        width: 56%;
-    }
 }
 
 @media (max-width: 480px) {
     .yk-cat-card {
-        min-height: 12.25rem;
-        padding: 1.15rem 1.05rem 2.7rem;
+        display: grid;
+        grid-template-rows: 7rem auto auto;
+        min-height: 0;
+        padding: 0 0 2.7rem;
     }
 
-    .yk-cat-card__body,
     .yk-cat-card__top {
-        width: 50%;
+        position: relative;
+        grid-row: 2;
+        width: auto;
+        margin: 0.7rem 0.8rem 0;
+    }
+
+    .yk-cat-card__body {
+        grid-row: 3;
+        width: auto;
+        padding: 0.35rem 0.8rem 0;
     }
 
     .yk-cat-card__visual {
-        width: 54%;
+        position: relative;
+        inset: auto;
+        grid-row: 1;
+        height: 7rem;
+        border-radius: 1.65rem 1.65rem 0 0;
+        -webkit-clip-path: none;
+        clip-path: none;
+    }
+
+    .yk-cat-card__photo {
+        width: 100%;
+        height: 100%;
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
+
+    .yk-cat-card__shelf {
+        display: none;
     }
 
     .yk-cat-card__title {
@@ -1270,13 +1297,13 @@ body.yk-categories-page .yk-cat-hub__lead {
 }
 
 @media (min-width: 768px) {
-    .yk-cat-hub__grid:not(.yk-cat-hub__grid--home) {
+    .yk-cat-hub__grid:not(.yk-cat-hub__grid--home):not(.yk-cat-hub__grid--wave) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (min-width: 1024px) {
-    .yk-cat-hub__grid:not(.yk-cat-hub__grid--home) {
+    .yk-cat-hub__grid:not(.yk-cat-hub__grid--home):not(.yk-cat-hub__grid--wave) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 

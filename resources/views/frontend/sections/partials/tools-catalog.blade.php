@@ -178,6 +178,7 @@
                         'url' => $tool['url'] ?? '#',
                         'icon' => $tool['icon'] ?? 'leaf',
                         'slug' => $tool['slug'] ?? '',
+                        'category_slug' => $tool['category'] ?? '',
                         'card_image' => $tool['card_image'] ?? null,
                     ])
                 </li>

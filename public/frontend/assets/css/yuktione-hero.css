@@ -378,6 +378,164 @@
     color: var(--hero-plum);
 }
 
+.yk-way {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 290px;
+    justify-self: end;
+}
+
+.yk-way__card {
+    padding: 0.9rem 0.85rem 0.8rem;
+    border: 2px solid rgba(115, 103, 113, 0.18);
+    border-radius: 1.15rem;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(250, 246, 249, 0.96));
+    box-shadow: 0 12px 30px rgba(58, 34, 49, 0.13), inset 0 1px 0 #fff;
+}
+
+.yk-way__title {
+    margin: 0 0 0.75rem;
+    color: #242126;
+    font-size: clamp(1.02rem, 1.25vw, 1.18rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+    text-align: center;
+}
+
+.yk-way__title span {
+    color: #752044;
+}
+
+.yk-way__steps {
+    position: relative;
+    display: grid;
+    gap: 0.48rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.yk-way__steps::before {
+    position: absolute;
+    top: 1.7rem;
+    bottom: 1.7rem;
+    left: 1.18rem;
+    width: 2px;
+    background: linear-gradient(#7e1d49, rgba(126, 29, 73, 0.35));
+    content: "";
+}
+
+.yk-way__step {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.28rem 0.55rem 0.28rem 0.2rem;
+    border: 1px solid rgba(127, 39, 78, 0.08);
+    border-radius: 999px;
+    background: linear-gradient(100deg, #fff 0%, #fbf3f6 100%);
+    box-shadow: 0 5px 12px rgba(85, 38, 60, 0.08);
+}
+
+.yk-way__icon {
+    position: relative;
+    display: grid;
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: 0 0 2.45rem;
+    place-items: center;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #8b2753, #681438);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(73, 25, 48, 0.24);
+}
+
+.yk-way__icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.55;
+}
+
+.yk-way__number {
+    position: absolute;
+    right: -0.28rem;
+    bottom: -0.12rem;
+    display: grid;
+    width: 1rem;
+    height: 1rem;
+    place-items: center;
+    border: 1px solid #d5d3d9;
+    border-radius: 50%;
+    background: #e8e7ec;
+    color: #6f6b73;
+    font-size: 0.58rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.yk-way__label {
+    color: #242126;
+    font-size: 0.79rem;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+}
+
+.yk-way__cta {
+    display: flex;
+    width: max-content;
+    max-width: 100%;
+    min-height: 2.45rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    margin: 0.65rem auto 0;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    background: linear-gradient(100deg, #792044, #641637);
+    box-shadow: 0 7px 16px rgba(83, 24, 51, 0.24);
+    color: #fff;
+    font-size: 0.77rem;
+    font-weight: 800;
+    line-height: 1.1;
+    text-decoration: none;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.yk-way__cta:hover,
+.yk-way__cta:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px rgba(83, 24, 51, 0.3);
+    color: #fff;
+}
+
+.yk-way__cta:focus-visible {
+    outline: 3px solid rgba(138, 37, 80, 0.3);
+    outline-offset: 3px;
+}
+
+.yk-way__cta svg {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+    fill: currentColor;
+}
+
+.yk-way__arrow {
+    font-size: 1.1rem;
+    line-height: 0.8;
+}
+
 /* ——— Responsive ——— */
 /* Video sheen (soft highlight over the poster) */
 .yk-hero__video::before {
@@ -390,7 +548,7 @@
     background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), transparent 48%, rgba(92, 16, 53, 0.04) 100%);
 }
 
-/* Laptop / landscape tablet: copy · video · 4-item rail */
+/* Laptop / landscape tablet: copy · video · steps card */
 @media (min-width: 960px) and (max-width: 1199.98px) {
     .yk-hero__grid {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) max-content;
@@ -423,30 +581,73 @@
         aspect-ratio: 1.5 / 1;
     }
 
-    .yk-hero__rail-list {
-        gap: 0.1rem;
-    }
-
-    .yk-hero__rail-icon {
-        width: 2.5rem;
-        height: 2.5rem;
-    }
-
-    .yk-hero__rail-icon svg {
-        width: 1.25rem;
-        height: 1.25rem;
-    }
-
-    .yk-hero__rail-name {
-        font-size: 0.82rem;
-    }
-
-    .yk-hero__rail-hint {
-        font-size: 0.66rem;
+    .yk-way {
+        max-width: 300px;
     }
 }
 
-/* Tablet portrait + mobile: stacked copy → video → 4 quick pills */
+@media (min-width: 960px) {
+    .yk-way {
+        width: 300px;
+        max-width: 300px;
+    }
+
+    .yk-way__card {
+        padding: 1.1rem 1rem 0.95rem;
+    }
+
+    .yk-way__title {
+        margin-bottom: 0.9rem;
+        font-size: 1.35rem;
+    }
+
+    .yk-way__steps {
+        gap: 0.58rem;
+    }
+
+    .yk-way__steps::before {
+        top: 2rem;
+        bottom: 2rem;
+        left: 1.42rem;
+    }
+
+    .yk-way__step {
+        min-height: 3.75rem;
+        gap: 0.65rem;
+        padding: 0.34rem 0.65rem 0.34rem 0.25rem;
+    }
+
+    .yk-way__icon {
+        width: 2.9rem;
+        height: 2.9rem;
+        flex-basis: 2.9rem;
+    }
+
+    .yk-way__icon svg {
+        width: 1.45rem;
+        height: 1.45rem;
+    }
+
+    .yk-way__number {
+        width: 1.1rem;
+        height: 1.1rem;
+        font-size: 0.64rem;
+    }
+
+    .yk-way__label {
+        font-size: 0.93rem;
+    }
+
+    .yk-way__cta {
+        min-height: 2.85rem;
+        gap: 0.42rem;
+        margin-top: 0.78rem;
+        padding: 0.52rem 0.95rem;
+        font-size: 0.9rem;
+    }
+}
+
+/* Tablet portrait + mobile: stacked copy → video → steps card */
 @media (max-width: 959.98px) {
     .yk-hero--soft {
         padding-bottom: 1.9rem;
@@ -481,117 +682,17 @@
         aspect-ratio: 2 / 1;
     }
 
-    .yk-hero__rail {
-        display: block;
+    .yk-way {
         order: 3;
         width: 100%;
         min-width: 0;
         max-width: 100%;
+        margin: 0 auto;
     }
 
-    /* Four equal category pills fit the viewport; remaining items scroll sideways. */
-    .yk-hero__rail-list {
-        --rail-gap: 0.55rem;
-        display: flex;
-        gap: var(--rail-gap);
-        margin: -0.4rem -0.2rem -0.6rem;
-        padding: 0.4rem 0.2rem 0.6rem;
-        overflow-x: auto;
-        overflow-y: hidden;
-        overscroll-behavior-x: contain;
-        /* No scroll-snap: mandatory/proximity left a ~3px residual offset and uneven L/R gutters */
-        scrollbar-width: none;
-    }
-
-    .yk-hero__rail-list::-webkit-scrollbar {
-        display: none;
-    }
-
-    .yk-hero__rail-list.is-dragging {
-        cursor: grabbing;
-        user-select: none;
-    }
-
-    /* Soft edge only while mid-scroll so the rightmost visible pill stays full-size at rest */
-    .yk-hero__rail.is-scrolling .yk-hero__rail-list {
-        -webkit-mask-image: linear-gradient(90deg, #000 96%, transparent 100%);
-        mask-image: linear-gradient(90deg, #000 96%, transparent 100%);
-    }
-
-    .yk-hero__rail.is-end .yk-hero__rail-list,
-    .yk-hero__rail.is-start .yk-hero__rail-list {
-        -webkit-mask-image: none;
-        mask-image: none;
-    }
-
-    .yk-hero__rail-list > li {
-        flex: 0 0 calc((100% - 3 * var(--rail-gap)) / 4);
-        min-width: 0;
-    }
-
-    /* Progress pill under the rail: shows how much is left to scroll */
-    .yk-hero__rail-progress {
-        position: relative;
-        display: block;
-        width: 4.5rem;
-        height: 3px;
-        margin: 0.5rem auto 0;
-        border-radius: 999px;
-        background: rgba(138, 15, 77, 0.12);
-        overflow: hidden;
-    }
-
-    .yk-hero__rail-progress span {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        left: calc(var(--p, 0) * (100% - var(--thumb, 70%)));
-        width: var(--thumb, 70%);
-        border-radius: inherit;
-        background: linear-gradient(90deg, #c3196b, #8a0f4d);
-        transition: left 0.18s ease-out;
-    }
-
-    .yk-hero__rail-list a {
-        flex-direction: column;
-        justify-content: flex-start;
-        height: 100%;
-        gap: 0.4rem;
-        padding: 0.65rem 0.3rem 0.6rem;
-        border: 1px solid rgba(138, 15, 77, 0.1);
-        border-radius: 1rem;
-        background: rgba(255, 255, 255, 0.72);
-        box-shadow: 0 8px 18px rgba(92, 16, 53, 0.07);
-        text-align: center;
-    }
-
-    .yk-hero__rail-list a:hover {
-        transform: none;
-    }
-
-    .yk-hero__rail-icon {
-        width: 2.5rem;
-        height: 2.5rem;
-        box-shadow: 0 4px 10px rgba(60, 40, 30, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.98);
-    }
-
-    .yk-hero__rail-icon svg {
-        width: 1.2rem;
-        height: 1.2rem;
-    }
-
-    .yk-hero__rail-text {
-        justify-items: center;
-    }
-
-    .yk-hero__rail-name {
-        font-size: 0.78rem;
-        line-height: 1.2;
-        text-wrap: balance;
-    }
-
-    .yk-hero__rail-hint {
-        display: none;
+    .yk-way__card {
+        width: min(100%, 340px);
+        margin: 0 auto;
     }
 }
 
@@ -624,16 +725,8 @@
         height: 3rem;
     }
 
-    .yk-hero__rail-list {
-        --rail-gap: 0.4rem;
-    }
-
-    .yk-hero__rail-list a {
-        padding-inline: 0.2rem;
-    }
-
-    .yk-hero__rail-name {
-        font-size: 0.72rem;
+    .yk-way__card {
+        padding: 0.8rem;
     }
 }
 
@@ -760,7 +853,8 @@
     .yk-hero__btn,
     .yk-hero__btn-arrow,
     .yk-hero__play,
-    .yk-hero__rail-list a {
+    .yk-hero__rail-list a,
+    .yk-way__cta {
         transition: none;
         transform: none;
     }

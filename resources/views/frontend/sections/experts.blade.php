@@ -2,7 +2,7 @@
 
 @section('title', 'Experts | YuktiOne')
 @section('meta_description', 'Browse accepted professionals on YuktiOne and book a consultation that fits your goals.')
-@section('body_class', 'yk-category-page')
+@section('body_class', 'yk-category-page yk-tools-page')
 
 @php
     $base = request()->except('page', 'partial');
@@ -24,11 +24,9 @@
 
     $activeCategory = ($filters['category'] ?? '') !== '' ? ($categories[$filters['category']] ?? null) : null;
     $categoryLabel = $activeCategory['label'] ?? null;
-    $heroTitle = $categoryLabel ?: 'Experts';
     $heroLead = $categoryLabel
         ? 'Verified '.$categoryLabel.' professionals — compare profiles and book a session that fits you.'
         : 'Find verified professionals across career, wellness, lifestyle and more — then open a profile to book.';
-    $sectionCounts = ['experts' => $items->total() ?? ($stats['experts'] ?? 0)];
     $hasCategoryFilter = ($filters['category'] ?? '') !== '';
     $allExpertsCount = collect($categories)->sum('count');
     if ($allExpertsCount <= 0) {
@@ -40,15 +38,46 @@
 
 @section('content')
 <main class="yk-cat-detail yk-experts" id="experts" data-experts data-experts-endpoint="{{ route('professionals') }}">
-    @include('frontend.sections.partials.catalog-page-hero', [
-        'title' => $heroTitle,
-        'lead' => $heroLead,
-        'backHref' => route('categories.index'),
-        'backLabel' => 'All Categories',
-        'sectionNav' => 'experts',
-        'sectionNavOnly' => ['experts'],
-        'sectionCounts' => $sectionCounts,
-    ])
+    <header class="yk-tools-hero" aria-labelledby="yk-tools-hero-title">
+        {{-- Same lotus + ribbon PNG as /tools so catalogue heroes stay in sync. --}}
+        <div class="yk-tools-hero__art" aria-hidden="true">
+            <img
+                class="yk-tools-hero__art-img"
+                src="{{ asset('frontend/assets/img/yuktione-tools-hero-lotus.png') }}?v=2172"
+                alt=""
+                width="2172"
+                height="724"
+                loading="eager"
+                decoding="async"
+            >
+        </div>
+
+        <div class="yk-cat-detail__wrap yk-tools-hero__wrap">
+            <a class="yk-tools-hero__back" href="{{ route('categories.index') }}">
+                <span class="yk-tools-hero__back-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                        <path d="M19 12H5"/>
+                        <path d="m12 19-7-7 7-7"/>
+                    </svg>
+                </span>
+                <span>All Categories</span>
+            </a>
+
+            <div class="yk-tools-hero__copy">
+                <p class="yk-tools-hero__eyebrow">Yukti Experts</p>
+                <h1 id="yk-tools-hero-title" class="yk-tools-hero__title">
+                    @if ($categoryLabel)
+                        {{ $categoryLabel }}
+                    @else
+                        Experts for a <span>Better You</span>
+                    @endif
+                </h1>
+                <p class="yk-tools-hero__lead">
+                    {{ $heroLead }}
+                </p>
+            </div>
+        </div>
+    </header>
 
     <section class="yk-cat-detail__tabs-wrap" aria-label="Experts catalogue">
         <div class="yk-cat-detail__wrap" data-experts-filters>
