@@ -112,28 +112,52 @@ class CategoryHub
 
     /**
      * Compact blurbs for photo cards (home + All Categories).
+     * Dot-separated style matches the All Categories card reference.
      */
     public const SHORT_BLURBS = [
-        'mental-health' => 'Calm mind, steady support',
-        'mental-wellness' => 'Calm mind, steady support',
-        'astrology-tarot' => 'Insight for your path',
-        'astrology' => 'Insight for your path',
-        'tarot' => 'Insight for your path',
-        'relationships' => 'Connect with care',
-        'career-business' => 'Clarity for work & growth',
-        'career-counselling' => 'Clarity for work & growth',
-        'money-finance' => 'Grow money with clarity',
-        'investments' => 'Grow money with clarity',
-        'tax-matters' => 'Grow money with clarity',
-        'health-wellness' => 'Body care that lasts',
-        'fitness' => 'Body care that lasts',
-        'parenting' => 'Support for family life',
-        'lifestyle' => 'Everyday better living',
-        'spirituality' => 'Find quiet & meaning',
-        'creativity' => 'Unlock your ideas',
-        'nutrition-fitness' => 'Eat well, feel stronger',
-        'nutrition' => 'Eat well, feel stronger',
-        'business-consulting' => 'Clarity for work & growth',
+        'mental-health' => 'Calm • Heal • Thrive',
+        'mental-wellness' => 'Calm • Heal • Thrive',
+        'astrology-tarot' => 'Align • Reflect • Guide',
+        'astrology' => 'Align • Reflect • Guide',
+        'tarot' => 'Draw • Reflect • Clarify',
+        'relationships' => 'Connect • Care • Grow',
+        'career-business' => 'Plan • Grow • Transition',
+        'career-counselling' => 'Plan • Grow • Transition',
+        'money-finance' => 'Save • Plan • Grow',
+        'investments' => 'Invest • Build • Grow',
+        'tax-matters' => 'File • Plan • Protect',
+        'health-wellness' => 'Move • Restore • Balance',
+        'fitness' => 'Move • Strengthen • Balance',
+        'parenting' => 'Guide • Support • Nurture',
+        'lifestyle' => 'Live • Balance • Enjoy',
+        'spirituality' => 'Pause • Reflect • Centre',
+        'creativity' => 'Explore • Create • Express',
+        'nutrition-fitness' => 'Eat • Nourish • Glow',
+        'nutrition' => 'Eat • Nourish • Glow',
+        'business-consulting' => 'Build • Scale • Lead',
+    ];
+
+    /**
+     * Curated product art for hub cards (reference-style studio shots).
+     *
+     * @var array<string, string>
+     */
+    public const CARD_ART = [
+        'mental-wellness' => 'mental.jpg',
+        'mental-health' => 'mental.jpg',
+        'career-counselling' => 'career.jpg',
+        'career-business' => 'career.jpg',
+        'nutrition' => 'nutrition.jpg',
+        'nutrition-fitness' => 'nutrition.jpg',
+        'fitness' => 'fitness.jpg',
+        'health-wellness' => 'fitness.jpg',
+        'astrology' => 'astrology.jpg',
+        'astrology-tarot' => 'astrology.jpg',
+        'tarot' => 'tarot.jpg',
+        'business-consulting' => 'business.jpg',
+        'tax-matters' => 'finance.jpg',
+        'investments' => 'finance.jpg',
+        'money-finance' => 'finance.jpg',
     ];
 
     public function __construct(
@@ -166,18 +190,21 @@ class CategoryHub
             $programmes = (int) ($programmeCounts[$slug] ?? 0);
 
             $service = $catalog->findBySlug($slug);
-            // Public hub cards use only admin-uploaded category images — no stock/default art.
             $configuredImage = $this->configuredImageUrl($service?->image, $service?->icon_path);
+            $icon = (string) ($meta['icon'] ?? 'leaf');
+            $blurb = self::SHORT_BLURBS[$slug]
+                ?? self::SHORT_BLURBS[$this->exploreKeyForSlug($slug)]
+                ?? $this->blurbForLabel($label, $icon);
 
             $rows[] = [
                 'slug' => $slug,
                 'label' => $label,
                 'tone' => $meta['tone'] ?? 'mint',
                 'photo_tone' => self::PHOTO_TONES[$slug] ?? self::PHOTO_TONES[$this->exploreKeyForSlug($slug)] ?? 'magenta',
-                'icon' => $meta['icon'] ?? 'leaf',
+                'icon' => $this->iconForCard($slug, $label, $icon),
                 'image' => null,
-                'image_url' => $configuredImage,
-                'blurb' => self::SHORT_BLURBS[$slug] ?? self::SHORT_BLURBS[$this->exploreKeyForSlug($slug)] ?? ($meta['label'] ?? ''),
+                'image_url' => $this->cardImageUrl($slug, $label, $icon, $configuredImage),
+                'blurb' => $blurb,
                 'tagline' => self::TAGLINES[$slug] ?? '',
                 'url' => route('categories.show', $slug),
                 'counts' => [
@@ -190,6 +217,75 @@ class CategoryHub
         }
 
         return $rows;
+    }
+
+    /**
+     * Prefer curated studio art so hub cards match the reference look.
+     */
+    private function cardImageUrl(string $slug, string $label, string $icon, ?string $configured): ?string
+    {
+        $art = self::CARD_ART[$slug]
+            ?? self::CARD_ART[$this->exploreKeyForSlug($slug)]
+            ?? $this->cardArtForLabel($label, $icon);
+
+        if ($art !== null) {
+            return asset('frontend/assets/img/categories/'.$art);
+        }
+
+        return $configured;
+    }
+
+    private function cardArtForLabel(string $label, string $icon): ?string
+    {
+        $hay = Str::lower($label.' '.$icon);
+
+        return match (true) {
+            str_contains($hay, 'astrolog') => 'astrology.jpg',
+            str_contains($hay, 'tarot') => 'tarot.jpg',
+            str_contains($hay, 'nutrition') || str_contains($hay, 'food') || str_contains($hay, 'diet') => 'nutrition.jpg',
+            str_contains($hay, 'fitness') || str_contains($hay, 'trainer') || str_contains($hay, 'yoga') || str_contains($hay, 'physical') => 'fitness.jpg',
+            str_contains($hay, 'psycholog') || str_contains($hay, 'mental') || str_contains($hay, 'wellness') || str_contains($hay, 'therap') => 'mental.jpg',
+            str_contains($hay, 'tax') || str_contains($hay, 'account') || str_contains($hay, 'invest') || str_contains($hay, 'financ') || str_contains($hay, 'estate') || str_contains($hay, 'will') => 'finance.jpg',
+            str_contains($hay, 'interior') || str_contains($hay, 'image consultant') || str_contains($hay, 'influencer') || str_contains($hay, 'design') => 'business.jpg',
+            str_contains($hay, 'business') || str_contains($hay, 'consult') => 'business.jpg',
+            str_contains($hay, 'career') || str_contains($hay, 'counsel') || $icon === 'career' || $icon === 'briefcase' => 'career.jpg',
+            default => 'career.jpg',
+        };
+    }
+
+    private function iconForCard(string $slug, string $label, string $icon): string
+    {
+        $hay = Str::lower($label.' '.$slug);
+
+        return match (true) {
+            str_contains($hay, 'astrolog') => 'moon',
+            str_contains($hay, 'tarot') => 'tarot',
+            str_contains($hay, 'nutrition') || str_contains($hay, 'food') => 'nutrition',
+            str_contains($hay, 'fitness') || str_contains($hay, 'trainer') || str_contains($hay, 'physical') => 'fitness',
+            str_contains($hay, 'psycholog') || str_contains($hay, 'mental') || str_contains($hay, 'wellness') => 'lotus',
+            str_contains($hay, 'tax') || str_contains($hay, 'account') || str_contains($hay, 'invest') || str_contains($hay, 'financ') => 'finance',
+            str_contains($hay, 'business') => 'chart',
+            str_contains($hay, 'career') || str_contains($hay, 'counsel') => 'career',
+            default => $icon !== '' ? $icon : 'career',
+        };
+    }
+
+    private function blurbForLabel(string $label, string $icon): string
+    {
+        $hay = Str::lower($label.' '.$icon);
+
+        return match (true) {
+            str_contains($hay, 'astrolog') => 'Align • Reflect • Guide',
+            str_contains($hay, 'tarot') => 'Draw • Reflect • Clarify',
+            str_contains($hay, 'nutrition') || str_contains($hay, 'food') => 'Eat • Nourish • Glow',
+            str_contains($hay, 'fitness') || str_contains($hay, 'trainer') || str_contains($hay, 'physical') => 'Move • Strengthen • Balance',
+            str_contains($hay, 'psycholog') || str_contains($hay, 'mental') || str_contains($hay, 'wellness') => 'Calm • Heal • Thrive',
+            str_contains($hay, 'tax') || str_contains($hay, 'account') || str_contains($hay, 'financ') || str_contains($hay, 'estate') || str_contains($hay, 'will') => 'Save • Plan • Grow',
+            str_contains($hay, 'interior') || str_contains($hay, 'design') || str_contains($hay, 'influencer') || str_contains($hay, 'image') => 'Style • Create • Inspire',
+            str_contains($hay, 'business') => 'Build • Scale • Lead',
+            str_contains($hay, 'career') || str_contains($hay, 'counsel') => 'Plan • Grow • Transition',
+            default => 'Explore • Learn • Grow',
+        };
     }
 
     /**

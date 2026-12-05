@@ -27,6 +27,13 @@
     @case('finance')
         <path d="M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
         @break
+    @case('career')
+    @case('briefcase')
+        <rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>
+        @break
+    @case('leaf')
+        <path d="M12 3c2 3 3 5 3 7a3 3 0 1 1-6 0c0-2 1-4 3-7Z"/><path d="M12 10v11"/>
+        @break
     @default
         <path d="M4 19V5M4 19h16"/><path d="M8 16l3-5 3 3 4-7"/>
 @endswitch

@@ -46,7 +46,7 @@
                 </div>
             </div>
         </article>
-    </div>
+        </div>
 
     <div class="yk-contact__layout">
         <form class="yk-contact__form" method="post" action="{{ route('contact.store') }}" data-reveal data-contact-form novalidate>

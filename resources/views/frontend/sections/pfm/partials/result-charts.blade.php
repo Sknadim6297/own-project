@@ -118,12 +118,12 @@
             <p class="yk-pfm__chart-note">Purchase {{ $money($purchaseAmount) }} is covered entirely by the down payment. There is no financed principal or loan interest.</p>
         </figure>
     @else
-        <figure class="yk-pfm__chart" aria-labelledby="{{ $chartId }}-title">
-            <figcaption id="{{ $chartId }}-title" class="yk-pfm__chart-title">EMI repayment breakdown</figcaption>
+    <figure class="yk-pfm__chart" aria-labelledby="{{ $chartId }}-title">
+        <figcaption id="{{ $chartId }}-title" class="yk-pfm__chart-title">EMI repayment breakdown</figcaption>
             <div class="yk-pfm__stack" role="img" aria-label="Financed principal {{ number_format($pPct, 1) }} percent, interest {{ number_format($iPct, 1) }} percent">
-                <span class="yk-pfm__stack-seg yk-pfm__stack-seg--teal" style="width: {{ $pPct }}%"></span>
-                <span class="yk-pfm__stack-seg yk-pfm__stack-seg--navy" style="width: {{ $iPct }}%"></span>
-            </div>
+            <span class="yk-pfm__stack-seg yk-pfm__stack-seg--teal" style="width: {{ $pPct }}%"></span>
+            <span class="yk-pfm__stack-seg yk-pfm__stack-seg--navy" style="width: {{ $iPct }}%"></span>
+        </div>
             <p class="yk-pfm__chart-note">
                 Purchase {{ $money($purchaseAmount) }}
                 · Down payment {{ $money($downPayment) }}
@@ -131,7 +131,7 @@
                 · Interest {{ $money($interest) }}
                 @if ($saved > 0) · Interest saved with extra payments {{ $money($saved) }}@endif
             </p>
-        </figure>
+    </figure>
     @endif
 
 @elseif ($toolKey === 'retirement-calculator')
@@ -179,9 +179,9 @@
         <figcaption id="{{ $chartId }}-title" class="yk-pfm__chart-title">Investment growth mix</figcaption>
         @if ($canMix)
             <div class="yk-pfm__stack" role="img" aria-label="Total invested {{ number_format($invPct, 1) }} percent, estimated returns {{ number_format($gainPct, 1) }} percent of maturity">
-                <span class="yk-pfm__stack-seg yk-pfm__stack-seg--navy" style="width: {{ $invPct }}%"></span>
-                <span class="yk-pfm__stack-seg yk-pfm__stack-seg--teal" style="width: {{ $gainPct }}%"></span>
-            </div>
+            <span class="yk-pfm__stack-seg yk-pfm__stack-seg--navy" style="width: {{ $invPct }}%"></span>
+            <span class="yk-pfm__stack-seg yk-pfm__stack-seg--teal" style="width: {{ $gainPct }}%"></span>
+        </div>
             <p class="yk-pfm__chart-note">
                 Total invested {{ $money($invested) }}
                 · Estimated returns {{ $money(max(0, $gains)) }}
