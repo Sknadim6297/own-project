@@ -5,6 +5,27 @@
 @section('body_class', 'yk-category-page')
 
 @section('content')
+@php
+    $expertFilterDefinitions = [
+        'mental-wellness' => [
+            ['key' => 'therapy', 'label' => 'Counselling', 'terms' => ['therap', 'psycholog', 'counsel']],
+            ['key' => 'stress', 'label' => 'Stress & Anxiety', 'terms' => ['stress', 'anxiety', 'anger', 'depression', 'trauma']],
+            ['key' => 'relationships', 'label' => 'Relationships', 'terms' => ['relationship', 'family', 'parent', 'marriage', 'attachment']],
+            ['key' => 'growth', 'label' => 'Personal Growth', 'terms' => ['personal growth', 'self-esteem', 'self-awareness', 'emotional', 'selfgrowth', 'development']],
+        ],
+        'career-counselling' => [
+            ['key' => 'planning', 'label' => 'Career Planning', 'terms' => ['career', 'planning', 'career coaching']],
+            ['key' => 'transition', 'label' => 'Transition', 'terms' => ['transition', 'career change', 'industry switch']],
+            ['key' => 'resume', 'label' => 'Resume & Interview', 'terms' => ['resume', 'interview']],
+            ['key' => 'growth', 'label' => 'Growth & Skills', 'terms' => ['growth', 'skills', 'leadership', 'development']],
+        ],
+    ];
+    $expertFilters = $expertFilterDefinitions[$category['slug']] ?? [];
+    $expertHeading = 'Talk to a '.$category['label'].' Expert';
+    $expertLead = $category['slug'] === 'mental-wellness'
+        ? 'Get 1:1 personalised guidance for a calmer, stronger you.'
+        : 'Get 1:1 personalised guidance from trusted '.$category['label'].' professionals.';
+@endphp
 <main class="yk-cat-detail" data-category-detail data-category-slug="{{ $category['slug'] }}">
     @include('frontend.sections.partials.category-detail-header', [
         'category' => $category,
@@ -63,11 +84,38 @@
                     </div>
                 @else
                     @php $decorMap = \App\Support\ExpertDecoration::assign($experts); @endphp
-                    <ul class="yk-pro__grid">
+                    <div class="yk-category-expert-heading">
+                        <div>
+                            <h2>{{ $expertHeading }}</h2>
+                            <p>{{ $expertLead }}</p>
+                        </div>
+                        <div class="yk-category-expert-filters" role="group" aria-label="Filter {{ $category['label'] }} experts" data-category-expert-filters>
+                            <button type="button" class="yk-pro__pill is-active" data-expert-filter="all" aria-pressed="true">All</button>
+                            @foreach ($expertFilters as $filter)
+                                <button
+                                    type="button"
+                                    class="yk-pro__pill"
+                                    data-expert-filter="{{ $filter['key'] }}"
+                                    data-expert-filter-terms="{{ implode('|', $filter['terms']) }}"
+                                    aria-pressed="false"
+                                >{{ $filter['label'] }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                    <ul class="yk-pro__grid yk-category-expert-results" data-category-expert-results>
                         @foreach ($experts as $expert)
-                            <li>@include('frontend.sections.partials.pro-expert-card', ['expert' => $expert, 'decor' => $decorMap[$expert['id'] ?? null] ?? null])</li>
+                            @php
+                                $expertFilterText = \Illuminate\Support\Str::lower(implode(' ', array_filter(array_merge(
+                                    [$expert['title'] ?? '', $expert['role'] ?? '', $expert['subtitle'] ?? ''],
+                                    $expert['topics'] ?? $expert['chips'] ?? []
+                                ))));
+                            @endphp
+                            <li data-expert-filter-card data-expert-filter-text="{{ $expertFilterText }}">
+                                @include('frontend.sections.partials.pro-expert-card', ['expert' => $expert, 'decor' => $decorMap[$expert['id'] ?? null] ?? null])
+                            </li>
                         @endforeach
                     </ul>
+                    <p class="yk-category-expert-filter-empty" data-expert-filter-empty role="status" hidden>No experts match this filter.</p>
                 @endif
             </div>
 
@@ -80,10 +128,7 @@
                 @if ($tab !== 'programmes') hidden @endif
             >
                 @if (! $programmesEnabled)
-                    <div class="yk-cat-detail__empty" role="status">
-                        <h2>Programmes unavailable</h2>
-                        <p>Programmes are not enabled on the website right now.</p>
-                    </div>
+                    <x-programmes-unavailable />
                 @elseif ($programmes->isEmpty())
                     <div class="yk-cat-detail__empty" role="status">
                         <h2>No programmes yet</h2>
@@ -158,10 +203,43 @@
         });
     });
 
+    var filterBar = root.querySelector('[data-category-expert-filters]');
+    var expertCards = Array.prototype.slice.call(root.querySelectorAll('[data-expert-filter-card]'));
+    var filterEmptyState = root.querySelector('[data-expert-filter-empty]');
+    if (filterBar && expertCards.length) {
+        filterBar.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-expert-filter]');
+            if (!button || !filterBar.contains(button)) return;
+
+            var selected = button.getAttribute('data-expert-filter');
+            var terms = (button.getAttribute('data-expert-filter-terms') || '')
+                .toLowerCase()
+                .split('|')
+                .filter(Boolean);
+
+            filterBar.querySelectorAll('[data-expert-filter]').forEach(function (filter) {
+                var active = filter === button;
+                filter.classList.toggle('is-active', active);
+                filter.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+
+            var visibleCount = 0;
+            expertCards.forEach(function (card) {
+                var content = card.getAttribute('data-expert-filter-text') || '';
+                var visible = selected === 'all' || terms.some(function (term) {
+                    return content.indexOf(term) !== -1;
+                });
+                card.hidden = !visible;
+                if (visible) visibleCount++;
+            });
+            if (filterEmptyState) filterEmptyState.hidden = visibleCount > 0;
+        });
+    }
+
     window.addEventListener('popstate', function () {
         var params = new URLSearchParams(window.location.search);
-        var next = params.get('tab') || 'tools';
-        if (!root.querySelector('[data-cat-tab="' + next + '"]')) next = 'tools';
+        var next = params.get('tab') || 'experts';
+        if (!root.querySelector('[data-cat-tab="' + next + '"]')) next = 'experts';
         activate(next, false);
     });
 })();

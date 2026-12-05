@@ -630,10 +630,10 @@
                 </x-slot:heading>
 
                 @if ($dashboardError)
-                    <x-tazen-v2.panel.empty-state
-                        title="Programmes unavailable"
+                    <x-programmes-unavailable
+                        title="Programmes"
+                        accent="unavailable"
                         description="We couldn't load upcoming programmes. Please try again later."
-                        icon="spark"
                     />
                 @elseif ($events->isEmpty())
                     <x-tazen-v2.panel.empty-state

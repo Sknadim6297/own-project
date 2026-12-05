@@ -18,6 +18,9 @@
 
 @section('content')
 <main class="yk-cat-detail" id="programmes">
+    @if (! $programmesEnabled)
+        <x-programmes-unavailable />
+    @else
     @include('frontend.sections.partials.catalog-page-hero', [
         'title' => 'Programmes',
         'lead' => 'Discover learning experiences and expert-led sessions for your growth.',
@@ -58,12 +61,7 @@
                 @endif
             </div>
 
-            @if (! $programmesEnabled)
-                <div class="yk-cat-detail__empty" role="status">
-                    <h2>Programmes unavailable</h2>
-                    <p>Programmes are not enabled on the website right now.</p>
-                </div>
-            @elseif ($events->count() === 0)
+            @if ($events->count() === 0)
                 <div class="yk-cat-detail__empty" role="status">
                     <h2>No programmes found</h2>
                     <p>No programmes are available for the selected filters.</p>
@@ -160,5 +158,6 @@
                 @endif
             </div>
     </section>
+    @endif
 </main>
 @endsection
