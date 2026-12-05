@@ -37,30 +37,31 @@
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const slides = () => [...track.querySelectorAll('.yk-talk__slide:not([data-talk-clone])')];
-    const speed = 36; // px per second, left
-    // After a manual swipe/scroll, pause briefly then keep auto-scrolling.
-    const resumeDelay = 2500;
+    const speed = 78; // px per second
+    const resumeDelay = 2000; // after hand scroll / drag, pause then keep auto-scrolling
 
     let halfWidth = 0;
     let offset = 0; // our own float position (scrollLeft can round to whole pixels)
     let frame = null;
     let lastTs = 0;
-    let paused = false;
     let jumping = false;
     let resumeAt = 0;
+    let pointerDown = false;
     let dragState = null;
     let suppressClick = false;
     let scrollResumeTimer = 0;
 
     const now = () => window.performance.now();
 
-    const pauseForInteraction = () => {
-        paused = true;
-    };
-
-    const scheduleResume = () => {
-        paused = false;
-        resumeAt = now() + resumeDelay;
+    /** Pause auto-scroll, then always resume after `ms` (never sticks stopped). */
+    const pauseThenResume = (ms = resumeDelay) => {
+        resumeAt = Math.max(resumeAt, now() + ms);
+        if (scrollResumeTimer) window.clearTimeout(scrollResumeTimer);
+        scrollResumeTimer = window.setTimeout(() => {
+            scrollResumeTimer = 0;
+            // Tick already gates on resumeAt; clear interaction locks so motion can continue.
+            pointerDown = false;
+        }, ms + 50);
     };
 
     const measure = () => {
@@ -105,8 +106,9 @@
         const delta = Math.min(32, ts - lastTs);
         lastTs = ts;
 
-        const canMove = !paused
+        const canMove = !pointerDown
             && !jumping
+            && !document.hidden
             && !reducedMotion.matches
             && halfWidth > 0
             && slides().length > 1
@@ -131,25 +133,18 @@
         const current = viewport.scrollLeft;
         if (Math.abs(current - offset) <= 2) return; // our own auto-advance write
         offset = current;
-        // Keep auto-scroll paused only briefly after manual movement (incl. mobile swipe).
-        resumeAt = now() + resumeDelay;
-        if (scrollResumeTimer) window.clearTimeout(scrollResumeTimer);
-        scrollResumeTimer = window.setTimeout(() => {
-            paused = false;
-            resumeAt = now() + 200;
-        }, resumeDelay);
+        pauseThenResume(resumeDelay);
         if (!jumping) normalize();
     }, { passive: true });
 
     // Prefer scrollend when available (fires after touch momentum finishes).
     viewport.addEventListener('scrollend', () => {
-        if (scrollResumeTimer) window.clearTimeout(scrollResumeTimer);
-        scheduleResume();
+        pauseThenResume(resumeDelay);
     }, { passive: true });
 
     const jump = (direction) => {
         if (halfWidth <= 0) return;
-        scheduleResume();
+        pauseThenResume(resumeDelay);
         jumping = true;
 
         // At the very start, step into the identical second copy first so "previous" loops smoothly.
@@ -180,25 +175,29 @@
     previousButton.addEventListener('click', () => jump(-1));
     nextButton.addEventListener('click', () => jump(1));
 
-    viewport.addEventListener('mouseenter', () => {
-        paused = true;
-    });
-    viewport.addEventListener('mouseleave', () => {
-        scheduleResume();
-    });
+    // Keyboard focus: brief pause so arrows/links are usable, then resume.
     viewport.addEventListener('focusin', () => {
-        paused = true;
+        pauseThenResume(resumeDelay);
     });
     viewport.addEventListener('focusout', () => {
-        scheduleResume();
+        if (!viewport.contains(document.activeElement)) {
+            pauseThenResume(resumeDelay);
+        }
     });
 
-    // Mobile browsers often fire pointercancel (not pointerup) when a touch becomes a scroll.
-    viewport.addEventListener('pointerdown', pauseForInteraction);
-    viewport.addEventListener('pointerup', scheduleResume);
-    viewport.addEventListener('pointercancel', scheduleResume);
-    viewport.addEventListener('touchend', scheduleResume, { passive: true });
-    viewport.addEventListener('touchcancel', scheduleResume, { passive: true });
+    // Hold auto-scroll only while the pointer is down; always resume after release (even outside).
+    viewport.addEventListener('pointerdown', () => {
+        pointerDown = true;
+    });
+    const releasePointer = () => {
+        if (!pointerDown && !dragState) return;
+        pointerDown = false;
+        pauseThenResume(resumeDelay);
+    };
+    window.addEventListener('pointerup', releasePointer);
+    window.addEventListener('pointercancel', releasePointer);
+    viewport.addEventListener('touchend', releasePointer, { passive: true });
+    viewport.addEventListener('touchcancel', releasePointer, { passive: true });
 
     // Mouse drag-to-scroll (touch and trackpad already scroll natively).
     viewport.addEventListener('pointerdown', (event) => {
@@ -233,7 +232,7 @@
     }, true);
 
     document.addEventListener('visibilitychange', () => {
-        paused = document.hidden;
+        if (!document.hidden) pauseThenResume(400);
     });
 
     window.addEventListener('resize', () => {

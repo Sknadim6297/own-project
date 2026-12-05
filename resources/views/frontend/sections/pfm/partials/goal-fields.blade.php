@@ -35,23 +35,23 @@
 
         <fieldset class="yk-goal__types">
             <legend class="visually-hidden">Goal type</legend>
-            @foreach ($goalTypes as $key => $label)
+        @foreach ($goalTypes as $key => $label)
                 <label class="yk-goal__type" data-goal-label="{{ $label }}">
-                    <input type="radio" name="goal_type" value="{{ $key }}" @checked($goalType === $key) required>
+                <input type="radio" name="goal_type" value="{{ $key }}" @checked($goalType === $key) required>
                     <span class="yk-goal__type-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" focusable="false">{!! $icons[$key] ?? $icons['custom'] !!}</svg>
                     </span>
                     <span class="yk-goal__type-name">{{ $label }}</span>
                     <span class="yk-goal__type-tick" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6.4 12.4l3.6 3.6 7.6-7.8"/></svg></span>
-                </label>
-            @endforeach
+            </label>
+        @endforeach
         </fieldset>
 
         <div class="yk-goal__field">
             <label for="pfm-goal-name">Goal name <span class="yk-goal__optional">optional</span></label>
             <div class="yk-goal__control">
                 <input id="pfm-goal-name" type="text" name="goal_name" maxlength="80" value="{{ $v('goal_name') }}" placeholder="e.g. Dream home" autocomplete="off">
-            </div>
+    </div>
             @error('goal_name')
                 <p class="yk-goal__error" role="alert">{{ $message }}</p>
             @enderror
@@ -68,7 +68,7 @@
             <div class="yk-goal__control yk-goal__control--money @error('current_cost') is-invalid @enderror">
                 <span class="yk-goal__affix" aria-hidden="true">₹</span>
                 <input id="pfm-current-cost" type="number" name="current_cost" min="0.01" step="0.01" inputmode="decimal" value="{{ $v('current_cost') }}" placeholder="0" required aria-describedby="pfm-current-cost-help{{ $errors->has('current_cost') ? ' pfm-current-cost-error' : '' }}">
-            </div>
+    </div>
             <p id="pfm-current-cost-help" class="yk-goal__help" data-goal-out="cost-words">Enter the price as it is today.</p>
             @error('current_cost')
                 <p id="pfm-current-cost-error" class="yk-goal__error" role="alert">{{ $message }}</p>
@@ -178,19 +178,19 @@
                 @error('inflation_percent')
                     <p id="pfm-inflation-error" class="yk-goal__error" role="alert">{{ $message }}</p>
                 @enderror
-            </div>
+    </div>
 
             <div class="yk-goal__field yk-goal__field--flush">
                 <label for="pfm-return"><x-yk-icon name="activity" class="yk-icon--sm yk-goal__label-icon" /> Expected return per year</label>
                 <div class="yk-goal__control yk-goal__control--percent @error('expected_return_percent') is-invalid @enderror">
                     <input id="pfm-return" type="number" name="expected_return_percent" min="0" max="50" step="0.01" inputmode="decimal" value="{{ $v('expected_return_percent', '10') }}" required aria-describedby="pfm-return-help{{ $errors->has('expected_return_percent') ? ' pfm-return-error' : '' }}">
                     <span class="yk-goal__affix yk-goal__affix--end" aria-hidden="true">%</span>
-                </div>
+</div>
                 <p id="pfm-return-help" class="yk-goal__help">Growth you assume on money set aside.</p>
                 @error('expected_return_percent')
                     <p id="pfm-return-error" class="yk-goal__error" role="alert">{{ $message }}</p>
                 @enderror
-            </div>
+        </div>
         </div>
     </section>
 
