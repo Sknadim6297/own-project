@@ -801,11 +801,13 @@ Route::middleware(['auth:user', 'terms.accepted'])->group(function () {
         ->name('user.yukti-points.weekly');
 });
 
-Route::get('/admin/banners', [BannerController::class, 'index'])->name('admin.banner.index');
-Route::post('/admin/banners', [BannerController::class, 'store'])->name('admin.banner.store');
+Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
+    Route::get('/admin/banners', [BannerController::class, 'index'])->name('admin.banner.index');
+    Route::post('/admin/banners', [BannerController::class, 'store'])->name('admin.banner.store');
+});
 
 
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth:admin', 'admin.menu'])->prefix('admin')->name('admin.')->group(function () {
     Route::resource('homeblog', \App\Http\Controllers\Admin\HomeBlogController::class);
     Route::resource('howworks', \App\Http\Controllers\Admin\HowworksController::class);
     Route::resource('about-banner', AboutBannerController::class);
@@ -816,7 +818,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 });
 
 
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth:admin', 'admin.menu'])->prefix('admin')->name('admin.')->group(function () {
     Route::resource('aboutus', \App\Http\Controllers\Admin\AboutUsController::class);
 });
 Route::get('professional/login', [ProfessionalController::class, 'showLoginForm'])->name('professional.login');
@@ -909,7 +911,7 @@ Route::middleware(['auth:user', 'terms.accepted'])->group(function () {
 });
 
 // Help & FAQ Routes
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth:admin', 'admin.menu'])->prefix('admin')->name('admin.')->group(function () {
     Route::resource('help', \App\Http\Controllers\Admin\HelpController::class);
 });
 
@@ -935,20 +937,24 @@ Route::post('/contact', [ContactFormController::class, 'store'])->name('contact.
 Route::post('/blog-post/{id}/comment', [App\Http\Controllers\CommentController::class, 'store'])->name('blog.comment.store');
 
 // Comment Management Routes
-Route::get('/blog-comments', [App\Http\Controllers\Admin\CommentController::class, 'index'])->name('admin.comments.index');
-Route::post('/blog-comments/{id}/approve', [App\Http\Controllers\Admin\CommentController::class, 'approve'])->name('admin.comments.approve');
-Route::delete('/blog-comments/{id}', [App\Http\Controllers\Admin\CommentController::class, 'destroy'])->name('admin.comments.destroy');
-Route::get('/blog-comments/export', [App\Http\Controllers\Admin\CommentController::class, 'export'])->name('admin.comments.export');
+Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
+    Route::get('/blog-comments', [App\Http\Controllers\Admin\CommentController::class, 'index'])->name('admin.comments.index');
+    Route::post('/blog-comments/{id}/approve', [App\Http\Controllers\Admin\CommentController::class, 'approve'])->name('admin.comments.approve');
+    Route::delete('/blog-comments/{id}', [App\Http\Controllers\Admin\CommentController::class, 'destroy'])->name('admin.comments.destroy');
+    Route::get('/blog-comments/export', [App\Http\Controllers\Admin\CommentController::class, 'export'])->name('admin.comments.export');
+});
 
 
 
-// Add this route for Excel export
-Route::get('admin/professional/billing/export-excel', [App\Http\Controllers\Admin\BillingController::class, 'exportBillingToExcel'])
-    ->name('admin.professional.billing.export-excel');
+Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
+    // Add this route for Excel export
+    Route::get('admin/professional/billing/export-excel', [App\Http\Controllers\Admin\BillingController::class, 'exportBillingToExcel'])
+        ->name('admin.professional.billing.export-excel');
 
-// Add this route for Customer billing Excel export
-Route::get('admin/customer/billing/export-excel', [App\Http\Controllers\Admin\BillingController::class, 'exportCustomerBillingToExcel'])
-    ->name('admin.customer.billing.export-excel');
+    // Add this route for Customer billing Excel export
+    Route::get('admin/customer/billing/export-excel', [App\Http\Controllers\Admin\BillingController::class, 'exportCustomerBillingToExcel'])
+        ->name('admin.customer.billing.export-excel');
+});
 Route::get('/privacy', function () {
     return view('frontend.sections.privacy');
 })->name('privacy');

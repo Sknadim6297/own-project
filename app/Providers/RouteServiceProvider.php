@@ -36,8 +36,9 @@ class RouteServiceProvider extends ServiceProvider
         Route::middleware('web')
             ->group(base_path('routes/web.php'));
 
-        // Admin routes (auth middleware applied individually in routes file)
-        Route::middleware(['web'])
+        // Every route in routes/admin.php is administrative. Keep the guard at
+        // the boundary so legacy sections cannot accidentally bypass auth.
+        Route::middleware(['web', 'auth:admin', 'admin.menu'])
             ->prefix('admin')
             ->name('admin.')
             ->group(base_path('routes/admin.php'));

@@ -16,6 +16,14 @@ class Authenticate extends Middleware
         if ($request->expectsJson()) {
             return null;
         }
+
+        $routeMiddleware = $request->route()?->gatherMiddleware() ?? [];
+        if (collect($routeMiddleware)->contains(
+            fn (string $middleware): bool => str_ends_with($middleware, ':admin')
+        )) {
+            return route('admin.login');
+        }
+
         if ($request->is('admin') || $request->is('admin/*')) {
             return route('admin.login');
         }
