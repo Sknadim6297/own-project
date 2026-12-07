@@ -12,6 +12,7 @@
     <link rel="apple-touch-icon" href="{{ asset('frontend/assets/Yuktione_logo.png') }}">
     <meta name="theme-color" content="#8A0F4D">
     @include('partials.dm-sans')
+    <link href="{{ asset('frontend/assets/css/yuktione-programmes-empty.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programmes-empty.css')) }}" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite('resources/css/yuktione-feedback.css')
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">

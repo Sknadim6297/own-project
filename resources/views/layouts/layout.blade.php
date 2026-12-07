@@ -183,6 +183,7 @@
 	@endif
 	<link href="{{ asset('frontend/assets/css/yuktione-brand.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-brand.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/yuktione-icons.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-icons.css')) }}" rel="stylesheet">
+	<link href="{{ asset('frontend/assets/css/yuktione-programmes-empty.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programmes-empty.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/tazen-public-chrome.css') }}?v={{ filemtime(public_path('frontend/assets/css/tazen-public-chrome.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/yuktione-footer.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-footer.css')) }}" rel="stylesheet">
 	@if (request()->routeIs('home'))

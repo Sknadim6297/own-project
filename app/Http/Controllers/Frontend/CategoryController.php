@@ -32,7 +32,7 @@ class CategoryController extends Controller
         if ($canonical !== $category && array_key_exists($canonical, $discovery)) {
             return redirect()->route('categories.show', [
                 'category' => $canonical,
-                'tab' => $request->query('tab', 'tools'),
+                'tab' => $request->query('tab', 'experts'),
             ], 301);
         }
 
@@ -40,7 +40,7 @@ class CategoryController extends Controller
             abort(404);
         }
 
-        $tab = (string) $request->query('tab', 'tools');
+        $tab = (string) $request->query('tab', 'experts');
         $payload = $hub->show($canonical, $tab);
 
         return view('frontend.sections.category-show', $payload);

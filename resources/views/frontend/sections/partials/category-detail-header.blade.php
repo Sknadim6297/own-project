@@ -1,14 +1,11 @@
 {{--
     Shared header for Category Detail pages:
-    back link, title, dynamic description, Tools / Experts / Programmes tabs.
+    breadcrumb, category title, dynamic description, and section tabs.
 --}}
 @php
     $category = $category ?? [];
     $tabs = $tabs ?? [];
-    $counts = $counts ?? [];
     $activeTab = $tab ?? 'tools';
-    $backHref = $backHref ?? route('categories.index');
-    $backLabel = $backLabel ?? 'All Categories';
     $label = trim((string) ($category['label'] ?? ''));
     $description = trim((string) ($category['description'] ?? $category['tagline'] ?? ''));
     if ($description !== '' && strcasecmp($description, $label) === 0) {
@@ -22,25 +19,41 @@
     ];
 @endphp
 
-<header class="yk-cat-head" aria-labelledby="yk-cat-head-title">
+<header class="yk-cat-head yk-cat-head--reference" aria-labelledby="yk-cat-head-title">
+    <div class="yk-cat-head__art" aria-hidden="true">
+        <img
+            src="{{ asset('frontend/assets/img/categories-books.png') }}?v={{ @filemtime(public_path('frontend/assets/img/categories-books.png')) }}"
+            alt=""
+            width="2000"
+            height="500"
+            loading="eager"
+            decoding="async"
+        >
+    </div>
     <div class="yk-cat-detail__wrap">
-        <a class="yk-cat-head__back" href="{{ $backHref }}">
-            <span class="yk-cat-head__back-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" focusable="false">
-                    <path d="M19 12H5"/>
-                    <path d="m12 19-7-7 7-7"/>
-                </svg>
-            </span>
-            <span>{{ $backLabel }}</span>
-        </a>
+        <nav class="yk-cat-head__breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ route('home') }}">Home</a>
+            <span aria-hidden="true">›</span>
+            <a href="{{ route('categories.index') }}" aria-label="All Categories">Explore</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">{{ $label }}</span>
+        </nav>
 
-        <div class="yk-cat-head__intro">
-            <h1 id="yk-cat-head-title" class="yk-cat-head__title">
-                <x-yuktione.two-tone :text="$label" />
-            </h1>
-            @if ($description !== '')
-                <p class="yk-cat-head__lead">{{ $description }}</p>
-            @endif
+        <div class="yk-cat-head__hero">
+            <span class="yk-cat-head__category-icon category-icon-circle" aria-hidden="true">
+                @include('frontend.partials.category-glyph', [
+                    'icon' => $category['icon'] ?? 'career',
+                    'categorySlug' => $category['slug'] ?? null,
+                ])
+            </span>
+            <div class="yk-cat-head__intro">
+                <h1 id="yk-cat-head-title" class="yk-cat-head__title">
+                    <x-yuktione.two-tone :text="$label" />
+                </h1>
+                @if ($description !== '')
+                    <p class="yk-cat-head__lead">{{ $description }}</p>
+                @endif
+            </div>
         </div>
 
         @if (! empty($tabs))
@@ -48,8 +61,14 @@
                 @foreach ($tabs as $key => $tabLabel)
                     @php
                         $isActive = $activeTab === $key;
-                        $count = (int) ($counts[$key] ?? 0);
                         $icon = $tabIcons[$key] ?? $tabIcons['tools'];
+                        $displayLabel = $key === 'tools'
+                            ? match ($category['slug'] ?? '') {
+                                'career-counselling' => 'Career Tools',
+                                'mental-wellness' => 'Wellness Tools',
+                                default => $label.' Tools',
+                            }
+                            : $tabLabel;
                     @endphp
                     <button
                         type="button"
@@ -64,8 +83,7 @@
                         <span class="yk-cat-head__tab-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" focusable="false">{!! $icon !!}</svg>
                         </span>
-                        <span class="yk-cat-head__tab-label">{{ $tabLabel }}</span>
-                        <span class="yk-cat-head__count" aria-label="{{ $count }} items">{{ $count }}</span>
+                        <span class="yk-cat-head__tab-label">{{ $displayLabel }}</span>
                     </button>
                 @endforeach
             </div>
