@@ -71,6 +71,13 @@ class MyPsychologyController extends Controller
                     'hint' => $card['hint'],
                     'question' => $card['question'],
                 ])->values(),
+                'feelings' => collect(GratitudeJournal::feelings())->map(fn (array $feeling) => [
+                    'key' => $feeling['key'],
+                    'label' => $feeling['label'],
+                    'emoji' => $feeling['emoji'],
+                    'difficult' => $feeling['difficult'],
+                ])->values(),
+                'max_feelings' => 3,
                 'min_answered' => PsychologyCatalog::GRATITUDE_MIN_ANSWERED,
                 'answer_max' => PsychologyCatalog::GRATITUDE_ANSWER_MAX,
             ],
@@ -145,11 +152,14 @@ class MyPsychologyController extends Controller
             'completion_key' => ['required', 'uuid'],
             'answers' => ['required', 'array:'.implode(',', $cards)],
             'answers.*' => ['nullable', 'string', 'max:'.PsychologyCatalog::GRATITUDE_ANSWER_MAX],
+            'feelings' => ['nullable', 'array', 'max:3'],
+            'feelings.*' => ['required', 'string', 'distinct', Rule::in(GratitudeJournal::feelingKeys())],
         ]);
         $answers = array_filter($data['answers'], fn ($value) => is_string($value));
+        $feelings = array_values($data['feelings'] ?? []);
 
         return $this->saved(
-            fn () => $recorder->record((int) $user->id, strtolower($data['completion_key']), $answers),
+            fn () => $recorder->record((int) $user->id, strtolower($data['completion_key']), $answers, $feelings),
             fn ($record) => $present->gratitude($record),
         );
     }

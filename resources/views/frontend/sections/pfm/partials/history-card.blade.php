@@ -95,6 +95,46 @@
             : ($item->title ?: ($tool['name'] ?? 'Saved calculation')));
 @endphp
 
+@if ($isMoneyPlanner)
+    @php
+        $savingPercent = (float) ($outputs['savings_rate_percent'] ?? 0);
+        $freeCash = (float) ($outputs['free_cash'] ?? 0);
+        $savedDate = $when ?: 'Saved recently';
+    @endphp
+    <li class="yk-pfm__history-card yk-mmp__history-item">
+        <div class="yk-mmp__history-item-top">
+            <span class="yk-mmp__history-avatar" aria-hidden="true">{{ number_format($savingPercent, 0) }}%</span>
+            <div class="yk-mmp__history-item-main">
+                <div class="yk-mmp__history-item-heading">
+                    <h2 class="yk-pfm__history-title"><a href="{{ $viewUrl }}">{{ $cardTitle }}</a></h2>
+                    <time class="yk-mmp__history-date" @if ($item->created_at) datetime="{{ $item->created_at->toAtomString() }}" @endif>{{ $savedDate }}</time>
+                </div>
+                <p class="yk-mmp__history-summary">{{ $outputs['health_label'] ?? 'Saved plan' }} · saves {{ number_format($savingPercent, 0) }}%</p>
+            </div>
+            <span class="yk-pfm__pill yk-pfm__pill--{{ $statusTone }}">{{ $statusLabel }}</span>
+        </div>
+
+        <dl class="yk-pfm__history-metrics yk-mmp__history-metrics">
+            @foreach ($metrics as $metric)
+                @php $tone = $metric['tone'] ?? null; @endphp
+                <div class="yk-pfm__history-metric @if ($tone === 'bad' || ($metric['label'] === 'Available cash' && $freeCash < 0)) yk-mmp__history-metric--negative @endif">
+                    <dt>{{ $metric['label'] }}</dt>
+                    <dd>{{ $metric['value'] }}</dd>
+                </div>
+            @endforeach
+        </dl>
+
+        <div class="yk-mmp__history-item-actions">
+            <a class="yk-pfm__chip-btn" href="{{ $viewUrl }}">Show Saved</a>
+            <a class="yk-pfm__chip-btn yk-pfm__chip-btn--primary" href="{{ $continueUrl }}">Edit Calculation</a>
+            <form method="post" action="{{ $deleteUrl }}" onsubmit="return confirm('Delete this saved calculation? This cannot be undone.');">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="yk-pfm__chip-btn yk-pfm__chip-btn--danger">Delete</button>
+            </form>
+        </div>
+    </li>
+@else
 <li class="yk-pfm__history-card {{ $isEmergency ? 'yk-ef__history-card' : '' }}">
     <div class="yk-pfm__history-top">
         <div>
@@ -155,3 +195,4 @@
         </div>
     </div>
 </li>
+@endif

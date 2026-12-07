@@ -180,7 +180,7 @@ class ToolsShortDescriptionTest extends TestCase
         $weight = $this->get(route('tools.weight-journey'))->assertOk()->getContent();
         $this->assertStringContainsString('data-yk-tool-page-lead', $weight);
         $this->assertStringContainsString(ToolPageLeads::for('weight-journey'), $weight);
-        $this->assertStringContainsString('Log in to start', $weight);
+        $this->assertStringContainsString('Log in to save weight', $weight);
     }
 
     public function test_banner_removal_and_shell_layout_remain_intact(): void

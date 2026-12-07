@@ -12,10 +12,12 @@ class PsychologyGratitudeEntry extends Model
         'something_good_today',
         'someone_i_appreciate',
         'something_about_myself',
+        'feelings',
         'written_at',
     ];
 
     protected $casts = [
+        'feelings' => 'array',
         'written_at' => 'datetime',
     ];
 

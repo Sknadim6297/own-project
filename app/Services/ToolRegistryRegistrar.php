@@ -236,6 +236,18 @@ class ToolRegistryRegistrar
                     'is_implemented' => true,
                 ];
             }
+            if ($slug === 'spirituality') {
+                $tools[] = [
+                    'slug' => 'guided-meditations',
+                    'name' => 'Guided Meditations',
+                    'description' => 'Listen to calming guided meditations for stress, focus, sleep and more.',
+                    'icon' => 'ri-headphone-line',
+                    'display_order' => 3,
+                    'status' => 'active',
+                    'route_name' => 'tools.guided-meditations',
+                    'is_implemented' => true,
+                ];
+            }
             $this->registerTools($category, $slug, $tools);
         }
     }

@@ -41,28 +41,47 @@ class GratitudeJournalManageTest extends TestCase
             ->get(route('tools.psychology.gratitude.history', ['month' => '2026-11']));
 
         $response->assertOk()
-            ->assertSee('My Gratitude History')
+            ->assertSee('My gratitude history')
             ->assertSee('Your little moments of gratitude')
-            ->assertSee('Total entries')
-            ->assertSee('Days this month')
+            ->assertSee('Day streak')
+            ->assertSee('Days written')
+            ->assertSee('Notes in your jar')
+            ->assertSee('data-gratitude-history-cta', false)
+            ->assertSee('Download')
+            ->assertSee('Write today')
+            ->assertSee('My milestones')
             ->assertSee('November 2026')
-            ->assertSee('Recent Entries')
-            ->assertSee('5 Nov 2026')
-            ->assertSee('12 Oct 2026')
-            ->assertSee('Something good today')
-            ->assertSee('Someone I appreciate')
-            ->assertSee('2 responses')
-            ->assertSee('Open Entry')
+            ->assertSee('Recent entries')
+            ->assertSee('Thu, 5 Nov')
+            ->assertDontSee('Mon, 12 Oct')
+            ->assertSee('Walk')
+            ->assertSee('View all')
+            ->assertSee(route('tools.psychology.gratitude.history.all'), false)
+            ->assertSee('Delete')
+            ->assertSee('data-delete-action=', false)
+            ->assertSee('data-gratitude-delete-dialog', false)
+            ->assertDontSee('Open entry')
+            ->assertSee('yk-gratitude-entry__card', false)
+            ->assertDontSee('Gratitude history pages')
             ->assertSee('is-marked', false)
             ->assertDontSee('Hidden')
             ->assertSee(route('tools.psychology.gratitude.history', ['month' => '2026-10']), false)
             ->assertSee(route('tools.psychology.gratitude.history', ['month' => '2026-12']), false);
 
         $this->actingAs($member, 'user')
-            ->get(route('tools.psychology.gratitude.history', ['month' => '2026-10']))
+            ->get(route('tools.psychology.gratitude.history.all'))
+            ->assertOk()
+            ->assertSee('All gratitude entries')
+            ->assertSee('Tea')
+            ->assertSee('Walk')
+            ->assertSee('October calm')
+            ->assertDontSee('Open entry');
+
+        $this->actingAs($member, 'user')
+            ->get(route('tools.psychology.gratitude.history', ['month' => '2026-10', 'page' => 3]))
             ->assertOk()
             ->assertSee('October 2026')
-            ->assertSee('12 Oct 2026');
+            ->assertSee('Mon, 12 Oct');
     }
 
     public function test_g3_history_empty_state_and_pagination(): void
@@ -73,33 +92,71 @@ class GratitudeJournalManageTest extends TestCase
         $this->actingAs($member, 'user')
             ->get(route('tools.psychology.gratitude.history'))
             ->assertOk()
-            ->assertSee('No gratitude entries yet')
-            ->assertSee('Write Gratitude')
+            ->assertSee('Your jar is empty')
+            ->assertSee('Write your first note')
+            ->assertSee('data-gratitude-history-cta', false)
+            ->assertDontSee('View all')
             ->assertDontSee('View Older Entries');
 
+        $oldestEntry = null;
         foreach (range(1, 9) as $day) {
-            $this->entry(
+            $entry = $this->entry(
                 $member,
                 'Moment '.$day,
                 null,
                 null,
                 sprintf('2026-11-%02d 12:00:00', $day)
             );
+            if ($day === 1) {
+                $oldestEntry = $entry;
+            }
         }
 
         $this->actingAs($member, 'user')
             ->get(route('tools.psychology.gratitude.history', ['month' => '2026-11']))
             ->assertOk()
-            ->assertSee('9 Nov 2026')
-            ->assertSee('2 Nov 2026')
-            ->assertDontSee('1 Nov 2026')
-            ->assertSee('Page 1 of 2')
-            ->assertSee('View Older Entries');
+            ->assertSee('Mon, 9 Nov')
+            ->assertDontSee('Sun, 8 Nov')
+            ->assertSee('View all')
+            ->assertDontSee('Gratitude history pages');
 
         $this->actingAs($member, 'user')
-            ->get(route('tools.psychology.gratitude.history', ['month' => '2026-11', 'page' => 2]))
+            ->get(route('tools.psychology.gratitude.history.all'))
             ->assertOk()
-            ->assertSee('1 Nov 2026');
+            ->assertSee('Showing 1–5 of 9')
+            ->assertSee('Mon, 9 Nov')
+            ->assertSee('Thu, 5 Nov')
+            ->assertDontSee('Wed, 4 Nov')
+            ->assertSee('aria-label="Page 2"', false)
+            ->assertSee('aria-label="Next page"', false);
+
+        $this->actingAs($member, 'user')
+            ->get(route('tools.psychology.gratitude.history.all', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('Wed, 4 Nov')
+            ->assertSee('Tue, 3 Nov')
+            ->assertSee('Sun, 1 Nov')
+            ->assertSee('aria-current="page" aria-label="Page 2"', false)
+            ->assertSee('aria-label="Previous page"', false);
+
+        $this->assertNotNull($oldestEntry);
+        $this->actingAs($member, 'user')
+            ->get(route('tools.psychology.gratitude.history', ['month' => '2026-11', 'entry' => $oldestEntry->id]))
+            ->assertRedirect(route('tools.psychology.gratitude.history', [
+                'month' => '2026-11',
+                'page' => 9,
+                'entry' => $oldestEntry->id,
+            ]));
+
+        $this->actingAs($member, 'user')
+            ->get(route('tools.psychology.gratitude.history', [
+                'month' => '2026-11',
+                'page' => 9,
+                'entry' => $oldestEntry->id,
+            ]))
+            ->assertOk()
+            ->assertSee('Sun, 1 Nov')
+            ->assertSee('is-selected', false);
     }
 
     public function test_g3_show_edit_update_delete_and_ownership(): void
@@ -107,7 +164,7 @@ class GratitudeJournalManageTest extends TestCase
         $this->storage();
         $owner = $this->member('g3-owner@example.com');
         $other = $this->member('g3-other@example.com');
-        $entry = $this->entry($owner, 'Original good', null, 'Original self', '2026-09-01 08:30:00');
+        $entry = $this->entry($owner, 'Original good', null, 'Original self', '2026-09-01 08:30:00', ['tired', 'happy']);
         $key = $entry->completion_key;
         $writtenAt = $entry->written_at->toDateTimeString();
         $id = $entry->id;
@@ -118,7 +175,13 @@ class GratitudeJournalManageTest extends TestCase
             ->assertSee('Original good')
             ->assertSee('Skipped')
             ->assertSee('Original self')
-            ->assertSee('Private · Only you can see this entry')
+            ->assertSee('Tue, 1 Sep')
+            ->assertSee('What made you smile today?')
+            ->assertSee('What strength helped you today?')
+            ->assertSee('yk-gratitude-entry__card', false)
+            ->assertSee('yk-gratitude-entry__note--sun', false)
+            ->assertSee('😴')
+            ->assertSee('😊')
             ->assertSee('Edit')
             ->assertSee('Delete')
             ->assertSee('value="DELETE"', false);
@@ -141,6 +204,7 @@ class GratitudeJournalManageTest extends TestCase
                     'someone-i-appreciate' => 'Updated person',
                     'something-about-myself' => '',
                 ],
+                'feelings' => ['calm', 'stressed'],
             ])
             ->assertRedirect(route('tools.psychology.gratitude.show', $id))
             ->assertSessionHas('status', 'Your gratitude entry was updated.');
@@ -149,6 +213,7 @@ class GratitudeJournalManageTest extends TestCase
         $this->assertSame('Updated good', $entry->something_good_today);
         $this->assertSame('Updated person', $entry->someone_i_appreciate);
         $this->assertNull($entry->something_about_myself);
+        $this->assertSame(['calm', 'stressed'], $entry->feelings);
         $this->assertSame($key, $entry->completion_key);
         $this->assertSame($writtenAt, $entry->written_at->toDateTimeString());
         $this->assertTrue($entry->updated_at->greaterThan($entry->created_at));
@@ -197,6 +262,28 @@ class GratitudeJournalManageTest extends TestCase
             ->assertRedirect(route('tools.psychology.gratitude.history'));
     }
 
+    public function test_private_journal_download_contains_only_the_authenticated_members_entries(): void
+    {
+        $this->storage();
+        $owner = $this->member('g3-download-owner@example.com');
+        $other = $this->member('g3-download-other@example.com');
+        $this->entry($owner, 'Owner’s quiet morning', null, null, '2026-09-01 08:30:00');
+        $this->entry($other, 'Other member’s private note', null, null, '2026-09-01 08:30:00');
+
+        $this->get(route('tools.psychology.gratitude.download'))
+            ->assertRedirect(route('login'));
+
+        $response = $this->actingAs($owner, 'user')
+            ->get(route('tools.psychology.gratitude.download'));
+
+        $response->assertOk()
+            ->assertHeader('content-type', 'text/plain; charset=UTF-8')
+            ->assertHeader('content-disposition', 'attachment; filename=gratitude-journal.txt');
+        $content = $response->streamedContent();
+        $this->assertStringContainsString('Owner’s quiet morning', $content);
+        $this->assertStringNotContainsString('Other member’s private note', $content);
+    }
+
     public function test_g3_rejects_oversized_answers_on_update(): void
     {
         $this->storage();
@@ -236,6 +323,7 @@ class GratitudeJournalManageTest extends TestCase
             $table->text('something_good_today')->nullable();
             $table->text('someone_i_appreciate')->nullable();
             $table->text('something_about_myself')->nullable();
+            $table->json('feelings')->nullable();
             $table->timestamp('written_at');
             $table->timestamps();
         });
@@ -255,13 +343,15 @@ class GratitudeJournalManageTest extends TestCase
         ?string $good,
         ?string $someone,
         ?string $myself,
-        string $writtenAt
+        string $writtenAt,
+        array $feelings = []
     ): PsychologyGratitudeEntry {
         $record = new PsychologyGratitudeEntry([
             'completion_key' => (string) Str::uuid(),
             'something_good_today' => $good,
             'someone_i_appreciate' => $someone,
             'something_about_myself' => $myself,
+            'feelings' => $feelings,
             'written_at' => Carbon::parse($writtenAt, GratitudeJournal::TIMEZONE),
         ]);
         $record->user_id = $user->id;

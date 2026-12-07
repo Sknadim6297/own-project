@@ -12,6 +12,7 @@ use App\Support\Psychology\PsychologyCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -22,6 +23,7 @@ class GratitudeJournalController extends Controller
         return $this->composeView($journal, $draft->answers(), [
             'editing' => false,
             'entry' => null,
+            'feelings' => $draft->feelings(),
             'formAction' => route('tools.psychology.gratitude.store'),
             'backUrl' => route('tools.psychology'),
             'heading' => 'Gratitude Journal',
@@ -42,7 +44,12 @@ class GratitudeJournalController extends Controller
             return $answers;
         }
 
-        $draft->remember($answers);
+        $feelings = $this->validatedFeelings($request);
+        if ($feelings instanceof \Illuminate\Http\RedirectResponse) {
+            return $feelings;
+        }
+
+        $draft->remember($answers, $feelings);
 
         if (!Auth::guard('user')->check()) {
             $draft->markAwaitingLogin();
@@ -95,14 +102,68 @@ class GratitudeJournalController extends Controller
         }
 
         $summary = $journal->presentSaved($record);
+        $dashboard = $journal->dashboard((int) $record->user_id);
+        $answeredCount = count(array_filter($summary['cards'], fn (array $card) => !$card['skipped']));
+        $milestone = null;
+        if ((int) session()->pull('gratitude_new_entry_id') === (int) $record->id) {
+            $previousNotes = max(0, $dashboard['notes'] - $answeredCount);
+            foreach (GratitudeJournal::milestones() as $candidate) {
+                if ($previousNotes < $candidate['count'] && $dashboard['notes'] >= $candidate['count']) {
+                    $milestone = $candidate;
+                    break;
+                }
+            }
+        }
 
         return view('frontend.sections.gratitude-complete', [
             'entry' => $record,
             'when' => $summary['when'],
             'datetime' => $summary['datetime'],
             'cards' => $summary['cards'],
+            'feelings' => $summary['feelings'],
+            'dashboard' => $dashboard,
+            'milestones' => GratitudeJournal::milestones(),
+            'milestone' => $milestone,
+            'jarNumber' => max(1, (int) ceil($dashboard['notes'] / 30)),
+            'notesInJar' => $dashboard['notes'] > 0 ? (($dashboard['notes'] - 1) % 30) + 1 : 0,
+            'memory' => $journal->randomMemory((int) $record->user_id, (int) $record->id),
+            'needsCare' => collect($summary['feelings'])->contains('difficult', true),
             'psychologistsUrl' => $home->psychologistsUrl(),
         ]);
+    }
+
+    public function download()
+    {
+        if (!Auth::guard('user')->check()) {
+            session(['url.intended' => route('tools.psychology.gratitude.download')]);
+
+            return redirect()->route('login');
+        }
+
+        $userId = (int) Auth::guard('user')->id();
+        $journal = app(GratitudeJournal::class);
+        $cards = $journal->cards();
+
+        return response()->streamDownload(function () use ($journal, $userId, $cards) {
+            echo "MY GRATITUDE JOURNAL · YuktiOne\n\n";
+
+            foreach (PsychologyGratitudeEntry::query()
+                ->where('user_id', $userId)
+                ->orderByDesc('written_at')
+                ->orderByDesc('id')
+                ->cursor() as $entry) {
+                $saved = $journal->presentSaved($entry, $cards);
+                $labels = array_column($saved['feelings'], 'label');
+                echo $saved['when'].($labels === [] ? '' : '  (Feeling: '.implode(', ', $labels).')')."\n";
+
+                foreach ($saved['cards'] as $card) {
+                    if (!$card['skipped']) {
+                        echo '  • '.$card['label'].': '.$card['answer']."\n";
+                    }
+                }
+                echo "\n";
+            }
+        }, 'gratitude-journal.txt', ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     public function history(Request $request, GratitudeJournal $journal)
@@ -127,7 +188,44 @@ class GratitudeJournalController extends Controller
         $month ??= now(GratitudeJournal::TIMEZONE)->format('Y-m');
 
         $userId = (int) Auth::guard('user')->id();
-        $entries = $journal->paginateHistory($userId, $page)
+        $selectedEntryId = null;
+        $requestedEntryId = $request->query('entry');
+
+        if ($requestedEntryId !== null) {
+            $selectedEntryId = is_int($requestedEntryId) || is_string($requestedEntryId)
+                ? filter_var($requestedEntryId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+                : false;
+
+            if ($selectedEntryId === false) {
+                return redirect()->route(
+                    'tools.psychology.gratitude.history',
+                    $this->historyQueryParams($request, false, ['month' => $month])
+                );
+            }
+
+            $selectedEntryId = (int) $selectedEntryId;
+            $selectedEntryPage = $journal->historyPageForEntry(
+                $userId,
+                $selectedEntryId,
+                GratitudeJournal::HISTORY_PREVIEW_SIZE
+            );
+            if ($selectedEntryPage === null) {
+                return redirect()->route(
+                    'tools.psychology.gratitude.history',
+                    $this->historyQueryParams($request, false, ['month' => $month])
+                );
+            }
+
+            if ($selectedEntryPage !== $page) {
+                return redirect()->route('tools.psychology.gratitude.history', [
+                    'month' => $month,
+                    'page' => $selectedEntryPage,
+                    'entry' => $selectedEntryId,
+                ]);
+            }
+        }
+
+        $entries = $journal->paginateHistory($userId, $page, GratitudeJournal::HISTORY_PREVIEW_SIZE)
             ->appends($this->historyQueryParams($request, true, ['month' => $month]));
 
         if ($entries->currentPage() > $entries->lastPage()) {
@@ -147,11 +245,47 @@ class GratitudeJournalController extends Controller
         return view('frontend.sections.gratitude-history', [
             'totalEntries' => $journal->totalEntries($userId),
             'daysThisMonth' => $journal->daysInMonth($userId, $month),
+            'dashboard' => $journal->dashboard($userId),
+            'milestones' => GratitudeJournal::milestones(),
             'calendar' => $journal->calendar($userId, $month),
             'items' => $items,
             'entries' => $entries,
+            'selectedEntryId' => $selectedEntryId,
             'hasAny' => $journal->totalEntries($userId) > 0,
             'month' => $month,
+        ]);
+    }
+
+    public function historyAll(Request $request, GratitudeJournal $journal)
+    {
+        if (!Auth::guard('user')->check()) {
+            session(['url.intended' => route('tools.psychology.gratitude.history.all')]);
+
+            return redirect()->route('login');
+        }
+
+        $page = $this->historyPage($request);
+        if ($page === null) {
+            return redirect()->route('tools.psychology.gratitude.history.all');
+        }
+
+        $userId = (int) Auth::guard('user')->id();
+        $entries = $journal->paginateHistory($userId, $page);
+
+        if ($entries->currentPage() > $entries->lastPage()) {
+            return redirect()->route('tools.psychology.gratitude.history.all', [
+                'page' => max(1, $entries->lastPage()),
+            ]);
+        }
+
+        $items = $entries->getCollection()
+            ->map(fn (PsychologyGratitudeEntry $entry) => $journal->presentHistoryCard($entry))
+            ->all();
+
+        return view('frontend.sections.gratitude-history-all', [
+            'items' => $items,
+            'entries' => $entries,
+            'hasAny' => $journal->totalEntries($userId) > 0,
         ]);
     }
 
@@ -175,6 +309,7 @@ class GratitudeJournalController extends Controller
             'when' => $summary['when'],
             'datetime' => $summary['datetime'],
             'cards' => $summary['cards'],
+            'feelings' => $summary['feelings'],
         ]);
     }
 
@@ -200,10 +335,15 @@ class GratitudeJournalController extends Controller
         if (!is_array($answers)) {
             $answers = $defaults;
         }
+        $feelings = old('feelings', is_array($record->feelings) ? $record->feelings : []);
+        if (!is_array($feelings)) {
+            $feelings = [];
+        }
 
         return $this->composeView($journal, $answers, [
             'editing' => true,
             'entry' => $record,
+            'feelings' => $feelings,
             'formAction' => route('tools.psychology.gratitude.update', $record->id),
             'backUrl' => route('tools.psychology.gratitude.show', $record->id),
             'heading' => 'Edit gratitude entry',
@@ -235,8 +375,13 @@ class GratitudeJournalController extends Controller
             return $answers;
         }
 
+        $feelings = $this->validatedFeelings($request);
+        if ($feelings instanceof \Illuminate\Http\RedirectResponse) {
+            return $feelings;
+        }
+
         try {
-            app(GratitudeRecorder::class)->update($record, $answers);
+            app(GratitudeRecorder::class)->update($record, $answers, $feelings);
         } catch (InvalidArgumentException) {
             return back()->withInput()->withErrors([
                 'answers' => 'Please fill in at least one card before saving.',
@@ -284,11 +429,23 @@ class GratitudeJournalController extends Controller
     {
         $open = $journal->isOpen();
         $cards = $open ? $journal->cards() : [];
+        $userId = (int) Auth::guard('user')->id();
+        $selectedFeelings = old('feelings', $meta['feelings'] ?? []);
+        if (!is_array($selectedFeelings)) {
+            $selectedFeelings = [];
+        }
+        $selectedFeelings = array_values(array_filter(
+            $selectedFeelings,
+            fn ($key) => is_string($key) && in_array($key, GratitudeJournal::feelingKeys(), true)
+        ));
 
         return view('frontend.sections.gratitude-write', [
             'open' => $open,
             'cards' => $cards,
             'answers' => $answers,
+            'feelingOptions' => GratitudeJournal::feelings(),
+            'selectedFeelings' => $selectedFeelings,
+            'dashboard' => $journal->dashboard($userId),
             'today' => $journal->todayLabel(),
             'answerMax' => PsychologyCatalog::GRATITUDE_ANSWER_MAX,
             'minAnswered' => PsychologyCatalog::GRATITUDE_MIN_ANSWERED,
@@ -339,6 +496,19 @@ class GratitudeJournalController extends Controller
         return $answers;
     }
 
+    /**
+     * @return array<int, string>|\Illuminate\Http\RedirectResponse
+     */
+    private function validatedFeelings(Request $request)
+    {
+        $data = $request->validate([
+            'feelings' => ['nullable', 'array', 'max:3'],
+            'feelings.*' => ['required', 'string', 'distinct', Rule::in(GratitudeJournal::feelingKeys())],
+        ]);
+
+        return array_values($data['feelings'] ?? []);
+    }
+
     private function completeDraft(GratitudeDraft $draft)
     {
         try {
@@ -353,6 +523,9 @@ class GratitudeJournalController extends Controller
         }
 
         $draft->forget();
+        if ($record->wasRecentlyCreated) {
+            session()->flash('gratitude_new_entry_id', (int) $record->id);
+        }
 
         return redirect()->route('tools.psychology.gratitude.complete', [
             'entry' => $record->completion_key,

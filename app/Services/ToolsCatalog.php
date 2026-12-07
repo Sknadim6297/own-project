@@ -78,6 +78,7 @@ class ToolsCatalog
         'digital-journal' => ['tools' => 'mental-wellness', 'hub' => 'mental-health'],
         'gratitude-journal' => ['tools' => 'mental-wellness', 'hub' => 'mental-health'],
         'daily-mindfulness-calm' => ['tools' => 'mental-wellness', 'hub' => 'spirituality'],
+        'guided-meditations' => ['tools' => 'mental-wellness', 'hub' => 'spirituality'],
         'purpose-values-finder' => ['tools' => 'mental-wellness', 'hub' => 'spirituality'],
         'parenting-stress-check' => ['tools' => 'mental-wellness', 'hub' => 'parenting'],
         'child-routine-planner' => ['tools' => 'mental-wellness', 'hub' => 'parenting'],
@@ -429,6 +430,7 @@ class ToolsCatalog
             'child-routine-planner',
             'parent-child-conversation-guide' => 'parenting',
             'daily-mindfulness-calm',
+            'guided-meditations',
             'purpose-values-finder' => 'lotus',
             'tarot-reflection' => 'tarot',
             default => match ($tool->module_key) {

@@ -29,7 +29,7 @@ class WeightJourneyTest extends TestCase
         $this->storage(true);
         $this->get(route('tools.weight-journey'))
             ->assertOk()
-            ->assertSee('Log in to start')
+            ->assertSee('Log in to save weight')
             ->assertDontSee('Log weight');
 
         $this->post(route('tools.weight-journey.measurements.store'), [
@@ -157,12 +157,13 @@ class WeightJourneyTest extends TestCase
 
         $this->get(route('tools.weight-journey'))
             ->assertOk()
-            ->assertSee('Log your first weight')
+            ->assertSee('Log your weight')
             ->assertSee('Save weight')
             ->assertSee('name="recorded_at"', false)
             ->assertSee('datetime-local', false)
             ->assertDontSee('Optional note')
             ->assertDontSee('name="note"', false)
+            ->assertDontSee('Date and time are filled automatically')
             ->assertSee('Save your first weight to initialize this summary');
 
         $now = now('Asia/Kolkata')->format('Y-m-d\TH:i');
@@ -177,6 +178,7 @@ class WeightJourneyTest extends TestCase
             ->assertOk()
             ->assertSee('Log your weight')
             ->assertSee('72.25 kg')
+            ->assertSee('Last: 72.25 kg on '.CarbonImmutable::parse($now, 'Asia/Kolkata')->format('j M'))
             ->assertDontSee('Log your first weight')
             ->assertDontSee('Optional note');
     }

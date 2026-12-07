@@ -31,28 +31,29 @@ class GratitudeJournalCompleteTest extends TestCase
             'A warm cup of tea.',
             null,
             'I kept my promise to rest.',
-            '2026-11-05 09:15:00'
+            '2026-11-05 09:15:00',
+            ['grateful', 'tired']
         );
 
         $response = $this->actingAs($member, 'user')
             ->get(route('tools.psychology.gratitude.complete', $entry->completion_key));
 
         $response->assertOk()
-            ->assertSee('Beautifully done!')
+            ->assertSee('Beautifully done')
             ->assertSee('You took a moment to appreciate the good in your day.')
-            ->assertSee("Today's Gratitude", false)
-            ->assertSee('Thursday, 5 November 2026')
+            ->assertSee('Jar 1')
+            ->assertSee('2 of 30 notes')
+            ->assertSee('Saved for 5 Nov')
+            ->assertSee('🙏 Grateful')
+            ->assertSee('Tough days happen')
             ->assertSee('Something good today')
             ->assertSee('A warm cup of tea.')
-            ->assertSee('Someone I appreciate')
-            ->assertSee('Skipped')
             ->assertSee('Something about myself')
             ->assertSee('I kept my promise to rest.')
-            ->assertSee('Keep growing, one day at a time.')
-            ->assertSee('Every little moment of gratitude counts.')
-            ->assertSee('Go to Gratitude Home')
+            ->assertSee('Edit')
+            ->assertSee('New')
             ->assertSee(route('tools.psychology.gratitude'), false)
-            ->assertSee('View My Gratitude History')
+            ->assertSee('History')
             ->assertSee(route('tools.psychology.gratitude.history'), false)
             ->assertDontSee('Coming with the next update')
             ->assertSee('yuktione-gratitude.css', false)
@@ -137,6 +138,7 @@ class GratitudeJournalCompleteTest extends TestCase
             $table->text('something_good_today')->nullable();
             $table->text('someone_i_appreciate')->nullable();
             $table->text('something_about_myself')->nullable();
+            $table->json('feelings')->nullable();
             $table->timestamp('written_at');
             $table->timestamps();
         });
@@ -156,13 +158,15 @@ class GratitudeJournalCompleteTest extends TestCase
         ?string $good,
         ?string $someone,
         ?string $myself,
-        string $writtenAt
+        string $writtenAt,
+        array $feelings = []
     ): PsychologyGratitudeEntry {
         $record = new PsychologyGratitudeEntry([
             'completion_key' => (string) Str::uuid(),
             'something_good_today' => $good,
             'someone_i_appreciate' => $someone,
             'something_about_myself' => $myself,
+            'feelings' => $feelings,
             'written_at' => Carbon::parse($writtenAt, GratitudeJournal::TIMEZONE),
         ]);
         $record->user_id = $user->id;

@@ -42,6 +42,8 @@ class Phase4HWeightJourneyRedesignTest extends TestCase
         $this->assertStringNotContainsString('157, 129, 219', $css);
         $this->assertStringContainsString('--yk-gold', $css);
         $this->assertStringContainsString('--yk-teal', $css);
+        $this->assertStringContainsString('.yk-wj-dashboard', $css);
+        $this->assertStringContainsString('color-scheme: light', $css);
         $this->assertStringContainsString('prefers-reduced-motion', $css);
         $this->assertStringContainsString('yk-wj__chart', $css);
 
@@ -49,13 +51,14 @@ class Phase4HWeightJourneyRedesignTest extends TestCase
         $this->assertStringContainsString('data-wj-submit-once', $js);
         $this->assertStringContainsString('data-submitting', $js);
         $this->assertStringNotContainsString('fetch(', $js);
+        $this->assertStringNotContainsString('localStorage', $js);
 
         $this->get(route('tools.weight-journey'))
             ->assertOk()
             ->assertSee('data-yk-tools-ds', false)
             ->assertSee('data-yk-wj', false)
             ->assertSee('yuktione-weight-journey.js', false)
-            ->assertSee('Log in to start')
+            ->assertSee('Log in to save weight')
             ->assertDontSee('Log weight')
             ->assertDontSee('YuktiPoints', false);
 
@@ -66,8 +69,11 @@ class Phase4HWeightJourneyRedesignTest extends TestCase
             ->assertSee('data-yk-tools-ds', false)
             ->assertSee('data-yk-wj', false)
             ->assertSee('Weight Tracker')
-            ->assertSee('Log your first weight')
+            ->assertSee('Log your weight')
             ->assertSee('Save weight')
+            ->assertSee('data-wj-head-unit="kg"', false)
+            ->assertSee('data-wj-date-select="today"', false)
+            ->assertSee('Your entries sync to your account.')
             ->assertSee('No measurements in this period yet', false)
             ->assertDontSee('Optional note', false)
             ->assertDontSee('YuktiPoints', false);
@@ -84,7 +90,8 @@ class Phase4HWeightJourneyRedesignTest extends TestCase
         $this->get(route('tools.weight-journey'))
             ->assertOk()
             ->assertSee('Weight Journey')
-            ->assertSee('Log in to start')
+            ->assertSee('Log in to save weight')
+            ->assertSee('Your progress will show here')
             ->assertSee(route('login'), false);
 
         $this->post(route('tools.weight-journey.measurements.store'), [

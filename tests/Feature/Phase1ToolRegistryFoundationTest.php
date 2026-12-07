@@ -59,7 +59,7 @@ class Phase1ToolRegistryFoundationTest extends TestCase
 
         // Registrar now also registers Money & Finance plus Parenting and Spirituality.
         $this->assertSame(7, ToolCategory::query()->count());
-        $this->assertSame(23, Tool::query()->count());
+        $this->assertSame(24, Tool::query()->count());
         $this->assertSame(1, Tool::query()->where('slug', 'daily-mood-check-in')->count());
         $this->assertSame(count(self::PHASE1_SLUGS), Tool::query()->whereIn('slug', self::PHASE1_SLUGS)->count());
 
@@ -83,6 +83,12 @@ class Phase1ToolRegistryFoundationTest extends TestCase
         $this->assertTrue($mood->is_implemented);
         $this->assertSame('tools.psychology.mood', $mood->route_name);
 
+        $meditations = Tool::query()->where('slug', 'guided-meditations')->firstOrFail();
+        $this->assertSame('active', $meditations->status);
+        $this->assertTrue($meditations->is_implemented);
+        $this->assertSame('tools.guided-meditations', $meditations->route_name);
+        $this->assertTrue($meditations->canLaunch());
+
         $this->assertTrue(ToolCategory::query()->where('slug', 'career-guidance')->exists());
         $this->assertTrue(ToolCategory::query()->where('slug', 'nutrition')->exists());
         $this->assertTrue(ToolCategory::query()->where('slug', 'psychology')->exists());
@@ -91,6 +97,8 @@ class Phase1ToolRegistryFoundationTest extends TestCase
         $page = $this->get(route('tools.index'));
         $page->assertOk()
             ->assertSee('Daily Mood Check-in')
+            ->assertSee('Guided Meditations')
+            ->assertSee(route('tools.guided-meditations'), false)
             ->assertSee(route('tools.psychology.mood'), false)
             ->assertDontSee('Career Interest Test')
             ->assertDontSee('Skills & Strengths Assessment')

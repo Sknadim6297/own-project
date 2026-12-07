@@ -71,6 +71,7 @@ class MySpacePresenter
                     'label' => $card['label'],
                     'excerpt' => Str::limit(trim((string) $card['answer']), self::EXCERPT),
                 ])->values(),
+            'feelings' => collect($saved['feelings'])->pluck('key')->values(),
             'written_at' => $saved['datetime'],
         ];
     }

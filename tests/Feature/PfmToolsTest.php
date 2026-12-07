@@ -42,8 +42,10 @@ class PfmToolsTest extends TestCase
 
         $this->get(route('tools.pfm.money-planner.results'))
             ->assertOk()
-            ->assertSee('15,000.00')
-            ->assertSee('37.5');
+            ->assertSee('₹15,000')
+            ->assertSee('38% of income')
+            ->assertSee('Income line')
+            ->assertDontSee('Educational estimate only, not financial advice. Returns are not guaranteed.');
     }
 
     public function test_guest_save_requires_login(): void

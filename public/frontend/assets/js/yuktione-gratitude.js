@@ -5,6 +5,214 @@
 (function () {
     'use strict';
 
+    function initComposer() {
+        var form = document.querySelector('[data-gratitude-composer]');
+        if (!form) return;
+
+        var notes = Array.prototype.slice.call(form.querySelectorAll('[data-gratitude-note]'));
+        var saveButton = document.querySelector('[data-gratitude-save]');
+        var progress = document.querySelector('[data-gratitude-progress]');
+        var error = form.querySelector('[data-gratitude-error]');
+        var feelingPicker = form.querySelector('[data-gratitude-feelings]');
+        var feelingButtons = feelingPicker
+            ? Array.prototype.slice.call(feelingPicker.querySelectorAll('[data-feeling]'))
+            : [];
+        var feelingInputs = form.querySelector('[data-gratitude-feeling-inputs]');
+        var selectedFeelings = feelingButtons.filter(function (button) {
+            return button.getAttribute('aria-pressed') === 'true';
+        }).map(function (button) {
+            return button.getAttribute('data-feeling');
+        });
+        var maxLength = Number(form.getAttribute('data-answer-max') || 1000);
+        var minAnswered = Number(form.getAttribute('data-min-answered') || 1);
+        var questionPrompts = {
+            'something-good-today': [
+                'What was one good thing about your day?',
+                'What is something good that happened today?',
+                'What made you smile today?',
+                'What was the best part of your day?',
+                'What small thing went right today?'
+            ],
+            'someone-i-appreciate': [
+                'Who is someone you appreciate?',
+                'Who helped you recently?',
+                'Who made your day better?',
+                'Who are you thankful to have in your life?'
+            ],
+            'something-about-myself': [
+                'What is something you appreciate about yourself?',
+                'What did you do well today?',
+                'What effort are you proud of?',
+                'What strength helped you today?'
+            ]
+        };
+        var suggestions = {
+            'something-good-today': [
+                'Family time', 'Good food', 'Work went well', 'Good sleep', 'A good laugh',
+                'Some rest', 'A cup of chai', 'A walk or exercise', 'Prayer / pooja', 'Good music',
+                'A kind message', 'Learned something new', 'Nice weather', 'Time in nature',
+                'A good movie or show', 'A small win', 'Good health', 'A celebration'
+            ],
+            'someone-i-appreciate': [
+                'Mom', 'Dad', 'Partner', 'A friend', 'My child', 'A colleague',
+                'Brother / sister', 'Grandparents', 'In-laws', 'My boss',
+                'A teacher or mentor', 'My doctor', 'A neighbour', 'Help at home',
+                'A delivery person', 'A driver', 'A stranger', 'My pet'
+            ],
+            'something-about-myself': [
+                'I stayed patient', 'I worked hard', 'I helped someone', 'I took care of myself',
+                'I kept going', 'I stayed calm', 'I made someone smile', 'I asked for help',
+                'I said no when needed', 'I finished what I started', 'I tried something new',
+                'I learned something', 'I ate well', 'I exercised', 'I saved money',
+                'I spent time with family', 'I forgave someone', 'I was honest'
+            ]
+        };
+
+        function segments(field) {
+            return field.value.split(',').map(function (value) {
+                return value.trim();
+            }).filter(Boolean);
+        }
+
+        function syncFeelings() {
+            if (feelingInputs) {
+                feelingInputs.textContent = '';
+                selectedFeelings.forEach(function (key) {
+                    var input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'feelings[]';
+                    input.value = key;
+                    feelingInputs.appendChild(input);
+                });
+            }
+            feelingButtons.forEach(function (button) {
+                var selected = selectedFeelings.indexOf(button.getAttribute('data-feeling')) !== -1;
+                button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+                button.disabled = !selected && selectedFeelings.length >= 3;
+            });
+        }
+
+        function update() {
+            var count = 0;
+            notes.forEach(function (note) {
+                var field = note.querySelector('[data-gratitude-answer]');
+                var counter = note.querySelector('[data-gratitude-count]');
+                var hasAnswer = !!(field && field.value.trim());
+                if (field && field.value.length > maxLength) {
+                    field.value = field.value.slice(0, maxLength);
+                }
+                if (field && counter) counter.textContent = String(field.value.length);
+                note.classList.toggle('is-complete', hasAnswer);
+                if (hasAnswer) count += 1;
+            });
+
+            if (progress) {
+                progress.textContent = count
+                    ? count + ' of ' + notes.length + ' filled. ' + (count < notes.length ? 'Add more, or save now.' : 'Lovely!')
+                    : 'Fill any one card. That is enough.';
+            }
+            if (saveButton) saveButton.disabled = count < minAnswered;
+        }
+
+        notes.forEach(function (note) {
+            var field = note.querySelector('[data-gratitude-answer]');
+            var suggestionBox = note.querySelector('[data-gratitude-suggestions]');
+            var moreButton = note.querySelector('[data-gratitude-more]');
+            var options = suggestions[note.getAttribute('data-card-key')] || [];
+            var questionText = note.querySelector('[data-gratitude-question-text]');
+            var questionRefresh = note.querySelector('[data-gratitude-question-refresh]');
+            var prompts = questionPrompts[note.getAttribute('data-card-key')] || [];
+            var expanded = false;
+
+            if (questionText && questionRefresh && prompts.length > 1) {
+                questionRefresh.addEventListener('click', function () {
+                    var currentIndex = prompts.indexOf(questionText.textContent);
+                    questionText.textContent = prompts[(currentIndex + 1) % prompts.length];
+                });
+            }
+
+            function renderSuggestions() {
+                if (!suggestionBox) return;
+                var selected = segments(field);
+                suggestionBox.textContent = '';
+                options.forEach(function (option, index) {
+                    if (!expanded && index >= 6 && selected.indexOf(option) === -1) return;
+                    var button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'yk-gratitude-note__chip';
+                    button.textContent = option;
+                    button.setAttribute('aria-pressed', selected.indexOf(option) !== -1 ? 'true' : 'false');
+                    button.addEventListener('click', function () {
+                        var current = segments(field);
+                        var position = current.indexOf(option);
+                        if (position === -1) current.push(option);
+                        else current.splice(position, 1);
+                        field.value = current.join(', ').slice(0, maxLength);
+                        renderSuggestions();
+                        update();
+                    });
+                    suggestionBox.appendChild(button);
+                });
+                if (moreButton) {
+                    moreButton.hidden = options.length <= 6;
+                    moreButton.textContent = expanded ? 'Show less' : 'Show more';
+                }
+            }
+
+            if (moreButton) {
+                moreButton.addEventListener('click', function () {
+                    expanded = !expanded;
+                    renderSuggestions();
+                });
+            }
+            if (field) {
+                field.addEventListener('input', function () {
+                    renderSuggestions();
+                    update();
+                });
+                renderSuggestions();
+            }
+        });
+
+        feelingButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                var key = button.getAttribute('data-feeling');
+                var index = selectedFeelings.indexOf(key);
+                if (index === -1) {
+                    if (selectedFeelings.length >= 3) return;
+                    selectedFeelings.push(key);
+                } else {
+                    selectedFeelings.splice(index, 1);
+                }
+                syncFeelings();
+            });
+        });
+
+        form.addEventListener('submit', function (event) {
+            var answered = notes.filter(function (note) {
+                var field = note.querySelector('[data-gratitude-answer]');
+                return !!(field && field.value.trim());
+            }).length;
+            if (answered >= minAnswered) {
+                if (error) {
+                    error.hidden = true;
+                    error.textContent = '';
+                }
+                return;
+            }
+            event.preventDefault();
+            if (error) {
+                error.hidden = false;
+                error.textContent = 'Please fill in at least one card before saving.';
+                error.focus();
+            }
+        });
+
+        syncFeelings();
+        update();
+        window.addEventListener('pageshow', update);
+    }
+
     function initGuidedSteps() {
         var form = document.querySelector('[data-gratitude-form]');
         var root = document.querySelector('[data-gratitude-steps], [data-gratitude-carousel]');
@@ -296,10 +504,11 @@
 
     function initDeleteDialog() {
         var dialog = document.querySelector('[data-gratitude-delete-dialog]');
-        var openBtn = document.querySelector('[data-gratitude-delete-open]');
-        if (!dialog || !openBtn) return;
+        var openButtons = document.querySelectorAll('[data-gratitude-delete-open]');
+        if (!dialog || !openButtons.length) return;
 
         var confirmBtn = dialog.querySelector('[data-gratitude-delete-confirm]');
+        var deleteForm = dialog.querySelector('form');
         var lastFocus = null;
 
         var open = function () {
@@ -315,7 +524,13 @@
             if (lastFocus && lastFocus.focus) lastFocus.focus();
         };
 
-        openBtn.addEventListener('click', open);
+        openButtons.forEach(function (openBtn) {
+            openBtn.addEventListener('click', function () {
+                var action = openBtn.getAttribute('data-delete-action');
+                if (action && deleteForm) deleteForm.action = action;
+                open();
+            });
+        });
         dialog.querySelectorAll('[data-gratitude-delete-cancel]').forEach(function (node) {
             node.addEventListener('click', close);
         });
@@ -324,6 +539,7 @@
         });
     }
 
+    initComposer();
     initGuidedSteps();
     initDeleteDialog();
 })();

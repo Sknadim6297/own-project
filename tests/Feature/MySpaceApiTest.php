@@ -439,6 +439,8 @@ class MySpaceApiTest extends TestCase
             ['answers' => ['something-else' => 'Unknown card']],
             ['answers' => ['something-good-today' => str_repeat('g', 1001)]],
             ['answers' => 'not-a-list'],
+            ['answers' => ['something-good-today' => 'Good'], 'feelings' => ['happy', 'calm', 'grateful', 'loved']],
+            ['answers' => ['something-good-today' => 'Good'], 'feelings' => ['made-up-feeling']],
         ] as $override) {
             $this->postJson('/api/v1/my/gratitude-entries', array_merge(['completion_key' => $key], $override))->assertUnprocessable();
         }
@@ -447,15 +449,19 @@ class MySpaceApiTest extends TestCase
         $this->postJson('/api/v1/my/gratitude-entries', [
             'completion_key' => $key,
             'answers' => ['something-good-today' => 'Morning chai', 'someone-i-appreciate' => ''],
+            'feelings' => ['grateful', 'hopeful'],
         ])
             ->assertCreated()
             ->assertJsonCount(1, 'entry.answers')
             ->assertJsonPath('entry.answers.0.label', 'Something good today')
-            ->assertJsonPath('entry.answers.0.excerpt', 'Morning chai');
+            ->assertJsonPath('entry.answers.0.excerpt', 'Morning chai')
+            ->assertJsonPath('entry.feelings.0', 'grateful')
+            ->assertJsonPath('entry.feelings.1', 'hopeful');
 
         $saved = PsychologyGratitudeEntry::query()->first();
         $this->assertSame('Morning chai', $saved->something_good_today);
         $this->assertNull($saved->someone_i_appreciate);
+        $this->assertSame(['grateful', 'hopeful'], $saved->feelings);
     }
 
     public function test_a_tool_switched_off_on_the_website_rejects_app_saves(): void
@@ -573,6 +579,7 @@ class MySpaceApiTest extends TestCase
             $table->text('something_good_today')->nullable();
             $table->text('someone_i_appreciate')->nullable();
             $table->text('something_about_myself')->nullable();
+            $table->json('feelings')->nullable();
             $table->timestamp('written_at');
             $table->timestamps();
         });

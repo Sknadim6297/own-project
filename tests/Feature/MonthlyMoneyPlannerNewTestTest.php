@@ -38,7 +38,10 @@ class MonthlyMoneyPlannerNewTestTest extends TestCase
         $this->get(route(self::ROUTE))
             ->assertOk()
             ->assertSee('Monthly Money Planner')
-            ->assertSee('name="monthly_income"', false);
+            ->assertSee('name="monthly_income"', false)
+            ->assertSee('id="mmp-income"', false)
+            ->assertSee('type="range"', false)
+            ->assertSee('id="mmp-story"', false);
 
         $this->post(route(self::ROUTE.'.calculate'), $this->inputA())
             ->assertRedirect(route(self::ROUTE.'.results'));

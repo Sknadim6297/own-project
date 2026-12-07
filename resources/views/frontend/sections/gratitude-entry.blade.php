@@ -6,48 +6,52 @@
 
 @section('content')
 <main class="yk-gratitude yk-gratitude-entry yk-tools-ds" data-yk-tools-ds data-yk-gratitude>
-    <div class="yk-gratitude__wrap">
+        <div class="yk-gratitude__wrap yk-gratitude-entry__wrap">
         <a class="yk-gratitude__back" href="{{ route('tools.psychology.gratitude.history') }}">
             <span aria-hidden="true">←</span> Back to History
         </a>
 
-        <div class="yk-gratitude__panel">
-        @if (session('status'))
-            <p class="yk-gratitude-history__status" role="status">{{ session('status') }}</p>
-        @endif
+            <section class="yk-gratitude-entry__card" aria-label="Gratitude entry">
+                @if (session('status'))
+                    <p class="yk-gratitude-history__status" role="status">{{ session('status') }}</p>
+                @endif
 
-        <p class="yk-gratitude__badge">Private entry</p>
-        <h1>Gratitude entry</h1>
-        <p class="yk-gratitude-entry__meta">
-            <time datetime="{{ $datetime }}">{{ $when }}</time>
-        </p>
-        <p class="yk-gratitude__private" role="status">Private · Only you can see this entry</p>
+                <header class="yk-gratitude-entry__header">
+                    <h1 class="yk-gratitude-entry__date">
+                        <time datetime="{{ $datetime }}">{{ \Carbon\Carbon::parse($datetime)->timezone(\App\Services\GratitudeJournal::TIMEZONE)->format('D, j M') }}</time>
+                        @if ($feelings !== [])
+                            <span class="yk-gratitude-entry__feelings" aria-label="How you felt">
+                                @foreach ($feelings as $feeling)
+                                    <span title="{{ $feeling['label'] }}" aria-label="{{ $feeling['label'] }}">{{ $feeling['emoji'] }}</span>
+                                @endforeach
+                            </span>
+                        @endif
+                    </h1>
 
-        <ul class="yk-gratitude-complete__list yk-gratitude-entry__list">
-            @foreach ($cards as $card)
-                <li class="yk-gratitude-complete__card @if ($card['skipped']) is-skipped @endif">
-                    <h2>{{ $card['label'] }}</h2>
-                    @if ($card['skipped'])
-                        <p class="yk-gratitude-complete__skipped">Skipped</p>
-                    @else
-                        <p class="yk-gratitude-complete__answer">{{ $card['answer'] }}</p>
-                    @endif
-                </li>
-            @endforeach
-        </ul>
+                    <div class="yk-gratitude-entry__actions">
+                        <a class="yk-gratitude-entry__edit" href="{{ route('tools.psychology.gratitude.edit', $entry->id) }}">Edit</a>
+                        <button
+                            class="yk-gratitude-entry__delete"
+                            type="button"
+                            data-gratitude-delete-open
+                            aria-haspopup="dialog"
+                            aria-controls="gratitude-delete-dialog"
+                        >Delete</button>
+                    </div>
+                </header>
 
-        <div class="yk-gratitude-entry__actions">
-            <a class="yk-gratitude-entry__edit" href="{{ route('tools.psychology.gratitude.edit', $entry->id) }}">Edit</a>
-            <button
-                class="yk-gratitude-entry__delete"
-                type="button"
-                data-gratitude-delete-open
-                aria-haspopup="dialog"
-                aria-controls="gratitude-delete-dialog"
-            >
-                Delete
-            </button>
-        </div>
+                <div class="yk-gratitude-entry__notes">
+                    @foreach ($cards as $card)
+                        @php
+                            $noteTone = ['sun', 'people', 'self'][$loop->index % 3];
+                        @endphp
+                        <article class="yk-gratitude-entry__note yk-gratitude-entry__note--{{ $noteTone }} @if ($card['skipped']) is-skipped @endif">
+                            <p class="yk-gratitude-entry__prompt">{{ $card['prompt'] }}</p>
+                            <p class="yk-gratitude-entry__answer">{{ $card['skipped'] ? 'Skipped' : $card['answer'] }}</p>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
         </div>
     </div>
 </main>
