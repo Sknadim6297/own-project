@@ -107,6 +107,10 @@ Route::get('tools/psychology/gratitude/finish', [\App\Http\Controllers\Frontend\
 Route::get('tools/psychology/gratitude/complete/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'saved'])
     ->whereUuid('entry')
     ->name('tools.psychology.gratitude.complete');
+Route::get('tools/psychology/gratitude/download', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'download'])
+    ->name('tools.psychology.gratitude.download');
+Route::get('tools/psychology/gratitude/history/all', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'historyAll'])
+    ->name('tools.psychology.gratitude.history.all');
 Route::get('tools/psychology/gratitude/history', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'history'])->name('tools.psychology.gratitude.history');
 Route::get('tools/psychology/gratitude/entries/{entry}/edit', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'edit'])
     ->whereNumber('entry')
@@ -139,6 +143,13 @@ Route::get('tools/psychology/journal/entries/{entry}', [\App\Http\Controllers\Fr
 Route::get('tools/psychology/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'create'])->name('tools.psychology.journal');
 Route::post('tools/psychology/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'store'])->name('tools.psychology.journal.store');
 Route::get('tools/psychology', [HomeController::class, 'psychology'])->name('tools.psychology');
+Route::get('tools/guided-meditations', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'create'])->name('tools.guided-meditations');
+Route::post('tools/guided-meditations/sessions', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'store'])
+    ->middleware('throttle:30,1')
+    ->name('tools.guided-meditations.sessions.store');
+Route::delete('tools/guided-meditations/sessions/{session}', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'destroy'])
+    ->whereNumber('session')
+    ->name('tools.guided-meditations.sessions.destroy');
 
 Route::get('tools/nutrition/search', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'search'])->name('tools.nutrition.search');
 Route::get('tools/nutrition/foods/{food}/portion', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'portion'])->name('tools.nutrition.portion');

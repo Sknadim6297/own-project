@@ -1,0 +1,147 @@
+
+/* VOICE calm, warm, very few words, bilingual
+   IDEA a small library of guided meditation "films", one per feeling, played right on the page
+   PICTURE a 16:9 animated scene (night sky, sunrise, rain, warm glow...) with a breathing figure and subtitles
+   COLOUR soft blush ground, white cards, YuktiOne magenta for controls; each scene has its own palette
+   TYPE Outfit + DM Sans, Noto Sans Devanagari for Hindi
+   LAYOUT library grid of scene thumbnails -> player with video-style controls -> reflection -> history */
+:root{color-scheme:light;--bg:#f7f2f6;--card:#ffffff;--ink:#2a1b26;--soft:#86737f;--line:#efe3ec;--mag:#a3175a;--lil:#f3e6f0;--lil2:#fbf5f9;--glow:#f2c6da}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans","Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip}
+:lang(hi) body,.hi{font-family:"Noto Sans Devanagari","DM Sans",sans-serif}
+h1,h2,h3{font-family:Outfit,"Noto Sans Devanagari",sans-serif;font-weight:500;letter-spacing:-.01em;margin:0;line-height:1.25}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:12px 12px 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 20px;box-shadow:0 10px 30px rgba(120,40,80,.06)}
+.screen{display:none;animation:fade .45s ease}.screen.on{display:block}
+@keyframes fade{from{opacity:0}}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.hd h1{font-size:20px}
+.right{display:flex;align-items:center;gap:10px}
+.lang{display:flex;padding:3px;border-radius:999px;background:var(--lil)}
+.lang button{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:transparent;font-weight:600;font-size:13px;color:var(--soft)}
+.lang button[aria-pressed=true]{background:var(--card);color:var(--mag);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.link{border:0;background:none;color:var(--mag);font-weight:600;min-height:40px;padding:0;display:inline-flex;align-items:center;gap:6px}
+.link svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.note{font-size:12px;color:var(--soft);text-align:center;margin:12px 0 0}
+/* scenes */
+.scene{display:block;width:100%;height:100%}
+.tw{animation:tw 3s ease-in-out infinite}@keyframes tw{50%{opacity:.25}}
+.drift{animation:drift 40s linear infinite}@keyframes drift{from{transform:translateX(-120px)}to{transform:translateX(760px)}}
+.rise{animation:rise 30s ease-in-out infinite alternate}@keyframes rise{from{transform:translateY(16px)}to{transform:translateY(-6px)}}
+.rain line{animation:rain 1.1s linear infinite}@keyframes rain{from{transform:translateY(-40px)}to{transform:translateY(380px)}}
+.spin{transform-origin:320px 150px;animation:spin 80s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.fall{animation:fall 14s linear infinite}@keyframes fall{from{transform:translate(0,-40px) rotate(0)}to{transform:translate(60px,400px) rotate(320deg)}}
+.float{animation:float 9s ease-in-out infinite}
+#scn .scene{transform-origin:50% 62%}@keyframes float{50%{transform:translateY(-18px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+.hero{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 20px;border-radius:18px;background:linear-gradient(135deg,var(--lil),var(--lil2));margin-bottom:16px}
+.hero h2{font-size:22px}
+.hrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.stk{padding:4px 12px;border-radius:999px;background:var(--card);color:var(--mag);font-weight:600;font-size:13px;border:1px solid var(--glow)}
+.rem{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--soft)}
+.rem input{min-height:36px;border-radius:10px;border:1.5px solid var(--line);padding:0 8px;background:var(--card);color:var(--ink);font:inherit}
+.rem .btn{min-height:36px;padding:0 14px}
+.rem[hidden],.stk[hidden],.ins[hidden]{display:none}
+.recb{flex:none;display:flex;align-items:center;gap:12px;padding:8px 16px 8px 8px;border-radius:16px;border:1px solid var(--line);background:var(--card);text-align:left;box-shadow:0 6px 18px rgba(120,40,80,.1);transition:transform .2s}
+.recb:hover{transform:translateY(-2px)}
+.recb .th{width:120px;border-radius:10px}
+.recb small{display:block;font-size:12px;color:var(--soft)}.recb b{display:block;font:500 16px Outfit,"Noto Sans Devanagari",sans-serif}.recb em{font-style:normal;color:var(--mag);font-weight:600;font-size:13px}.hero p{margin:4px 0 0;color:var(--soft)}
+.lib{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.tile{display:block;text-align:left;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;transition:transform .2s,box-shadow .2s}
+.tile:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(120,40,80,.12)}
+.th{position:relative;aspect-ratio:16/9;overflow:hidden}
+.th .pl{position:absolute;inset:0;display:grid;place-items:center}
+.th .pl span{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.9);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.th .pl svg{width:20px;height:20px;fill:#a3175a;margin-left:3px}
+.th .du{position:absolute;right:8px;bottom:8px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:600}
+.tb{padding:10px 12px 12px}
+.tb small{display:block;font-size:12px;font-weight:600;color:var(--mag)}
+.tb b{display:block;font:500 16px Outfit,"Noto Sans Devanagari",sans-serif}
+.tb span{font-size:13px;color:var(--soft)}
+@media(max-width:760px){.lib{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.lib{grid-template-columns:1fr}.hero{flex-direction:column;align-items:flex-start}}
+
+
+.pv{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#222;user-select:none}
+.pv .scn{position:absolute;inset:0}
+.topb{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:linear-gradient(rgba(0,0,0,.35),transparent);color:#fff}
+.topb b{font:500 16px Outfit,"Noto Sans Devanagari",sans-serif}
+.topb button{border:0;background:rgba(255,255,255,.18);color:#fff;min-height:34px;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px}
+.sub{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(88%,640px);text-align:center}
+.sub .br{display:inline-block;font:500 12px Outfit,sans-serif;letter-spacing:.06em;color:#fff;background:rgba(255,255,255,.18);padding:2px 10px;border-radius:999px;margin-bottom:6px}
+.sub p{margin:0;padding:8px 14px;border-radius:12px;background:rgba(20,10,20,.45);color:#fff;font:400 clamp(15px,2.2vw,21px)/1.4 Outfit,"Noto Sans Devanagari",sans-serif;transition:opacity .4s;backdrop-filter:blur(4px)}
+.big{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.12);border:0;width:100%}
+.big span{width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 8px 26px rgba(0,0,0,.25)}
+.big svg{width:30px;height:30px;fill:#a3175a;margin-left:4px}
+.big[hidden]{display:none}
+.bar{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.pp{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--mag);display:grid;place-items:center;box-shadow:0 6px 16px rgba(163,23,90,.3)}
+.pp svg{width:22px;height:22px;fill:#fff}
+.prog{flex:1 1 220px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+.track{flex:1;height:8px;border-radius:9px;background:var(--lil);position:relative;cursor:pointer}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:var(--mag)}
+.track b{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;border:3px solid var(--mag)}
+.tools{display:flex;align-items:center;gap:8px}
+.ib{width:42px;height:42px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--soft)}
+.ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib[aria-pressed=true]{color:var(--mag);border-color:var(--glow);background:var(--lil2)}
+.vol{display:flex;align-items:center;gap:6px;color:var(--soft)}
+.vol input{width:90px;accent-color:#a3175a}
+.warn{margin:10px 0 0;font-size:13px;color:var(--mag);text-align:center}
+.pv:fullscreen{border-radius:0}
+@media(max-width:560px){.sub p{font-size:14px}.topb b{font-size:14px}}
+
+
+.done{text-align:center;padding:4px 0}
+.done .th{max-width:220px;margin:0 auto;border-radius:16px}
+.done h2{font-size:24px;margin-top:10px}.done p{color:var(--soft);margin:2px 0 0}
+.q{font:500 17px Outfit,"Noto Sans Devanagari",sans-serif;margin:16px 0 10px;text-align:center}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.sc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-size:12px;color:var(--soft)}
+.sc svg{width:36px;height:36px}
+.sc[aria-pressed=true]{border-color:var(--mag);color:var(--mag);background:var(--lil2)}
+textarea{width:100%;min-height:64px;margin-top:12px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:15px "DM Sans","Noto Sans Devanagari",sans-serif;resize:vertical}
+.jh{font:500 17px Outfit,"Noto Sans Devanagari",sans-serif;margin:16px 0 8px;text-align:center}
+.jg{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.jq{padding:12px 14px;border-radius:16px;background:var(--lil2);border:1px solid var(--line)}
+.jq b{display:block;font-weight:600;font-size:14px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{min-height:34px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-size:13px;font-weight:500;color:var(--ink)}
+.chip[aria-pressed=true]{border-color:var(--mag);background:var(--mag);color:#fff}
+.jq input{width:100%;min-height:40px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:14px "DM Sans","Noto Sans Devanagari",sans-serif}
+.btn:disabled{opacity:.55;cursor:default}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.btn{min-height:44px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--mag);border-color:var(--mag);color:#fff}
+.pro{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px 16px;border-radius:16px;background:var(--lil2);border:1px solid var(--line)}
+.pro p{margin:0;font-weight:500}.pro p span{display:block;font-size:13px;color:var(--soft);font-weight:400}
+.pro a{min-height:40px;padding:0 16px;border-radius:999px;background:var(--mag);color:#fff;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
+@media(max-width:520px){.acts{grid-template-columns:1fr}}
+
+
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.st{padding:12px;border-radius:16px;background:var(--lil2);border:1px solid var(--line);text-align:center}
+.st b{display:block;font:500 24px Outfit,sans-serif;color:var(--mag)}
+.st span{font-size:12px;color:var(--soft)}
+.week{display:flex;gap:6px;margin-bottom:12px}
+.week div{flex:1;text-align:center;font-size:11px;color:var(--soft)}
+.week i{display:block;height:30px;border-radius:9px;background:var(--lil);margin-bottom:4px}
+.week i.on{background:var(--mag)}
+.hl{display:grid;gap:8px}
+.hi2{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 10px;border-radius:16px;border:1px solid var(--line)}
+.ins{margin:0 0 12px;padding:10px 14px;border-radius:14px;background:var(--lil2);border:1px solid var(--line);color:var(--mag);font-weight:500;font-size:14px;text-align:center}
+.jl{grid-column:2/-1;font-size:13px;display:grid;gap:2px;padding-top:6px;margin-top:2px;border-top:1px dashed var(--line)}.jl span{color:var(--soft)}
+.hi2 .th{grid-row:span 3;align-self:start;width:72px;border-radius:10px}
+.hi2 b{font:500 15px Outfit,"Noto Sans Devanagari",sans-serif}
+.hi2 .m{font-size:13px;color:var(--soft);grid-column:2/-1}
+.x{border:0;background:none;color:var(--soft);font-size:13px;font-weight:600;min-height:36px}.x.yes{color:#c0392b}
+.empty{text-align:center;color:var(--soft);padding:30px 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;padding:10px 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;transition:.3s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.gm-back{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px}.gm-back a{color:var(--mag);font-weight:600;text-decoration:none}.gm-back a:hover{text-decoration:underline}#accountLink[hidden]{display:none}

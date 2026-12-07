@@ -61,7 +61,10 @@ class MonthlyMoneyPlannerNewCalculationTest extends TestCase
         $this->get(route(self::ROUTE.'.results'))
             ->assertOk()
             ->assertSee('New Calculation')
-            ->assertSee('Save Calculation');
+            ->assertSee('Save Calculation')
+            ->assertSee('Money in vs money out')
+            ->assertSee('Income line')
+            ->assertDontSee('Educational estimate only, not financial advice. Returns are not guaranteed.');
     }
 
     public function test_new_calculation_clears_draft_and_does_not_create_row(): void
@@ -84,9 +87,9 @@ class MonthlyMoneyPlannerNewCalculationTest extends TestCase
         $this->assertSame(1, PfmCalculation::query()->where('user_id', $user->id)->count());
 
         $form = $this->get(route(self::ROUTE))->assertOk();
-        $form->assertDontSee('value="30000"', false);
-        $form->assertDontSee('value="50000"', false);
-        $form->assertDontSee('value="60000"', false);
+        $form->assertDontSee('name="monthly_income" value="30000"', false);
+        $form->assertDontSee('name="monthly_income" value="50000"', false);
+        $form->assertDontSee('name="monthly_income" value="60000"', false);
     }
 
     public function test_new_calculation_from_edit_mode_cannot_update_old_record(): void

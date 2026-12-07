@@ -27,7 +27,18 @@
     ];
     $resultHeroIcon = $resultHeroIcons[$toolKey] ?? 'calculator';
 @endphp
-<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isRetirement ? ' yk-pfm--rt' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isEditing) data-yk-pfm-editing="1" @endif @if ($isRetirement) data-yk-rt-results="1" @endif @if ($isSavings) data-yk-si-results="1" @endif>
+<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isRetirement ? ' yk-pfm--rt' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isEditing) data-yk-pfm-editing="1" @endif @if ($isRetirement) data-yk-rt-results="1" @endif @if ($isSavings) data-yk-si-results="1" @endif>
+    @if ($isMoneyPlanner)
+        @include('frontend.sections.pfm.partials.money-planner-results', [
+            'tool' => $tool,
+            'toolKey' => $toolKey,
+            'result' => $result,
+            'inputs' => $inputs ?? [],
+            'editing' => $isEditing,
+            'editingId' => $editingId ?? null,
+            'authenticated' => $authenticated,
+        ])
+    @else
     @include('frontend.sections.pfm.partials.page-hero', [
         'crumbs' => $isEditing
             ? [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Edit preview', null]]
@@ -156,5 +167,6 @@
             </div>
         </section>
     </div>
+    @endif
 </main>
 @endsection

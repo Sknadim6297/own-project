@@ -24,21 +24,23 @@ class GratitudeRecorder
             throw new InvalidArgumentException('The gratitude draft is incomplete.');
         }
 
-        return $this->record((int) $userId, $key, $answers);
+        return $this->record((int) $userId, $key, $answers, $draft->feelings());
     }
 
     /**
      * Shared by the website draft flow and the mobile API: one set of rules, one reward path.
      *
      * @param  array<string, string>  $answers  card key => answer
+     * @param  array<int, string>  $feelings  selected feeling keys
      */
-    public function record(int $userId, string $key, array $answers): PsychologyGratitudeEntry
+    public function record(int $userId, string $key, array $answers, array $feelings = []): PsychologyGratitudeEntry
     {
         $normalized = $this->normalize($answers);
         $this->assertAtLeastOne($normalized);
+        $normalizedFeelings = $this->normalizeFeelings($feelings);
 
         try {
-            $record = $this->persist($userId, $key, $normalized);
+            $record = $this->persist($userId, $key, $normalized, $normalizedFeelings);
         } catch (UniqueConstraintViolationException) {
             $record = $this->existingForUser($key, $userId);
         } catch (QueryException $exception) {
@@ -71,7 +73,7 @@ class GratitudeRecorder
     /**
      * @param  array<string, string>  $answers
      */
-    public function update(PsychologyGratitudeEntry $entry, array $answers): PsychologyGratitudeEntry
+    public function update(PsychologyGratitudeEntry $entry, array $answers, array $feelings = []): PsychologyGratitudeEntry
     {
         $userId = Auth::guard('user')->id();
         if (!$userId) {
@@ -81,10 +83,12 @@ class GratitudeRecorder
         $this->owned($entry, (int) $userId);
         $normalized = $this->normalize($answers);
         $this->assertAtLeastOne($normalized);
+        $normalizedFeelings = $this->normalizeFeelings($feelings);
 
         $entry->something_good_today = $normalized['something_good_today'] ?? null;
         $entry->someone_i_appreciate = $normalized['someone_i_appreciate'] ?? null;
         $entry->something_about_myself = $normalized['something_about_myself'] ?? null;
+        $entry->feelings = $normalizedFeelings;
         $entry->save();
 
         return $entry->refresh();
@@ -155,11 +159,24 @@ class GratitudeRecorder
     }
 
     /**
+     * @param  array<int, string>  $feelings
+     * @return array<int, string>
+     */
+    private function normalizeFeelings(array $feelings): array
+    {
+        return array_values(array_unique(array_filter(
+            $feelings,
+            fn ($feeling) => is_string($feeling)
+                && in_array($feeling, GratitudeJournal::feelingKeys(), true)
+        )));
+    }
+
+    /**
      * @param  array{something_good_today: ?string, someone_i_appreciate: ?string, something_about_myself: ?string}  $answers
      */
-    private function persist(int $userId, string $key, array $answers): PsychologyGratitudeEntry
+    private function persist(int $userId, string $key, array $answers, array $feelings): PsychologyGratitudeEntry
     {
-        return DB::transaction(function () use ($userId, $key, $answers) {
+        return DB::transaction(function () use ($userId, $key, $answers, $feelings) {
             $existing = PsychologyGratitudeEntry::query()->where('completion_key', $key)->lockForUpdate()->first();
             if ($existing) {
                 return $this->owned($existing, $userId);
@@ -170,6 +187,7 @@ class GratitudeRecorder
                 'something_good_today' => $answers['something_good_today'] ?? null,
                 'someone_i_appreciate' => $answers['someone_i_appreciate'] ?? null,
                 'something_about_myself' => $answers['something_about_myself'] ?? null,
+                'feelings' => $feelings,
                 'written_at' => now(),
             ]);
             $record->user_id = $userId;

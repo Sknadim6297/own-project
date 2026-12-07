@@ -117,8 +117,8 @@ class AdminToolRegistryTest extends TestCase
 
         // psychology, career-guidance, nutrition, astrology-tarot, money-finance, parenting, spirituality
         $this->assertSame(7, ToolCategory::query()->count());
-        // 3 psychology + 2 career + 4 nutrition + 1 tarot + 8 PFM + 5 parenting/spirituality
-        $this->assertSame(23, Tool::query()->count());
+        // 3 psychology + 2 career + 4 nutrition + 1 tarot + 8 PFM + 6 parenting/spirituality
+        $this->assertSame(24, Tool::query()->count());
         $unpublishedSlugs = [
             'career-interest-test',
             'skills-strengths-assessment',
@@ -222,7 +222,7 @@ class AdminToolRegistryTest extends TestCase
 
         // Unimplemented stubs keep coming_soon status; access_type can still update across the catalogue.
         $this->assertSame(count($unpublishedSlugs), Tool::query()->where('status', 'coming_soon')->where('is_implemented', false)->count());
-        $this->assertSame(23, Tool::query()->where('access_type', 'paid')->count());
+        $this->assertSame(24, Tool::query()->where('access_type', 'paid')->count());
         $published = Tool::query()->where('slug', 'daily-mood-check-in')->firstOrFail();
         $this->assertSame('tools.psychology.mood', $published->route_name);
         $this->assertSame('active', $published->status);
@@ -257,7 +257,7 @@ class AdminToolRegistryTest extends TestCase
         }
 
         $this->actingAs($admin, 'admin')
-            ->get(route('admin.tools.index', ['page' => 2]))
+            ->get(route('admin.tools.index', ['page' => 3]))
             ->assertOk()
             ->assertSee('Extra Tool');
 

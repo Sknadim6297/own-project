@@ -9,7 +9,16 @@
     $isMoneyPlanner = $toolKey === 'monthly-money-planner';
     $isEmergency = $toolKey === 'emergency-fund-calculator';
 @endphp
-<main class="yk-pfm yk-tools-ds {{ $isEmergency ? 'yk-pfm--ef' : '' }}" data-yk-tools-ds data-yk-pfm @if ($isMoneyPlanner) data-yk-pfm-history="monthly-money-planner" @endif>
+<main class="yk-pfm yk-tools-ds {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp-history' : '' }}" data-yk-tools-ds data-yk-pfm @if ($isMoneyPlanner) data-yk-pfm-history="monthly-money-planner" @endif>
+    @if ($isMoneyPlanner)
+        @include('frontend.sections.pfm.partials.money-planner-history', [
+            'tool' => $tool,
+            'toolKey' => $toolKey,
+            'items' => $items,
+            'timezone' => $timezone,
+            'unsavedWork' => $unsavedWork ?? false,
+        ])
+    @else
     @include('frontend.sections.pfm.partials.page-hero', [
         'crumbs' => [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['History', null]],
         'eyebrow' => $isMoneyPlanner || $isEmergency ? 'Calculation History' : 'Private history',
@@ -82,5 +91,6 @@
             @endif
         </section>
     </div>
+    @endif
 </main>
 @endsection

@@ -11,24 +11,6 @@
 @section('content')
 <main class="yk-gratitude yk-tools-ds yk-tool-shell" data-yk-tools-ds data-yk-gratitude data-yk-tool-shell="1">
     <div class="yk-gratitude__wrap yk-gratitude__wrap--write">
-        <div class="yk-gratitude__topbar">
-            @if ($editing)
-                <a class="yk-gratitude__back" href="{{ $backUrl }}">
-                    <span aria-hidden="true">←</span> Back
-                </a>
-            @else
-                <a class="yk-gratitude__back" href="{{ route('tools.index') }}">
-                    <span aria-hidden="true">←</span> Back to Tools
-                </a>
-            @endif
-            @if (!$editing && $open)
-                <a class="yk-gratitude__history-link" href="{{ route('tools.psychology.gratitude.history') }}">
-                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H3.5A1.5 1.5 0 0 1 2 16.5v-11z"/><path d="M22 5.5A1.5 1.5 0 0 0 20.5 4H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6.5a1.5 1.5 0 0 0 1.5-1.5v-11z"/></svg>
-                    My entries
-                </a>
-            @endif
-        </div>
-
         @if (!$open)
             <section class="yk-gratitude__closed yk-gratitude__panel" aria-labelledby="gratitude-closed-heading">
                 <p class="yk-gratitude__badge">{{ $editing ? 'Private entry' : 'Free tool' }}</p>
@@ -36,11 +18,25 @@
                 <p>{{ $editing ? 'Editing is unavailable right now.' : 'This journal is unavailable right now.' }}</p>
             </section>
         @else
+            <div class="yk-gratitude__topbar">
+                @if ($editing)
+                    <a class="yk-gratitude__back" href="{{ $backUrl }}">
+                        <span aria-hidden="true">←</span> Back
+                    </a>
+                @else
+                    <a class="yk-gratitude__back" href="{{ route('tools.index') }}">
+                        <span aria-hidden="true">←</span> Back to Tools
+                    </a>
+                @endif
+            </div>
+
             <form
-                class="yk-gratitude__form yk-gratitude__panel yk-gratitude__panel--write"
+                id="gratitude-form"
+                class="yk-gratitude__form yk-gratitude__panel yk-gratitude__panel--write yk-gratitude__composer"
                 method="post"
                 action="{{ $formAction }}"
                 data-gratitude-form
+                data-gratitude-composer
                 data-answer-max="{{ $answerMax }}"
                 data-min-answered="{{ $minAnswered }}"
             >
@@ -49,26 +45,74 @@
                     @method('PUT')
                 @endif
 
-                <header class="yk-gratitude__hero yk-gratitude__hero--compact" data-yk-tool-compact-header>
-                    <div class="yk-gratitude__hero-main">
-                        <span class="yk-gratitude__hero-icon" aria-hidden="true">
-                            <x-yk-icon name="heart" class="yk-icon--lg" />
+                <header class="yk-gratitude__journal-head" data-yk-tool-compact-header>
+                    <div class="yk-gratitude__journal-brand">
+                        <span class="yk-gratitude__journal-logo" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
                         </span>
-                        <div class="yk-gratitude__hero-text">
-                            <p class="yk-gratitude__badge">{{ $editing ? 'Private entry' : 'Free tool' }}</p>
+                        <div>
                             <h1><x-yuktione.two-tone :text="$heading" /></h1>
-                            <p class="yk-gratitude__lead" data-yk-tool-page-lead>{{ $lead }}</p>
+                            @if ($showDate)
+                                <p class="yk-gratitude__lead" data-yk-tool-page-lead>{{ $today }}</p>
+                            @else
+                                <p class="yk-gratitude__lead" data-yk-tool-page-lead>{{ $lead }}</p>
+                            @endif
                         </div>
+                    </div>
+                    <div class="yk-gratitude__journal-actions">
+                        @if ($showDate && $dashboard['streak'] > 0)
+                            <span class="yk-gratitude__streak" aria-label="{{ $dashboard['streak'] }} day streak">
+                                🔥 {{ $dashboard['streak'] }} day{{ $dashboard['streak'] === 1 ? '' : 's' }} in a row
+                            </span>
+                        @endif
+                        @if (!$editing)
+                            <a class="yk-gratitude__history-link" href="{{ route('tools.psychology.gratitude.history') }}">
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                                History
+                            </a>
+                        @endif
                     </div>
                 </header>
 
-                @if ($showDate)
-                    <p class="yk-gratitude__date"><time datetime="{{ now(\App\Services\GratitudeJournal::TIMEZONE)->toDateString() }}">{{ $today }}</time></p>
-                    <h2 class="yk-gratitude__prompt"><x-yuktione.two-tone text="What are you grateful for today?" /></h2>
-                    <p class="yk-gratitude__support">Fill in whichever cards you like. Skip the rest.</p>
+                @if (!$showDate)
+                    <div class="yk-gratitude__intro">
+                        <div>
+                            <h2>Make this entry yours</h2>
+                            <p>Update any of your notes below.</p>
+                        </div>
+                    </div>
                 @endif
 
-                <p class="yk-gratitude__private" role="status">{!! $lockSvg !!} Private · Only you can see this entry</p>
+                @if ($showDate)
+                    <div class="yk-gratitude__week" aria-label="Your gratitude streak this week">
+                        @foreach ($dashboard['week'] as $day)
+                            <div class="yk-gratitude__week-day">
+                                <span class="@if ($day['has_entry']) is-written @endif @if ($day['is_today']) is-today @endif">
+                                    @if ($day['has_entry']) ✓ @elseif ($day['is_today']) {{ \Carbon\Carbon::parse($day['date'])->day }} @endif
+                                </span>
+                                <small>{{ $day['day'] }}</small>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <section class="yk-gratitude__mood" aria-labelledby="gratitude-feeling-heading" data-gratitude-feelings>
+                    <div class="yk-gratitude__mood-heading">
+                        <h2 id="gratitude-feeling-heading">How are you feeling today?</h2>
+                        <span>Pick up to 3</span>
+                    </div>
+                    <div class="yk-gratitude__feeling-options">
+                        @foreach ($feelingOptions as $feeling)
+                            <button
+                                class="yk-gratitude__feeling @if ($feeling['difficult']) is-difficult @endif"
+                                type="button"
+                                data-feeling="{{ $feeling['key'] }}"
+                                aria-pressed="{{ in_array($feeling['key'], $selectedFeelings, true) ? 'true' : 'false' }}"
+                            ><span aria-hidden="true">{{ $feeling['emoji'] }}</span>{{ $feeling['label'] }}</button>
+                        @endforeach
+                    </div>
+                    <div data-gratitude-feeling-inputs></div>
+                </section>
 
                 @if ($errors->any())
                     <p class="yk-gratitude__error" role="alert" data-gratitude-error>{{ $errors->first() }}</p>
@@ -76,83 +120,72 @@
                     <p class="yk-gratitude__error" role="alert" data-gratitude-error hidden></p>
                 @endif
 
-                <div
-                    class="yk-gratitude-steps"
-                    data-gratitude-steps
-                    data-gratitude-carousel
-                    aria-label="Gratitude cards"
-                >
-                    <p class="yk-gratitude-carousel__status" data-gratitude-status aria-live="polite">Card 1 of {{ count($cards) }}</p>
-                    <div class="yk-gratitude-steps__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ count($cards) > 0 ? (int) round(100 / count($cards)) : 0 }}" aria-label="Card progress">
-                        <span data-gratitude-progress style="width: {{ count($cards) > 0 ? (int) round(100 / count($cards)) : 0 }}%"></span>
-                    </div>
-
-                    <ol class="yk-gratitude-steps__list">
-                        @foreach ($cards as $index => $card)
-                            @php
-                                $value = old('answers.'.$card['key'], $answers[$card['key']] ?? '');
-                            @endphp
-                            <li
-                                class="yk-gratitude-card @if ($index === 0) is-active @endif"
-                                data-gratitude-card
-                                data-card-index="{{ $index }}"
-                                aria-hidden="{{ $index === 0 ? 'false' : 'true' }}"
-                                @if ($index !== 0) hidden @endif
-                            >
-                                <p class="yk-gratitude-card__eyebrow">Card {{ $index + 1 }} of {{ count($cards) }}</p>
-                                <h3 class="yk-gratitude-card__title">{{ $card['label'] }}</h3>
-                                @if ($card['hint'])
-                                    <p class="yk-gratitude-card__hint">{{ $card['hint'] }}</p>
+                <div class="yk-gratitude__cards" aria-label="Gratitude prompts">
+                    @foreach ($cards as $index => $card)
+                        @php
+                            $value = old('answers.'.$card['key'], $answers[$card['key']] ?? '');
+                            $tone = ['sun', 'people', 'self'][$index % 3];
+                        @endphp
+                        <section class="yk-gratitude-note yk-gratitude-note--{{ $tone }} @if (trim((string) $value) !== '') is-complete @endif" data-gratitude-note data-card-key="{{ $card['key'] }}">
+                            <span class="yk-gratitude-note__check" aria-hidden="true">✓</span>
+                            <span class="yk-gratitude-note__icon" aria-hidden="true">
+                                @if ($tone === 'sun')
+                                    <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="6" fill="#f5b041"/><g stroke="#e0962f" stroke-width="2.2" stroke-linecap="round"><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M6.8 25.2l2.8-2.8M22.4 9.6l2.8-2.8"/></g></svg>
+                                @elseif ($tone === 'people')
+                                    <svg viewBox="0 0 32 32"><circle cx="11" cy="11" r="4.5" fill="#e88bb0"/><circle cx="21" cy="11" r="4.5" fill="#c2246f"/><path d="M3 26c1-5 4-8 8-8s7 3 8 8z" fill="#e88bb0"/><path d="M13 26c1-5 4-8 8-8s7 3 8 8z" fill="#c2246f"/></svg>
+                                @else
+                                    <svg viewBox="0 0 32 32"><path d="M16 4l3.5 7.3 8 1.1-5.8 5.6 1.4 8L16 22.2 8.9 26l1.4-8-5.8-5.6 8-1.1z" fill="#9b7ee6" stroke="#7a5bd0" stroke-width="1.5" stroke-linejoin="round"/></svg>
                                 @endif
-                                <label class="yk-gratitude-card__label" for="gratitude-answer-{{ $card['key'] }}">
-                                    {{ $card['question'] ?? $card['label'] }}
-                                </label>
-                                <textarea
-                                    id="gratitude-answer-{{ $card['key'] }}"
-                                    class="yk-gratitude-card__input"
-                                    name="answers[{{ $card['key'] }}]"
-                                    rows="5"
-                                    maxlength="{{ $answerMax }}"
-                                    placeholder="Write a few words…"
-                                    data-gratitude-answer
-                                    data-card-key="{{ $card['key'] }}"
-                                >{{ $value }}</textarea>
-                                <p class="yk-gratitude-card__count">
-                                    <span data-gratitude-count>{{ mb_strlen((string) $value) }}</span> / {{ number_format($answerMax) }}
-                                </p>
-                            </li>
-                        @endforeach
-                    </ol>
-
-                    <div class="yk-gratitude-dots" role="tablist" aria-label="Card progress">
-                        @foreach ($cards as $index => $card)
-                            <button
-                                class="yk-gratitude-dot @if ($index === 0) is-active @endif"
-                                type="button"
-                                role="tab"
-                                aria-label="Go to card {{ $index + 1 }}"
-                                aria-selected="{{ $index === 0 ? 'true' : 'false' }}"
-                                data-gratitude-dot
-                                data-card-index="{{ $index }}"
-                            ></button>
-                        @endforeach
-                    </div>
-
-                    <div class="yk-gratitude-nav" data-gratitude-nav>
-                        <button class="yk-gratitude-nav__prev" type="button" data-gratitude-prev hidden>Previous</button>
-                        <button
-                            class="yk-gratitude-nav__next"
-                            type="button"
-                            data-gratitude-next
-                            disabled
-                            aria-disabled="true"
-                        >Next</button>
-                        <button class="yk-gratitude-nav__skip" type="button" data-gratitude-skip>Skip</button>
-                    </div>
+                            </span>
+                            <p class="yk-gratitude-note__eyebrow">Card {{ $index + 1 }} of {{ count($cards) }}</p>
+                            <h3>{{ $card['label'] }}</h3>
+                            @if ($card['hint'])
+                                <p class="yk-gratitude-note__hint">{{ $card['hint'] }}</p>
+                            @endif
+                            <div class="yk-gratitude-note__question">
+                                <span data-gratitude-question-text aria-live="polite">{{ $card['question'] ?? $card['label'] }}</span>
+                                <button
+                                    class="yk-gratitude-note__refresh"
+                                    type="button"
+                                    data-gratitude-question-refresh
+                                    aria-label="Another question"
+                                    title="Another question"
+                                >
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>
+                                </button>
+                            </div>
+                            <div class="yk-gratitude-note__suggestions" data-gratitude-suggestions aria-label="Quick ideas"></div>
+                            <button class="yk-gratitude-note__more" type="button" data-gratitude-more hidden>Show more</button>
+                            <label class="yk-gratitude-note__label" for="gratitude-answer-{{ $card['key'] }}">Your note</label>
+                            <textarea
+                                id="gratitude-answer-{{ $card['key'] }}"
+                                class="yk-gratitude-note__input"
+                                name="answers[{{ $card['key'] }}]"
+                                rows="3"
+                                maxlength="{{ $answerMax }}"
+                                placeholder="Or write in your own words…"
+                                data-gratitude-answer
+                                data-card-key="{{ $card['key'] }}"
+                            >{{ $value }}</textarea>
+                            <p class="yk-gratitude-note__count"><span data-gratitude-count>{{ mb_strlen((string) $value) }}</span> / {{ number_format($answerMax) }}</p>
+                        </section>
+                    @endforeach
                 </div>
 
-                <button class="yk-gratitude__save" type="submit" data-gratitude-save>{{ $submitLabel }}</button>
+                <p class="yk-gratitude__private" role="status">{!! $lockSvg !!} Private · Only you can see this entry</p>
             </form>
+
+            <div class="yk-gratitude__cta" data-gratitude-cta>
+                <div class="yk-gratitude__cta-inner">
+                    <p data-gratitude-progress>Fill any one card. That is enough.</p>
+                    @if (!$editing)
+                        <a class="yk-gratitude__history-dock" href="{{ route('tools.psychology.gratitude.history') }}">History</a>
+                    @endif
+                    <button class="yk-gratitude__save yk-gratitude__save--dock" type="submit" form="gratitude-form" data-gratitude-save disabled>
+                        {{ $editing ? 'Save changes' : 'Save today' }}
+                    </button>
+                </div>
+            </div>
         @endif
     </div>
 </main>

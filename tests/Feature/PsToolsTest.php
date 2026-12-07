@@ -40,7 +40,7 @@ class PsToolsTest extends TestCase
         $this->get(route('tools.ps.stress-check'))
             ->assertOk()
             ->assertSee('Parenting Stress Check')
-            ->assertSee('not a diagnosis', false)
+            ->assertSee('not a medical or psychological diagnosis')
             ->assertSee('Never')
             ->assertSee('Almost always')
             ->assertSee('pressure areas', false)
@@ -57,6 +57,39 @@ class PsToolsTest extends TestCase
             ->assertSee('pressure areas', false)
             ->assertSeeText('Overload')
             ->assertSee('Area-by-area snapshot');
+    }
+
+    public function test_stress_check_uses_light_reference_design_and_keeps_actions_in_card(): void
+    {
+        $this->storage();
+
+        $content = $this->get(route('tools.ps.stress-check'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('color-scheme:light;', $content);
+        $this->assertStringNotContainsString('light-dark(', $content);
+        $this->assertStringContainsString('.yk-psc .start h2{font-size:24px;color:#fff}', $content);
+        $this->assertStringContainsString('.yk-psc .brand h1{font-size:20px;color:var(--ink)}', $content);
+        $this->assertStringContainsString('.yk-psc .cta{position:static;', $content);
+        $this->assertStringNotContainsString('position:fixed;left:0;right:0;bottom:0', $content);
+
+        $dom = new \DOMDocument();
+        $previousLibxmlErrorState = libxml_use_internal_errors(true);
+        try {
+            $dom->loadHTML($content);
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previousLibxmlErrorState);
+        }
+        $xpath = new \DOMXPath($dom);
+        $cta = $xpath->query('//*[@id="cta"]')->item(0);
+
+        $this->assertGreaterThan(0, $xpath->query('//header')->length);
+        $this->assertGreaterThan(0, $xpath->query('//footer')->length);
+        $this->assertNotNull($cta);
+        $cardAncestors = $xpath->query('ancestor::*[contains(concat(" ", normalize-space(@class), " "), " card ")]', $cta);
+        $this->assertSame(1, $cardAncestors->length);
     }
 
     public function test_guest_save_requires_login(): void

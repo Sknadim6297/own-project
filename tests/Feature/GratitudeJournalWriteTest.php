@@ -25,19 +25,22 @@ class GratitudeJournalWriteTest extends TestCase
         ]);
     }
 
-    public function test_g1_compose_shows_three_cards_and_carousel_controls(): void
+    public function test_g1_compose_shows_three_inline_cards_and_quick_suggestions(): void
     {
         $response = $this->get(route('tools.psychology.gratitude'));
 
         $response->assertOk()
             ->assertSee('Gratitude Journal')
-            ->assertSee('Reflect on meaningful moments and build a regular gratitude practice.')
-            ->assertSeeText('What are you grateful for today?')
-            ->assertSee('Fill in whichever cards you like. Skip the rest.')
+        ->assertDontSee('What are you grateful for today?')
+        ->assertDontSee('Fill in any one card. That is enough.')
             ->assertSee('Private · Only you can see this entry')
             ->assertSee('Something good today')
             ->assertSee('A little moment that made you smile.')
             ->assertSee('What was one good thing about your day?')
+            ->assertSee('data-gratitude-question-refresh', false)
+            ->assertSee('aria-label="Another question"', false)
+            ->assertSee('data-gratitude-progress', false)
+            ->assertSee('data-gratitude-save', false)
             ->assertSee('Someone I appreciate')
             ->assertSee('Who is someone you appreciate?')
             ->assertSee('This can be someone you know, or someone you noticed.')
@@ -45,11 +48,12 @@ class GratitudeJournalWriteTest extends TestCase
             ->assertSee('What is something you appreciate about yourself?')
             ->assertSee('Notice one quality, effort, or choice of your own.')
             ->assertSee('Card 1 of 3')
-            ->assertSee('Previous')
-            ->assertSee('Next')
-            ->assertSee('Skip')
-            ->assertSee('Finish &amp; Save', false)
-            ->assertSee('data-gratitude-carousel', false)
+            ->assertSee('How are you feeling today?')
+            ->assertSee('data-feeling="happy"', false)
+            ->assertSee('data-gratitude-composer', false)
+            ->assertSee('data-gratitude-suggestions', false)
+            ->assertSee('data-gratitude-save', false)
+            ->assertSee('Save today')
             ->assertSee('data-gratitude-answer', false)
             ->assertSee('name="answers[something-good-today]"', false)
             ->assertSee('name="answers[someone-i-appreciate]"', false)
@@ -73,6 +77,7 @@ class GratitudeJournalWriteTest extends TestCase
                 'someone-i-appreciate' => '',
                 'something-about-myself' => 'I stayed patient.',
             ],
+            'feelings' => ['calm', 'grateful'],
         ]);
 
         $saved = PsychologyGratitudeEntry::query()->first();
@@ -82,6 +87,7 @@ class GratitudeJournalWriteTest extends TestCase
         $this->assertSame('Sunshine on the walk.', $saved->something_good_today);
         $this->assertNull($saved->someone_i_appreciate);
         $this->assertSame('I stayed patient.', $saved->something_about_myself);
+        $this->assertSame(['calm', 'grateful'], $saved->feelings);
         $this->assertNull(session(GratitudeDraft::KEY));
 
         $this->withSession([
@@ -117,6 +123,7 @@ class GratitudeJournalWriteTest extends TestCase
             'answers' => [
                 'someone-i-appreciate' => 'My neighbour who waved.',
             ],
+            'feelings' => ['hopeful', 'tired'],
         ])->assertRedirect(route('login'));
 
         $this->assertNotNull(session(GratitudeDraft::KEY));
@@ -136,7 +143,32 @@ class GratitudeJournalWriteTest extends TestCase
         $this->assertNull($saved->something_good_today);
         $this->assertSame('My neighbour who waved.', $saved->someone_i_appreciate);
         $this->assertNull($saved->something_about_myself);
+        $this->assertSame(['hopeful', 'tired'], $saved->feelings);
         $this->assertNull(session(GratitudeDraft::KEY));
+    }
+
+    public function test_feelings_require_distinct_supported_choices_and_a_maximum_of_three(): void
+    {
+        $this->storage();
+        $member = $this->member('gratitude-feelings@example.com');
+        $answers = ['something-good-today' => 'A quiet morning'];
+
+        foreach ([
+            ['happy', 'calm', 'grateful', 'loved'],
+            ['not-a-feeling'],
+            ['happy', 'happy'],
+        ] as $feelings) {
+            $this->actingAs($member, 'user')
+                ->from(route('tools.psychology.gratitude'))
+                ->post(route('tools.psychology.gratitude.store'), [
+                    'answers' => $answers,
+                    'feelings' => $feelings,
+                ])
+                ->assertRedirect(route('tools.psychology.gratitude'))
+                ->assertSessionHasErrors();
+        }
+
+        $this->assertSame(0, PsychologyGratitudeEntry::query()->count());
     }
 
     public function test_validation_requires_at_least_one_answer_and_respects_limits(): void
@@ -245,6 +277,7 @@ class GratitudeJournalWriteTest extends TestCase
             $table->text('something_good_today')->nullable();
             $table->text('someone_i_appreciate')->nullable();
             $table->text('something_about_myself')->nullable();
+            $table->json('feelings')->nullable();
             $table->timestamp('written_at');
             $table->timestamps();
         });

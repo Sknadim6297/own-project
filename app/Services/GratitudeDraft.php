@@ -40,6 +40,19 @@ class GratitudeDraft
         return $clean;
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function feelings(): array
+    {
+        $draft = $this->readable();
+        $feelings = is_array($draft) ? ($draft['feelings'] ?? []) : [];
+
+        return is_array($feelings)
+            ? array_values(array_filter($feelings, 'is_string'))
+            : [];
+    }
+
     public function completionKey(): ?string
     {
         $draft = $this->readable();
@@ -58,9 +71,9 @@ class GratitudeDraft
     /**
      * @param  array<string, string>  $answers
      */
-    public function remember(array $answers): void
+    public function remember(array $answers, array $feelings = []): void
     {
-        $this->write($answers, false);
+        $this->write($answers, $feelings, false);
     }
 
     public function markAwaitingLogin(): void
@@ -70,7 +83,7 @@ class GratitudeDraft
             return;
         }
 
-        $this->write($this->answers(), true);
+        $this->write($this->answers(), $this->feelings(), true);
     }
 
     public function claimForCurrentUser(?int $userId = null): void
@@ -122,7 +135,7 @@ class GratitudeDraft
     /**
      * @param  array<string, string>  $answers
      */
-    private function write(array $answers, bool $awaiting): void
+    private function write(array $answers, array $feelings, bool $awaiting): void
     {
         $current = session(self::KEY);
         $ownedCurrent = is_array($current) && ($current['owner'] ?? null) === $this->owner();
@@ -134,6 +147,7 @@ class GratitudeDraft
             self::KEY => [
                 'step' => 'compose',
                 'answers' => $answers,
+                'feelings' => array_values(array_unique($feelings)),
                 'completion_key' => $key,
                 'awaiting_login' => $awaiting,
                 'owner' => $this->owner(),

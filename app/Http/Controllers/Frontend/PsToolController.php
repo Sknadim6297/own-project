@@ -37,6 +37,10 @@ class PsToolController extends Controller
         $toolKey = $this->routeToolKey();
         $meta = $this->requireTool($toolKey);
 
+        if ($toolKey === 'parenting-stress-check' && $this->isOpen($toolKey)) {
+            return view('frontend.sections.ps.stress-check');
+        }
+
         return view('frontend.sections.ps.form', [
             'tool' => $meta,
             'toolKey' => $toolKey,
