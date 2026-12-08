@@ -79,6 +79,11 @@ class MoodCheckinDraft
         return is_array($draft) && ($draft['awaiting_login'] ?? false) === true;
     }
 
+    public function reflectionSelectionToken(): string
+    {
+        return hash('sha256', serialize([$this->completionKey(), $this->mood(), $this->emotions()]));
+    }
+
     public function markAwaitingLogin(): void
     {
         $current = $this->readable();

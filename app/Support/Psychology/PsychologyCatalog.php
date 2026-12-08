@@ -6,6 +6,8 @@ class PsychologyCatalog
 {
     public const PRIMARY_MOOD_SELECTION = 1;
 
+    public const MIN_EMOTIONS = 1;
+
     public const MAX_EMOTIONS = 6;
 
     public const REFLECTION_MAX = 1000;

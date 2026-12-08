@@ -22,12 +22,13 @@ use Illuminate\Support\Str;
  */
 class ExpertController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, ExploreCatalog $catalog): JsonResponse
     {
         $q = trim(strip_tags((string) $request->query('q', '')));
         $q = Str::limit($q, 100, '');
         $specialty = trim(strip_tags((string) $request->query('specialty', '')));
         $category = trim((string) $request->query('category', ''));
+        $specialization = trim((string) $request->query('specialization', ''));
         $limit = min(50, max(1, (int) $request->query('limit', 24)));
         $page = max(1, (int) $request->query('page', 1));
         $featured = $request->boolean('featured');
@@ -61,8 +62,10 @@ class ExpertController extends Controller
             });
         }
 
-        if ($category !== '') {
-            app(ExploreCatalog::class)->constrainExpertsToCategory($query, $category);
+        if ($specialization !== '') {
+            $catalog->constrainExpertsToSpecialization($query, $specialization);
+        } elseif ($category !== '') {
+            $catalog->constrainExpertsToCategory($query, $category);
         }
 
         $meta = null;
@@ -100,6 +103,14 @@ class ExpertController extends Controller
                 ->values(),
             // Same homepage "Explore by Need" cards as the website (services.show_on_homepage).
             'homepage_categories' => $this->homepageCategories(),
+            // Same live profile-specialization mapping and variants as /professionals.
+            'specialization_categories' => collect($catalog->specializationFilterCards())
+                ->map(fn (array $item, string $slug) => [
+                    'slug' => $slug,
+                    'label' => $item['label'],
+                    'count' => (int) ($item['count'] ?? 0),
+                ])
+                ->values(),
         ]);
     }
 

@@ -57,6 +57,10 @@
                 </p>
             @endif
 
+            @if (session('journal_notice'))
+                <p class="yk-journal__error" role="status">{{ session('journal_notice') }}</p>
+            @endif
+
             @if (!$hasAny)
                 <section class="yk-journal-history__empty">
                     @if ($heroImageExists)
@@ -154,7 +158,7 @@
                                                 <time datetime="{{ $item['datetime'] }}">{{ $item['when'] }}</time>
                                             </div>
                                             <p class="yk-journal-history__preview">{{ $item['preview'] }}</p>
-                                            <a class="yk-journal-history__open" href="{{ route('tools.psychology.journal.show', $item['id']) }}">Open Entry <span aria-hidden="true">→</span></a>
+                                            <a class="yk-journal-history__open" href="{{ route('tools.psychology.journal.show', ['entry' => $item['id']]) }}">Open Entry <span aria-hidden="true">→</span></a>
                                         </div>
                                     </li>
                                 @endforeach

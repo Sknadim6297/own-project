@@ -52,9 +52,7 @@ class ProfessionalAuthController extends Controller
             }
 
             $forceLogin = (bool) ($validated['force_login'] ?? false);
-            $existingTokens = $professional->tokens()->count();
-
-            if ($existingTokens > 0 && ! $forceLogin) {
+            if ($this->hasLiveTokens($professional) && ! $forceLogin) {
                 return response()->json([
                     'status' => 'confirm_logout',
                     'message' => 'You are currently logged in on another device. Would you like to log out from all other devices?',
@@ -189,5 +187,25 @@ class ProfessionalAuthController extends Controller
                 'photo' => $profile->photo,
             ] : null,
         ];
+    }
+
+    private function hasLiveTokens(Professional $professional): bool
+    {
+        $expiration = (int) config('sanctum.expiration', 0);
+        $hasLiveToken = false;
+
+        foreach ($professional->tokens()->get() as $token) {
+            $isExpired = ($token->expires_at && $token->expires_at->isPast())
+                || ($expiration && ! $token->created_at->gt(now()->subMinutes($expiration)));
+
+            if ($isExpired) {
+                $token->delete();
+                continue;
+            }
+
+            $hasLiveToken = true;
+        }
+
+        return $hasLiveToken;
     }
 }

@@ -37,6 +37,7 @@
             <div class="yk-mood__layout">
                 <form class="yk-mood__form yk-reflect__form" method="post" action="{{ route('tools.psychology.mood.reflection.store') }}" data-reflection-form data-reflection-limit="{{ $limit }}">
                     @csrf
+                    <input type="hidden" name="reflection_selection" value="{{ $selectionToken }}">
                     @include('frontend.sections.partials.emotion-face-defs')
 
                     <div class="yk-mood__panel yk-mood__panel--select yk-reflect__panel">

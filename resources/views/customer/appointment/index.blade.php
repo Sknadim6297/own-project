@@ -43,7 +43,7 @@
         </div>
         <span class="inline-flex w-fit items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-secondary">
             <x-tazen-v2.panel.icon name="calendar" class="size-4 text-brand-primary" />
-            {{ $bookings->count() }} {{ Str::plural('appointment', $bookings->count()) }}
+            {{ $bookings->total() }} {{ Str::plural('appointment', $bookings->total()) }}
         </span>
     </header>
 
@@ -114,7 +114,7 @@
             <div>
                 <h2 id="appointment-results-heading" class="font-display text-card-title font-semibold text-brand-secondary">Booking history</h2>
                 <p class="mt-1 text-sm text-text-secondary">
-                    {{ $bookings->count() }} {{ Str::plural('appointment', $bookings->count()) }}
+                    {{ $bookings->total() }} {{ Str::plural('appointment', $bookings->total()) }}
                     @if(request('service') && request('service') !== 'all')
                         <span>· {{ request('service') }}</span>
                     @endif
@@ -146,47 +146,53 @@
                 </x-tazen-v2.panel.empty-state>
             </div>
         @else
-            <div class="grid gap-4 p-4 sm:p-5 lg:hidden">
+            <div class="grid gap-3 p-4 sm:p-5 xl:grid-cols-2">
                 @foreach($bookings as $key => $booking)
                     @php
                         $totalSessions = $booking->timedates->count();
                         $sessionsTaken = $booking->timedates->where('status', '!=', 'pending')->count();
                         $sessionsRemaining = $totalSessions - $sessionsTaken;
-                        $appointmentDate = $booking->timedates->first()?->date;
+                        $today = \Carbon\Carbon::today('Asia/Kolkata')->toDateString();
+                        $appointment = $booking->timedates
+                            ->filter(fn ($timedate) => $timedate->date >= $today && strtolower((string) $timedate->status) === 'pending')
+                            ->sortBy('date')
+                            ->first() ?: $booking->timedates->first();
+                        $appointmentDate = $appointment?->date ?? $booking->booking_date;
+                        $appointmentTime = $appointment?->time_slot ?? $booking->booking_time ?? $booking->time_slot;
+                        $bookingType = customerFormatPlanType($booking->session_type ?: $booking->plan_type);
+                        $bookingStatus = strtolower((string) ($booking->status ?? 'pending'));
                         $chatBadgeClass = 'chat-badge hidden ml-1 min-w-5 items-center justify-center rounded-full bg-error px-1.5 py-0.5 text-xs font-bold text-white';
                     @endphp
-                    <article class="rounded-card border border-border bg-surface p-4 shadow-card">
-                        <div class="flex items-start justify-between gap-3">
+                    <article class="rounded-panel border border-border bg-surface p-4 shadow-card sm:p-5">
+                        <div class="flex items-start justify-between gap-3 border-b border-divider pb-3">
                             <div class="min-w-0">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-brand-primary">Professional</p>
-                                <h3 class="mt-1 break-words font-display text-base font-semibold text-brand-secondary">{{ $booking->professional->name ?? 'No Professional' }}</h3>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-brand-primary">Booking #{{ $booking->id }}</p>
+                                <h3 class="mt-1 truncate font-display text-base font-semibold text-brand-secondary">{{ $booking->service_name ?: 'Appointment' }}</h3>
+                                @if($booking->sub_service_name)
+                                    <p class="mt-0.5 truncate text-sm text-text-secondary">{{ $booking->sub_service_name }}</p>
+                                @endif
                             </div>
-                            <span class="shrink-0 text-xs font-medium text-text-muted">#{{ $key + 1 }}</span>
+                            <x-tazen-v2.panel.status-badge :status="$bookingStatus" />
                         </div>
-                        <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
                             <div>
-                                <dt class="text-xs font-medium text-text-muted">Booking date</dt>
-                                <dd class="mt-1 font-medium text-text-primary">{{ $appointmentDate ? \Carbon\Carbon::parse($appointmentDate)->format('M d, Y') : '—' }}</dd>
+                                <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Specialist</dt>
+                                <dd class="mt-0.5 truncate font-medium text-text-primary">{{ $booking->professional->name ?? 'Not assigned' }}</dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-medium text-text-muted">Service</dt>
-                                <dd class="mt-1 break-words font-medium text-text-primary">{{ $booking->service_name ?: '—' }}</dd>
+                                <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Date & time</dt>
+                                <dd class="mt-0.5 font-medium text-text-primary">
+                                    {{ $appointmentDate ? \Carbon\Carbon::parse($appointmentDate)->format('M d, Y') : '—' }}
+                                    @if($appointmentTime)<span class="text-text-secondary">· {{ $appointmentTime }}</span>@endif
+                                </dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-medium text-text-muted">Sub-service</dt>
-                                <dd class="mt-1 break-words text-text-primary">{{ $booking->sub_service_name ?: '—' }}</dd>
+                                <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Booking type</dt>
+                                <dd class="mt-0.5 text-text-primary">{{ $bookingType ?: '—' }}</dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-medium text-text-muted">Plan</dt>
-                                <dd class="mt-1 text-text-primary">{{ customerFormatPlanType($booking->plan_type) ?: 'No Plan' }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-medium text-text-muted">Sessions taken</dt>
-                                <dd class="mt-1 font-medium text-text-primary">{{ $sessionsTaken }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-medium text-text-muted">Sessions remaining</dt>
-                                <dd class="mt-1 font-medium text-text-primary">{{ $sessionsRemaining }}</dd>
+                                <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Sessions</dt>
+                                <dd class="mt-0.5 font-medium text-text-primary">{{ $sessionsTaken }} done · {{ $sessionsRemaining }} left</dd>
                             </div>
                             <div class="col-span-2">
                                 <dt class="text-xs font-medium text-text-muted">Documents</dt>
@@ -216,71 +222,10 @@
                 @endforeach
             </div>
 
-            <div class="hidden overflow-x-auto lg:block">
-                <table class="w-full min-w-[1700px] text-left text-sm">
-                    <thead class="bg-surface-muted text-xs uppercase tracking-wide text-text-secondary">
-                        <tr>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">S.No</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Booking date</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Professional Name</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Service Category</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Sub-Service</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Plan Type</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Sessions Taken</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Sessions Remaining</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Documents</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Chat</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-4 font-semibold">Details</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-divider text-text-primary">
-                        @foreach($bookings as $key => $booking)
-                            @php
-                                $totalSessions = $booking->timedates->count();
-                                $sessionsTaken = $booking->timedates->where('status', '!=', 'pending')->count();
-                                $sessionsRemaining = $totalSessions - $sessionsTaken;
-                                $appointmentDate = $booking->timedates->first()?->date;
-                                $chatBadgeClass = 'chat-badge hidden ml-1 min-w-5 items-center justify-center rounded-full bg-error px-1.5 py-0.5 text-xs font-bold text-white';
-                            @endphp
-                            <tr class="transition-colors hover:bg-surface-muted/70">
-                                <td class="whitespace-nowrap px-4 py-4 text-text-secondary">{{ $key + 1 }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 font-medium">{{ $appointmentDate ? \Carbon\Carbon::parse($appointmentDate)->format('M d, Y') : '—' }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 font-semibold">{{ $booking->professional->name ?? 'No Professional' }}</td>
-                                <td class="whitespace-nowrap px-4 py-4">{{ $booking->service_name ?: '—' }}</td>
-                                <td class="whitespace-nowrap px-4 py-4">{{ $booking->sub_service_name ?: '—' }}</td>
-                                <td class="whitespace-nowrap px-4 py-4">
-                                    <span class="inline-flex rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-secondary">
-                                        {{ customerFormatPlanType($booking->plan_type) ?: 'No Plan' }}
-                                    </span>
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-4">{{ $sessionsTaken }}</td>
-                                <td class="whitespace-nowrap px-4 py-4">{{ $sessionsRemaining }}</td>
-                                <td class="whitespace-nowrap px-4 py-4">
-                                    @if($booking->professional_documents)
-                                        <a href="{{ asset('storage/' . $booking->professional_documents) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center gap-2 rounded-control border border-border bg-surface px-3 text-sm font-semibold text-text-secondary hover:bg-surface-muted">
-                                            <svg class="size-4 text-error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 3.75h6l4.5 4.5v12H7.5a1.5 1.5 0 0 1-1.5-1.5v-13.5a1.5 1.5 0 0 1 1.5-1.5Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 3.75v4.5H18M9 13.5h6m-6 3h6"/></svg>
-                                            View document
-                                        </a>
-                                    @else
-                                        <span class="text-text-muted">No Documents</span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-4">
-                                    <a href="{{ route('user.chat.open', $booking->id) }}" target="_blank" rel="noopener noreferrer" title="Chat with Professional" data-booking-id="{{ $booking->id }}"
-                                        class="inline-flex min-h-9 items-center justify-center rounded-control border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-primary hover:bg-brand-100">
-                                        Chat
-                                        <span id="chat-badge-desktop-{{ $booking->id }}" class="{{ $chatBadgeClass }}" data-chat-badge="{{ $booking->id }}" hidden></span>
-                                    </a>
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-4">
-                                    <button type="button" class="view-details-btn inline-flex min-h-9 items-center justify-center rounded-control border border-brand-primary bg-brand-primary px-3 text-sm font-semibold text-white hover:bg-brand-800" data-id="{{ $booking->id }}">
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+        @endif
+        @if($bookings->hasPages())
+            <div class="border-t border-divider px-4 py-4 sm:px-5">
+                {{ $bookings->links() }}
             </div>
         @endif
     </section>

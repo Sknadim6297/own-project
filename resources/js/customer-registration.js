@@ -24,6 +24,8 @@ if (registrationForm) {
     const backButton = document.querySelector('#backToInfoBtn');
     const termsCheckbox = document.querySelector('#terms_accepted');
     const termsError = document.querySelector('#terms-error');
+    termsCheckbox.checked = false;
+    delete termsCheckbox.dataset.unlocked;
     let currentUserId = null;
     let countdownTimer = null;
     let countdown = 600;

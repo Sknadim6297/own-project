@@ -41,6 +41,7 @@ class MyPsychologyController extends Controller
                     'label' => $option['label'],
                     'caption' => $option['caption'],
                     'tone' => $option['tone'],
+                    'emotion_keys' => $moods->emotionKeysForMood($option['key']),
                 ])->values(),
                 'emotion_groups' => collect($moods->emotionGroups())->map(fn (array $items, string $tone) => [
                     'tone' => $tone,
@@ -49,7 +50,7 @@ class MyPsychologyController extends Controller
                         'label' => $item['label'],
                     ])->values(),
                 ])->values(),
-                'min_emotions' => 1,
+                'min_emotions' => PsychologyCatalog::MIN_EMOTIONS,
                 'max_emotions' => PsychologyCatalog::MAX_EMOTIONS,
                 'reflection_max' => PsychologyCatalog::REFLECTION_MAX,
             ],
@@ -91,11 +92,13 @@ class MyPsychologyController extends Controller
             return $this->closed();
         }
 
+        $mood = $request->input('mood');
+        $allowedEmotions = is_string($mood) ? $moods->emotionKeysForMood($mood) : [];
         $data = $request->validate([
             'completion_key' => ['required', 'uuid'],
             'mood' => ['required', 'string', Rule::in($moods->keys())],
-            'emotions' => ['required', 'array', 'min:1', 'max:'.PsychologyCatalog::MAX_EMOTIONS],
-            'emotions.*' => ['string', 'distinct', Rule::in($moods->emotionKeys())],
+            'emotions' => ['required', 'array', 'min:'.PsychologyCatalog::MIN_EMOTIONS, 'max:'.PsychologyCatalog::MAX_EMOTIONS],
+            'emotions.*' => ['string', 'distinct', Rule::in($allowedEmotions)],
             'reflection' => ['nullable', 'string', 'max:'.PsychologyCatalog::REFLECTION_MAX],
         ]);
         $text = str_replace("\0", '', (string) ($data['reflection'] ?? ''));

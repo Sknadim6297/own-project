@@ -10,7 +10,7 @@
         <td style="padding:0 32px;">
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
-                    <td style="border-top:1px solid #eaf0ee;font-size:0;line-height:0;height:1px;">&nbsp;</td>
+                    <td style="border-top:1px solid {{ $authEmailTheme ? '#efe7ec' : '#eaf0ee' }};font-size:0;line-height:0;height:1px;">&nbsp;</td>
                 </tr>
             </table>
         </td>

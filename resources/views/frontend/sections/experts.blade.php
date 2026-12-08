@@ -22,12 +22,15 @@
         return route('professionals', $params);
     };
 
-    $activeCategory = ($filters['category'] ?? '') !== '' ? ($categories[$filters['category']] ?? null) : null;
-    $categoryLabel = $activeCategory['label'] ?? null;
+    $activeSlug = $filters['specialization'] ?: $filters['category'];
+    $activeCategory = $activeSlug !== '' ? ($categories[$activeSlug] ?? null) : null;
+    $categoryLabel = $activeCategory['label']
+        ?? \App\Services\ExploreCatalog::CATEGORIES[$filters['category']]['label']
+        ?? null;
     $heroLead = $categoryLabel
         ? 'Verified '.$categoryLabel.' professionals — compare profiles and book a session that fits you.'
         : 'Find verified professionals across career, wellness, lifestyle and more — then open a profile to book.';
-    $hasCategoryFilter = ($filters['category'] ?? '') !== '';
+    $hasCategoryFilter = ($filters['specialization'] ?? '') !== '' || ($filters['category'] ?? '') !== '';
     $allExpertsCount = collect($categories)->sum('count');
     if ($allExpertsCount <= 0) {
         $allExpertsCount = (int) ($stats['experts'] ?? ($items->total() ?? 0));
@@ -120,7 +123,7 @@
                             <ul class="yk-tools-cat__list" role="listbox" aria-label="Expert specialisations">
                                 <li>
                                     <a
-                                        href="{{ $link([], ['category', 'service', 'sub_service']) }}"
+                                        href="{{ $link([], ['category', 'specialization', 'service', 'sub_service']) }}"
                                         class="yk-tools-cat__option{{ ! $hasCategoryFilter ? ' is-active' : '' }}"
                                         role="option"
                                         aria-selected="{{ ! $hasCategoryFilter ? 'true' : 'false' }}"
@@ -131,10 +134,10 @@
                                     </a>
                                 </li>
                                 @foreach ($categories as $slug => $category)
-                                    @php $isActive = ($filters['category'] ?? '') === $slug; @endphp
+                                    @php $isActive = ($filters['specialization'] ?? '') === $slug; @endphp
                                     <li>
                                         <a
-                                            href="{{ $link(['category' => $slug], ['service', 'sub_service']) }}"
+                                            href="{{ $link(['specialization' => $slug], ['category', 'service', 'sub_service']) }}"
                                             class="yk-tools-cat__option is-{{ $category['tone'] ?? 'lilac' }}{{ $isActive ? ' is-active' : '' }}"
                                             role="option"
                                             aria-selected="{{ $isActive ? 'true' : 'false' }}"
@@ -156,9 +159,9 @@
                     </button>
                     <div class="yk-pro__cats-scroll" data-pro-cats-scroll role="list" aria-label="Browse specialisations">
                         @foreach ($categories as $slug => $category)
-                            @php $isActive = ($filters['category'] ?? '') === $slug; @endphp
+                            @php $isActive = ($filters['specialization'] ?? '') === $slug; @endphp
                             <a
-                                href="{{ $link(['category' => $slug], ['service', 'sub_service']) }}"
+                                href="{{ $link(['specialization' => $slug], ['category', 'service', 'sub_service']) }}"
                                 class="yk-pro__pill{{ $isActive ? ' is-active' : '' }}"
                                 role="listitem"
                                 aria-current="{{ $isActive ? 'true' : 'false' }}"
@@ -190,6 +193,9 @@
                         @endforeach
                         @if (($filters['category'] ?? '') !== '')
                             <input type="hidden" name="category" value="{{ $filters['category'] }}">
+                        @endif
+                        @if (($filters['specialization'] ?? '') !== '')
+                            <input type="hidden" name="specialization" value="{{ $filters['specialization'] }}">
                         @endif
 
                         <div class="yk-catalog-toolbar__actions yk-catalog-toolbar__actions--grow">

@@ -68,9 +68,7 @@ class AuthController extends Controller
             }
 
             $forceLogin = (bool) ($validated['force_login'] ?? false);
-            $activeSessions = ActiveSession::where('user_id', $user->id)->count();
-
-            if ($activeSessions > 0 && ! $forceLogin) {
+            if (ActiveSession::hasLiveForUser($user) && ! $forceLogin) {
                 return response()->json([
                     'status' => 'confirm_logout',
                     'message' => 'You are currently logged in on another device. Would you like to log out from all other devices?',

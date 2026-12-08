@@ -61,6 +61,7 @@ class ExplorePageTest extends TestCase
             $table->unsignedBigInteger('professional_id');
             $table->string('session_type')->nullable();
             $table->decimal('final_rate', 10, 2)->nullable();
+            $table->decimal('rate_per_session', 10, 2)->nullable();
             $table->timestamps();
         });
         Schema::create('reviews', function (Blueprint $table) {

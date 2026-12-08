@@ -166,6 +166,10 @@ class ExploreCatalog
         if ($category === '' && $this->looksLikeSpecializationSlug($rawCategory)) {
             $category = $rawCategory;
         }
+        $specialization = trim((string) $request->query('specialization', ''));
+        if (! array_key_exists($specialization, $this->specializationDefinitions())) {
+            $specialization = '';
+        }
 
         $service = (string) $request->query('service', '');
         if (!preg_match('/^[a-z0-9-]{1,160}$/', $service)) {
@@ -212,6 +216,7 @@ class ExploreCatalog
             'type' => $type,
             'types' => $types,
             'category' => $category,
+            'specialization' => $specialization,
             'service' => $service,
             'sub_service' => $subService,
             'experience' => $experience,
@@ -436,7 +441,9 @@ class ExploreCatalog
             $query->where('name', 'like', $this->likePrefix($filters['q']));
         }
 
-        if ($filters['category'] !== '') {
+        if ($filters['specialization'] !== '') {
+            $this->whereExpertSpecialization($query, $filters['specialization']);
+        } elseif ($filters['category'] !== '') {
             $hubCategory = $this->normalizeExpertCategory($filters['category']);
             if ($hubCategory !== '') {
                 $this->whereExpertCategory($query, $hubCategory);
@@ -744,6 +751,17 @@ class ExploreCatalog
         );
     }
 
+    public function constrainExpertsToSpecialization(Builder $query, string $slug): void
+    {
+        if (! array_key_exists($slug, $this->specializationDefinitions())) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $this->whereExpertSpecialization($query, $slug);
+    }
+
     /**
      * Map a request category onto an Explore hub key.
      * Accepts hub keys directly and nine tools Category slugs via reverse map.
@@ -1042,6 +1060,7 @@ class ExploreCatalog
     private function categoryCounts(array $filters): array
     {
         $filters['category'] = '';
+        $filters['specialization'] = '';
         $counts = array_fill_keys(array_keys($this->categoryDefinitions()), 0);
 
         if ($this->includes('experts', $filters)) {

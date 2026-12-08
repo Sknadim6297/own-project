@@ -1752,7 +1752,7 @@
     transition: transform var(--yk-ease);
 }
 
-.yk-emotion__form .yk-mood__continue:hover svg {
+.yk-emotion__form .yk-mood__continue:hover:not(:disabled) svg {
     transform: translateX(3px);
 }
 

@@ -75,6 +75,7 @@ class MoodCheckinController extends Controller
             'moodKey' => $moodKey,
             'groups' => ($open && is_string($moodKey)) ? $checkin->emotionGroups($moodKey) : [],
             'selected' => $selected,
+            'minimum' => PsychologyCatalog::MIN_EMOTIONS,
             'limit' => PsychologyCatalog::MAX_EMOTIONS,
             'emotionHeading' => $followUp['emotion_heading'] ?? 'What emotions are you feeling?',
             'emotionLead' => $followUp['emotion_lead'] ?? 'Choose up to 6 emotions that describe how you feel right now.',
@@ -92,13 +93,20 @@ class MoodCheckinController extends Controller
             return redirect()->route('tools.psychology.mood');
         }
 
+        if ($request->has('emotion_mood') && $request->input('emotion_mood') !== $moodKey) {
+            return redirect()->route('tools.psychology.mood.emotions')
+                ->withErrors(['emotions' => 'Your mood changed. Choose emotions for your current mood.']);
+        }
+
         $allowed = $checkin->emotionKeysForMood($moodKey);
         $data = $request->validate([
-            'emotions' => ['nullable', 'array', 'max:'.PsychologyCatalog::MAX_EMOTIONS],
+            'emotions' => ['required', 'array', 'min:'.PsychologyCatalog::MIN_EMOTIONS, 'max:'.PsychologyCatalog::MAX_EMOTIONS],
             'emotions.*' => ['string', 'distinct', Rule::in($allowed)],
+        ], [
+            'emotions.required' => 'Choose at least one emotion for your current mood.',
         ]);
 
-        $draft->rememberEmotions(array_values($data['emotions'] ?? []));
+        $draft->rememberEmotions(array_values($data['emotions']));
 
         return redirect()->route('tools.psychology.mood.reflection');
     }
@@ -126,6 +134,7 @@ class MoodCheckinController extends Controller
             'emotionChips' => $summary['emotions'],
             'reflection' => $open ? ($draft->reflection() ?? '') : '',
             'held' => $open && $draft->reflectionHeld(),
+            'selectionToken' => $draft->reflectionSelectionToken(),
             'limit' => PsychologyCatalog::REFLECTION_MAX,
             'prompts' => $followUp['reflection_prompts'] ?? self::PROMPTS,
             'reflectionQuestion' => $followUp['reflection_question'] ?? 'What made you feel this way today?',
@@ -144,6 +153,11 @@ class MoodCheckinController extends Controller
 
         if (!$draft->hasEmotions()) {
             return redirect()->route('tools.psychology.mood.emotions');
+        }
+
+        if ($request->has('reflection_selection') && $request->input('reflection_selection') !== $draft->reflectionSelectionToken()) {
+            return redirect()->route('tools.psychology.mood.emotions')
+                ->withErrors(['emotions' => 'Your selections changed. Review them before saving.']);
         }
 
         $action = $request->validate([
@@ -302,6 +316,20 @@ class MoodCheckinController extends Controller
 
         if ($reflection !== null && trim($reflection) === '') {
             $reflection = null;
+        }
+
+        $mood = $draft->mood();
+        if (is_string($mood) && $draft->hasEmotions()) {
+            $emotions = $draft->emotions();
+            $valid = $checkin->filterEmotionsForMood($mood, $emotions);
+            if ($valid !== $emotions || $valid === []) {
+                $draft->rememberEmotions($valid);
+
+                return redirect()->route('tools.psychology.mood.emotions')
+                    ->withErrors(['emotions' => $valid === []
+                        ? 'Choose at least one emotion for your current mood.'
+                        : 'Some emotions no longer match your mood. Review your selections before saving.']);
+            }
         }
 
         try {

@@ -18,12 +18,16 @@
 
     $filtering = ($filters['q'] ?? '') !== ''
         || ($filters['category'] ?? '') !== ''
+        || ($filters['specialization'] ?? '') !== ''
         || ($filters['service'] ?? '') !== ''
         || ($filters['experience'] ?? '') !== ''
         || ($filters['price'] ?? []) !== []
         || ($filters['rating'] ?? []) !== []
         || ($filters['availability'] ?? []) !== [];
-    $clearFiltersUrl = $link([], ['q', 'category', 'service', 'sub_service', 'experience', 'price', 'rating', 'availability', 'sort']);
+    $clearFiltersUrl = $link([], ['q', 'category', 'specialization', 'service', 'sub_service', 'experience', 'price', 'rating', 'availability', 'sort']);
+    $specializationLabel = $categories[$filters['specialization'] ?? '']['label']
+        ?? $categories[$filters['category'] ?? '']['label']
+        ?? 'category';
     $searching = ($filters['q'] ?? '') !== '';
 @endphp
 
@@ -47,8 +51,8 @@
             <p>No accepted experts match that name prefix. Try fewer characters or clear the search.</p>
             <div class="yk-experts__empty-actions">
                 <button type="button" class="yk-xcard__btn yk-xcard__btn--solid" data-experts-clear-search>Clear search</button>
-                @if (($filters['category'] ?? '') !== '')
-                    <a class="yk-xcard__btn yk-xcard__btn--ghost" href="{{ $link([], ['experience', 'q', 'service', 'sub_service', 'price', 'rating', 'availability']) }}">Keep {{ $categories[$filters['category']]['label'] ?? 'category' }}</a>
+                @if (($filters['category'] ?? '') !== '' || ($filters['specialization'] ?? '') !== '')
+                    <a class="yk-xcard__btn yk-xcard__btn--ghost" href="{{ $link([], ['experience', 'q', 'service', 'sub_service', 'price', 'rating', 'availability']) }}">Keep {{ $specializationLabel }}</a>
                 @endif
             </div>
         @elseif ($filtering)
@@ -56,8 +60,8 @@
             <p>No accepted experts currently match these filters. Try another category or clear filters to browse everyone.</p>
             <div class="yk-experts__empty-actions">
                 <a class="yk-xcard__btn yk-xcard__btn--solid" href="{{ $clearFiltersUrl }}">View all experts</a>
-                @if (($filters['category'] ?? '') !== '')
-                    <a class="yk-xcard__btn yk-xcard__btn--ghost" href="{{ $link([], ['experience', 'q', 'service', 'sub_service', 'price', 'rating', 'availability']) }}">Keep {{ $categories[$filters['category']]['label'] ?? 'category' }}</a>
+                @if (($filters['category'] ?? '') !== '' || ($filters['specialization'] ?? '') !== '')
+                    <a class="yk-xcard__btn yk-xcard__btn--ghost" href="{{ $link([], ['experience', 'q', 'service', 'sub_service', 'price', 'rating', 'availability']) }}">Keep {{ $specializationLabel }}</a>
                 @endif
             </div>
         @else

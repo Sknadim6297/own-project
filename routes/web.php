@@ -12,7 +12,6 @@ use App\Http\Controllers\Admin\BlogController;
 use App\Http\Controllers\Admin\AboutBannerController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BlogPostController;
-use App\Http\Controllers\Admin\MCQController;
 use App\Http\Controllers\Admin\HelpController;
 use App\Http\Controllers\CurrencyController;
 
@@ -842,7 +841,6 @@ Route::post('professional/verify-otp', [ProfessionalController::class, 'verifyOT
 
 
 // Route::get('/get-mcqs/{service_id}', [ServiceController::class, 'getMcqs']);
-Route::post('/submit-mcq', [MCQController::class, 'store'])->name('submit.mcq');
 Route::get('/get-mcq-questions/{serviceId}', [HomeController::class, 'getServiceQuestions']);
 // Customer password recovery (email-based). Single canonical route set.
 Route::middleware('guest')->group(function () {

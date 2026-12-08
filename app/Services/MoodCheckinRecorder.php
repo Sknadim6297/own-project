@@ -37,7 +37,7 @@ class MoodCheckinRecorder
     {
         $emotions = array_values(array_unique($emotions));
 
-        if ($emotions === []) {
+        if (count($emotions) < PsychologyCatalog::MIN_EMOTIONS) {
             throw new InvalidArgumentException('Choose at least one emotion.');
         }
         if (!in_array($mood, PsychologyCatalog::moodKeys(), true)) {

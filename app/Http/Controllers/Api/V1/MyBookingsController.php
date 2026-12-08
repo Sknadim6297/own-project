@@ -36,7 +36,7 @@ class MyBookingsController extends Controller
             'booking_id' => ['nullable', 'integer'],
         ]);
         $scope = $data['scope'] ?? 'all';
-        $perPage = (int) ($data['per_page'] ?? 10);
+        $perPage = (int) ($data['per_page'] ?? 20);
         $today = now(self::TIMEZONE)->toDateString();
 
         $base = fn () => Booking::query()->where('user_id', $user->id);

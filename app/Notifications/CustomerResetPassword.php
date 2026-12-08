@@ -22,10 +22,8 @@ class CustomerResetPassword extends ResetPassword
 
         $brand = config('yuktione.name', 'YuktiOne');
         $fromAddress = config('mail.from.address');
-        $fromName = config('mail.from.name') ?: $brand;
-
         $message = (new MailMessage)
-            ->subject('Reset Your Password')
+            ->subject($brand.' Password Reset')
             ->view('emails.password-reset', [
                 'brand' => $brand,
                 'logoUrl' => asset('frontend/assets/Yuktione_logo.png'),
@@ -47,7 +45,7 @@ class CustomerResetPassword extends ResetPassword
             ]);
 
         if (filled($fromAddress)) {
-            $message->from($fromAddress, $fromName);
+            $message->from($fromAddress, $brand);
         }
 
         return $message;

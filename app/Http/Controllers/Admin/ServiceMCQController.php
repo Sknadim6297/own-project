@@ -9,6 +9,15 @@ use Illuminate\Support\Facades\Log;
 
 class ServiceMCQController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(function (Request $request, \Closure $next) {
+            abort_unless($request->user('admin')?->hasMenuAccess('mcq'), 403);
+
+            return $next($request);
+        })->only(['store', 'update', 'destroy']);
+    }
+
     public function index(Request $request)
     {
         $query = ServiceMCQ::with('service');

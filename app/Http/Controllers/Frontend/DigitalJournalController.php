@@ -211,13 +211,14 @@ class DigitalJournalController extends Controller
 
         $record = $this->ownedEntry($entry);
         if (!$record) {
-            return redirect()->route('tools.psychology.journal.history');
+            return redirect()->route('tools.psychology.journal.history')
+                ->with('journal_notice', 'This journal entry is no longer available.');
         }
 
         $card = $journal->presentCard($record);
         $at = $record->written_at->timezone(DigitalJournal::HISTORY_TIMEZONE);
 
-        return view('frontend.sections.journal-entry', [
+        return response()->view('frontend.sections.journal-entry', [
             'entry' => $record,
             'title' => $card['title'],
             'prompt' => $card['prompt'],
@@ -225,7 +226,7 @@ class DigitalJournalController extends Controller
             'when' => $at->format('j M Y, g:i A'),
             'body' => $record->body,
             'psychologistsUrl' => $home->psychologistsUrl(),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function edit(int $entry, DigitalJournal $journal)

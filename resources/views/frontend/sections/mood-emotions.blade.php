@@ -42,8 +42,9 @@
             @include('frontend.sections.partials.mood-progress', ['current' => 'emotions'])
 
             <div class="yk-mood__layout">
-                <form class="yk-mood__form yk-emotion__form" method="post" action="{{ route('tools.psychology.mood.emotions.store') }}" data-emotion-form data-emotion-limit="{{ $limit }}">
+                <form class="yk-mood__form yk-emotion__form" method="post" action="{{ route('tools.psychology.mood.emotions.store') }}" data-emotion-form data-emotion-limit="{{ $limit }}" data-emotion-minimum="{{ $minimum }}">
                     @csrf
+                    <input type="hidden" name="emotion_mood" value="{{ $moodKey }}">
                     @include('frontend.sections.partials.emotion-face-defs')
 
                     <div class="yk-mood__panel yk-mood__panel--select yk-emotion__panel">
@@ -54,7 +55,7 @@
                             <div>
                                 <h1>{{ $emotionHeading }}</h1>
                                 <p class="yk-mood__lead">{{ $emotionLead }}</p>
-                                <p class="yk-mood__hint">Optional — pick what fits. You can continue with none selected.</p>
+                                <p class="yk-mood__hint">Choose at least one emotion to continue.</p>
                             </div>
                         </div>
 
@@ -109,7 +110,7 @@
                         </div>
                     </div>
 
-                    <button class="yk-mood__continue" type="submit">Continue <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 12h14.5M13.6 6.4 19.2 12l-5.6 5.6"/></svg></button>
+                    <button class="yk-mood__continue" type="submit" data-emotion-continue>Continue <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 12h14.5M13.6 6.4 19.2 12l-5.6 5.6"/></svg></button>
                 </form>
 
                 <aside class="yk-mood__aside" aria-label="About this check-in">

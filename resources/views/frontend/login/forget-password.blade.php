@@ -13,12 +13,12 @@
     @include('partials.auth-recovery-chrome')
 </head>
 <body class="yuktione-auth-page auth-recovery-page auth-recovery-page--customer min-h-screen bg-background font-sans text-text-primary antialiased">
-    <main class="mx-auto flex w-full max-w-lg items-center justify-center px-4 py-8 sm:px-6">
-        <section class="w-full rounded-panel border border-divider bg-white p-6 shadow-card sm:p-9" aria-labelledby="recovery-title">
-            <a href="{{ route('home') }}" class="mb-6 flex justify-center" aria-label="YuktiOne home">
-                <img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="YuktiOne" class="h-auto max-h-16 w-auto max-w-[210px] object-contain">
+    <main class="mx-auto flex min-h-dvh w-full max-w-md items-center justify-center px-4 py-8 sm:px-6">
+        <section class="w-full rounded-panel border border-border bg-surface p-5 shadow-popover sm:p-8" aria-labelledby="recovery-title">
+            <a href="{{ route('home') }}" class="mb-5 flex justify-center" aria-label="YuktiOne home">
+                <img src="{{ asset('frontend/assets/Yuktione_logo.png') }}" alt="YuktiOne" width="155" height="50" class="h-10 w-auto object-contain">
             </a>
-            <div class="mb-6">
+            <div class="mb-5">
                 <span class="mb-3 inline-flex rounded-full bg-brand-50 px-3 py-1 text-[10px] font-semibold tracking-wide text-brand-800">CUSTOMER ACCOUNT</span>
                 <p class="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-brand-primary">Account recovery</p>
                 <h1 id="recovery-title" class="text-2xl font-semibold text-brand-secondary">Forgot password?</h1>
@@ -31,10 +31,10 @@
                 </div>
             @endif
 
-            <form id="forgotPasswordForm" method="POST" action="{{ route('forgot.send') }}" class="space-y-5" novalidate>
+            <form id="forgotPasswordForm" method="POST" action="{{ route('forgot.send') }}" class="grid gap-3" novalidate data-reset-status="{{ session('status') ? 'sent' : '' }}" data-cooldown-key="yuktione.customer-password-reset-cooldown">
                 @csrf
                 <div>
-                    <label for="email" class="mb-2 block text-sm font-medium text-text-primary">Email Address</label>
+                    <label for="email" class="mb-2 block text-sm font-semibold text-text-primary">Email address</label>
                     <input
                         id="email"
                         type="email"
@@ -45,7 +45,7 @@
                         autofocus
                         placeholder="Enter your registered email address"
                         aria-describedby="email-error"
-                        class="w-full rounded-control border border-border bg-white px-4 py-3 text-sm text-text-primary placeholder:text-text-muted shadow-sm outline-none transition focus:border-brand-primary focus:ring-4 focus:ring-brand-100 @error('email') border-red-500 @enderror"
+                        class="min-h-11 w-full rounded-control border border-border bg-surface px-3.5 py-2.5 text-base text-text-primary placeholder:text-text-muted outline-none transition focus-visible:border-brand-primary focus-visible:ring-4 focus-visible:ring-brand-100 sm:text-sm @error('email') border-red-500 @enderror"
                     >
                     @error('email')
                         <span id="email-error" class="mt-2 block text-sm text-red-700" role="alert"><strong>{{ $message }}</strong></span>
@@ -54,7 +54,7 @@
                 <button
                     type="submit"
                     id="forgotSubmit"
-                    class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:cursor-wait disabled:opacity-70"
+                    class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-wait disabled:opacity-70"
                 >
                     <span id="forgotSubmitLabel">Send Password Reset Link</span>
                     <svg id="forgotSubmitSpinner" class="hidden size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -67,7 +67,7 @@
         </section>
     </main>
     <x-yuktione.feedback />
-    @vite('resources/js/yuktione-feedback.js')
+    @vite(['resources/js/yuktione-feedback.js', 'resources/js/password-reset-request.js'])
     <script type="module">
         const status = @json(session('status'));
         const error = @json($errors->first('email'));

@@ -32,7 +32,15 @@ class OtpVerificationMail extends Mailable
      */
     public function build()
     {
-        return $this->subject('Your Verification Code')
+        $brand = config('yuktione.name', 'YuktiOne');
+        $message = $this->subject($brand.' Verification Code')
             ->view('emails.otp-verification');
+
+        $fromAddress = config('mail.from.address');
+        if (filled($fromAddress)) {
+            $message->from($fromAddress, $brand);
+        }
+
+        return $message;
     }
 }

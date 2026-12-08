@@ -5,6 +5,7 @@
     $logoUrl = $logoUrl ?? asset('frontend/assets/Yuktione_logo.png');
     $pageTitle = trim($__env->yieldContent('title', $brand));
     $preheader = trim($__env->yieldContent('preheader', ''));
+    $authEmailTheme = trim($__env->yieldContent('emailBrandTheme', '')) === 'yuktione';
 @endphp
 <!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -37,31 +38,31 @@
         }
     </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f4f7f6;font-family:Arial,Helvetica,sans-serif;color:#142B4D;">
+<body style="margin:0;padding:0;background-color:{{ $authEmailTheme ? '#fff8fb' : '#f4f7f6' }};font-family:Arial,Helvetica,sans-serif;color:{{ $authEmailTheme ? '#1f1f1f' : '#142B4D' }};">
     @if ($preheader !== '')
         <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">
             {{ $preheader }}
         </div>
     @endif
 
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f7f6;padding:28px 12px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:{{ $authEmailTheme ? '#fff8fb' : '#f4f7f6' }};padding:28px 12px;">
         <tr>
             <td align="center">
-                <table role="presentation" class="yk-email-shell" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border:1px solid #e2e8ee;border-radius:14px;overflow:hidden;">
+                <table role="presentation" class="yk-email-shell" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border:1px solid {{ $authEmailTheme ? '#f0d4e2' : '#e2e8ee' }};border-radius:14px;overflow:hidden;">
                     <tr>
                         <td>
-                            @include('emails.partials.header', ['brand' => $brand, 'logoUrl' => $logoUrl, 'brandUrl' => $brandUrl])
+                            @include('emails.partials.header', ['brand' => $brand, 'logoUrl' => $logoUrl, 'brandUrl' => $brandUrl, 'authEmailTheme' => $authEmailTheme])
                         </td>
                     </tr>
                     <tr>
                         <td class="yk-email-pad" style="padding:8px 32px 8px;">
                             @hasSection('heading')
-                                <h1 class="yk-email-title" style="margin:0 0 8px;font-size:24px;line-height:1.3;font-weight:700;color:#142B4D;letter-spacing:-0.02em;">
+                                <h1 class="yk-email-title" style="margin:0 0 8px;font-size:24px;line-height:1.3;font-weight:700;color:{{ $authEmailTheme ? '#1a1a22' : '#142B4D' }};letter-spacing:-0.02em;">
                                     @yield('heading')
                                 </h1>
                             @endif
                             @hasSection('subtitle')
-                                <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#5b6b7c;">
+                                <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:{{ $authEmailTheme ? '#6b6b7a' : '#5b6b7c' }};">
                                     @yield('subtitle')
                                 </p>
                             @else
@@ -70,13 +71,13 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="yk-email-pad" style="padding:0 32px 28px;font-size:15px;line-height:1.65;color:#334155;">
+                        <td class="yk-email-pad" style="padding:0 32px 28px;font-size:15px;line-height:1.65;color:{{ $authEmailTheme ? '#3e3e4a' : '#334155' }};">
                             @yield('content')
                         </td>
                     </tr>
                     <tr>
                         <td>
-                            @include('emails.partials.footer', ['brand' => $brand, 'brandUrl' => $brandUrl, 'supportEmail' => $supportEmail])
+                            @include('emails.partials.footer', ['brand' => $brand, 'brandUrl' => $brandUrl, 'supportEmail' => $supportEmail, 'authEmailTheme' => $authEmailTheme])
                         </td>
                     </tr>
                 </table>

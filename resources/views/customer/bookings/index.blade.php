@@ -29,8 +29,18 @@
                 @php
                     $status = strtolower((string) ($booking->status ?? 'pending'));
                     $professionalName = $booking->professional->name ?? 'Not Assigned';
-                    $serviceName = $booking->service_name ?? optional($booking->service)->name ?? 'N/A';
+                    $serviceName = $booking->service_name ?: optional($booking->service)->name ?: 'Booking';
                     $today = \Carbon\Carbon::today('Asia/Kolkata')->toDateString();
+                    $scheduledSession = $booking->timedates
+                        ->filter(fn ($timedate) => $timedate->date >= $today && strtolower((string) $timedate->status) === 'pending')
+                        ->sortBy('date')
+                        ->first() ?: $booking->timedates->first();
+                    $appointmentDate = $scheduledSession->date ?? $booking->booking_date;
+                    $appointmentTime = $scheduledSession->time_slot ?? $booking->booking_time ?? $booking->time_slot;
+                    $bookingTypeValue = $booking->session_type ?: $booking->plan_type;
+                    $bookingType = $bookingTypeValue
+                        ? ucwords(str_replace('_', ' ', (string) $bookingTypeValue))
+                        : null;
                     $joinLink = $booking->meeting_link
                         ?: optional($booking->timedates->first(function ($timedate) use ($today) {
                             return filled($timedate->meeting_link)
@@ -39,41 +49,45 @@
                         }))->meeting_link
                         ?: optional($booking->timedates->first(fn ($timedate) => filled($timedate->meeting_link)))->meeting_link;
                 @endphp
-                <article class="rounded-panel border border-border bg-surface p-5 shadow-card sm:p-6">
-                    <div class="flex flex-col gap-4 border-b border-divider pb-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                            <p class="text-sm font-semibold text-brand-primary">Booking #{{ $booking->id }}</p>
-                            <h2 class="mt-1 font-display text-lg font-semibold text-brand-secondary">{{ $serviceName }}</h2>
+                <article class="rounded-panel border border-border bg-surface p-4 shadow-card sm:p-5">
+                    <div class="flex items-start justify-between gap-4 border-b border-divider pb-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-brand-primary">Booking #{{ $booking->id }}</p>
+                            <h2 class="mt-1 truncate font-display text-base font-semibold text-brand-secondary">{{ $serviceName }}</h2>
+                            @if($booking->sub_service_name)
+                                <p class="mt-0.5 truncate text-sm text-text-secondary">{{ $booking->sub_service_name }}</p>
+                            @endif
                         </div>
                         <x-tazen-v2.panel.status-badge :status="$status" />
                     </div>
 
-                    <dl class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Professional</dt>
-                            <dd class="mt-1 text-sm font-medium text-text-primary">{{ $professionalName }}</dd>
+                    <dl class="mt-3 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">
+                        <div class="min-w-0">
+                            <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Specialist</dt>
+                            <dd class="mt-0.5 truncate text-sm font-medium text-text-primary">{{ $professionalName }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Booking Date</dt>
-                            <dd class="mt-1 text-sm font-medium text-text-primary">
-                                {{ $booking->booking_date ? date('M d, Y', strtotime($booking->booking_date)) : 'N/A' }}
+                            <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Date & time</dt>
+                            <dd class="mt-0.5 text-sm font-medium text-text-primary">
+                                {{ $appointmentDate ? \Carbon\Carbon::parse($appointmentDate)->format('M d, Y') : '—' }}
+                                @if($appointmentTime)<span class="text-text-secondary">· {{ $appointmentTime }}</span>@endif
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Amount</dt>
-                            <dd class="mt-1 text-sm font-medium text-text-primary">
-                                {{ getCurrencySymbol() }}{{ number_format(convertCurrency($booking->amount), 2) }}
-                            </dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Booking type</dt>
+                            <dd class="mt-0.5 text-sm font-medium text-text-primary">{{ $bookingType ?: '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Payment</dt>
-                            <dd class="mt-1 text-sm font-medium text-text-primary">
-                                {{ ucfirst((string) ($booking->payment_status ?? 'N/A')) }}
-                            </dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Payment</dt>
+                            <dd class="mt-0.5 text-sm font-medium text-text-primary">{{ ucfirst((string) ($booking->payment_status ?? '—')) }}</dd>
                         </div>
                     </dl>
 
-                    <div class="mt-5 flex flex-wrap gap-2 border-t border-divider pt-4">
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3">
+                        <p class="text-sm font-semibold text-text-primary">
+                            {{ getCurrencySymbol() }}{{ number_format(convertCurrency($booking->amount), 2) }}
+                        </p>
+                        <div class="flex flex-wrap gap-2">
                         @if($joinLink)
                             <a
                                 href="{{ $joinLink }}"
@@ -99,6 +113,7 @@
                                 Open chat
                             </a>
                         @endif
+                        </div>
                     </div>
                 </article>
             @endforeach

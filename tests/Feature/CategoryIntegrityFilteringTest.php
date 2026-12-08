@@ -71,6 +71,7 @@ class CategoryIntegrityFilteringTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('professional_id');
             $table->string('session_type')->nullable();
+            $table->decimal('rate_per_session', 10, 2)->nullable();
             $table->decimal('final_rate', 10, 2)->nullable();
             $table->timestamps();
         });

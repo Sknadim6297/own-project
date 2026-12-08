@@ -22,8 +22,6 @@ class ProfessionalResetPassword extends ResetPassword
 
         $brand = config('yuktione.name', 'YuktiOne');
         $fromAddress = config('mail.from.address');
-        $fromName = config('mail.from.name') ?: $brand;
-
         $message = (new MailMessage)
             ->subject($brand.' Professional Password Reset')
             ->view('emails.password-reset', [
@@ -37,7 +35,7 @@ class ProfessionalResetPassword extends ResetPassword
             ]);
 
         if (filled($fromAddress)) {
-            $message->from($fromAddress, $fromName);
+            $message->from($fromAddress, $brand);
         }
 
         return $message;

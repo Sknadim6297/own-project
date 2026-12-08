@@ -66,13 +66,15 @@ class AppointmentController extends Controller
                 $q->where('date', '<=', $request->search_date_to);
             });
         }
+        $query->orderByDesc('created_at')->orderByDesc('id');
+
         if ($request->has('export') && $request->export == 'pdf') {
             return $this->exportToPdf($query->get());
         } elseif ($request->has('export') && $request->export == 'excel') {
             return $this->exportToExcel($query->get());
         }
 
-        $bookings = $query->get();
+        $bookings = $query->paginate(20)->withQueryString();
 
         return view('customer.appointment.index', compact('bookings', 'serviceOptions', 'planTypeOptions'));
     }

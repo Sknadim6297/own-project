@@ -47,6 +47,8 @@
         var form = document.querySelector('[data-emotion-form]');
         if (!form) return;
         var limit = parseInt(form.getAttribute('data-emotion-limit'), 10) || 6;
+        var minimum = parseInt(form.getAttribute('data-emotion-minimum'), 10) || 1;
+        var button = form.querySelector('[data-emotion-continue]');
         var count = form.querySelector('[data-emotion-count]');
         var clear = form.querySelector('[data-emotion-clear]');
         var sync = function () {
@@ -54,6 +56,7 @@
             var chosen = boxes.filter(function (box) { return box.checked; });
             if (count) count.textContent = chosen.length + ' of ' + limit + ' selected';
             if (clear) clear.disabled = chosen.length === 0;
+            if (button) button.disabled = chosen.length < minimum;
             boxes.forEach(function (box) {
                 var chip = box.closest('[data-emotion-chip]');
                 if (!chip) return;
@@ -96,6 +99,17 @@
         var confirmBox = form.querySelector('[data-prompt-confirm]');
         var limit = parseInt(form.getAttribute('data-reflection-limit'), 10) || 1000;
         var pending = '';
+        var submitting = false;
+
+        form.addEventListener('submit', function (event) {
+            if (submitting) {
+                event.preventDefault();
+                return;
+            }
+            // Keep the clicked button enabled so its save/skip value is submitted.
+            submitting = true;
+        });
+        window.addEventListener('pageshow', function () { submitting = false; });
 
         if (!input) return;
 
