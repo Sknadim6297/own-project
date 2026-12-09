@@ -42,9 +42,34 @@
         ? 'Edit Calculation'.($editingId ? ' #'.$editingId : '')
         : 'EMI planner · all inputs on one page';
 @endphp
-<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isDebt ? ' yk-pfm--debt' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isDebt) data-yk-tool-shell-ref="debt-emi" @endif @if ($isDebt) data-yk-debt-structure="1" data-yk-debt-single="1" @endif @if ($isSavings) data-yk-si-form="1" @endif @if ($isEditing) data-yk-pfm-editing="1" @endif>
+<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isDebt ? ' yk-pfm--debt' : '' }}{{ $isDebt && ! $isEditing ? ' yk-pfm--debt-replica' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isDebt) data-yk-tool-shell-ref="debt-emi" @endif @if ($isDebt) data-yk-debt-structure="1" data-yk-debt-single="1" @endif @if ($isSavings) data-yk-si-form="1" @endif @if ($isEditing) data-yk-pfm-editing="1" @endif>
     @if ($isMoneyPlanner)
         @include('frontend.sections.pfm.partials.money-planner-form')
+    @else
+    @if ($isDebt && ! $isEditing)
+        @include('frontend.sections.pfm.partials.debt-emi-calculator')
+
+        <noscript>
+            @include('frontend.sections.pfm.partials.page-hero', [
+                'crumbs' => [['Money & Finance', route('tools.pfm')], [$tool['name'], null]],
+                'eyebrow' => $debtEyebrow,
+                'heroIcon' => $heroIcon,
+                'title' => $tool['name'],
+                'titleId' => 'pfm-form-heading',
+                'lead' => \App\Support\Tools\ToolPageLeads::forPfm($toolKey),
+            ])
+            <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet">
+                <section class="yk-pfm__card" aria-labelledby="pfm-form-heading">
+                    <form method="post" action="{{ route($tool['route'].'.calculate') }}" class="yk-pfm__form" data-pfm-form autocomplete="off" novalidate>
+                        @csrf
+                        @include('frontend.sections.pfm.partials.debt-fields', ['old' => $old])
+                        <div class="yk-pfm__actions yk-debt__actions">
+                            <button type="submit" class="yk-pfm__btn" data-pfm-submit>Calculate EMI</button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+        </noscript>
     @else
     @include('frontend.sections.pfm.partials.page-hero', [
         'crumbs' => $isEditing
@@ -192,6 +217,7 @@
             @endif
         </section>
     </div>
+    @endif
     @endif
 </main>
 @endsection

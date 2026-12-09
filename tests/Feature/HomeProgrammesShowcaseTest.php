@@ -92,6 +92,37 @@ class HomeProgrammesShowcaseTest extends TestCase
         $this->assertStringNotContainsString('Healthy Habits', $html);
     }
 
+    public function test_programmes_navigation_is_clickable_and_shop_is_coming_soon(): void
+    {
+        $html = view('frontend.sections.header')->render();
+
+        $this->assertStringContainsString('href="'.route('programmes.index').'"', $html);
+        $this->assertStringContainsString('class="yk-navbar__chevron"', $html);
+        $this->assertStringContainsString('>Shop</span>', $html);
+        $this->assertStringContainsString('data-placeholder-link', $html);
+    }
+
+    public function test_programmes_index_falls_back_when_no_approved_programmes_exist(): void
+    {
+        config(['yuktione.programmes_enabled' => false]);
+
+        $this->get(route('programmes.index'))
+            ->assertRedirect(route('gridlisting'));
+    }
+
+    public function test_programmes_index_shows_listing_when_an_approved_programme_exists(): void
+    {
+        config(['yuktione.programmes_enabled' => false]);
+        AllEvent::query()->create([
+            'heading' => 'Published Programme',
+            'status' => 'approved',
+            'created_by_type' => 'admin',
+        ]);
+
+        $this->get(route('programmes.index'))
+            ->assertRedirect(route('event.list'));
+    }
+
     public function test_showcase_images_exist_on_disk(): void
     {
         foreach (['programme-calm.jpg', 'programme-career.jpg', 'programme-habits.jpg'] as $file) {

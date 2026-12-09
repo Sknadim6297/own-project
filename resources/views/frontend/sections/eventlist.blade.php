@@ -5,7 +5,9 @@
 @section('body_class', 'yk-category-page')
 
 @php
-    $programmesEnabled = (bool) config('yuktione.programmes_enabled');
+    $programmesEnabled = \App\Models\AllEvent::query()
+        ->where('status', 'approved')
+        ->exists();
     $totalCount = method_exists($events, 'total') ? $events->total() : $events->count();
     $activeCategory = request('category');
     $activeCity = request('city');

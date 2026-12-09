@@ -296,6 +296,9 @@
 		{{-- Soft-bright overrides last so they win over home/hero/tools/navbar --}}
 		<link href="{{ asset('frontend/assets/css/yuktione-home-bright.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-home-bright.css')) }}" rel="stylesheet">
 	@endif
+	@if (request()->routeIs('tools.pfm.debt-emi'))
+		<link href="{{ asset('frontend/assets/css/yuktione-debt-emi-calculator.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-debt-emi-calculator.css')) }}" rel="stylesheet">
+	@endif
 	@endif
 </head>
 
