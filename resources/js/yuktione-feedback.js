@@ -51,6 +51,9 @@ function showToast(type, message, options = {}) {
         removeToast(oldestKey, oldest.element);
     }
 
+    const duration = options.duration === 0
+        ? 0
+        : (Number.isFinite(options.duration) && options.duration > 0 ? options.duration : 5000);
     const toast = document.createElement('section');
     toast.className = `yk-toast yk-toast--${safeType}`;
     toast.tabIndex = -1;
@@ -74,6 +77,19 @@ function showToast(type, message, options = {}) {
     text.textContent = message;
     body.append(title, text);
 
+    let progressBar = null;
+    if (duration > 0) {
+        const progress = document.createElement('span');
+        progress.className = 'yk-toast__progress';
+        progress.setAttribute('aria-hidden', 'true');
+
+        progressBar = document.createElement('span');
+        progressBar.className = 'yk-toast__progress-bar';
+        progressBar.style.setProperty('--yk-toast-duration', `${duration}ms`);
+        progress.append(progressBar);
+        body.append(progress);
+    }
+
     if (options.action && typeof options.action.label === 'string' && typeof options.action.onClick === 'function') {
         const action = document.createElement('button');
         action.type = 'button';
@@ -96,15 +112,15 @@ function showToast(type, message, options = {}) {
     toast.append(icon, body, close);
     toastRegion.append(toast);
 
-    const duration = options.duration === 0
-        ? 0
-        : (Number.isFinite(options.duration) && options.duration > 0 ? options.duration : 5000);
     const entry = { element: toast, timer: null, remaining: duration, startedAt: Date.now() };
     const startTimer = () => {
-        if (!entry.remaining || !toast.isConnected) {
+        if (!entry.remaining || !toast.isConnected || entry.timer) {
             return;
         }
         entry.startedAt = Date.now();
+        if (progressBar) {
+            progressBar.style.animationPlayState = 'running';
+        }
         entry.timer = window.setTimeout(() => removeToast(key, toast), entry.remaining);
     };
     const pauseTimer = () => {
@@ -114,6 +130,9 @@ function showToast(type, message, options = {}) {
         clearTimeout(entry.timer);
         entry.timer = null;
         entry.remaining = Math.max(0, entry.remaining - (Date.now() - entry.startedAt));
+        if (progressBar) {
+            progressBar.style.animationPlayState = 'paused';
+        }
     };
     toast.addEventListener('mouseenter', pauseTimer);
     toast.addEventListener('mouseleave', startTimer);

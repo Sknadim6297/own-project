@@ -11,12 +11,23 @@
 <div
     class="yk-pfm__emi-tool"
     id="yk-debt-emi"
+    data-authenticated="{{ auth('user')->check() ? '1' : '0' }}"
+    data-save-url="{{ route($tool['route'].'.save-result') }}"
+    data-history-url="{{ route($tool['route'].'.history') }}"
     data-purchase="{{ $old['principal'] ?? '' }}"
     data-down-payment="{{ $old['down_payment'] ?? '' }}"
     data-rate="{{ $old['annual_rate_percent'] ?? '' }}"
     data-tenure="{{ $old['tenure_years'] ?? '' }}"
     data-extra="{{ $old['extra_payment'] ?? '' }}"
 >
+    <form id="yk-debt-emi-save-form" action="{{ route($tool['route'].'.save-result') }}" method="post" hidden>
+        @csrf
+        <input type="hidden" name="principal">
+        <input type="hidden" name="down_payment">
+        <input type="hidden" name="annual_rate_percent">
+        <input type="hidden" name="tenure_years">
+        <input type="hidden" name="extra_payment">
+    </form>
     <div class="wrap">
         <div class="card">
             @if ($errors->any())

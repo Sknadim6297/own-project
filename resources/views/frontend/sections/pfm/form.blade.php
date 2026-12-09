@@ -23,6 +23,7 @@
     $steps = $config['steps'] ?? [];
     $wizard = $steps !== [];
     $isEditing = (bool) ($editing ?? false);
+    $isNewRetirementPlanner = $toolKey === 'retirement-calculator' && ! $isEditing && empty($old) && ! $errors->any();
     $needsFreshConfirm = (bool) ($unsavedWork ?? false) || $isEditing;
     $isMoneyPlanner = $toolKey === 'monthly-money-planner';
     $isEmergency = $toolKey === 'emergency-fund-calculator';
@@ -42,9 +43,11 @@
         ? 'Edit Calculation'.($editingId ? ' #'.$editingId : '')
         : 'EMI planner · all inputs on one page';
 @endphp
-<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isDebt ? ' yk-pfm--debt' : '' }}{{ $isDebt && ! $isEditing ? ' yk-pfm--debt-replica' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isDebt) data-yk-tool-shell-ref="debt-emi" @endif @if ($isDebt) data-yk-debt-structure="1" data-yk-debt-single="1" @endif @if ($isSavings) data-yk-si-form="1" @endif @if ($isEditing) data-yk-pfm-editing="1" @endif>
+<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isDebt ? ' yk-pfm--debt' : '' }}{{ $isDebt && ! $isEditing ? ' yk-pfm--debt-replica' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}{{ $isNewRetirementPlanner ? ' yk-pfm--retirement-planner' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isDebt) data-yk-tool-shell-ref="debt-emi" @endif @if ($isDebt) data-yk-debt-structure="1" data-yk-debt-single="1" @endif @if ($isSavings) data-yk-si-form="1" @endif @if ($isEditing) data-yk-pfm-editing="1" @endif>
     @if ($isMoneyPlanner)
         @include('frontend.sections.pfm.partials.money-planner-form')
+    @elseif ($isNewRetirementPlanner)
+        @include('frontend.sections.pfm.partials.retirement-planner')
     @else
     @if ($isDebt && ! $isEditing)
         @include('frontend.sections.pfm.partials.debt-emi-calculator')

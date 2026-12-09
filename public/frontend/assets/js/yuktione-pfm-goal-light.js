@@ -6,6 +6,8 @@
         return;
     }
 
+    var accountForm = byId('ykg-account-form');
+    var isAuthenticated = document.body.dataset.userAuthenticated === '1';
     var year = parseInt(root.getAttribute('data-goal-year'), 10) || new Date().getFullYear();
     var historyKey = 'yk_goal_history';
     var palette = ['#b0185e', '#8f96a1', '#d9709d', '#5b6270', '#e7a83a', '#b9bec7', '#7a1240'];
@@ -39,7 +41,6 @@
     var shownAmount = 0;
     var animationFrame = 0;
     var deletePrompt = null;
-    var toastTimer = 0;
     var goalTypeForKey = {
         home: 'home',
         edu: 'education',
@@ -160,14 +161,14 @@
         element.style.setProperty('--ykg-progress', Math.max(0, Math.min(100, percentage)) + '%');
     }
 
-    function showToast(message) {
-        var toast = byId('ykg-toast');
-        toast.textContent = message;
-        toast.classList.add('is-visible');
-        window.clearTimeout(toastTimer);
-        toastTimer = window.setTimeout(function () {
-            toast.classList.remove('is-visible');
-        }, 2200);
+    function showToast(message, type, title) {
+        var notifications = window.YuktioneToast;
+        var notify = notifications && notifications[type || 'success'];
+        if (typeof notify !== 'function') {
+            console.error('YuktioneToast is unavailable; financial goal feedback could not be shown.');
+            return;
+        }
+        notify(message, title ? { title: title } : undefined);
     }
 
     function renderGoals() {
@@ -516,7 +517,7 @@
     function persistCurrentPlan() {
         var loaded = readHistory();
         if (!loaded.ok) {
-            showToast('Saved plans could not be read on this device');
+            showToast('Saved plans could not be read on this device', 'error');
             return;
         }
         var value = values();
@@ -534,10 +535,10 @@
             p: plan.monthly
         });
         if (!writeHistory(plans.slice(0, 50))) {
-            showToast('Could not save on this device');
+            showToast('Could not save on this device', 'error');
             return;
         }
-        showToast('Plan saved');
+        showToast('Your financial goal plan has been saved on this device.', 'success', 'Plan saved');
     }
 
     function setFormValues() {
@@ -586,7 +587,7 @@
         var loaded = readHistory();
         var plan = loaded.ok && loaded.plans.find(function (item) { return item.t === Number(timestamp); });
         if (!plan) {
-            showToast('This saved plan is no longer available');
+            showToast('This saved plan is no longer available', 'error');
             renderHistory();
             return;
         }
@@ -623,7 +624,11 @@
             }
         }
         if (target.closest('[data-ykg-history]')) {
-            showSlide(3);
+            if (isAuthenticated) {
+                window.location.assign(root.getAttribute('data-account-history-url'));
+            } else {
+                showSlide(3);
+            }
         }
         if (target.closest('#ykg-see-plan')) {
             showSlide(2);
@@ -632,7 +637,13 @@
             showSlide(1);
         }
         if (target.closest('#ykg-save')) {
-            persistCurrentPlan();
+            if (isAuthenticated && accountForm) {
+                setFormValues();
+                accountForm.action = root.getAttribute('data-account-save-url');
+                accountForm.requestSubmit();
+            } else {
+                persistCurrentPlan();
+            }
         }
         if (target.closest('#ykg-new') || target.closest('#ykg-new-plan')) {
             newPlan();
@@ -645,12 +656,12 @@
         }
         if (target.closest('#ykg-copy')) {
             if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
-                showToast('Copy is not available in this browser');
+                showToast('Copy is not available in this browser', 'error');
             } else {
                 navigator.clipboard.writeText(shareText()).then(function () {
-                    showToast('Copied');
+                    showToast('The plan details have been copied to your clipboard.', 'success', 'Copied');
                 }).catch(function () {
-                    showToast('Copy is not allowed here');
+                    showToast('Copy is not allowed here', 'error');
                 });
             }
         }
@@ -666,21 +677,26 @@
             var timestamp = Number(target.closest('[data-confirm-delete]').getAttribute('data-confirm-delete'));
             var loaded = readHistory();
             if (!loaded.ok || !writeHistory(loaded.plans.filter(function (plan) { return plan.t !== timestamp; }))) {
-                showToast('Could not delete this plan from the device');
+                showToast('Could not delete this plan from the device', 'error');
                 return;
             }
             deletePrompt = null;
             renderHistory();
-            showToast('Plan deleted');
+            showToast('The financial goal plan has been deleted from this device.', 'success', 'Plan deleted');
         }
         if (target.closest('[data-open-plan]')) {
             loadPlan(target.closest('[data-open-plan]').getAttribute('data-open-plan'));
         }
     });
 
-    var accountForm = byId('ykg-account-form');
     if (accountForm) {
         accountForm.addEventListener('submit', setFormValues);
+        if (isAuthenticated) {
+            var accountSaveAction = root.querySelector('.ykg-account-save');
+            if (accountSaveAction) {
+                accountSaveAction.hidden = true;
+            }
+        }
     }
 
     if (!restoreFromForm()) {

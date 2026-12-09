@@ -38,7 +38,10 @@ class PsToolController extends Controller
         $meta = $this->requireTool($toolKey);
 
         if ($toolKey === 'parenting-stress-check' && $this->isOpen($toolKey)) {
-            return view('frontend.sections.ps.stress-check');
+            return view('frontend.sections.ps.stress-check', [
+                'tool' => $meta,
+                'authenticated' => Auth::guard('user')->check(),
+            ]);
         }
 
         return view('frontend.sections.ps.form', [
@@ -250,6 +253,38 @@ class PsToolController extends Controller
 
         return redirect()->route($meta['route'].'.history.show', $record)
             ->with('status', $asDraft ? 'Draft saved.' : 'Result saved privately.');
+    }
+
+    public function saveResult(Request $request, PsCalculator $calculator, PsDraft $draft, PsRecorder $recorder)
+    {
+        $toolKey = $this->routeToolKey();
+        $meta = $this->requireTool($toolKey);
+        if ($toolKey !== 'parenting-stress-check') {
+            abort(404);
+        }
+        if (! $this->isOpen($toolKey)) {
+            abort(403);
+        }
+        if (! Auth::guard('user')->check()) {
+            session(['url.intended' => route($meta['route'])]);
+
+            return redirect()->route('login');
+        }
+
+        try {
+            $payload = $calculator->calculate($toolKey, $request->all());
+            $draft->store($toolKey, $payload['result'], $payload['normalized']);
+            $record = $recorder->store($toolKey, $draft, false);
+        } catch (InvalidArgumentException|RuntimeException|QueryException) {
+            return redirect()->route($meta['route'])
+                ->withInput()
+                ->withErrors(['save' => 'Your check-in could not be saved. Please try again.']);
+        }
+
+        $draft->forget($toolKey);
+
+        return redirect()->route($meta['route'].'.history.show', $record)
+            ->with('status', 'Check-in saved.');
     }
 
     public function sessionProgress(Request $request, PsCalculator $calculator, PsDraft $draft)

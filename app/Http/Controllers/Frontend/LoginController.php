@@ -38,8 +38,16 @@ class LoginController extends Controller
     }
     
     // Show login form
-    public function showLoginForm()
+    public function showLoginForm(Request $request)
     {
+        $requestedReturnTo = $request->query('return_to');
+        $returnTo = is_string($requestedReturnTo)
+            ? IntendedUrl::sanitize($requestedReturnTo, 'user')
+            : null;
+        if ($returnTo !== null) {
+            session([IntendedUrl::USER_KEY => $returnTo]);
+        }
+
         if (Auth::guard('user')->check()) {
             $user = Auth::guard('user')->user();
 

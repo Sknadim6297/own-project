@@ -43,9 +43,11 @@ class PfmToolController extends Controller
         $toolKey = $this->routeToolKey();
         $meta = $this->requireTool($toolKey);
 
-        $view = $toolKey === 'financial-goal-calculator'
-            ? 'frontend.sections.pfm.goal-form'
-            : 'frontend.sections.pfm.form';
+        $view = match ($toolKey) {
+            'financial-goal-calculator' => 'frontend.sections.pfm.goal-form',
+            'inflation-calculator' => 'frontend.sections.pfm.inflation-form',
+            default => 'frontend.sections.pfm.form',
+        };
 
         $editing = $this->supportsEditInPlace($toolKey) && $draft->isEditing($toolKey);
         $unsavedWork = $draft->readable($toolKey) !== null;
@@ -128,6 +130,13 @@ class PfmToolController extends Controller
                 ->header('Pragma', 'no-cache');
         }
 
+        if ($toolKey === 'inflation-calculator') {
+            return response()
+                ->view('frontend.sections.pfm.inflation-results', $data)
+                ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate')
+                ->header('Pragma', 'no-cache');
+        }
+
         // Task 43 — Debt & EMI dedicated explanatory result (no input form).
         if ($toolKey === 'debt-emi-calculator') {
             return response()
@@ -202,6 +211,43 @@ class PfmToolController extends Controller
 
         return redirect()->route($meta['route'].'.history.show', $record)
             ->with('status', $asDraft ? 'Draft saved.' : 'Calculation saved.');
+    }
+
+    public function saveResult(
+        Request $request,
+        PfmCalculator $calculator,
+        PfmDraft $draft,
+        PfmRecorder $recorder
+    ) {
+        $toolKey = $this->routeToolKey();
+        $meta = $this->requireTool($toolKey);
+        if (! $this->isOpen($toolKey)) {
+            abort(403);
+        }
+        if (! Auth::guard('user')->check()) {
+            session(['url.intended' => route($meta['route'])]);
+
+            return redirect()->route('login');
+        }
+
+        try {
+            $payload = $calculator->calculate($toolKey, $request->all());
+            $draft->store($toolKey, $payload['result'], $payload['normalized']);
+            $record = $recorder->store($toolKey, $draft, false);
+        } catch (InvalidArgumentException|RuntimeException|QueryException $exception) {
+            $message = $exception instanceof RuntimeException
+                ? $exception->getMessage()
+                : 'Your result could not be saved. Please try again.';
+
+            return redirect()->route($meta['route'])
+                ->withInput()
+                ->withErrors(['save' => $message]);
+        }
+
+        $draft->forget($toolKey);
+
+        return redirect()->route($meta['route'].'.history.show', $record)
+            ->with('status', 'Calculation saved.');
     }
 
     public function finish(Request $request, PfmDraft $draft, PfmRecorder $recorder)

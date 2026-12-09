@@ -10,8 +10,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=DM+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('frontend/assets/css/yuktione-guided-meditations.css') }}?v={{ @filemtime(public_path('frontend/assets/css/yuktione-guided-meditations.css')) }}">
+<link rel="stylesheet" href="{{ asset('frontend/assets/css/yuktione-auth-gate.css') }}?v={{ @filemtime(public_path('frontend/assets/css/yuktione-auth-gate.css')) }}">
 </head>
-<body>
+<body data-user-authenticated="{{ $authenticated ? '1' : '0' }}" data-login-url="{{ route('login') }}">
 
 <div class="wrap" id="ykMedApp" data-cloud="{{ $authenticated ? '1' : '0' }}" data-save-url="{{ route('tools.guided-meditations.sessions.store') }}" data-delete-url="{{ route('tools.guided-meditations.sessions.destroy', ['session' => '__SESSION__']) }}" data-login-url="{{ route('login') }}"><div class="card"><div class="gm-back"><a href="{{ route('tools.index') }}">&larr; Back to Tools</a><a href="{{ route('login') }}" id="accountLink" hidden>Sign in to sync</a></div>
 
@@ -69,5 +70,6 @@
 
 <script id="ykMedHistory" type="application/json">@json($history)</script>
 <script src="{{ asset('frontend/assets/js/yuktione-guided-meditations.js') }}?v={{ @filemtime(public_path('frontend/assets/js/yuktione-guided-meditations.js')) }}" defer></script>
+<script src="{{ asset('frontend/assets/js/yuktione-auth-gate.js') }}?v={{ @filemtime(public_path('frontend/assets/js/yuktione-auth-gate.js')) }}" defer></script>
 </body>
 </html>

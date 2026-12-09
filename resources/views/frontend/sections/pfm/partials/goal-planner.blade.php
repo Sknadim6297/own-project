@@ -1,4 +1,4 @@
-<div class="ykg-wrap">
+<div class="ykg-wrap" data-account-save-url="{{ route($tool['route'].'.save-result') }}" data-account-history-url="{{ route($tool['route'].'.history') }}">
     <div class="ykg-card">
         <section class="ykg-slide is-active" id="ykg-inputs">
             <div class="ykg-heading">
@@ -129,4 +129,3 @@
         </section>
     </div>
 </div>
-<div class="ykg-toast" id="ykg-toast" role="status" aria-live="polite"></div>

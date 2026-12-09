@@ -309,7 +309,13 @@
         var button = event.target.closest('button');
         if (!button) return;
         if (button.dataset.kind) selectType(types.find(function (item) { return item.k === button.dataset.kind; }));
-        if (button.hasAttribute('data-hist')) showSlide(3);
+        if (button.hasAttribute('data-hist')) {
+            if (root.dataset.authenticated === '1') {
+                window.location.assign(root.dataset.historyUrl);
+            } else {
+                showSlide(3);
+            }
+        }
         if (button.id === 'see') showSlide(2);
         if (button.id === 'edit2') showSlide(1);
         if (button.id === 'new' || button.id === 'new2') { selectType(types[0]); showSlide(1); }
@@ -317,6 +323,23 @@
         if (button.id === 'share') byId('sheet').classList.toggle('on');
         if (button.id === 'save' && plan) {
             var input = values();
+            if (root.dataset.authenticated === '1') {
+                var form = byId('yk-debt-emi-save-form');
+                var fields = {
+                    principal: input.cost,
+                    down_payment: input.down,
+                    annual_rate_percent: input.rate,
+                    tenure_years: input.years,
+                    extra_payment: input.extra
+                };
+                Object.keys(fields).forEach(function (name) {
+                    form.elements[name].value = String(fields[name]);
+                });
+                form.action = root.dataset.saveUrl;
+                form.requestSubmit();
+                return;
+            }
+
             var history = loadHistory();
             history.unshift({ time: Date.now(), kind: selectedType.k, name: selectedType.n, cost: input.cost, downPercent: input.downPercent, principal: input.principal, rate: input.rate, years: input.years, extra: input.extra, emi: plan.emi });
             showToast(saveHistory(history.slice(0, 50)) ? 'Plan saved on this device' : 'Could not save on this device');

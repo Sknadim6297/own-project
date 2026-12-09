@@ -43,6 +43,10 @@
     color: var(--ykg-magenta);
 }
 
+.ykg-page .yk-goal__wrap {
+    width: min(700px, calc(100% - 24px));
+}
+
 .ykg-wrap {
     width: min(700px, calc(100% - 24px));
     margin: 0 auto;
@@ -875,27 +879,6 @@
     font-size: 13px;
     font-weight: 600;
     text-align: center;
-}
-
-.ykg-toast {
-    position: fixed;
-    z-index: 20;
-    bottom: 24px;
-    left: 50%;
-    padding: 10px 18px;
-    transform: translate(-50%, 20px);
-    border-radius: 999px;
-    background: var(--ykg-ink);
-    color: #fff;
-    font-weight: 600;
-    opacity: 0;
-    pointer-events: none;
-    transition: 0.3s;
-}
-
-.ykg-toast.is-visible {
-    transform: translate(-50%, 0);
-    opacity: 1;
 }
 
 .ykg-error {

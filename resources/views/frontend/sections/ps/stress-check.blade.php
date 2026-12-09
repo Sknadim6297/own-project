@@ -147,7 +147,13 @@
 @endpush
 
 @section('content')
-<main class="yk-psc">
+<main class="yk-psc" data-authenticated="{{ $authenticated ? '1' : '0' }}" data-save-url="{{ route($tool['route'].'.save-result') }}" data-history-url="{{ route($tool['route'].'.history') }}">
+<form id="yk-psc-save-form" action="{{ route($tool['route'].'.save-result') }}" method="post" hidden>
+  @csrf
+  @for ($question = 1; $question <= 8; $question++)
+    <input type="hidden" name="q{{ $question }}">
+  @endfor
+</form>
 <div class="wrap"><div class="card">
 
 
@@ -297,12 +303,12 @@ $('hl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
  if(b.dataset.yes){store(l.filter(x=>x.t!=b.dataset.yes));ask=null;renderHist();toast('Deleted')}});
 
 /* ---------- actions + nav ---------- */
-$('bSave').addEventListener('click',()=>{if(!R||savedT)return;const l=load();l.unshift(R);l.sort((x,y)=>y.t-x.t);if(store(l.slice(0,100))){savedT=R.t;$('bSave').disabled=true;$('bSave').lastChild.textContent='Saved';toast('Saved')}else toast('Could not save on this device')});
+$('bSave').addEventListener('click',()=>{if(!R||savedT)return;const app=document.querySelector('.yk-psc');if(app.dataset.authenticated==='1'){const form=$('yk-psc-save-form');R.ans.forEach((value,index)=>{form.elements['q'+(index+1)].value=String(value)});form.action=app.dataset.saveUrl;form.requestSubmit();return}const l=load();l.unshift(R);l.sort((x,y)=>y.t-x.t);if(store(l.slice(0,100))){savedT=R.t;$('bSave').disabled=true;$('bSave').lastChild.textContent='Saved';toast('Saved')}else toast('Could not save on this device')});
 $('bRetake').addEventListener('click',()=>{ans=[...R.ans];qi=0;go('s1');showQuiz()});
 function fresh(){ans=Array(8).fill(0);qi=0;age=null;who=[];R=null;savedT=null;renderCtx();$('quiz').hidden=true;$('intro').hidden=false;go('s1')}
 $('bNew').addEventListener('click',fresh);
 function go(id){const now=document.querySelector('.screen.on').id;if(id==='s3'&&now!=='s3')from=now;['s1','s2','s3'].forEach(s=>$(s).classList.toggle('on',s===id));$('cta').hidden=id!=='s2';if(id==='s3'){ask=null;renderHist()}window.scrollTo({top:0,behavior:'smooth'})}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const app=document.querySelector('.yk-psc');if(b.dataset.go==='s3'&&app.dataset.authenticated==='1'){window.location.assign(app.dataset.historyUrl);return}go(b.dataset.go)});
 $('hBack').addEventListener('click',()=>go(from==='s2'&&R?'s2':'s1'));
 renderCtx();
 }
