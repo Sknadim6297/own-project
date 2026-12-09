@@ -201,6 +201,7 @@ foreach ([
     Route::get($pfmPrefix.'/continue/{calculation}', [\App\Http\Controllers\Frontend\PfmToolController::class, 'continueSaved'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.continue');
     Route::get($pfmPrefix.'/finish', [\App\Http\Controllers\Frontend\PfmToolController::class, 'finish'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.finish');
     Route::post($pfmPrefix.'/save', [\App\Http\Controllers\Frontend\PfmToolController::class, 'save'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.save');
+    Route::post($pfmPrefix.'/save-result', [\App\Http\Controllers\Frontend\PfmToolController::class, 'saveResult'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.save-result');
     Route::post($pfmPrefix.'/recalculate', [\App\Http\Controllers\Frontend\PfmToolController::class, 'recalculate'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.recalculate');
     Route::post($pfmPrefix.'/new-test', [\App\Http\Controllers\Frontend\PfmToolController::class, 'newTest'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.new-test');
     Route::post($pfmPrefix.'/cancel-edit', [\App\Http\Controllers\Frontend\PfmToolController::class, 'cancelEdit'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.cancel-edit');
@@ -220,6 +221,9 @@ foreach ([
 ] as $psToolKey => $psRouteKey) {
     $psPrefix = 'tools/ps/'.$psRouteKey;
     $psName = 'tools.ps.'.$psRouteKey;
+    if ($psToolKey === 'parenting-stress-check') {
+        Route::post($psPrefix.'/save-result', [\App\Http\Controllers\Frontend\PsToolController::class, 'saveResult'])->defaults('toolKey', $psToolKey)->name($psName.'.save-result');
+    }
     Route::get($psPrefix.'/history', [\App\Http\Controllers\Frontend\PsToolController::class, 'history'])->defaults('toolKey', $psToolKey)->name($psName.'.history');
     Route::get($psPrefix.'/history/{result}', [\App\Http\Controllers\Frontend\PsToolController::class, 'show'])->defaults('toolKey', $psToolKey)->name($psName.'.history.show');
     Route::delete($psPrefix.'/history/{result}', [\App\Http\Controllers\Frontend\PsToolController::class, 'destroy'])->defaults('toolKey', $psToolKey)->name($psName.'.history.destroy');

@@ -62,6 +62,94 @@ class PfmToolsTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
+    public function test_guest_cannot_save_a_result_directly(): void
+    {
+        $this->storage();
+
+        $this->post(route('tools.pfm.financial-goal.save-result'), [
+            'goal_type' => 'home',
+            'goal_name' => 'Dream home',
+            'current_cost' => 2500000,
+            'years' => 10,
+            'inflation_percent' => 6,
+            'expected_return_percent' => 10,
+            'existing_savings' => 300000,
+        ])->assertRedirect(route('login'));
+
+        $this->assertDatabaseCount('pfm_calculations', 0);
+    }
+
+    public function test_signed_in_user_can_save_a_calculated_result_directly_to_account_history(): void
+    {
+        $this->storage();
+        $user = $this->member('pfm-direct-save@example.com');
+
+        $this->actingAs($user, 'user')
+            ->post(route('tools.pfm.financial-goal.save-result'), [
+                'goal_type' => 'home',
+                'goal_name' => 'Dream home',
+                'current_cost' => 2500000,
+                'years' => 10,
+                'inflation_percent' => 6,
+                'expected_return_percent' => 10,
+                'existing_savings' => 300000,
+            ])->assertRedirect();
+
+        $record = PfmCalculation::query()
+            ->where('user_id', $user->id)
+            ->where('tool_key', 'financial-goal-calculator')
+            ->first();
+
+        $this->assertNotNull($record);
+        $this->assertSame('Dream home', $record->inputs['goal_name']);
+        $this->assertDatabaseCount('pfm_calculations', 1);
+    }
+
+    public function test_signed_in_user_can_sync_legacy_tool_saves_to_account_history(): void
+    {
+        $this->storage();
+        $user = $this->member('pfm-legacy-sync@example.com');
+
+        $plans = [
+            [
+                'tools.pfm.debt-emi.save-result',
+                [
+                    'principal' => 100000,
+                    'down_payment' => 20000,
+                    'annual_rate_percent' => 8,
+                    'tenure_years' => 5,
+                    'extra_payment' => 1000,
+                ],
+            ],
+            [
+                'tools.pfm.retirement.save-result',
+                [
+                    'current_age' => 35,
+                    'retirement_age' => 60,
+                    'life_expectancy' => 85,
+                    'current_monthly_expenses' => 50000,
+                    'current_assets' => 500000,
+                    'planned_monthly_investment' => 0,
+                    'inflation_percent' => 6,
+                    'pre_retirement_return_percent' => 10,
+                    'post_retirement_return_percent' => 6,
+                ],
+            ],
+        ];
+
+        foreach ($plans as [$route, $input]) {
+            $this->actingAs($user, 'user')
+                ->post(route($route), $input)
+                ->assertRedirect();
+        }
+
+        $this->assertDatabaseCount('pfm_calculations', 2);
+        $this->assertSame(
+            ['debt-emi-calculator', 'retirement-calculator'],
+            PfmCalculation::query()->where('user_id', $user->id)->orderBy('tool_key')->pluck('tool_key')->all()
+        );
+    }
+
     public function test_authenticated_user_can_save_and_delete_private_history(): void
     {
         $this->storage();

@@ -78,6 +78,55 @@ class CustomerLoginHomeRedirectTest extends TestCase
             ->assertJsonPath('redirect_url', url('/user/all-appointment'));
     }
 
+    public function test_login_return_to_query_resumes_the_current_tool_page(): void
+    {
+        $this->member('tool-return-login@example.test');
+        $returnTo = url('/tools/pfm/financial-goal?view=plan');
+
+        $this->get(route('login', ['return_to' => $returnTo]))
+            ->assertOk();
+
+        $this->postJson(route('login.submit'), [
+            'email' => 'tool-return-login@example.test',
+            'password' => 'password-123',
+            'terms_accepted' => '1',
+        ])->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('redirect_url', $returnTo);
+    }
+
+    public function test_login_return_to_query_rejects_external_destinations(): void
+    {
+        $this->member('external-return-login@example.test');
+
+        $this->get(route('login', ['return_to' => 'https://evil.example/phish']))
+            ->assertOk();
+
+        $this->postJson(route('login.submit'), [
+            'email' => 'external-return-login@example.test',
+            'password' => 'password-123',
+            'terms_accepted' => '1',
+        ])->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('redirect_url', route('home'));
+    }
+
+    public function test_login_ignores_malformed_return_to_query_values(): void
+    {
+        $this->member('malformed-return-login@example.test');
+
+        $this->get(route('login', ['return_to' => ['https://evil.example/phish']]))
+            ->assertOk();
+
+        $this->postJson(route('login.submit'), [
+            'email' => 'malformed-return-login@example.test',
+            'password' => 'password-123',
+            'terms_accepted' => '1',
+        ])->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('redirect_url', route('home'));
+    }
+
     public function test_customer_login_accepts_intended_url_with_alternate_local_host(): void
     {
         $this->member('host-login@example.test');

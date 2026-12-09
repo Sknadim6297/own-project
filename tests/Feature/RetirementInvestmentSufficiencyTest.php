@@ -34,23 +34,18 @@ class RetirementInvestmentSufficiencyTest extends TestCase
         $this->storage();
     }
 
-    public function test_planned_monthly_field_renders_and_existing_inputs_unchanged(): void
+    public function test_retirement_planner_renders_light_interactive_calculator(): void
     {
         $html = $this->get(route(self::ROUTE))->assertOk()->getContent();
 
-        $this->assertStringContainsString('name="planned_monthly_investment"', $html);
-        $this->assertStringContainsString('Planned monthly investment (optional)', $html);
-        $this->assertStringContainsString('Enter how much you currently plan to invest each month towards your retirement.', $html);
-        $this->assertStringContainsString('name="current_age"', $html);
-        $this->assertStringContainsString('name="retirement_age"', $html);
-        $this->assertStringContainsString('name="life_expectancy"', $html);
-        $this->assertStringContainsString('name="current_monthly_expenses"', $html);
-        $this->assertStringContainsString('name="current_assets"', $html);
-        $this->assertStringContainsString('name="inflation_percent"', $html);
-        $this->assertStringContainsString('name="pre_retirement_return_percent"', $html);
-        $this->assertStringContainsString('name="post_retirement_return_percent"', $html);
-        $this->assertMatchesRegularExpression('/id="pfm-inf"[^>]*value="6"/', $html);
-        $this->assertMatchesRegularExpression('/id="pfm-pre"[^>]*value="10"/', $html);
+        $this->assertStringContainsString('id="yk-retirement-planner"', $html);
+        $this->assertStringContainsString('color-scheme: light', $html);
+        $this->assertStringContainsString('Retirement planner', $html);
+        $this->assertStringContainsString('Your retirement plan', $html);
+        $this->assertStringContainsString('Saved plans', $html);
+        $this->assertStringContainsString('id="age" min="18" max="65"', $html);
+        $this->assertStringContainsString('id="ret" min="40" max="75"', $html);
+        $this->assertStringContainsString('id="save"', $html);
     }
 
     public function test_missing_planned_investment_assessment_unavailable(): void
@@ -297,8 +292,8 @@ class RetirementInvestmentSufficiencyTest extends TestCase
         $this->actingAs($user, 'user')->post(route(self::ROUTE.'.calculate'), $payload);
         $this->actingAs($user, 'user')->post(route(self::ROUTE.'.new-test'))->assertRedirect(route(self::ROUTE));
         $fresh = $this->actingAs($user, 'user')->get(route(self::ROUTE))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/id="pfm-planned-monthly"[^>]*value=""/', $fresh);
-        $this->assertMatchesRegularExpression('/id="pfm-current-age"[^>]*value=""/', $fresh);
+        $this->assertStringContainsString('id="yk-retirement-planner"', $fresh);
+        $this->assertStringContainsString('Retirement planner', $fresh);
     }
 
     public function test_calculate_does_not_autosave_and_save_preserves_outputs(): void

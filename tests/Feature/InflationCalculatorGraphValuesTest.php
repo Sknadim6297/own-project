@@ -45,6 +45,8 @@ class InflationCalculatorGraphValuesTest extends TestCase
         $html = $this->actingAs($user, 'user')
             ->get(route(self::ROUTE.'.results'))
             ->assertOk()
+            ->assertDontSee('data-yk-tool-compact-header', false)
+            ->assertDontSee('data-yk-tool-page-lead', false)
             ->assertSee('data-yk-inf-chart', false)
             ->assertSee('Inflation impact over time')
             ->assertSee('Year-wise cost projection')
@@ -60,6 +62,25 @@ class InflationCalculatorGraphValuesTest extends TestCase
         $this->assertStringContainsString('yk-infchart__tick', $html);
         $this->assertStringContainsString('At an annual inflation rate of 6%', $html);
         $this->assertSame(0, PfmCalculation::query()->where('user_id', $user->id)->count());
+    }
+
+    public function test_calculator_uses_the_light_reference_layout_and_shared_site_chrome(): void
+    {
+        $html = $this->actingAs($this->member('inf46-layout@example.com'), 'user')
+            ->get(route(self::ROUTE))
+            ->assertOk()
+            ->assertSee('data-yk-inflation-calculator', false)
+            ->assertSee('yk-inf__step', false)
+            ->assertSee('yk-inf__button', false)
+            ->assertSee('name="current_amount"', false)
+            ->assertSee('id="tazen-public-footer"', false)
+            ->assertSee('yuktione-inflation-calculator.css', false)
+            ->assertDontSee('data-yk-tool-compact-header', false)
+            ->assertDontSee('data-yk-tool-page-lead', false)
+            ->getContent();
+
+        $this->assertStringContainsString('Inflation calculator', $html);
+        $this->assertStringContainsString('History', $html);
     }
 
     public function test_chart_series_matches_approved_compound_model(): void
@@ -267,7 +288,8 @@ class InflationCalculatorGraphValuesTest extends TestCase
         $this->get(route(self::ROUTE.'.results'))
             ->assertOk()
             ->assertSee('Inflation impact over time')
-            ->assertSee('Save result (sign in)');
+            ->assertSee('Save result')
+            ->assertDontSee('Save result (sign in)');
         $this->assertSame(0, PfmCalculation::query()->count());
 
         $user = $this->member('inf46-other-tools@example.com');

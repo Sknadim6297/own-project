@@ -106,6 +106,39 @@ class PsToolsTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
+    public function test_guest_cannot_save_parenting_check_in_directly(): void
+    {
+        $this->storage();
+
+        $this->post(route('tools.ps.stress-check.save-result'), [
+            'q1' => 4, 'q2' => 4, 'q3' => 3, 'q4' => 3,
+            'q5' => 2, 'q6' => 2, 'q7' => 4, 'q8' => 4,
+        ])->assertRedirect(route('login'));
+
+        $this->assertDatabaseCount('ps_tool_results', 0);
+    }
+
+    public function test_signed_in_parenting_check_saves_to_account_history(): void
+    {
+        $this->storage();
+        $user = $this->member('ps-stress-sync@example.com');
+
+        $this->actingAs($user, 'user')
+            ->post(route('tools.ps.stress-check.save-result'), [
+                'q1' => 4, 'q2' => 4, 'q3' => 3, 'q4' => 3,
+                'q5' => 2, 'q6' => 2, 'q7' => 4, 'q8' => 4,
+            ])->assertRedirect();
+
+        $record = PsToolResult::query()
+            ->where('user_id', $user->id)
+            ->where('tool_key', 'parenting-stress-check')
+            ->first();
+
+        $this->assertNotNull($record);
+        $this->assertSame(4, $record->inputs['q1']);
+        $this->assertDatabaseCount('ps_tool_results', 1);
+    }
+
     public function test_authenticated_user_can_save_and_delete_private_history(): void
     {
         $this->storage();

@@ -362,6 +362,7 @@ body[data-yuktione-panel="professional"] .yk-toast-region {
     --yk-feedback-text: #263238;
     --yk-feedback-muted: #64748b;
     --yk-feedback-border: #e0e9f0;
+    --yk-feedback-success: #8a0f4d;
     --yk-feedback-info: #8a0f4d;
     --yk-feedback-shadow: 0 18px 50px rgb(38 50 56 / 0.16);
 }
