@@ -349,8 +349,12 @@ Route::get('about', function () {
         'listedProfessionals'
     ));
 })->name('about');
-Route::get('/eventlist', function (Request $request) {
-    if (! config('yuktione.programmes_enabled')) {
+$hasApprovedProgrammes = static fn (): bool => AllEvent::query()
+    ->where('status', 'approved')
+    ->exists();
+
+Route::get('/eventlist', function (Request $request) use ($hasApprovedProgrammes) {
+    if (! $hasApprovedProgrammes()) {
         return redirect()->route('gridlisting');
     }
 
@@ -490,15 +494,15 @@ Route::get('/eventlist', function (Request $request) {
 
     return view('frontend.sections.eventlist', compact('events', 'services', 'filter', 'categories', 'category', 'price_range', 'cities', 'city', 'event_modes', 'event_mode'));
 })->name('event.list');
-Route::get('/programmes', function (Request $request) {
-    if (! config('yuktione.programmes_enabled')) {
+Route::get('/programmes', function (Request $request) use ($hasApprovedProgrammes) {
+    if (! $hasApprovedProgrammes()) {
         return redirect()->route('gridlisting');
     }
 
     return redirect()->route('event.list', $request->query(), 302);
 })->name('programmes.index');
-Route::get('/allevent/{id}', function ($id) {
-    if (! config('yuktione.programmes_enabled')) {
+Route::get('/allevent/{id}', function ($id) use ($hasApprovedProgrammes) {
+    if (! $hasApprovedProgrammes()) {
         return redirect()->route('gridlisting');
     }
 
@@ -556,15 +560,15 @@ Route::get('/allevent/{id}', function ($id) {
 
     return view('frontend.sections.allevent', compact('event', 'services', 'eventfaqs', 'eventDetail'));
 })->name('event.details');
-Route::get('/programmes/{id}', function ($id) {
-    if (! config('yuktione.programmes_enabled')) {
+Route::get('/programmes/{id}', function ($id) use ($hasApprovedProgrammes) {
+    if (! $hasApprovedProgrammes()) {
         return redirect()->route('gridlisting');
     }
 
     return redirect()->to(url('/allevent/' . $id), 302);
 })->whereNumber('id')->name('programmes.show');
-Route::get('allevent', function ($id) {
-    if (! config('yuktione.programmes_enabled')) {
+Route::get('allevent', function ($id) use ($hasApprovedProgrammes) {
+    if (! $hasApprovedProgrammes()) {
         return redirect()->route('gridlisting');
     }
 
@@ -576,8 +580,8 @@ Route::get('allevent', function ($id) {
     return view('frontend.sections.allevent', compact('eventdetails', 'eventfaqs', 'event'));
 });
 
-Route::get('/allevents', function () {
-    if (! config('yuktione.programmes_enabled')) {
+Route::get('/allevents', function () use ($hasApprovedProgrammes) {
+    if (! $hasApprovedProgrammes()) {
         return redirect()->route('gridlisting');
     }
 

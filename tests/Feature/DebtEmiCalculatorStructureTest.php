@@ -49,6 +49,11 @@ class DebtEmiCalculatorStructureTest extends TestCase
         $this->assertStringContainsString('data-yk-debt-fields', $html);
         $this->assertStringContainsString('Loan details', $html);
         $this->assertStringContainsString('Extra monthly payment', $html);
+        $this->assertStringContainsString('id="yk-debt-emi"', $html);
+        $this->assertStringContainsString('id="price"', $html);
+        $this->assertStringContainsString('yuktione-debt-emi-calculator.css', $html);
+        $this->assertStringContainsString('Open navigation menu', $html);
+        $this->assertStringContainsString('Services &amp; Resources', $html);
     }
 
     public function test_existing_financial_inputs_and_defaults_remain_unchanged(): void

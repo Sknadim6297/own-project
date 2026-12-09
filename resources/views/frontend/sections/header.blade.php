@@ -27,7 +27,8 @@
 
     $catalogCategories = \App\Services\ExploreCatalog::CATEGORIES;
     $toolCategories = \App\Services\ToolsCatalog::CATEGORIES;
-    $programmesEnabled = (bool) config('yuktione.programmes_enabled');
+    $programmesAvailable = \Illuminate\Support\Facades\Schema::hasTable('all_events')
+        && \App\Models\AllEvent::query()->where('status', 'approved')->exists();
 
     $exploreDropdown = collect($catalogCategories)
         ->map(fn (array $category, string $slug) => [
@@ -95,9 +96,20 @@
         [
             'id' => 'programmes',
             'label' => 'Programmes',
-            'href' => $programmesEnabled ? route('programmes.index') : '#',
-            'active' => $programmesEnabled && request()->routeIs('programmes.*', 'event.list', 'event.details'),
-            'placeholder' => ! $programmesEnabled,
+            'href' => route('programmes.index'),
+            'active' => request()->routeIs('programmes.*', 'event.list', 'event.details'),
+            'placeholder' => false,
+            'soon' => ! $programmesAvailable,
+            'variant' => 'link',
+            'dropdown' => [],
+        ],
+        [
+            'id' => 'shop',
+            'label' => 'Shop',
+            'href' => '#',
+            'active' => false,
+            'placeholder' => true,
+            'soon' => true,
             'variant' => 'link',
             'dropdown' => [],
         ],
@@ -266,8 +278,15 @@
                                     @endif
                                 >
                                     <span>{{ $link['label'] }}</span>
-                                    @if ($link['placeholder'])
+                                    @if ($link['id'] === 'programmes')
+                                        <svg class="yk-navbar__chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                            <path d="m6 9 6 6 6-6"></path>
+                                        </svg>
+                                    @endif
+                                    @if (! empty($link['soon']))
                                         <span class="yk-navbar__soon" aria-hidden="true">Soon</span>
+                                    @endif
+                                    @if ($link['placeholder'])
                                         <span class="visually-hidden">, not available yet</span>
                                     @endif
                                 </a>
