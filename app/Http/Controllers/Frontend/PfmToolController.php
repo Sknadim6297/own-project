@@ -104,10 +104,20 @@ class PfmToolController extends Controller
 
         $result = $draft->result($toolKey);
         if ($result === null) {
-            return redirect()->route($meta['route']);
+            if ($toolKey === 'monthly-money-planner') {
+                $savedResult = $draft->savedResult($toolKey);
+                $result = is_array($savedResult) ? ($savedResult['result'] ?? null) : null;
+            }
+            if (! is_array($result)) {
+                return redirect()->route($meta['route']);
+            }
         }
 
-        $inputs = $draft->normalized($toolKey) ?? [];
+        $inputs = $draft->normalized($toolKey);
+        if (! is_array($inputs) && $toolKey === 'monthly-money-planner') {
+            $savedResult = $draft->savedResult($toolKey);
+            $inputs = is_array($savedResult) ? ($savedResult['normalized'] ?? []) : [];
+        }
         $editing = $this->supportsEditInPlace($toolKey) && $draft->isEditing($toolKey);
         $data = [
             'tool' => $meta,
@@ -165,6 +175,18 @@ class PfmToolController extends Controller
             abort(403);
         }
         if ($draft->result($toolKey) === null) {
+            if ($toolKey === 'monthly-money-planner' && $draft->savedResult($toolKey) !== null) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'status' => 'Calculation already saved.',
+                        'already_saved' => true,
+                    ]);
+                }
+
+                return redirect()->route($meta['route'].'.results')
+                    ->with('status', 'Calculation already saved.');
+            }
+
             return redirect()->route($meta['route']);
         }
 
@@ -203,14 +225,42 @@ class PfmToolController extends Controller
                 ? $exception->getMessage()
                 : 'Your result could not be saved. Please try again.';
 
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
             return redirect()->route($meta['route'].'.results')
                 ->withErrors(['save' => $message]);
         }
 
-        $draft->forget($toolKey);
+        if ($asDraft) {
+            $draft->forget($toolKey);
 
-        return redirect()->route($meta['route'].'.history.show', $record)
-            ->with('status', $asDraft ? 'Draft saved.' : 'Calculation saved.');
+            return redirect()->route($meta['route'].'.history.show', $record)
+                ->with('status', 'Draft saved.');
+        }
+
+        if ($toolKey !== 'monthly-money-planner') {
+            return redirect()->route($meta['route'].'.history.show', $record)
+                ->with('status', 'Calculation saved.');
+        }
+
+        $result = $draft->result($toolKey);
+        $normalized = $draft->normalized($toolKey);
+        $draft->forget($toolKey);
+        if (is_array($result) && is_array($normalized)) {
+            $draft->storeSavedResult($toolKey, $result, $normalized);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'Calculation saved.',
+                'already_saved' => false,
+            ]);
+        }
+
+        return redirect()->route($meta['route'].'.results')
+            ->with('status', 'Calculation saved.');
     }
 
     public function saveResult(

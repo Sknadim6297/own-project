@@ -11,10 +11,13 @@ class PfmDraft
 
     public const GUEST_KEY = 'pfm.guest';
 
+    public const SAVED_RESULT_KEY_PREFIX = 'pfm.saved-result.';
+
     public const TTL_MINUTES = 60;
 
     public function store(string $toolKey, array $result, array $normalized): void
     {
+        $this->forgetSavedResult($toolKey);
         $current = $this->readable($toolKey);
 
         $this->write($toolKey, [
@@ -37,6 +40,7 @@ class PfmDraft
         array $normalized,
         ?array $result = null
     ): void {
+        $this->forgetSavedResult($toolKey);
         $this->write($toolKey, [
             'result' => $result,
             'normalized' => $normalized,
@@ -150,6 +154,29 @@ class PfmDraft
     public function forget(string $toolKey): void
     {
         session()->forget($this->key($toolKey));
+        $this->forgetSavedResult($toolKey);
+    }
+
+    public function storeSavedResult(string $toolKey, array $result, array $normalized): void
+    {
+        session([
+            self::SAVED_RESULT_KEY_PREFIX.$toolKey => [
+                'result' => $result,
+                'normalized' => $normalized,
+            ],
+        ]);
+    }
+
+    public function savedResult(string $toolKey): ?array
+    {
+        $saved = session(self::SAVED_RESULT_KEY_PREFIX.$toolKey);
+
+        return is_array($saved) ? $saved : null;
+    }
+
+    private function forgetSavedResult(string $toolKey): void
+    {
+        session()->forget(self::SAVED_RESULT_KEY_PREFIX.$toolKey);
     }
 
     /**

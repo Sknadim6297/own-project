@@ -190,11 +190,62 @@
         }
     }
 
+    function initSave() {
+        var form = document.querySelector('form[data-mmp-save]');
+        if (!form) {
+            return;
+        }
+
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            var button = form.querySelector('button[type="submit"]');
+            if (button) {
+                button.disabled = true;
+            }
+
+            fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Unable to save your calculation.');
+                    }
+                    return data;
+                });
+            }).then(function (data) {
+                var toast = window.YuktioneToast && window.YuktioneToast.success;
+                if (typeof toast === 'function') {
+                    toast(data.status, {
+                        title: data.already_saved ? 'Already saved' : 'Calculation saved'
+                    });
+                }
+            }).catch(function (error) {
+                var toast = window.YuktioneToast && window.YuktioneToast.error;
+                if (typeof toast === 'function') {
+                    toast(error.message || 'Unable to save your calculation.', {
+                        title: 'Unable to save'
+                    });
+                }
+            }).then(function () {
+                if (button) {
+                    button.disabled = false;
+                }
+            });
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         var form = document.querySelector('.yk-mmp form[data-pfm-form]');
         if (form) {
             initPlanner(form);
         }
         initShare();
+        initSave();
     });
 }());

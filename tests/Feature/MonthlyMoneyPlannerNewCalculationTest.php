@@ -209,7 +209,9 @@ class MonthlyMoneyPlannerNewCalculationTest extends TestCase
 
         $this->post(route(self::ROUTE.'.calculate'), $this->inputC())->assertRedirect();
         $this->post(route(self::ROUTE.'.save'))->assertRedirect();
-        $this->post(route(self::ROUTE.'.save'))->assertRedirect(route(self::ROUTE));
+        $this->post(route(self::ROUTE.'.save'))
+            ->assertRedirect(route(self::ROUTE.'.results'))
+            ->assertSessionHas('status', 'Calculation already saved.');
 
         $this->assertSame(1, PfmCalculation::query()->where('user_id', $user->id)->count());
     }

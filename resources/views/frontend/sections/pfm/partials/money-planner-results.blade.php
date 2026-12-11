@@ -218,7 +218,7 @@
                     'buttonClass' => 'yk-mmp__action',
                 ])
             @else
-                <form method="post" action="{{ route($tool['route'].'.save') }}">@csrf<button class="yk-mmp__action yk-mmp__action--primary" type="submit">{{ $authenticated ? 'Save Calculation' : 'Save Calculation (sign in)' }}</button></form>
+                <form method="post" action="{{ route($tool['route'].'.save') }}" @if ($authenticated) data-mmp-save="1" @endif>@csrf<button class="yk-mmp__action yk-mmp__action--primary" type="submit">{{ $authenticated ? 'Save Calculation' : 'Save Calculation (sign in)' }}</button></form>
                 <form method="post" action="{{ route($tool['route'].'.recalculate') }}">@csrf<button class="yk-mmp__action" type="submit">Edit</button></form>
                 <a class="yk-mmp__action" href="{{ route($tool['route'].'.history') }}">View history</a>
                 @if ($authenticated)
