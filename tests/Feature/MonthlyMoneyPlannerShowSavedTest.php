@@ -33,7 +33,7 @@ class MonthlyMoneyPlannerShowSavedTest extends TestCase
         $this->storage();
     }
 
-    public function test_save_redirects_to_show_saved_with_original_inputs_and_results(): void
+    public function test_save_returns_to_results_with_success_message(): void
     {
         $user = $this->member('mmp-show-a@example.com');
         $this->actingAs($user, 'user');
@@ -42,27 +42,59 @@ class MonthlyMoneyPlannerShowSavedTest extends TestCase
         $response = $this->post(route(self::ROUTE.'.save'));
         $saved = PfmCalculation::query()->where('user_id', $user->id)->firstOrFail();
 
-        $response->assertRedirect(route(self::ROUTE.'.history.show', $saved));
+        $response->assertRedirect(route(self::ROUTE.'.results'))
+            ->assertSessionHas('status', 'Calculation saved.');
 
-        $show = $this->get(route(self::ROUTE.'.history.show', $saved));
-        $show->assertOk()
-            ->assertHeader('Cache-Control')
-            ->assertSee('Show Saved', false)
-            ->assertSee('Saved financial inputs')
-            ->assertSee('Monthly income')
-            ->assertSee('30,000.00')
-            ->assertSee('18,000.00')
-            ->assertSee('5,000.00')
-            ->assertSee('7,000.00')
-            ->assertSee('Financial allocation breakdown')
-            ->assertSee('Monthly money picture')
-            ->assertSee('New Calculation')
-            ->assertSee('Edit Calculation')
-            ->assertSee('View History');
+        $results = $this->get(route(self::ROUTE.'.results'));
+        $results->assertOk()
+            ->assertSee('Calculation saved')
+            ->assertSee('YuktioneToast.success')
+            ->assertSee('Your money picture')
+            ->assertSee('₹7,000');
+    }
 
-        $cache = strtolower((string) $show->headers->get('Cache-Control'));
-        $this->assertStringContainsString('no-store', $cache);
-        $this->assertStringContainsString('private', $cache);
+    public function test_second_save_shows_already_saved_notification(): void
+    {
+        $user = $this->member('mmp-show-repeat@example.com');
+        $this->actingAs($user, 'user');
+
+        $this->post(route(self::ROUTE.'.calculate'), $this->inputA())->assertRedirect();
+        $this->post(route(self::ROUTE.'.save'))
+            ->assertRedirect(route(self::ROUTE.'.results'))
+            ->assertSessionHas('status', 'Calculation saved.');
+
+        $this->get(route(self::ROUTE.'.results'))->assertOk();
+
+        $response = $this->post(route(self::ROUTE.'.save'));
+        $response->assertRedirect(route(self::ROUTE.'.results'))
+            ->assertSessionHas('status', 'Calculation already saved.');
+
+        $this->get(route(self::ROUTE.'.results'))
+            ->assertOk()
+            ->assertSee('Calculation already saved.')
+            ->assertSee('Already saved');
+    }
+
+    public function test_ajax_save_returns_json_without_redirect(): void
+    {
+        $user = $this->member('mmp-show-json@example.com');
+        $this->actingAs($user, 'user');
+
+        $this->post(route(self::ROUTE.'.calculate'), $this->inputA())->assertRedirect();
+
+        $this->postJson(route(self::ROUTE.'.save'))
+            ->assertOk()
+            ->assertJson([
+                'status' => 'Calculation saved.',
+                'already_saved' => false,
+            ]);
+
+        $this->postJson(route(self::ROUTE.'.save'))
+            ->assertOk()
+            ->assertJson([
+                'status' => 'Calculation already saved.',
+                'already_saved' => true,
+            ]);
     }
 
     public function test_calculation_a_and_b_remain_independent_on_show_saved(): void

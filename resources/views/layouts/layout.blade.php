@@ -760,6 +760,24 @@ $(document).ready(function () {
 			}
 		</script>
 	@endif
+	@if (request()->routeIs('tools.pfm.money-planner.results') && session('status'))
+		<script type="module">
+			const saveStatus = @json(session('status'));
+			const saveTitle = saveStatus === 'Calculation already saved.'
+				? 'Already saved'
+				: 'Calculation saved';
+			const notifySave = () => {
+				if (!window.YuktioneToast?.success) {
+					return false;
+				}
+				window.YuktioneToast.success(saveStatus, { title: saveTitle });
+				return true;
+			};
+			if (!notifySave()) {
+				window.addEventListener('load', notifySave, { once: true });
+			}
+		</script>
+	@endif
 	<script src="{{ asset('frontend/assets/js/yuktione-auth-gate.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-auth-gate.js')) }}" defer></script>
 </body>
 </html>
