@@ -5,19 +5,23 @@
 @section('body_class', 'yk-tarot-body')
 
 @section('content')
-<main class="yk-tarot yk-tools-ds" data-yk-tools-ds data-yk-tarot>
-    <div class="yk-tarot__wrap yk-tarot__wrap--wide">
-        <div class="yk-tarot__toolbar">
-            @include('frontend.sections.partials.tool-back-to-tools')
-            <a class="yk-tarot__history-link" href="{{ route('tools.tarot.intro') }}">New reading</a>
+<main class="yk-tarot yk-tools-ds yk-tarot--focus" data-yk-tools-ds data-yk-tarot>
+    <div class="yk-tarot__wrap yk-tarot__wrap--focus">
+        <div class="yk-tarot__top">
+            <span class="yk-tarot__brand">Yukti<em>One</em><small> · Tarot Reflection</small></span>
+            <div class="yk-tarot__tl">
+                <a class="yk-tarot__tl-btn" href="{{ route('tools.tarot.library') }}">All 78 cards</a>
+                <form method="post" action="{{ route('tools.tarot.start') }}" data-tarot-once class="yk-tarot__tl-form">
+                    @csrf
+                    <input type="hidden" name="restart" value="1">
+                    <button class="yk-tarot__tl-btn" type="submit">New reading</button>
+                </form>
+            </div>
         </div>
+        <a class="yk-tarot__q-back" href="{{ route('tools.tarot.category') }}">← Back</a>
 
-        <p class="yk-tarot__badge">
-            @include('frontend.sections.tarot.partials.emoji', ['icon' => 'book-open'])
-            Saved
-        </p>
-        <h1>My Readings</h1>
-        <p class="yk-tarot__lead">Reopen a reading exactly as it was saved — cards and insights stay fixed.</p>
+        <h1 class="yk-tarot__h">My readings</h1>
+        <p class="yk-tarot__sub">Saved to your YuktiOne account.</p>
 
         @if (session('status'))
             <p class="yk-tarot__success" role="status">{{ session('status') }}</p>

@@ -20,10 +20,13 @@ class TarotReading extends Model
         'spread_type',
         'reversed_enabled',
         'overall_reflection',
+        'journey_json',
+        'user_note',
     ];
 
     protected $casts = [
         'reversed_enabled' => 'boolean',
+        'journey_json' => 'array',
     ];
 
     protected $attributes = [

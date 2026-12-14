@@ -9,7 +9,23 @@ namespace App\Support\Tarot;
 final class TarotUi
 {
     /**
-     * @return array{icon: string, emoji: string, blurb: string}
+     * Short disclaimer shown on the focus (Step 1) screen — matches journey HTML.
+     */
+    public static function focusScreenNote(): string
+    {
+        return "For personal reflection only. Cards don't predict the future or what others think.";
+    }
+
+    /**
+     * Footer note on reveal/results (s5) — matches journey HTML `.note`.
+     */
+    public static function resultsScreenNote(): string
+    {
+        return 'For personal reflection only, not prediction or professional advice.';
+    }
+
+    /**
+     * @return array{icon: string, emoji: string, blurb: string, svg: string}
      */
     public static function categoryPresentation(string $key): array
     {
@@ -17,37 +33,44 @@ final class TarotUi
             'love-relationships' => [
                 'icon' => 'heart',
                 'emoji' => '',
-                'blurb' => 'Connection, communication, and emotional clarity.',
+                'blurb' => 'Connection and emotional clarity',
+                'svg' => '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
             ],
             'career-work' => [
                 'icon' => 'briefcase',
                 'emoji' => '',
-                'blurb' => 'Direction, confidence, and practical work choices.',
+                'blurb' => 'Direction and work choices',
+                'svg' => '<rect x="4" y="8" width="16" height="11" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
             ],
             'money-finances' => [
                 'icon' => 'wallet',
                 'emoji' => '',
-                'blurb' => 'Security, habits, and thoughtful money decisions.',
+                'blurb' => 'Security and money habits',
+                'svg' => '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M16 13h2M3 10h18"/>',
             ],
             'personal-growth' => [
                 'icon' => 'sprout',
                 'emoji' => '',
-                'blurb' => 'Self-awareness, habits, and healthier boundaries.',
+                'blurb' => 'Self-awareness and habits',
+                'svg' => '<path d="M12 21V11M12 11c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2-5-6-5 0 3 2 5 6 5z"/>',
             ],
             'life-direction' => [
                 'icon' => 'compass',
                 'emoji' => '',
-                'blurb' => 'Values, priorities, and steady next steps.',
+                'blurb' => 'Values and next steps',
+                'svg' => '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
             ],
             'general-guidance' => [
                 'icon' => 'sparkles',
                 'emoji' => '',
-                'blurb' => 'A broader lens on what may be useful to notice.',
+                'blurb' => 'A broad look at today',
+                'svg' => '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
             ],
             default => [
                 'icon' => 'sparkles',
                 'emoji' => '',
                 'blurb' => 'Reflective guidance for your question.',
+                'svg' => '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
             ],
         };
     }
@@ -55,6 +78,12 @@ final class TarotUi
     public static function categoryIcon(string $key): string
     {
         return self::categoryPresentation($key)['icon'];
+    }
+
+    /** Inline SVG path markup for focus cards (journey HTML parity). */
+    public static function categorySvg(string $key): string
+    {
+        return self::categoryPresentation($key)['svg'];
     }
 
     /** @deprecated Use categoryIcon(); retained for API shape compatibility. */

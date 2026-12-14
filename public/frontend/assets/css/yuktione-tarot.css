@@ -1403,3 +1403,1642 @@
 .yk-tarot__hero--compact .yk-tarot__stack {
     display: none !important;
 }
+
+/* ------------------------------------------------------------------
+ * Journey Step 2.1 — Focus selection (HTML reference s1 exact parity)
+ * Scoped to .yk-tarot--focus so later screens / other tools stay untouched.
+ * ------------------------------------------------------------------ */
+.yk-tarot--focus {
+    --yk-focus-plum: #8c1d4f;
+    --yk-focus-lil: #efc9d8;
+    --yk-focus-lil2: #fbeef3;
+    --yk-focus-lil3: #b0225f;
+    --yk-focus-ink: #1e1a22;
+    --yk-focus-soft: #5f5a66;
+    --yk-focus-line: #eee6ea;
+    --yk-focus-mag: #b0225f;
+    color: var(--yk-focus-ink);
+    font-family: "DM Sans", system-ui, sans-serif;
+    background: linear-gradient(180deg, #fff, #fbf6f8);
+    padding-top: 18px;
+}
+
+.yk-tarot--focus::before {
+    display: none;
+}
+
+.yk-tarot__wrap--focus {
+    width: min(900px, calc(100% - 36px));
+    padding-bottom: 110px;
+    margin-inline: auto;
+}
+
+/* HTML .top / .brand / .tl — production history + restart (no Logic / All 78). */
+.yk-tarot__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.yk-tarot__brand {
+    font: 700 21px "Poppins", sans-serif;
+    color: var(--yk-focus-ink, #1e1a22);
+}
+
+.yk-tarot__brand em {
+    font-style: normal;
+    color: var(--yk-focus-mag, #b0225f);
+}
+
+.yk-tarot__brand small {
+    font: 500 14px "DM Sans", system-ui, sans-serif;
+    color: var(--yk-focus-soft, #5f5a66);
+}
+
+.yk-tarot__tl {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.yk-tarot__tl-form {
+    margin: 0;
+    display: inline;
+}
+
+.yk-tarot__tl-btn {
+    border: 1px solid var(--yk-focus-line, #eee6ea);
+    background: #fff;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-weight: 600;
+    font-size: 13px;
+    font-family: "DM Sans", system-ui, sans-serif;
+    color: var(--yk-focus-plum, #8c1d4f);
+    text-decoration: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    line-height: 1.2;
+}
+
+.yk-tarot__tl-btn:hover,
+.yk-tarot__tl-btn:focus-visible {
+    border-color: var(--yk-focus-lil3, #b0225f);
+    color: var(--yk-focus-lil3, #b0225f);
+    outline: none;
+}
+
+.yk-tarot__dots {
+    display: flex;
+    gap: 6px;
+    margin: 4px 0 10px;
+}
+
+.yk-tarot__dots i {
+    width: 28px;
+    height: 4px;
+    border-radius: 9px;
+    background: var(--yk-focus-line, #eee6ea);
+}
+
+.yk-tarot__dots i.on {
+    background: var(--yk-focus-lil3, #b0225f);
+}
+
+.yk-tarot__kick {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--yk-focus-lil3, #b0225f);
+    text-transform: uppercase;
+}
+
+.yk-tarot--focus h1,
+.yk-tarot--focus h2,
+.yk-tarot--focus h3,
+.yk-tarot__h {
+    margin: 4px 0 6px;
+    font-family: "Poppins", sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: var(--yk-focus-ink, #1e1a22);
+}
+
+.yk-tarot__sub {
+    margin: 0 0 16px;
+    color: var(--yk-focus-soft, #5f5a66);
+    font-size: 15px;
+}
+
+.yk-tarot__fgrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.yk-tarot__ft {
+    text-align: left;
+    border: 1.5px solid var(--yk-focus-line, #eee6ea);
+    background: #fff;
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+    width: 100%;
+    min-height: 44px;
+}
+
+.yk-tarot__ft:hover,
+.yk-tarot__ft:focus-visible {
+    border-color: var(--yk-focus-lil3, #b0225f);
+    box-shadow: 0 8px 20px rgba(140, 29, 79, 0.08);
+    transform: translateY(-2px);
+    outline: none;
+}
+
+.yk-tarot__ft.is-selected,
+.yk-tarot__ft:active {
+    border-color: var(--yk-focus-lil3, #b0225f);
+    box-shadow: 0 0 0 3px var(--yk-focus-lil2, #fbeef3);
+}
+
+.yk-tarot__ft i {
+    font-style: normal;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--yk-focus-lil2, #fbeef3);
+    display: grid;
+    place-items: center;
+}
+
+.yk-tarot__ft i svg {
+    width: 20px;
+    height: 20px;
+    stroke: var(--yk-focus-lil3, #b0225f);
+    fill: none;
+    stroke-width: 1.8;
+}
+
+.yk-tarot__ft b {
+    font-family: "DM Sans", system-ui, sans-serif;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--yk-focus-ink, #1e1a22);
+    line-height: 1.25;
+}
+
+.yk-tarot__ft span {
+    font-size: 12.5px;
+    color: var(--yk-focus-soft, #5f5a66);
+    line-height: 1.4;
+    font-weight: 400;
+}
+
+.yk-tarot__note {
+    color: var(--yk-focus-soft, #5f5a66);
+    font-size: 12px;
+    text-align: center;
+    margin-top: 14px;
+}
+
+.yk-tarot.is-ready .yk-tarot__ft {
+    animation: yk-tarot-fade-up 420ms ease both;
+}
+
+.yk-tarot.is-ready .yk-tarot__fgrid > .yk-tarot__ft:nth-child(2) { animation-delay: 40ms; }
+.yk-tarot.is-ready .yk-tarot__fgrid > .yk-tarot__ft:nth-child(3) { animation-delay: 80ms; }
+.yk-tarot.is-ready .yk-tarot__fgrid > .yk-tarot__ft:nth-child(4) { animation-delay: 120ms; }
+.yk-tarot.is-ready .yk-tarot__fgrid > .yk-tarot__ft:nth-child(5) { animation-delay: 160ms; }
+.yk-tarot.is-ready .yk-tarot__fgrid > .yk-tarot__ft:nth-child(6) { animation-delay: 200ms; }
+
+@media (max-width: 640px) {
+    .yk-tarot__fgrid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .yk-tarot__h {
+        font-size: 28px;
+    }
+
+    .yk-tarot__brand {
+        font-size: 18px;
+    }
+
+    .yk-tarot__brand small {
+        display: none;
+    }
+
+    .yk-tarot__tl-btn {
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+
+    .yk-tarot__wrap--focus {
+        width: min(900px, calc(100% - 24px));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-tarot.is-ready .yk-tarot__ft,
+    .yk-tarot__ft {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .yk-tarot__ft:hover,
+    .yk-tarot__ft:focus-visible {
+        transform: none !important;
+    }
+}
+
+/* ------------------------------------------------------------------
+ * Journey Step 3 — Question screen (HTML reference s2 parity)
+ * ------------------------------------------------------------------ */
+.yk-tarot--question {
+    --yk-focus-plum: #8c1d4f;
+    --yk-focus-lil: #efc9d8;
+    --yk-focus-lil2: #fbeef3;
+    --yk-focus-lil3: #b0225f;
+    --yk-focus-ink: #1e1a22;
+    --yk-focus-soft: #5f5a66;
+    --yk-focus-line: #eee6ea;
+    --yk-focus-mag: #b0225f;
+    color: var(--yk-focus-ink);
+    font-family: "DM Sans", system-ui, sans-serif;
+    background: linear-gradient(180deg, #fff, #fbf6f8);
+    padding-top: 18px;
+}
+
+.yk-tarot--question::before {
+    display: none;
+}
+
+.yk-tarot--question h1,
+.yk-tarot--question .yk-tarot__h {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.yk-tarot__q-back {
+    border: 0;
+    background: none;
+    color: var(--yk-focus-lil3, #b0225f);
+    font-weight: 700;
+    padding: 0;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-family: "DM Sans", system-ui, sans-serif;
+    text-decoration: none;
+    display: inline-block;
+    cursor: pointer;
+}
+
+.yk-tarot__q-back:hover,
+.yk-tarot__q-back:focus-visible {
+    color: var(--yk-focus-plum, #8c1d4f);
+    outline: none;
+}
+
+.yk-tarot__q {
+    width: 100%;
+    min-height: 110px;
+    border: 1.5px solid var(--yk-focus-line, #eee6ea);
+    border-radius: 16px;
+    padding: 14px;
+    font: 500 16px "DM Sans", system-ui, sans-serif;
+    resize: vertical;
+    background: #fff;
+    color: var(--yk-focus-ink, #1e1a22);
+    display: block;
+}
+
+.yk-tarot__q:focus {
+    outline: 2px solid var(--yk-focus-lil, #efc9d8);
+    border-color: var(--yk-focus-lil, #efc9d8);
+}
+
+.yk-tarot__q-count {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    color: var(--yk-focus-soft, #5f5a66);
+    text-align: right;
+}
+
+.yk-tarot__ex {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 18px;
+}
+
+.yk-tarot__ex button {
+    border: 1px dashed var(--yk-focus-lil, #efc9d8);
+    background: #fff;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 13.5px;
+    font-family: "DM Sans", system-ui, sans-serif;
+    color: var(--yk-focus-plum, #8c1d4f);
+    cursor: pointer;
+}
+
+.yk-tarot__ex button:hover,
+.yk-tarot__ex button:focus-visible {
+    border-color: var(--yk-focus-lil3, #b0225f);
+    outline: none;
+}
+
+.yk-tarot__q-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.yk-tarot__q-btn {
+    border: 0;
+    background: linear-gradient(135deg, #7a1442, #b0255f);
+    box-shadow: 0 6px 16px rgba(140, 29, 79, 0.22);
+    color: #fff;
+    border-radius: 999px;
+    padding: 13px 26px;
+    font-weight: 700;
+    font-size: 15px;
+    font-family: "DM Sans", system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.yk-tarot__q-btn:hover,
+.yk-tarot__q-btn:focus-visible {
+    filter: brightness(1.03);
+    outline: none;
+}
+
+.yk-tarot__q-ghost {
+    border: 1.5px solid var(--yk-focus-line, #eee6ea);
+    background: #fff;
+    color: var(--yk-focus-plum, #8c1d4f);
+    border-radius: 999px;
+    padding: 12px 22px;
+    font-weight: 700;
+    font-size: 14px;
+    font-family: "DM Sans", system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.yk-tarot__q-ghost:hover,
+.yk-tarot__q-ghost:focus-visible {
+    border-color: var(--yk-focus-lil3, #b0225f);
+    outline: none;
+}
+
+.yk-tarot--question .yk-tarot__form.is-submitting .yk-tarot__q-btn,
+.yk-tarot--question .yk-tarot__form.is-submitting .yk-tarot__q-ghost {
+    opacity: 0.7;
+}
+
+/* ------------------------------------------------------------------
+ * Journey Step 4 — Spread selection (HTML reference s3 parity)
+ * ------------------------------------------------------------------ */
+.yk-tarot--spread {
+    --yk-focus-plum: #8c1d4f;
+    --yk-focus-lil: #efc9d8;
+    --yk-focus-lil2: #fbeef3;
+    --yk-focus-lil3: #b0225f;
+    --yk-focus-ink: #1e1a22;
+    --yk-focus-soft: #5f5a66;
+    --yk-focus-line: #eee6ea;
+    color: var(--yk-focus-ink);
+    font-family: "DM Sans", system-ui, sans-serif;
+    background: linear-gradient(180deg, #fff, #fbf6f8);
+    padding-top: 18px;
+}
+
+.yk-tarot--spread::before {
+    display: none;
+}
+
+.yk-tarot--spread h1,
+.yk-tarot--spread .yk-tarot__h {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.yk-tarot__sp {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.yk-tarot__so {
+    border: 1.5px solid var(--yk-focus-line, #eee6ea);
+    background: #fff;
+    border-radius: 20px;
+    padding: 16px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    cursor: pointer;
+    margin: 0;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.yk-tarot__so.is-selected,
+.yk-tarot__so:has(input:checked) {
+    border-color: var(--yk-focus-lil3, #b0225f);
+    box-shadow: 0 0 0 3px var(--yk-focus-lil2, #fbeef3);
+}
+
+.yk-tarot__so b {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--yk-focus-ink, #1e1a22);
+    font-family: "DM Sans", system-ui, sans-serif;
+}
+
+.yk-tarot__so > span {
+    font-size: 13px;
+    color: var(--yk-focus-soft, #5f5a66);
+    line-height: 1.4;
+}
+
+.yk-tarot__minis {
+    display: flex;
+    gap: 6px;
+    height: 84px;
+    align-items: stretch;
+}
+
+.yk-tarot__mini-back {
+    width: 48px;
+    height: 84px;
+    border-radius: 10% / 6%;
+    overflow: hidden;
+    flex: none;
+    box-shadow: 0 2px 8px rgba(140, 29, 79, 0.12);
+    border: 1.5px solid #c9a9bb;
+    background: #8c1d4f;
+}
+
+.yk-tarot__mini-back img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.yk-tarot__tog {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #fff;
+    border: 1px solid var(--yk-focus-line, #eee6ea);
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    font-size: 14px;
+}
+
+.yk-tarot__tog b {
+    display: block;
+    font-weight: 700;
+    color: var(--yk-focus-ink, #1e1a22);
+}
+
+.yk-tarot__tog-hint {
+    color: var(--yk-focus-soft, #5f5a66);
+    font-size: 12.5px;
+    margin-top: 2px;
+}
+
+.yk-tarot__sw {
+    width: 44px;
+    height: 26px;
+    border-radius: 999px;
+    background: #d6d1dc;
+    border: 0;
+    position: relative;
+    flex: none;
+    padding: 0;
+    cursor: pointer;
+}
+
+.yk-tarot__sw::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.2s ease;
+}
+
+.yk-tarot__sw[aria-pressed="true"] {
+    background: var(--yk-focus-lil3, #b0225f);
+}
+
+.yk-tarot__sw[aria-pressed="true"]::after {
+    left: 21px;
+}
+
+.yk-tarot--spread .yk-tarot__q-btn {
+    display: inline-block;
+}
+
+.yk-tarot--spread .yk-tarot__form.is-submitting .yk-tarot__q-btn {
+    opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+    .yk-tarot__sp {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ------------------------------------------------------------------
+ * Journey Step 5 — Shuffle animation (HTML reference s4 stack)
+ * Spec from journey HTML:
+ *   5 backs; initial rotate (i-2)*4deg
+ *   setInterval 300ms; k = 0..5 (6 ticks); then hide stack
+ *   each tick: translateX((k%2?1:-1)*(i%2?50:-50)px) rotate((i-2)*6deg)
+ *   .stack .back-c { transition: transform .35s }
+ * ------------------------------------------------------------------ */
+.yk-tarot--draw {
+    --yk-focus-plum: #8c1d4f;
+    --yk-focus-lil: #efc9d8;
+    --yk-focus-lil2: #fbeef3;
+    --yk-focus-lil3: #b0225f;
+    --yk-focus-ink: #1e1a22;
+    --yk-focus-soft: #5f5a66;
+    --yk-focus-line: #eee6ea;
+    color: var(--yk-focus-ink);
+    font-family: "DM Sans", system-ui, sans-serif;
+    background: linear-gradient(180deg, #fff, #fbf6f8);
+    padding-top: 18px;
+}
+
+.yk-tarot--draw::before {
+    display: none;
+}
+
+.yk-tarot--draw .yk-tarot__h {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.yk-tarot__stack {
+    position: relative;
+    height: 220px;
+    display: grid;
+    place-items: center;
+    margin: 8px 0 18px;
+}
+
+.yk-tarot__back-c {
+    position: absolute;
+    width: 110px;
+    height: 190px;
+    border-radius: 10% / 6%;
+    overflow: hidden;
+    background: #8c1d4f;
+    border: 1.5px solid #c9a9bb;
+    box-shadow: 0 2px 8px rgba(140, 29, 79, 0.12);
+    transition: transform 0.35s;
+    will-change: transform;
+}
+
+.yk-tarot__back-c img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+}
+
+.yk-tarot__shuffle[hidden],
+.yk-tarot__draw-phase[hidden] {
+    display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-tarot__back-c {
+        transition: none;
+    }
+}
+
+/* ------------------------------------------------------------------
+ * Journey Step 6 — Full 78-card fan (HTML s4 drawArea)
+ * Spec: .fc 62×107, margin-left -40, rotate (i-39)*0.5deg,
+ *       .gone opacity 0 / translateY(-60px); fanwrap overflow-x auto
+ * ------------------------------------------------------------------ */
+.yk-tarot__slots {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    margin: 8px 0 18px;
+}
+
+.yk-tarot__slot {
+    width: 92px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--yk-focus-lil3, #b0225f);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.yk-tarot__slot-box {
+    width: 92px;
+    height: 159px;
+    border-radius: 10px;
+    border: 1.5px dashed var(--yk-focus-lil, #efc9d8);
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.6);
+    color: var(--yk-focus-soft, #5f5a66);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    overflow: hidden;
+}
+
+.yk-tarot__slot-box.is-fill {
+    border: 0;
+    padding: 0;
+}
+
+.yk-tarot__slot-back {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.yk-tarot__slot-back img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.yk-tarot__fan-form {
+    margin: 0;
+}
+
+.yk-tarot__fanwrap {
+    overflow-x: auto;
+    overflow-y: visible;
+    padding: 30px 10px 26px;
+    margin: 0 -18px;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+}
+
+.yk-tarot__journey-fan {
+    display: flex;
+    padding: 0 30px;
+    width: max-content;
+    align-items: flex-end;
+    min-height: 140px;
+}
+
+.yk-tarot__fc {
+    width: 62px;
+    height: 107px;
+    margin-left: -40px;
+    border: 0;
+    background: none;
+    padding: 0;
+    transition: transform 0.2s, opacity 0.3s;
+    transform-origin: 50% 140%;
+    cursor: pointer;
+    flex: none;
+    position: relative;
+}
+
+.yk-tarot__fc:first-child {
+    margin-left: 0;
+}
+
+.yk-tarot__fc:hover,
+.yk-tarot__fc:focus-visible {
+    transform: translateY(-16px) !important;
+    outline: none;
+    z-index: 2;
+}
+
+.yk-tarot__fc.is-gone {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-60px) !important;
+}
+
+.yk-tarot__fc:disabled:not(.is-gone) {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.yk-tarot__fc-back {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 10% / 6%;
+    overflow: hidden;
+    background: #8c1d4f;
+    border: 1.5px solid #c9a9bb;
+    box-shadow: 0 2px 8px rgba(140, 29, 79, 0.12);
+}
+
+.yk-tarot__fc-back img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+}
+
+.yk-tarot__fan-hint {
+    text-align: center;
+    color: var(--yk-focus-soft, #5f5a66);
+    font-size: 13px;
+    margin: 0;
+}
+
+.yk-tarot__fan-reveal-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-tarot__fc {
+        transition: none;
+    }
+
+    .yk-tarot__fc:hover,
+    .yk-tarot__fc:focus-visible {
+        transform: none !important;
+    }
+}
+
+/* ------------------------------------------------------------------
+ * Journey Step 7 — Reveal flip (HTML s5 .three / .flip / .cf)
+ * Spec: perspective 900px; width 180px; aspect-ratio 330/570;
+ *       transition: transform .8s; stagger start 400ms + i*600ms;
+ *       rotateY(180deg); backface-visibility hidden;
+ *       .cf.rev rotates artwork only (not labels)
+ * ------------------------------------------------------------------ */
+.yk-tarot--reveal .yk-tarot__h {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    max-width: 36rem;
+}
+
+.yk-tarot__three {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 6px 0 10px;
+}
+
+.yk-tarot__three.is-one {
+    justify-content: center;
+}
+
+.yk-tarot__rc {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.yk-tarot__rc > small {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--yk-focus-lil3, #b0225f);
+    text-transform: uppercase;
+}
+
+/* Alias kept for Phase4F / older selectors — journey uses journey-flip */
+.yk-tarot__flip {
+    perspective: 900px;
+}
+
+.yk-tarot__journey-flip {
+    perspective: 900px;
+    width: 180px;
+    aspect-ratio: 330 / 570;
+}
+
+.yk-tarot__journey-flip-in {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.8s;
+    transform-style: preserve-3d;
+}
+
+.yk-tarot__journey-flip.is-flipped .yk-tarot__journey-flip-in,
+.yk-tarot__journey-flip.on .yk-tarot__journey-flip-in,
+.yk-tarot__journey-flip.is-static .yk-tarot__journey-flip-in {
+    transform: rotateY(180deg);
+}
+
+.yk-tarot__journey-flip-fa,
+.yk-tarot__journey-flip-fb {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+.yk-tarot__journey-flip-fb {
+    transform: rotateY(180deg);
+}
+
+.yk-tarot__back-c--fill {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 10% / 6%;
+}
+
+.yk-tarot__back-c--fill img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Journey .cf card face (scoped plum for frame chrome) */
+.yk-tarot__cf {
+    --plum: #4a3166;
+    --lil: #c7b6e6;
+    --lil2: #efe8f8;
+    --lil3: #8f7ac0;
+    --sil: #b9bdc6;
+    --pearl: #faf8f5;
+    --soft: #5f5a66;
+    --w: var(--yk-cf-w, 180px);
+    width: var(--w);
+    height: 100%;
+    aspect-ratio: 330 / 570;
+    border-radius: calc(var(--w) * 0.055);
+    background: var(--pearl);
+    border: 1.5px solid var(--sil);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(var(--w) * 0.06) calc(var(--w) * 0.07);
+    gap: calc(var(--w) * 0.03);
+    box-shadow: 0 6px 20px rgba(74, 49, 102, 0.12);
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.yk-tarot__cf::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--w) * 0.03);
+    border: 1px solid var(--lil);
+    border-radius: calc(var(--w) * 0.035);
+    pointer-events: none;
+}
+
+.yk-tarot__cf-pl {
+    position: absolute;
+    width: calc(var(--w) * 0.035);
+    height: calc(var(--w) * 0.035);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff, #e8e2ea 60%, #cfc8d6);
+}
+
+.yk-tarot__cf-n {
+    width: calc(var(--w) * 0.15);
+    height: calc(var(--w) * 0.15);
+    border-radius: 50%;
+    border: 1px solid var(--sil);
+    display: grid;
+    place-items: center;
+    font: 600 calc(var(--w) * 0.055) "Cormorant Garamond", serif;
+    color: var(--plum);
+    background: #fff;
+    flex: none;
+}
+
+.yk-tarot__cf-win {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    border-radius: calc(var(--w) * 0.4) calc(var(--w) * 0.4) calc(var(--w) * 0.03) calc(var(--w) * 0.03);
+    overflow: hidden;
+    border: 1px solid #cdbde9;
+    background: var(--lil2);
+    display: grid;
+    place-items: center;
+}
+
+.yk-tarot__cf-win img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.yk-tarot__cf-win-fallback {
+    font: 600 calc(var(--w) * 0.05) "DM Sans", sans-serif;
+    color: var(--lil3);
+    text-align: center;
+    padding: 0.4em;
+}
+
+.yk-tarot__cf-nm {
+    font: 700 calc(var(--w) * 0.072) "Cormorant Garamond", serif;
+    color: var(--plum);
+    letter-spacing: 0.06em;
+    text-align: center;
+    line-height: 1.1;
+    text-transform: uppercase;
+}
+
+.yk-tarot__cf-nm em {
+    font-style: italic;
+    text-transform: none;
+    font-weight: 600;
+}
+
+.yk-tarot__cf-kw {
+    font-size: calc(var(--w) * 0.042);
+    color: var(--soft);
+    text-align: center;
+    line-height: 1.3;
+}
+
+/* Reversed: rotate scene artwork only (HTML .cf.rev .win img) */
+.yk-tarot__cf.is-rev .yk-tarot__cf-win img {
+    transform: rotate(180deg);
+}
+
+.yk-tarot__reveal-notes {
+    display: grid;
+    gap: 0.85rem;
+    margin: 14px 0 4px;
+}
+
+.yk-tarot__reveal-note {
+    background: #fff;
+    border: 1px solid var(--yk-focus-line, #eee6ea);
+    border-radius: 18px;
+    padding: 14px 16px;
+}
+
+@media (max-width: 640px) {
+    .yk-tarot__journey-flip {
+        width: 104px;
+    }
+
+    .yk-tarot__journey-flip .yk-tarot__cf {
+        --yk-cf-w: 104px;
+        --w: 104px;
+    }
+
+    .yk-tarot__three {
+        gap: 8px;
+    }
+
+    .yk-tarot--reveal .yk-tarot__h {
+        font-size: 28px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-tarot__journey-flip-in {
+        transition: none !important;
+    }
+
+    .yk-tarot__journey-flip .yk-tarot__journey-flip-in,
+    .yk-tarot__journey-flip.is-flipped .yk-tarot__journey-flip-in,
+    .yk-tarot__journey-flip.on .yk-tarot__journey-flip-in,
+    .yk-tarot__journey-flip.is-static .yk-tarot__journey-flip-in {
+        transform: rotateY(180deg) !important;
+    }
+}
+
+/* ------------------------------------------------------------------
+ * Journey Step 8 — Combined results (.sum / .st / .next / .pat / .todo)
+ * Spec from html journey s5 (one/pcs remain hidden per Developer Logic)
+ * ------------------------------------------------------------------ */
+.yk-tarot__sum {
+    margin-top: 6px;
+    background: #fff;
+    border: 1px solid var(--yk-focus-line, #eee6ea);
+    border-radius: 24px;
+    padding: 22px;
+    box-shadow: 0 10px 30px rgba(140, 29, 79, 0.07);
+}
+
+.yk-tarot__sum-sh {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.yk-tarot__sum-sh i {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--yk-focus-lil2, #fbeef3);
+    display: grid;
+    place-items: center;
+    font-style: normal;
+    font-size: 22px;
+    flex: none;
+}
+
+.yk-tarot__sum-sh b {
+    display: block;
+    font: 700 20px "Poppins", sans-serif;
+    color: var(--yk-focus-ink, #1e1a22);
+}
+
+.yk-tarot__sum-sh small {
+    color: var(--yk-focus-soft, #5f5a66);
+    font-size: 14px;
+}
+
+.yk-tarot__sum-steps {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    gap: 8px;
+    align-items: stretch;
+}
+
+.yk-tarot__sum-steps.is-one {
+    grid-template-columns: 1fr;
+}
+
+.yk-tarot__st {
+    background: #fdf7f9;
+    border: 1px solid #f3e2ea;
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.yk-tarot__st-tp {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.yk-tarot__st-th {
+    width: 46px;
+    height: 64px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex: none;
+    background: #efe8f8;
+    display: grid;
+    place-items: center;
+    border: 1px solid #e3d8ef;
+}
+
+.yk-tarot__st-th img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.yk-tarot__st-th.is-rev img {
+    transform: rotate(180deg);
+}
+
+.yk-tarot__st em {
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--yk-focus-lil3, #b0225f);
+}
+
+.yk-tarot__st strong {
+    display: block;
+    font: 600 15px "Poppins", sans-serif;
+    color: var(--yk-focus-ink, #1e1a22);
+    line-height: 1.25;
+}
+
+.yk-tarot__st-rv {
+    font-size: 11.5px;
+    color: var(--yk-focus-soft, #5f5a66);
+}
+
+.yk-tarot__st > p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--yk-focus-ink, #1e1a22);
+}
+
+.yk-tarot__st-rq {
+    font-size: 13.5px !important;
+    color: var(--yk-focus-soft, #5f5a66) !important;
+    line-height: 1.45 !important;
+    border-top: 1px dashed #efd9e3;
+    padding-top: 8px;
+    margin-top: auto !important;
+}
+
+.yk-tarot__sum-arr {
+    display: grid;
+    place-items: center;
+    color: var(--yk-focus-lil3, #b0225f);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.yk-tarot__sum-next {
+    margin-top: 14px;
+    border-radius: 20px;
+    padding: 18px 20px;
+    color: #fff;
+    background: linear-gradient(135deg, #7a1442, #b0255f);
+}
+
+.yk-tarot__sum-next small {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.85;
+}
+
+.yk-tarot__sum-next b {
+    display: block;
+    font: 700 21px "Poppins", sans-serif;
+    margin: 4px 0 2px;
+    line-height: 1.3;
+}
+
+.yk-tarot__sum-next span {
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+.yk-tarot__sum-pats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.yk-tarot__pat {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    background: #fff8ec;
+    border: 1px solid #f4e3c4;
+    border-radius: 14px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+    line-height: 1.4;
+    flex: 1 1 220px;
+}
+
+.yk-tarot__pat b {
+    display: block;
+    color: #7a4a00;
+    font-size: 13.5px;
+}
+
+.yk-tarot__sum-todo {
+    margin-top: 14px;
+}
+
+.yk-tarot__sum-todo > b {
+    display: block;
+    font: 700 12px "DM Sans", sans-serif;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--yk-focus-soft, #5f5a66);
+    margin-bottom: 8px;
+}
+
+.yk-tarot__tl3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.yk-tarot__tl3.is-one {
+    grid-template-columns: 1fr;
+}
+
+.yk-tarot__sum-todo label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    border: 1px solid var(--yk-focus-line, #eee6ea);
+    border-radius: 12px;
+    font-size: 13.5px;
+    line-height: 1.3;
+    cursor: pointer;
+    background: #fff;
+    transition: 0.15s;
+}
+
+.yk-tarot__sum-todo input {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid #e6c6d5;
+    background: var(--yk-focus-lil2, #fbeef3);
+    flex: none;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.yk-tarot__sum-todo input::before {
+    content: attr(data-n);
+    font: 700 12px "DM Sans", sans-serif;
+    color: var(--yk-focus-lil3, #b0225f);
+}
+
+.yk-tarot__sum-todo input:checked {
+    background: #2e9b5a;
+    border-color: #2e9b5a;
+}
+
+.yk-tarot__sum-todo input:checked::before {
+    content: "✓";
+    color: #fff;
+}
+
+.yk-tarot__sum-todo label:has(input:checked) {
+    background: #f3fbf5;
+    border-color: #bfe3c9;
+}
+
+.yk-tarot__sum-todo label:has(input:checked) span {
+    color: var(--yk-focus-soft, #5f5a66);
+}
+
+.yk-tarot__sum-story {
+    margin: 14px 0 0;
+    font-size: 14px;
+    color: var(--yk-focus-soft, #5f5a66);
+    line-height: 1.6;
+}
+
+.yk-tarot__sum-story summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: #8c1d4f;
+}
+
+.yk-tarot__sum-story p {
+    margin: 8px 0 0;
+}
+
+.yk-tarot__sum-deep {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--yk-focus-line, #eee6ea);
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--yk-focus-soft, #5f5a66);
+}
+
+.yk-tarot__sum-deep a {
+    border: 0;
+    background: none;
+    color: var(--yk-focus-lil3, #b0225f);
+    font-weight: 700;
+    font-size: 14.5px;
+    padding: 0;
+    text-decoration: none;
+}
+
+.yk-tarot__refl {
+    margin-top: 14px;
+}
+
+.yk-tarot__refl label {
+    font-weight: 700;
+    font-size: 14px;
+    display: block;
+    margin-bottom: 6px;
+}
+
+.yk-tarot__refl textarea {
+    width: 100%;
+    min-height: 90px;
+    border: 1.5px solid var(--yk-focus-line, #eee6ea);
+    border-radius: 16px;
+    padding: 12px 14px;
+    font: 500 15px "DM Sans", sans-serif;
+    resize: vertical;
+    background: #fff;
+    color: var(--yk-focus-ink, #1e1a22);
+}
+
+.yk-tarot__q-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--yk-focus-line, #eee6ea);
+    background: #fff;
+    color: #8c1d4f;
+    border-radius: 999px;
+    padding: 12px 22px;
+    font-weight: 700;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+@media (max-width: 700px) {
+    .yk-tarot__sum {
+        padding: 16px;
+    }
+
+    .yk-tarot__sum-steps {
+        grid-template-columns: 1fr;
+    }
+
+    .yk-tarot__sum-arr {
+        transform: rotate(90deg);
+        height: 16px;
+    }
+
+    .yk-tarot__tl3 {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+}
+
+/* —— Step 9: floating action bar (HTML #bar) —— */
+.yk-tarot--has-bar .yk-tarot__wrap--focus {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+}
+
+.yk-tarot__bar {
+    position: fixed;
+    left: 50%;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid var(--yk-focus-line, #eee6ea);
+    border-radius: 18px;
+    padding: 6px;
+    box-shadow: 0 10px 30px rgba(74, 49, 102, 0.15);
+    z-index: 5;
+    max-width: calc(100% - 24px);
+    align-items: center;
+}
+
+.yk-tarot__bar-form {
+    margin: 0;
+    display: inline;
+}
+
+.yk-tarot__bar button,
+.yk-tarot__bar a {
+    border: 0;
+    background: none;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 13.5px;
+    font-family: "DM Sans", system-ui, sans-serif;
+    color: var(--yk-focus-plum, #8c1d4f);
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    line-height: 1.2;
+}
+
+.yk-tarot__bar .yk-tarot__bar-p,
+.yk-tarot__bar button.yk-tarot__bar-p {
+    background: var(--yk-focus-plum, #8c1d4f);
+    color: #fff;
+}
+
+.yk-tarot__bar button:disabled {
+    opacity: 0.72;
+    cursor: default;
+}
+
+.yk-tarot__toast {
+    position: fixed;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--yk-focus-plum, #8c1d4f);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 13.5px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.yk-tarot__toast.is-on {
+    opacity: 1;
+}
+
+.yk-tarot__toast[hidden] {
+    display: none;
+}
+
+/* —— Step 9: library (HTML s6) —— */
+.yk-tarot__filt {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.yk-tarot__filt button {
+    border: 1.5px solid var(--yk-focus-line, #eee6ea);
+    background: #fff;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-weight: 600;
+    font-size: 13px;
+    font-family: "DM Sans", system-ui, sans-serif;
+    color: var(--yk-focus-ink, #1e1a22);
+    cursor: pointer;
+}
+
+.yk-tarot__filt button[aria-pressed="true"] {
+    background: var(--yk-focus-plum, #8c1d4f);
+    border-color: var(--yk-focus-plum, #8c1d4f);
+    color: #fff;
+}
+
+.yk-tarot__dgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 14px;
+}
+
+.yk-tarot__dgrid .yk-tarot__cf {
+    --yk-cf-w: 130px;
+    width: 100%;
+}
+
+.yk-tarot__dgrid-btn {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    text-align: left;
+}
+
+.yk-tarot__dgrid-btn[hidden] {
+    display: none;
+}
+
+.yk-tarot__modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(42, 34, 51, 0.55);
+    display: grid;
+    place-items: center;
+    z-index: 9;
+    padding: 16px;
+}
+
+.yk-tarot__modal[hidden] {
+    display: none;
+}
+
+.yk-tarot__mb {
+    background: #fff;
+    border-radius: 22px;
+    padding: 20px;
+    display: flex;
+    gap: 18px;
+    max-width: 640px;
+    width: 100%;
+    align-items: center;
+    flex-wrap: wrap;
+    position: relative;
+}
+
+.yk-tarot__mb .yk-tarot__cf {
+    --yk-cf-w: 220px;
+}
+
+.yk-tarot__mb-x {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    background: #f6eef2;
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.yk-tarot__mb-t {
+    flex: 1;
+    min-width: 200px;
+}
+
+.yk-tarot__mb-t h2 {
+    font: 700 28px "Poppins", sans-serif;
+    margin: 0 0 6px;
+    color: var(--yk-focus-ink, #1e1a22);
+}
+
+.yk-tarot__chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+}
+
+.yk-tarot__chips span {
+    font-size: 12.5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #fbeef3;
+    color: var(--yk-focus-plum, #8c1d4f);
+    font-weight: 600;
+}
+
+.yk-tarot__mb-t p {
+    line-height: 1.55;
+    margin: 0 0 8px;
+    color: var(--yk-focus-ink, #1e1a22);
+}
+
+.yk-tarot__mb-suit {
+    color: var(--yk-focus-soft, #5f5a66) !important;
+    font-size: 13px !important;
+}
+
+@media (max-width: 640px) {
+    .yk-tarot__bar button,
+    .yk-tarot__bar a {
+        padding: 9px 9px;
+        font-size: 12.5px;
+    }
+
+    .yk-tarot__mb .yk-tarot__cf {
+        --yk-cf-w: 160px;
+    }
+}

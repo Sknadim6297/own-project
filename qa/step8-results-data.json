@@ -1,0 +1,116 @@
+{
+    "one": {
+        "subtitle": "Your message for your own growth",
+        "steps": [
+            {
+                "label": "Your card",
+                "name": "The Fool",
+                "is_reversed": false,
+                "reversed_note": null,
+                "line": "A fresh start asks for trust more than certainty.",
+                "reflect": "What is one small step you could take on this message this week?",
+                "image_path": "frontend\/assets\/img\/tarot\/cards\/major_00.webp",
+                "suit": "Major"
+            }
+        ],
+        "next_step": {
+            "title": "Your next step",
+            "body": "Take the first step with an open mind.",
+            "hint": "Try one small way to do this for your own growth this week."
+        },
+        "patterns": [
+            {
+                "title": "A big life theme",
+                "body": "✦ A Major Arcana card: this is a bigger life theme, not a small passing moment."
+            }
+        ],
+        "actions": {
+            "heading": "Your small step",
+            "items": [
+                {
+                    "n": 1,
+                    "text": "Take the first step with an open mind"
+                }
+            ]
+        },
+        "story": "A fresh start asks for trust more than certainty (The Fool). The message for you for your own growth: take the first step with an open mind.",
+        "one_line": "A fresh start asks for trust more than certainty.",
+        "in_short": "Take the first step with an open mind.",
+        "focus_label": "Personal Growth",
+        "focus_lens": "in your personal growth",
+        "focus_for": "for your own growth"
+    },
+    "three": {
+        "subtitle": "How your three cards connect at work",
+        "steps": [
+            {
+                "label": "Where you are now",
+                "name": "The Fool",
+                "is_reversed": false,
+                "reversed_note": null,
+                "line": "A fresh start asks for trust more than certainty.",
+                "reflect": "Where do you notice “new beginnings” at work right now?",
+                "image_path": "frontend\/assets\/img\/tarot\/cards\/major_00.webp",
+                "suit": "Major"
+            },
+            {
+                "label": "What is in your way",
+                "name": "The Magician",
+                "is_reversed": true,
+                "reversed_note": "↓ Reversed: may feel blocked or inward",
+                "line": "You already hold the tools you need.",
+                "reflect": "What is one part of this you could handle more gently?",
+                "image_path": "frontend\/assets\/img\/tarot\/cards\/major_01.webp",
+                "suit": "Major"
+            },
+            {
+                "label": "What will help",
+                "name": "Two of Cups",
+                "is_reversed": true,
+                "reversed_note": "↓ Reversed: may feel blocked or inward",
+                "line": "A connection grows through give and take.",
+                "reflect": "What is one small step you could take on this message this week?",
+                "image_path": "frontend\/assets\/img\/tarot\/cards\/cups_02.webp",
+                "suit": "Cups"
+            }
+        ],
+        "next_step": {
+            "title": "Your next step",
+            "body": "Give and take equally.",
+            "hint": "Try one small way to do this at work this week."
+        },
+        "patterns": [
+            {
+                "title": "A big life chapter",
+                "body": "✦ 2 Major Arcana cards: this feels like an important chapter, not a small phase."
+            },
+            {
+                "title": "Go gently",
+                "body": "✦ 2 cards reversed: some of this is happening inside you, so go gently."
+            }
+        ],
+        "actions": {
+            "heading": "Your 3 small steps · tap when done",
+            "items": [
+                {
+                    "n": 1,
+                    "text": "Take the first step with an open mind"
+                },
+                {
+                    "n": 2,
+                    "text": "Use the skills you already have"
+                },
+                {
+                    "n": 3,
+                    "text": "Give and take equally"
+                }
+            ]
+        },
+        "story": "Right now, a fresh start asks for trust more than certainty (The Fool). What may hold you back: you already hold the tools you need (The Magician, reversed). The guidance is to give and take equally (Two of Cups, reversed), especially at work.",
+        "one_line": "New beginnings is the theme, skill is the test. A connection grows through give and take.",
+        "in_short": "Take the first step with an open mind; Use the skills you already have; Give and take equally.",
+        "focus_label": "Career & Work",
+        "focus_lens": "at work",
+        "focus_for": "at work"
+    }
+}

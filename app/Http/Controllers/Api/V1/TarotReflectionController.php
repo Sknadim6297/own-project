@@ -11,6 +11,7 @@ use App\Services\TarotDrawService;
 use App\Services\TarotInterpretationService;
 use App\Services\TarotReadingRecorder;
 use App\Support\Tarot\TarotCatalog;
+use App\Support\Tarot\TarotLibrary;
 use App\Support\Tarot\TarotUi;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -54,6 +55,8 @@ class TarotReflectionController extends Controller
                 'key' => $key,
                 'label' => $meta['label'],
                 'subtitle' => $meta['subtitle'],
+                'journey_title' => $meta['journey_title'] ?? $meta['label'],
+                'journey_sub' => $meta['journey_sub'] ?? $meta['subtitle'],
                 'count' => $meta['count'],
                 'positions' => $meta['positions'],
             ];
@@ -72,6 +75,16 @@ class TarotReflectionController extends Controller
             'spreads' => $spreads,
             'disclaimer' => TarotCatalog::disclaimer(),
             'reversed_default' => false,
+        ]);
+    }
+
+    public function library(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'success',
+            'filters' => TarotLibrary::FILTERS,
+            'cards' => TarotLibrary::cards(),
+            'count' => count(TarotLibrary::cards()),
         ]);
     }
 
@@ -137,16 +150,21 @@ class TarotReflectionController extends Controller
 
         $data = $request->validate([
             'completion_key' => ['required', 'uuid'],
-            'question' => ['required', 'string', 'min:'.TarotCatalog::QUESTION_MIN, 'max:'.TarotCatalog::QUESTION_MAX],
+            'question' => ['nullable', 'string', 'max:'.TarotCatalog::QUESTION_MAX],
+            'skip' => ['sometimes', 'boolean'],
         ]);
 
         if ($draft->category() === null) {
             throw ValidationException::withMessages(['category' => 'Choose a focus first.']);
         }
 
-        $question = $this->sanitizeQuestion($data['question']);
-        if (mb_strlen($question) < TarotCatalog::QUESTION_MIN) {
-            throw ValidationException::withMessages(['question' => 'Please enter a clearer question.']);
+        $question = ! empty($data['skip'])
+            ? ''
+            : $this->sanitizeQuestion((string) ($data['question'] ?? ''));
+        if (mb_strlen($question) > TarotCatalog::QUESTION_MAX) {
+            throw ValidationException::withMessages([
+                'question' => 'Keep your question under '.TarotCatalog::QUESTION_MAX.' characters.',
+            ]);
         }
 
         try {
@@ -391,6 +409,7 @@ class TarotReflectionController extends Controller
             'spread_label' => TarotCatalog::spreadLabel($spreadType),
             'reversed_enabled' => (bool) ($payload['reversed_enabled'] ?? false),
             'overall_reflection' => $payload['overall_reflection'] ?? null,
+            'journey' => is_array($payload['journey'] ?? null) ? $payload['journey'] : null,
             'reflection_prompt' => TarotCatalog::reflectionPrompt($spreadType),
             'disclaimer' => TarotCatalog::disclaimer(),
             'cards' => $cards,
@@ -464,8 +483,13 @@ class TarotReflectionController extends Controller
             'position_order' => (int) ($card['position_order'] ?? 0),
             'is_reversed' => (bool) ($card['is_reversed'] ?? false),
             'orientation_label' => $card['orientation_label'] ?? ((bool) ($card['is_reversed'] ?? false) ? 'Reversed' : 'Upright'),
+            'keywords' => (string) ($card['keywords'] ?? ''),
             'core_meaning' => $card['core_meaning'] ?? '',
+            'journey_line' => (string) ($card['journey_line'] ?? $card['core_meaning'] ?? ''),
+            'journey_action' => (string) ($card['journey_action'] ?? $card['suggested_action'] ?? ''),
             'insight' => $card['insight'] ?? '',
+            'reflection_question' => $card['reflection_question'] ?? null,
+            'suggested_action' => $card['suggested_action'] ?? null,
             'glyph' => TarotUi::suitGlyph($suit, $arcana),
             'image_path' => $card['image_path'] ?? null,
         ];

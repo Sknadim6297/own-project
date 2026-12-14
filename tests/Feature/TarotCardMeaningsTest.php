@@ -193,16 +193,17 @@ class TarotCardMeaningsTest extends TestCase
 
         $reveal = $this->actingAs($user, 'user')->get(route('tools.tarot.reveal'));
         $reveal->assertOk()
-            ->assertSee('yk-tarot__keywords', false)
+            ->assertSee('yk-tarot__cf-kw', false)
+            ->assertSee('What your cards say together')
             ->assertDontSee('Meaning in Your Reading');
 
         $reading = $this->actingAs($user, 'user')->get(route('tools.tarot.reading'));
         $reading->assertOk()
-            ->assertSee('Card Meaning')
-            ->assertSee('Meaning in Your Reading')
-            ->assertSee('Reflection Question')
-            ->assertSee('Suggested Action')
-            ->assertSee('Talk to an Astrology & Tarot Expert');
+            ->assertSee('What your cards say together')
+            ->assertSee('Your next step')
+            ->assertSee('Read it as one story')
+            ->assertSee('Talk to a tarot expert')
+            ->assertSee('not prediction', false);
 
         $payload = session(TarotDraft::KEY)['revealed']['cards'][0];
         $this->assertNotSame('', $payload['keywords'] ?? '');

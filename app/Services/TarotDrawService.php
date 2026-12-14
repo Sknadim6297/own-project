@@ -195,8 +195,12 @@ class TarotDrawService
             }
         }
 
+        // Keep fan order aligned with shuffled deck indexes (journey HTML fan index i).
+        $ordered = $slotMap;
+        asort($ordered, SORT_NUMERIC);
+
         return [
-            'tokens' => array_keys($slotMap),
+            'tokens' => array_keys($ordered),
             'needed' => $spread['count'],
             'picked' => count($picks),
             'positions' => array_map(

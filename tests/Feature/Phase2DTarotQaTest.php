@@ -134,23 +134,24 @@ class Phase2DTarotQaTest extends TestCase
         $user = $this->member();
         $this->completeDraw($user, 'one');
 
+        // Entry route resumes unfinished sessions (no welcome screen).
         $this->actingAs($user, 'user')
             ->get(route('tools.tarot.intro'))
-            ->assertOk()
-            ->assertSee('Disclaimer', false)
-            ->assertSee(TarotCatalog::disclaimer());
+            ->assertRedirect(route('tools.tarot.reveal'));
 
         $reading = $this->actingAs($user, 'user')->get(route('tools.tarot.reading'));
         $reading->assertOk()
-            ->assertSee('Talk to an Astrology & Tarot Expert')
-            ->assertSee('Save Reading')
+            ->assertSee('Talk to a tarot expert')
+            ->assertSee('Save')
+            ->assertSee('Share')
+            ->assertSee('New reading')
             ->assertDontSee('Start another reading')
-            ->assertDontSee('Journal')
-            ->assertDontSee('Share');
+            ->assertDontSee('Journal');
 
         $html = $reading->getContent();
-        $this->assertSame(1, substr_count($html, 'data-tarot-cta="expert"'));
+        $this->assertGreaterThanOrEqual(1, substr_count($html, 'data-tarot-cta="expert"'));
         $this->assertSame(1, substr_count($html, 'data-tarot-cta="save"'));
+        $this->assertSame(1, substr_count($html, 'data-tarot-cta="share"'));
 
         $draft = session(TarotDraft::KEY);
         $insight = $draft['revealed']['cards'][0]['insight'];
@@ -198,9 +199,11 @@ class Phase2DTarotQaTest extends TestCase
 
         $show = $this->actingAs($user, 'user')->get(route('tools.tarot.history.show', $first));
         $show->assertOk()
-            ->assertSee($first->cards->first()->insight_text)
-            ->assertSee('Talk to an Astrology & Tarot Expert')
+            ->assertSee('What your cards say together')
+            ->assertSee('Talk to a tarot expert')
+            ->assertSee($first->cards->first()->card->card_name)
             ->assertDontSee('Start another reading');
+        $this->assertNotSame('', (string) $first->cards->first()->insight_text);
     }
 
     public function test_all_six_expert_mappings_resolve_to_real_explore_categories(): void

@@ -110,7 +110,7 @@ class TarotReflectionWorkflowTest extends TestCase
         app(ToolRegistryRegistrar::class)->register();
     }
 
-    public function test_intro_offers_continue_and_restart_when_draft_exists(): void
+    public function test_intro_resumes_unfinished_draft_without_welcome_screen(): void
     {
         $user = $this->member('resume-ui@example.com');
         $this->actingAs($user, 'user')->post(route('tools.tarot.start'));
@@ -118,11 +118,10 @@ class TarotReflectionWorkflowTest extends TestCase
             'category' => 'personal-growth',
         ]);
 
-        $intro = $this->actingAs($user, 'user')->get(route('tools.tarot.intro'));
-        $intro->assertOk()
-            ->assertSee('Continue Reading')
-            ->assertSee('Start a new reading')
-            ->assertDontSee('>Start a Reading<', false);
+        // Journey HTML has no welcome gate — intro resumes to the earliest incomplete step.
+        $this->actingAs($user, 'user')
+            ->get(route('tools.tarot.intro'))
+            ->assertRedirect(route('tools.tarot.question'));
     }
 
     public function test_continue_resumes_unfinished_draft_without_wiping_category(): void

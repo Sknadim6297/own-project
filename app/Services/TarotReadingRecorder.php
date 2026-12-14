@@ -10,6 +10,7 @@ use App\Support\Tarot\TarotCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -93,9 +94,11 @@ class TarotReadingRecorder
         if (! is_string($category) || ! isset(TarotCatalog::categories()[$category])) {
             throw new InvalidArgumentException('Category is missing.');
         }
-        if (! is_string($question) || trim($question) === '') {
+        // Empty string is valid when the user skipped the question step.
+        if (! is_string($question)) {
             throw new InvalidArgumentException('Question is missing.');
         }
+        $question = trim($question);
 
         $cards = is_array($revealed['cards'] ?? null) ? $revealed['cards'] : [];
         $needed = TarotCatalog::spreads()[$spreadType]['count'];
@@ -136,7 +139,7 @@ class TarotReadingRecorder
                 throw new RuntimeException('One or more cards could not be saved.');
             }
 
-            $reading = new TarotReading([
+            $attrs = [
                 'completion_key' => $key,
                 'category' => $draft['category'],
                 'question' => $draft['question'],
@@ -145,7 +148,18 @@ class TarotReadingRecorder
                 'overall_reflection' => is_string($revealed['overall_reflection'] ?? null)
                     ? $revealed['overall_reflection']
                     : null,
-            ]);
+            ];
+            // Additive snapshot columns (migration 2026_03_15_100000) — skip when absent.
+            if (Schema::hasColumn('tarot_readings', 'journey_json') && is_array($revealed['journey'] ?? null)) {
+                $attrs['journey_json'] = $revealed['journey'];
+            }
+            if (Schema::hasColumn('tarot_readings', 'user_note')) {
+                $note = $draft['user_note'] ?? ($revealed['user_note'] ?? null);
+                if (is_string($note) && trim($note) !== '') {
+                    $attrs['user_note'] = mb_substr(trim($note), 0, 1000);
+                }
+            }
+            $reading = new TarotReading($attrs);
             $reading->user_id = $userId;
             $reading->save();
 

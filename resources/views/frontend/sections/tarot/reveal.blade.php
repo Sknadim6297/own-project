@@ -1,55 +1,87 @@
 @extends('layouts.layout')
 
-@section('title', 'Your Card | Tarot Reflection')
-@section('meta_description', 'Reflect on the cards drawn in your Tarot reading.')
+@section('title', 'Your Cards | Tarot Reflection')
+@section('meta_description', 'Reveal the cards drawn in your Tarot Reflection.')
 @section('body_class', 'yk-tarot-body')
+
+@push('styles')
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+@endpush
 
 @section('content')
 @php
     $cards = $reading['cards'] ?? [];
     $isThree = ($reading['spread_type'] ?? '') === 'three';
+    $question = trim((string) ($reading['question'] ?? ''));
+    $categoryLabel = (string) ($reading['category_label'] ?? '');
+    $cardBackUrl = asset('frontend/assets/img/tarot/card-back.svg');
+    $kick = $categoryLabel !== '' ? 'Your reading · '.$categoryLabel : 'Your reading';
+    $headline = $question !== '' ? '“'.$question.'”' : 'General guidance';
 @endphp
-<main class="yk-tarot yk-tools-ds" data-yk-tools-ds data-yk-tarot data-tarot-reveal>
-    <div class="yk-tarot__wrap yk-tarot__wrap--wide">
-        @include('frontend.sections.partials.tool-back-to-tools')
+{{-- Journey HTML s5: flip .8s, stagger start 400ms + i*600ms. --}}
+<main
+    class="yk-tarot yk-tools-ds yk-tarot--reveal"
+    data-yk-tools-ds
+    data-yk-tarot
+    data-tarot-reveal
+    data-yk-tarot-flip-ms="800"
+    data-yk-tarot-flip-stagger="600"
+    data-yk-tarot-flip-start="400"
+>
+    <div class="yk-tarot__wrap yk-tarot__wrap--focus">
+        <a class="yk-tarot__q-back" href="{{ route('tools.tarot.draw') }}">← Back</a>
 
-        <p class="yk-tarot__step">
-            @include('frontend.sections.tarot.partials.emoji', ['icon' => 'sparkles'])
-            Reveal
-        </p>
-        <h1>{{ $isThree ? 'Your cards' : 'Your Card' }}</h1>
-        <p class="yk-tarot__lead">{{ $reading['category_label'] ?? '' }} · reflective insight, not a prediction.</p>
+        <p class="yk-tarot__kick">{{ $kick }}</p>
+        <h1 class="yk-tarot__h">{{ $headline }}</h1>
         <p class="yk-tarot__sr-status" aria-live="polite" data-tarot-reveal-status></p>
 
-        <blockquote class="yk-tarot__question-chip">
-            <span>Your question</span>
-            <p>{{ $reading['question'] ?? '' }}</p>
-        </blockquote>
+        @if ($errors->any())
+            <p class="yk-tarot__error" role="alert">{{ $errors->first() }}</p>
+        @endif
 
-        <div class="yk-tarot__reveal-list @if ($isThree) yk-tarot__reveal-list--three @endif">
-            @foreach ($cards as $card)
-                <article class="yk-tarot__reveal-card @if (!empty($card['is_reversed'])) is-reversed @endif" data-tarot-reveal-card>
-                    <div class="yk-tarot__flip @if ($isThree) @else yk-tarot__flip--lg @endif" data-tarot-flip>
-                        <div class="yk-tarot__flip-inner">
-                            <div class="yk-tarot__flip-back" aria-hidden="true"></div>
-                            <div class="yk-tarot__flip-front">
-                                @include('frontend.sections.tarot.partials.card-face', ['card' => $card, 'size' => $isThree ? 'md' : 'lg'])
+        <div class="yk-tarot__three{{ $isThree ? '' : ' is-one' }}" data-tarot-flip-row>
+            @foreach ($cards as $index => $card)
+                <div
+                    class="yk-tarot__rc{{ ! empty($card['is_reversed']) ? ' is-reversed' : '' }}"
+                    data-tarot-reveal-card
+                >
+                    <div class="yk-tarot__journey-flip" data-tarot-flip>
+                        <div class="yk-tarot__journey-flip-in">
+                            <div class="yk-tarot__journey-flip-fa" aria-hidden="true">
+                                <div class="yk-tarot__back-c yk-tarot__back-c--fill">
+                                    <img src="{{ $cardBackUrl }}" alt="" width="180" height="311" decoding="async">
+                                </div>
+                            </div>
+                            <div class="yk-tarot__journey-flip-fb">
+                                @include('frontend.sections.tarot.partials.card-frame', [
+                                    'card' => $card,
+                                    'width' => 180,
+                                ])
                             </div>
                         </div>
                     </div>
-                    <div class="yk-tarot__reveal-copy">
-                        @include('frontend.sections.tarot.partials.card-interpretation', [
-                            'card' => $card,
-                            'compact' => true,
-                        ])
-                    </div>
-                </article>
+                    <small>{{ $card['position_label'] ?? 'Card' }}</small>
+                </div>
             @endforeach
         </div>
 
-        <div class="yk-tarot__actions">
-            <a class="yk-tarot__btn" href="{{ route('tools.tarot.reading') }}">See Full Reading</a>
+        @include('frontend.sections.tarot.partials.journey-results', [
+            'reading' => $reading,
+            'discovery' => $discovery ?? [],
+        ])
+
+        <div class="yk-tarot__refl">
+            <label for="rt-reveal">Write your reflection</label>
+            <textarea id="rt-reveal" rows="3" maxlength="1000" placeholder="What stood out to you? What will you do this week?" data-tarot-reflection-note></textarea>
         </div>
+
+        <div class="yk-tarot__fan-reveal-row">
+            <a class="yk-tarot__q-btn" href="{{ route('tools.tarot.reading') }}" data-tarot-once-link>See Full Reading</a>
+        </div>
+
+        <p class="yk-tarot__note">{{ \App\Support\Tarot\TarotUi::resultsScreenNote() }}</p>
     </div>
 </main>
 @endsection

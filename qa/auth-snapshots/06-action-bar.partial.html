@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Action bar</title><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/public_html/public/frontend/assets/css/yuktione-tarot.css"><style>body{margin:0;background:#fff8fb}</style></head><body><div
+    class="yk-tarot__bar"
+    data-tarot-action-bar
+    data-tarot-share-text="My YuktiOne tarot reflection (Career &amp;amp; Work): The Fool, The Magician. A theme."
+    data-tarot-saved="0"
+    role="toolbar"
+    aria-label="Reading actions"
+>
+            <form method="post" action="http://localhost/tools/tarot/save" data-tarot-save-once data-tarot-bar-save class="yk-tarot__bar-form">
+            <input type="hidden" name="_token" value="" autocomplete="off">            <input type="hidden" name="user_note" value="" data-tarot-save-note>
+            <button
+                type="submit"
+                class="yk-tarot__bar-p"
+                data-tarot-cta="save"
+                data-tarot-save-btn
+                data-tarot-save-label="Save"
+            >Save</button>
+        </form>
+        <button type="button" data-tarot-cta="share" data-tarot-share-btn>Share</button>
+    <form method="post" action="http://localhost/tools/tarot/start" data-tarot-once class="yk-tarot__bar-form">
+        <input type="hidden" name="_token" value="" autocomplete="off">        <input type="hidden" name="restart" value="1">
+        <button type="submit" data-tarot-cta="new">New reading</button>
+    </form>
+    <a href="/professionals?category=astrology-tarot" data-tarot-cta="expert">Talk to a tarot expert</a>
+</div>
+<div class="yk-tarot__toast" id="tarot-toast" role="status" aria-live="polite" hidden></div>
+<script src="/public_html/public/frontend/assets/js/yuktione-tarot.js" defer></script></body></html>

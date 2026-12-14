@@ -109,13 +109,16 @@ class ToolsCompactHeaderTest extends TestCase
         $this->assertStringContainsString('data-yk-tool-compact-header', $journal);
         $this->assertStringNotContainsString('yk-journal__hero-art', $journal);
 
-        $tarot = $this->actingAs($user, 'user')->get(route('tools.tarot.intro'))->assertOk()->getContent();
-        $this->assertStringContainsString('data-yk-tool-compact-header', $tarot);
+        $tarot = $this->actingAs($user, 'user')
+            ->followingRedirects()
+            ->get(route('tools.tarot.intro'))
+            ->assertOk()
+            ->getContent();
         $this->assertStringContainsString('Tarot Reflection', $tarot);
+        $this->assertStringContainsString('data-yk-tarot-focus', $tarot);
         $this->assertStringNotContainsString('yk-tarot__stack', $tarot);
-        $this->assertStringContainsString('Start a Reading', $tarot);
-        $this->assertStringContainsString('yk-tarot__disclaimer', $tarot);
-        $this->assertStringContainsString('yk-tarot__steps', $tarot);
+        $this->assertStringContainsString('Tap one to begin.', $tarot);
+        $this->assertStringContainsString('What would you like clarity on?', $tarot);
 
         $ps = $this->actingAs($user, 'user')->get(route('tools.ps.mindfulness'))->assertOk()->getContent();
         $this->assertStringContainsString('data-yk-tool-compact-header', $ps);

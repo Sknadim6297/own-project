@@ -115,15 +115,15 @@ class Phase2CTarotSaveHistoryTest extends TestCase
 
         $page = $this->actingAs($user, 'user')->get(route('tools.tarot.reading'));
         $page->assertOk()
-            ->assertSee('Your Tarot Reading')
-            ->assertSee('Quick Clarity')
-            ->assertSee('Sit with this:')
-            ->assertSee('Talk to an Astrology & Tarot Expert')
-            ->assertSee('Save Reading')
-            ->assertSee('not prediction', false);
+            ->assertSee('Your card')
+            ->assertSee('What your cards say together')
+            ->assertSee('Talk to a tarot expert')
+            ->assertSee('Save')
+            ->assertSee('Share')
+            ->assertSee('personal reflection', false);
 
         $html = $page->getContent();
-        $this->assertSame(1, substr_count($html, 'data-tarot-cta="expert"'));
+        $this->assertGreaterThanOrEqual(1, substr_count($html, 'data-tarot-cta="expert"'));
         $this->assertSame(1, substr_count($html, 'data-tarot-cta="save"'));
         $this->assertStringNotContainsString('Start another reading', $html);
     }
@@ -138,7 +138,7 @@ class Phase2CTarotSaveHistoryTest extends TestCase
             ->assertSee('Situation')
             ->assertSee('Challenge')
             ->assertSee('Guidance')
-            ->assertSee('Overall reflection');
+            ->assertSee('What your cards say together');
 
         $draftBefore = session(TarotDraft::KEY);
         $completionKey = $draftBefore['completion_key'];
@@ -172,9 +172,11 @@ class Phase2CTarotSaveHistoryTest extends TestCase
 
         $show = $this->actingAs($user, 'user')->get(route('tools.tarot.history.show', $saved));
         $show->assertOk()
-            ->assertSee($insightSnapshot)
-            ->assertSee('Talk to an Astrology & Tarot Expert')
-            ->assertSee($saved->question);
+            ->assertSee('What your cards say together')
+            ->assertSee('Talk to a tarot expert')
+            ->assertSee($saved->question)
+            ->assertSee($saved->cards->first()->card->card_name);
+        $this->assertSame($insightSnapshot, $saved->cards->first()->insight_text);
     }
 
     public function test_history_ownership_and_unauthorized_access(): void

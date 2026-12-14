@@ -1,42 +1,67 @@
 @extends('layouts.layout')
 
-@section('title', 'Choose Category | Tarot Reflection')
+@section('title', 'Tarot Reflection | YuktiOne')
 @section('meta_description', 'Choose what you would like clarity on for your Tarot Reflection.')
 @section('body_class', 'yk-tarot-body')
 
-@section('content')
-<main class="yk-tarot yk-tools-ds" data-yk-tools-ds data-yk-tarot>
-    <div class="yk-tarot__wrap">
-        <a class="yk-tarot__back" href="{{ route('tools.tarot.intro') }}"><span aria-hidden="true">←</span> Back</a>
+@push('styles')
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+@endpush
 
-        <p class="yk-tarot__step">Step 1 of 5</p>
-        <h1>What would you like clarity on?</h1>
-        <p class="yk-tarot__lead">Choose one category. Your reading lens will follow this focus.</p>
+@section('content')
+{{-- Focus selection = journey HTML s1. Entry for new authenticated readings. --}}
+<main class="yk-tarot yk-tools-ds yk-tarot--focus" data-yk-tools-ds data-yk-tarot data-yk-tarot-focus>
+    <div class="yk-tarot__wrap yk-tarot__wrap--focus">
+        <div class="yk-tarot__top">
+            <span class="yk-tarot__brand">Yukti<em>One</em><small> · Tarot Reflection</small></span>
+            <div class="yk-tarot__tl">
+                <a class="yk-tarot__tl-btn" href="{{ route('tools.tarot.library') }}">All 78 cards</a>
+                <a class="yk-tarot__tl-btn" href="{{ route('tools.tarot.history') }}">My readings</a>
+                {{-- Production-only: abandon unfinished draft (not in HTML demo). --}}
+                <form method="post" action="{{ route('tools.tarot.start') }}" data-tarot-once class="yk-tarot__tl-form">
+                    @csrf
+                    <input type="hidden" name="restart" value="1">
+                    <button class="yk-tarot__tl-btn" type="submit">New reading</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="yk-tarot__dots" aria-hidden="true">
+            <i class="on"></i><i></i><i></i><i></i>
+        </div>
+        <p class="yk-tarot__kick">Step 1 of 4</p>
+        <h1 class="yk-tarot__h">What would you like clarity on?</h1>
+        <p class="yk-tarot__sub">Tap one to begin.</p>
 
         @if ($errors->any())
             <p class="yk-tarot__error" role="alert">{{ $errors->first() }}</p>
         @endif
 
-        <form method="post" action="{{ route('tools.tarot.category.store') }}" class="yk-tarot__form" data-tarot-select-form>
+        <form method="post" action="{{ route('tools.tarot.category.store') }}" class="yk-tarot__form yk-tarot__form--flush" data-tarot-focus-form data-tarot-once>
             @csrf
-            <ul class="yk-tarot__options yk-tarot__options--categories">
+            <div class="yk-tarot__fgrid" role="list">
                 @foreach ($categories as $key => $category)
                     @php $ui = \App\Support\Tarot\TarotUi::categoryPresentation($key); @endphp
-                    <li>
-                        <label class="yk-tarot__option is-{{ $category['tone'] }} @if ($selected === $key) is-selected @endif">
-                            <input type="radio" name="category" value="{{ $key }}" @checked($selected === $key) required>
-                            <span class="yk-tarot__option-emoji" aria-hidden="true"><x-yk-icon :name="$ui['icon']" class="yk-icon--md" :decorative="true" /></span>
-                            <span class="yk-tarot__option-copy">
-                                <span class="yk-tarot__option-label">{{ $category['label'] }}</span>
-                                <span class="yk-tarot__option-meta">{{ $ui['blurb'] }}</span>
-                            </span>
-                            <span class="yk-tarot__option-mark" aria-hidden="true"></span>
-                        </label>
-                    </li>
+                    <button
+                        type="submit"
+                        name="category"
+                        value="{{ $key }}"
+                        class="yk-tarot__ft @if ($selected === $key) is-selected @endif"
+                        role="listitem"
+                    >
+                        <i aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">{!! $ui['svg'] !!}</svg>
+                        </i>
+                        <b>{{ $category['label'] }}</b>
+                        <span>{{ $ui['blurb'] }}</span>
+                    </button>
                 @endforeach
-            </ul>
-            <button class="yk-tarot__btn" type="submit" data-tarot-continue @disabled($selected === null)>Continue</button>
+            </div>
         </form>
+
+        <p class="yk-tarot__note">{{ \App\Support\Tarot\TarotUi::focusScreenNote() }}</p>
     </div>
 </main>
 @endsection

@@ -120,8 +120,11 @@ class Phase2BTarotReadingFlowTest extends TestCase
             ->post(route('tools.tarot.category.store'), ['category' => 'career-work'])
             ->assertRedirect(route('tools.tarot.question'));
 
+        // Journey HTML: questions are optional; over-max is rejected.
         $this->actingAs($user, 'user')
-            ->post(route('tools.tarot.question.store'), ['question' => 'short'])
+            ->post(route('tools.tarot.question.store'), [
+                'question' => str_repeat('a', TarotCatalog::QUESTION_MAX + 1),
+            ])
             ->assertSessionHasErrors('question');
 
         $this->actingAs($user, 'user')
@@ -152,11 +155,15 @@ class Phase2BTarotReadingFlowTest extends TestCase
         $this->prepareThroughSpread($user, 'one', false);
 
         $draw = $this->actingAs($user, 'user')->get(route('tools.tarot.draw'));
-        $draw->assertOk()->assertSee('Focus')->assertSee('Facedown');
+        $draw->assertOk()
+            ->assertSee('Pick one card')
+            ->assertSee('yk-tarot__journey-fan', false)
+            ->assertSee('All 78 cards', false);
 
         $draft = session(TarotDraft::KEY);
         $this->assertCount(78, $draft['deck_order']);
         $this->assertCount(TarotCatalog::FAN_SIZE, $draft['slot_map']);
+        $this->assertSame(78, TarotCatalog::FAN_SIZE);
         $this->assertNotEmpty($draft['draw_nonce']);
 
         // Client never receives deck card IDs in HTML.
@@ -180,7 +187,10 @@ class Phase2BTarotReadingFlowTest extends TestCase
                 'slot_token' => $token,
                 'draw_nonce' => $nonce,
             ])
-            ->assertRedirect(route('tools.tarot.reveal'));
+            ->assertRedirect(route('tools.tarot.draw'));
+
+        $ready = $this->actingAs($user, 'user')->get(route('tools.tarot.draw'));
+        $ready->assertOk()->assertSee('Reveal my cards');
 
         // Replay same nonce/token must fail.
         $this->actingAs($user, 'user')
@@ -193,11 +203,11 @@ class Phase2BTarotReadingFlowTest extends TestCase
 
         $reveal = $this->actingAs($user, 'user')->get(route('tools.tarot.reveal'));
         $reveal->assertOk()
-            ->assertSee('Your Card')
-            ->assertSee('Quick Clarity')
-            ->assertSee('Upright')
-            ->assertSee('not a prediction', false)
-            ->assertSee('yk-tarot__face-fallback', false)
+            ->assertSee('Your card')
+            ->assertSee('What your cards say together')
+            ->assertSee('personal reflection', false)
+            ->assertSee('yk-tarot__journey-flip', false)
+            ->assertSee('yk-tarot__cf', false)
             ->assertDontSee('Artwork coming soon')
             ->assertSee('See Full Reading');
 
@@ -231,11 +241,7 @@ class Phase2BTarotReadingFlowTest extends TestCase
                 'draw_nonce' => $nonce,
             ]);
 
-            if ($i < 2) {
-                $response->assertRedirect(route('tools.tarot.draw'));
-            } else {
-                $response->assertRedirect(route('tools.tarot.reveal'));
-            }
+            $response->assertRedirect(route('tools.tarot.draw'));
         }
 
         $picks = session(TarotDraft::KEY)['picks'];
@@ -246,6 +252,11 @@ class Phase2BTarotReadingFlowTest extends TestCase
             array_column($picks, 'position')
         );
 
+        $this->actingAs($user, 'user')
+            ->get(route('tools.tarot.draw'))
+            ->assertOk()
+            ->assertSee('Reveal my cards');
+
         $reveal = $this->actingAs($user, 'user')->get(route('tools.tarot.reveal'));
         $reveal->assertOk()
             ->assertSee('Situation')
@@ -254,7 +265,7 @@ class Phase2BTarotReadingFlowTest extends TestCase
             ->assertSee('See Full Reading');
 
         $full = $this->actingAs($user, 'user')->get(route('tools.tarot.reading'));
-        $full->assertOk()->assertSee('Overall reflection');
+        $full->assertOk()->assertSee('What your cards say together');
 
         $cards = session(TarotDraft::KEY)['revealed']['cards'];
         $this->assertCount(3, collect($cards)->pluck('card_id')->unique());

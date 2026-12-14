@@ -309,6 +309,7 @@ Route::middleware(['auth:user', 'terms.accepted'])->prefix('tools/tarot')->name(
     Route::post('/save', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'save'])
         ->middleware('throttle:30,1')
         ->name('save');
+    Route::get('/library', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'library'])->name('library');
     Route::get('/history', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'history'])->name('history');
     Route::get('/history/{reading}', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'show'])
         ->whereNumber('reading')

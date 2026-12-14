@@ -218,6 +218,14 @@ class TarotDraft
     /**
      * @param  array{cards: list<array<string, mixed>>, overall_reflection: ?string}  $revealed
      */
+    public function rememberUserNote(?string $note): void
+    {
+        $draft = $this->baseWrite();
+        $text = is_string($note) ? trim(mb_substr(strip_tags($note), 0, 1000)) : '';
+        $draft['user_note'] = $text !== '' ? $text : null;
+        $this->put($draft);
+    }
+
     public function rememberReveal(array $revealed): void
     {
         $draft = $this->baseWrite();

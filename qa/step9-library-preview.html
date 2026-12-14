@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QA Step 9 — Library + bar preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/public_html/public/frontend/assets/css/yuktione-tarot.css">
+<style>body{margin:0;font-family:"DM Sans",sans-serif;background:#fff8fb;padding:16px}.qa{color:#5f5a66;font-size:13px;margin-bottom:12px}</style>
+</head>
+<body>
+<p class="qa">QA-only preview of library grid + floating action bar CSS. Not deployed.</p>
+<main class="yk-tarot yk-tarot--library yk-tarot--has-bar" data-tarot-library>
+  <div class="yk-tarot__wrap yk-tarot__wrap--focus">
+    <h1 class="yk-tarot__h">The deck · 78 cards</h1>
+    <p class="yk-tarot__sub">22 Major Arcana and 4 suits of 14. Tap a card to see its meaning.</p>
+    <div class="yk-tarot__filt">
+      <button type="button" aria-pressed="true">All (78)</button>
+      <button type="button" aria-pressed="false">Major Arcana</button>
+      <button type="button" aria-pressed="false">Wands</button>
+      <button type="button" aria-pressed="false">Cups</button>
+      <button type="button" aria-pressed="false">Swords</button>
+      <button type="button" aria-pressed="false">Pentacles</button>
+    </div>
+    <div class="yk-tarot__dgrid" id="g"></div>
+  </div>
+</main>
+<div class="yk-tarot__bar" data-tarot-action-bar data-tarot-saved="0">
+  <button type="button" class="yk-tarot__bar-p">Save</button>
+  <button type="button">Share</button>
+  <button type="button">New reading</button>
+  <a href="#">Talk to a tarot expert</a>
+</div>
+<script>
+const ids=['major_00','major_01','major_02','wands_ace','cups_02','swords_ace'];
+const names=['The Fool','The Magician','The High Priestess','Ace of Wands','Two of Cups','Ace of Swords'];
+const nums=['0','I','II','A','II','A'];
+document.getElementById('g').innerHTML=ids.map((id,i)=>`
+  <button type="button" class="yk-tarot__dgrid-btn" aria-label="${names[i]}">
+    <div class="yk-tarot__cf" style="--yk-cf-w:130px">
+      <div class="yk-tarot__cf-n">${nums[i]}</div>
+      <div class="yk-tarot__cf-win"><img src="/public_html/public/frontend/assets/img/tarot/cards/${id}.webp" alt="" loading="lazy"></div>
+      <div class="yk-tarot__cf-nm">${names[i]}</div>
+      <div class="yk-tarot__cf-kw">Keyword · Sample</div>
+    </div>
+  </button>`).join('');
+</script>
+</body>
+</html>

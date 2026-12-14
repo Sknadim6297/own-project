@@ -4,11 +4,14 @@ namespace App\Support\Tarot;
 
 final class TarotCatalog
 {
-    public const QUESTION_MAX = 400;
+    /** Journey HTML maxlength on the question textarea. */
+    public const QUESTION_MAX = 300;
 
-    public const QUESTION_MIN = 8;
+    /** Questions are optional (skip / empty continue). Keep 0 for API clients. */
+    public const QUESTION_MIN = 0;
 
-    public const FAN_SIZE = 16;
+    /** Journey HTML shows all 78 backs; each maps to one opaque server slot. */
+    public const FAN_SIZE = 78;
 
     public const DRAFT_TTL_MINUTES = 45;
 
@@ -26,8 +29,8 @@ final class TarotCatalog
                 'label' => 'Love & Relationships',
                 'lens' => 'relationship, emotional needs, boundaries, communication and connection',
                 'examples' => [
-                    'How can I communicate more clearly with my partner?',
-                    'What may help me feel more secure in this relationship?',
+                    'What does this relationship need from me?',
+                    'How can I communicate more openly?',
                 ],
                 'tone' => 'blush',
             ],
@@ -35,8 +38,8 @@ final class TarotCatalog
                 'label' => 'Career & Work',
                 'lens' => 'work direction, skills, confidence, collaboration and practical choices',
                 'examples' => [
-                    'Should I change my job or stay?',
-                    'What may help me grow in my current role?',
+                    'What would help me grow at work?',
+                    'How can I handle this decision with confidence?',
                 ],
                 'tone' => 'lilac',
             ],
@@ -44,8 +47,8 @@ final class TarotCatalog
                 'label' => 'Money & Finances',
                 'lens' => 'resources, security, financial habits, opportunities and practical planning',
                 'examples' => [
-                    'What financial habit may be useful to review now?',
-                    'How can I approach money decisions with more clarity?',
+                    'What money habit should I focus on?',
+                    'How can I feel more secure?',
                 ],
                 'tone' => 'cream',
             ],
@@ -53,8 +56,8 @@ final class TarotCatalog
                 'label' => 'Personal Growth',
                 'lens' => 'self-awareness, habits, confidence, boundaries and growth',
                 'examples' => [
-                    'What habit may support my growth right now?',
-                    'Where might I need clearer boundaries?',
+                    'What is holding me back right now?',
+                    'What habit would serve me better?',
                 ],
                 'tone' => 'mint',
             ],
@@ -63,7 +66,7 @@ final class TarotCatalog
                 'lens' => 'values, priorities, transitions and longer-term direction',
                 'examples' => [
                     'What priority deserves more of my attention?',
-                    'How can I navigate this transition with more steadiness?',
+                    'How can I navigate this change with more steadiness?',
                 ],
                 'tone' => 'gold',
             ],
@@ -71,8 +74,8 @@ final class TarotCatalog
                 'label' => 'General Guidance',
                 'lens' => 'the broader situation and what may be useful to notice',
                 'examples' => [
-                    'What may be useful to notice in my situation right now?',
-                    'Where could a fresh perspective help me?',
+                    'What do I most need to notice today?',
+                    'Where should I put my energy this week?',
                 ],
                 'tone' => 'sage',
             ],
@@ -88,11 +91,14 @@ final class TarotCatalog
             self::SPREAD_ONE => [
                 'label' => 'One Card',
                 'subtitle' => 'Quick Clarity',
+                /** Journey HTML s3 option title / body. */
+                'journey_title' => '1 card · Quick answer',
+                'journey_sub' => 'One clear message for today',
                 'count' => 1,
                 'positions' => [
                     [
                         'key' => 'quick_clarity',
-                        'label' => 'Quick Clarity',
+                        'label' => 'Your card',
                         'prompt' => 'What do I need to understand right now?',
                     ],
                 ],
@@ -100,6 +106,8 @@ final class TarotCatalog
             self::SPREAD_THREE => [
                 'label' => 'Three Cards',
                 'subtitle' => 'Deeper Insight',
+                'journey_title' => '3 cards · Deeper look',
+                'journey_sub' => 'Situation · Challenge · Guidance',
                 'count' => 3,
                 'positions' => [
                     [

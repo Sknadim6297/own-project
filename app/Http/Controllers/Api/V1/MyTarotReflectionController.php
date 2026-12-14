@@ -11,6 +11,9 @@ use App\Services\TarotDrawService;
 use App\Services\TarotInterpretationService;
 use App\Services\TarotReadingRecorder;
 use App\Support\Tarot\TarotCatalog;
+use App\Support\Tarot\TarotJourneyReadingContent;
+use App\Support\Tarot\TarotJourneyReflection;
+use App\Support\Tarot\TarotLibrary;
 use App\Support\Tarot\TarotUi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -149,12 +152,17 @@ class MyTarotReflectionController extends Controller
 
         $data = $request->validate([
             'completion_key' => ['required', 'uuid'],
-            'question' => ['required', 'string', 'min:'.TarotCatalog::QUESTION_MIN, 'max:'.TarotCatalog::QUESTION_MAX],
+            'question' => ['nullable', 'string', 'max:'.TarotCatalog::QUESTION_MAX],
+            'skip' => ['sometimes', 'boolean'],
         ]);
 
-        $question = $this->sanitizeQuestion($data['question']);
-        if (mb_strlen($question) < TarotCatalog::QUESTION_MIN) {
-            throw ValidationException::withMessages(['question' => 'Please enter a clearer question.']);
+        $question = ! empty($data['skip'])
+            ? ''
+            : $this->sanitizeQuestion((string) ($data['question'] ?? ''));
+        if (mb_strlen($question) > TarotCatalog::QUESTION_MAX) {
+            throw ValidationException::withMessages([
+                'question' => 'Keep your question under '.TarotCatalog::QUESTION_MAX.' characters.',
+            ]);
         }
 
         $this->bind($user, $data['completion_key']);
@@ -293,6 +301,7 @@ class MyTarotReflectionController extends Controller
 
         $data = $request->validate([
             'completion_key' => ['required', 'uuid'],
+            'user_note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
 
         $this->bind($user, $data['completion_key']);
@@ -301,6 +310,10 @@ class MyTarotReflectionController extends Controller
             throw ValidationException::withMessages([
                 'session' => 'Your reading session expired before it could be saved.',
             ]);
+        }
+
+        if (array_key_exists('user_note', $data)) {
+            $this->draft->rememberUserNote(is_string($data['user_note'] ?? null) ? $data['user_note'] : '');
         }
 
         try {
@@ -397,6 +410,7 @@ class MyTarotReflectionController extends Controller
     {
         $spreadType = (string) ($payload['spread_type'] ?? TarotCatalog::SPREAD_ONE);
         $cards = is_array($payload['cards'] ?? null) ? $payload['cards'] : [];
+        $journey = $this->presentJourney($payload);
 
         return [
             'category' => $payload['category'] ?? null,
@@ -408,6 +422,15 @@ class MyTarotReflectionController extends Controller
             'spread_label' => TarotCatalog::spreadLabel($spreadType),
             'reversed_enabled' => ($payload['reversed_enabled'] ?? false) === true,
             'overall_reflection' => $payload['overall_reflection'] ?? null,
+            'journey' => $journey,
+            'share_text' => $this->shareTextForPayload([
+                'category' => $payload['category'] ?? null,
+                'category_label' => isset($payload['category'])
+                    ? TarotCatalog::categoryLabel((string) $payload['category'])
+                    : null,
+                'cards' => $cards,
+                'journey' => $journey,
+            ]),
             'reflection_prompt' => TarotCatalog::reflectionPrompt($spreadType),
             'disclaimer' => TarotCatalog::disclaimer(),
             'cards' => array_map(fn (array $card) => [
@@ -421,8 +444,13 @@ class MyTarotReflectionController extends Controller
                 'position_order' => $card['position_order'],
                 'is_reversed' => (bool) $card['is_reversed'],
                 'orientation_label' => $card['orientation_label'],
+                'keywords' => (string) ($card['keywords'] ?? ''),
                 'core_meaning' => $card['core_meaning'],
+                'journey_line' => (string) ($card['journey_line'] ?? $card['core_meaning'] ?? ''),
+                'journey_action' => (string) ($card['journey_action'] ?? $card['suggested_action'] ?? ''),
                 'insight' => $card['insight'],
+                'reflection_question' => $card['reflection_question'] ?? null,
+                'suggested_action' => $card['suggested_action'] ?? null,
                 'glyph' => TarotUi::suitGlyph(
                     is_string($card['suit'] ?? null) ? $card['suit'] : null,
                     (string) ($card['arcana'] ?? 'minor')
@@ -442,22 +470,35 @@ class MyTarotReflectionController extends Controller
         $cards = $reading->cards->sortBy('position_order')->values()->map(function ($row) {
             $card = $row->card;
             $isReversed = (bool) $row->is_reversed;
-            $meaning = $card
+            $cardId = (string) ($card?->card_id ?? '');
+            $journey = $cardId !== '' ? TarotJourneyReadingContent::forCard($cardId) : null;
+            $keywords = $journey
+                ? implode(', ', $journey['keywords'])
+                : ($card
+                    ? ($isReversed
+                        ? (string) ($card->reversed_keywords ?? '')
+                        : (string) ($card->upright_keywords ?? ''))
+                    : '');
+            $line = $journey['line'] ?? ($card
                 ? ($isReversed ? $card->reversed_meaning : $card->upright_meaning)
-                : '';
+                : '');
+            $action = $journey['action'] ?? '';
 
             return [
                 'card_id' => $card?->card_id,
-                'card_name' => $card?->card_name,
+                'card_name' => $journey['name'] ?? $card?->card_name,
                 'arcana' => $card?->arcana,
                 'suit' => $card?->suit,
-                'number' => $card?->number,
+                'number' => $journey['number'] ?? $card?->number,
                 'position' => $row->position,
                 'position_label' => $this->positionLabel((string) $row->position),
                 'position_order' => (int) $row->position_order,
                 'is_reversed' => $isReversed,
                 'orientation_label' => $isReversed ? 'Reversed' : 'Upright',
-                'core_meaning' => $meaning,
+                'keywords' => $keywords,
+                'core_meaning' => $line,
+                'journey_line' => $line,
+                'journey_action' => $action,
                 'insight' => $row->insight_text,
                 'glyph' => TarotUi::suitGlyph($card?->suit, (string) ($card?->arcana ?? 'minor')),
                 'icon' => TarotUi::suitIcon($card?->suit, (string) ($card?->arcana ?? 'minor')),
@@ -466,6 +507,35 @@ class MyTarotReflectionController extends Controller
         })->all();
 
         $spreadType = (string) $reading->spread_type;
+        $payload = [
+            'category' => $reading->category,
+            'spread_type' => $spreadType,
+            'cards' => $cards,
+            'overall_reflection' => $reading->overall_reflection,
+            'journey' => null,
+        ];
+        $storedJourney = is_array($reading->journey_json) ? $reading->journey_json : null;
+        if ($storedJourney !== null) {
+            $payload['journey'] = $storedJourney;
+            $payload['overall_reflection'] = $reading->overall_reflection
+                ?? ($storedJourney['story'] ?? null);
+        } else {
+            try {
+                $payload['journey'] = TarotJourneyReflection::build(
+                    (string) ($reading->category ?? 'general-guidance'),
+                    $spreadType,
+                    $cards
+                );
+                if (is_string($reading->overall_reflection) && $reading->overall_reflection !== '') {
+                    $payload['journey']['story'] = $reading->overall_reflection;
+                    $payload['overall_reflection'] = $reading->overall_reflection;
+                } else {
+                    $payload['overall_reflection'] = $payload['journey']['story'] ?? $reading->overall_reflection;
+                }
+            } catch (InvalidArgumentException) {
+                // Keep stored overall_reflection for incomplete historic rows.
+            }
+        }
 
         return [
             'id' => (int) $reading->id,
@@ -476,12 +546,62 @@ class MyTarotReflectionController extends Controller
             'spread_type' => $spreadType,
             'spread_label' => TarotCatalog::spreadLabel($spreadType),
             'reversed_enabled' => (bool) $reading->reversed_enabled,
-            'overall_reflection' => $reading->overall_reflection,
+            'overall_reflection' => $payload['overall_reflection'],
+            'journey' => $payload['journey'],
+            'user_note' => $reading->user_note ?? null,
+            'share_text' => $this->shareTextForPayload([
+                'category' => $reading->category,
+                'category_label' => TarotCatalog::categoryLabel((string) $reading->category),
+                'cards' => $cards,
+                'journey' => $payload['journey'],
+            ]),
             'reflection_prompt' => TarotCatalog::reflectionPrompt($spreadType),
             'disclaimer' => TarotCatalog::disclaimer(),
             'cards' => $cards,
             'created_at' => $this->stamp($reading->created_at),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>|null
+     */
+    private function presentJourney(array $payload): ?array
+    {
+        if (is_array($payload['journey'] ?? null)) {
+            return $payload['journey'];
+        }
+        if (! is_array($payload['cards'] ?? null) || $payload['cards'] === []) {
+            return null;
+        }
+        try {
+            return TarotJourneyReflection::build(
+                (string) ($payload['category'] ?? 'general-guidance'),
+                (string) ($payload['spread_type'] ?? TarotCatalog::SPREAD_ONE),
+                $payload['cards']
+            );
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function shareTextForPayload(array $payload): string
+    {
+        $journey = is_array($payload['journey'] ?? null) ? $payload['journey'] : [];
+        $focus = (string) ($journey['focus_label']
+            ?? ($payload['category_label']
+                ?? TarotCatalog::categoryLabel((string) ($payload['category'] ?? 'general-guidance'))));
+        $names = [];
+        foreach (is_array($payload['cards'] ?? null) ? $payload['cards'] : [] as $card) {
+            if (is_array($card) && isset($card['card_name'])) {
+                $names[] = (string) $card['card_name'];
+            }
+        }
+
+        return TarotLibrary::shareText($focus, $names, (string) ($journey['one_line'] ?? ''));
     }
 
     private function positionLabel(string $position): string

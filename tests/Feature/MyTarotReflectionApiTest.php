@@ -59,9 +59,17 @@ class MyTarotReflectionApiTest extends TestCase
             'category' => 'career-work',
         ])->assertOk();
 
+        // Journey HTML: question is optional (min 0); short text is valid; max 300.
         $this->postJson('/api/v1/my/tarot/question', [
             'completion_key' => $key,
             'question' => 'short',
+        ])
+            ->assertOk()
+            ->assertJsonPath('question', 'short');
+
+        $this->postJson('/api/v1/my/tarot/question', [
+            'completion_key' => $key,
+            'question' => str_repeat('a', TarotCatalog::QUESTION_MAX + 1),
         ])->assertUnprocessable();
 
         $this->postJson('/api/v1/my/tarot/question', [

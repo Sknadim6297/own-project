@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tarot Question — implementation preview (QA only)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="frontend/assets/css/yuktione-tarot.css">
+<style>body{margin:0}</style>
+</head>
+<body class="yk-tarot-body">
+<main class="yk-tarot yk-tools-ds yk-tarot--question" data-yk-tools-ds data-yk-tarot data-yk-tarot-question>
+  <div class="yk-tarot__wrap yk-tarot__wrap--focus">
+    <a class="yk-tarot__q-back" href="#">← Back</a>
+    <div class="yk-tarot__dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+    <p class="yk-tarot__kick">Step 2 of 4 · Career &amp; Work</p>
+    <h1 class="yk-tarot__h">What's on your mind?</h1>
+    <p class="yk-tarot__sub">Ask one open question about yourself. Or skip and let the cards guide you.</p>
+    <form class="yk-tarot__form yk-tarot__form--flush" data-tarot-question-form>
+      <label class="visually-hidden" for="tarot-question">Your question</label>
+      <textarea id="tarot-question" class="yk-tarot__q" name="question" maxlength="300" placeholder="Type your question…" data-tarot-q></textarea>
+      <p class="yk-tarot__q-count"><span data-tarot-count>0</span> / 300</p>
+      <div class="yk-tarot__ex" data-tarot-ex>
+        <button type="button" data-tarot-example="What would help me grow at work?">What would help me grow at work?</button>
+        <button type="button" data-tarot-example="How can I handle this decision with confidence?">How can I handle this decision with confidence?</button>
+      </div>
+      <div class="yk-tarot__q-row">
+        <button class="yk-tarot__q-btn" type="button">Continue</button>
+        <button class="yk-tarot__q-ghost" type="button">Skip: just guide me</button>
+      </div>
+    </form>
+    <p class="yk-tarot__note">For personal reflection only. Cards don't predict the future or what others think.</p>
+  </div>
+</main>
+<script>
+(function () {
+  var area = document.getElementById('tarot-question');
+  var count = document.querySelector('[data-tarot-count]');
+  function sync() { count.textContent = String(area.value.length); }
+  area.addEventListener('input', sync);
+  document.querySelectorAll('[data-tarot-example]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      area.value = btn.getAttribute('data-tarot-example') || '';
+      sync();
+      area.focus();
+    });
+  });
+})();
+</script>
+</body>
+</html>

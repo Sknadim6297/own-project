@@ -150,16 +150,21 @@ class Phase4FTarotRedesignTest extends TestCase
         $this->assertStringNotContainsString('deck_order', $js);
 
         $user = $this->member();
+        // Journey HTML opens on focus — intro redirects into the category screen.
         $this->actingAs($user, 'user')
             ->get(route('tools.tarot.intro'))
+            ->assertRedirect(route('tools.tarot.category'));
+
+        $this->actingAs($user, 'user')
+            ->get(route('tools.tarot.category'))
             ->assertOk()
             ->assertSee('data-yk-tools-ds', false)
-            ->assertSee('data-yk-tarot', false)
-            ->assertSee('One-card clarity')
-            ->assertSee('Three-card reflection')
-            ->assertSee('without prediction', false)
+            ->assertSee('data-yk-tarot-focus', false)
+            ->assertSee('What would you like clarity on?')
+            ->assertSee('Tap one to begin.')
             ->assertSee('yuktione-tarot.js', false)
-            ->assertDontSee('YuktiPoints', false);
+            ->assertDontSee('YuktiPoints', false)
+            ->assertDontSee('Logic', false);
 
         $this->get(route('tools.psychology.mood'))
             ->assertOk()
@@ -174,10 +179,10 @@ class Phase4FTarotRedesignTest extends TestCase
         $draw = $this->actingAs($user, 'user')->get(route('tools.tarot.draw'));
         $draw->assertOk()
             ->assertSee('data-yk-tools-ds', false)
-            ->assertSee('yk-tarot__fan', false)
-            ->assertSee('yk-tarot__facedown', false)
+            ->assertSee('yk-tarot__journey-fan', false)
             ->assertSee('name="slot_token"', false)
-            ->assertSee('name="draw_nonce"', false);
+            ->assertSee('name="draw_nonce"', false)
+            ->assertSee('All 78 cards', false);
 
         $draft = session(TarotDraft::KEY);
         $this->assertCount(78, $draft['deck_order']);
@@ -202,14 +207,20 @@ class Phase4FTarotRedesignTest extends TestCase
                 'slot_token' => $token,
                 'draw_nonce' => $nonce,
             ])
-            ->assertRedirect(route('tools.tarot.reveal'));
+            ->assertRedirect(route('tools.tarot.draw'));
+
+        $this->actingAs($user, 'user')
+            ->get(route('tools.tarot.draw'))
+            ->assertOk()
+            ->assertSee('Reveal my cards');
 
         $reveal = $this->actingAs($user, 'user')->get(route('tools.tarot.reveal'));
         $reveal->assertOk()
             ->assertSee('data-tarot-reveal', false)
             ->assertSee('data-tarot-flip', false)
-            ->assertSee('Your Card')
-            ->assertSee('not a prediction', false)
+            ->assertSee('yk-tarot__journey-flip', false)
+            ->assertSee('Your card')
+            ->assertSee('personal reflection', false)
             ->assertSee('See Full Reading');
 
         // Replay protection.
@@ -236,11 +247,7 @@ class Phase4FTarotRedesignTest extends TestCase
                 'slot_token' => $available[0],
                 'draw_nonce' => $state['draw_nonce'],
             ]);
-            if ($i < 2) {
-                $response->assertRedirect(route('tools.tarot.draw'));
-            } else {
-                $response->assertRedirect(route('tools.tarot.reveal'));
-            }
+            $response->assertRedirect(route('tools.tarot.draw'));
         }
 
         $picks = session(TarotDraft::KEY)['picks'];
@@ -253,7 +260,9 @@ class Phase4FTarotRedesignTest extends TestCase
             ->assertSee('Situation')
             ->assertSee('Challenge')
             ->assertSee('Guidance')
-            ->assertSee('yk-tarot__reveal-list--three', false);
+            ->assertSee('yk-tarot__three', false)
+            ->assertSee('data-yk-tarot-flip-ms="800"', false)
+            ->assertSee('data-yk-tarot-flip-stagger="600"', false);
     }
 
     public function test_reading_save_history_ownership_and_disabled_engine(): void
@@ -268,8 +277,9 @@ class Phase4FTarotRedesignTest extends TestCase
         $readingPage = $this->actingAs($owner, 'user')->get(route('tools.tarot.reading'));
         $readingPage->assertOk()
             ->assertSee('data-yk-tools-ds', false)
-            ->assertSee('Save Reading')
-            ->assertSee('Talk to an Astrology & Tarot Expert')
+            ->assertSee('Save')
+            ->assertSee('Share')
+            ->assertSee('Talk to a tarot expert')
             ->assertSee('not prediction', false);
 
         $key = session(TarotDraft::KEY)['completion_key'];

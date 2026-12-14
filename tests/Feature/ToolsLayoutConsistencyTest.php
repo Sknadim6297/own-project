@@ -117,18 +117,20 @@ class ToolsLayoutConsistencyTest extends TestCase
         $this->assertCount(23, (new \ReflectionClass(ToolsCatalog::class))->getConstant('TOOL_PLACEMENT'));
     }
 
-    public function test_tarot_functional_intro_remains_intact(): void
+    public function test_tarot_functional_focus_entry_remains_intact(): void
     {
         $html = $this->actingAs($this->member('t38-tarot@example.com'), 'user')
+            ->followingRedirects()
             ->get(route('tools.tarot.intro'))
             ->assertOk()
-            ->assertSee('data-yk-tool-shell="1"', false)
-            ->assertSee('Start a Reading')
-            ->assertSee('yk-tarot__disclaimer', false)
-            ->assertSee('yk-tarot__steps', false)
+            ->assertSee('data-yk-tarot-focus', false)
+            ->assertSee('What would you like clarity on?')
+            ->assertSee('Tap one to begin.')
+            ->assertSee('My readings')
             ->getContent();
 
         $this->assertStringNotContainsString('yk-tarot__stack', $html);
+        $this->assertStringNotContainsString('Start a Reading', $html);
     }
 
     private function routeMap(): array

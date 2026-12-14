@@ -248,6 +248,7 @@ Route::prefix('v1')->group(function () {
 
     // Public Tarot catalogue — always 200 with open flag (login still required to draw / save).
     Route::get('/tarot/options', [TarotReflectionController::class, 'options']);
+    Route::get('/tarot/library', [TarotReflectionController::class, 'library']);
 
     // Debt & EMI — guests may calculate; save needs auth (website parity).
     Route::get('/pfm/debt-emi/options', [DebtEmiController::class, 'options']);

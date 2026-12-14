@@ -316,7 +316,7 @@ class TarotExpertLinkingTest extends TestCase
 
         $page = $this->actingAs($user, 'user')->get(route('tools.tarot.reading'));
         $page->assertOk()
-            ->assertSee('Talk to a Tarot Expert')
+            ->assertSee('Talk to a tarot expert')
             ->assertSee('data-tarot-cta="expert"', false)
             ->assertSee('category=astrology-tarot', false)
             ->assertSee('service=online-tarot-reading-consultation', false)
@@ -324,7 +324,8 @@ class TarotExpertLinkingTest extends TestCase
             ->assertDontSee(rawurlencode('What private habit may support my growth right now?'), false);
 
         $html = $page->getContent();
-        $this->assertSame(1, substr_count($html, 'data-tarot-cta="expert"'));
+        // Journey sum-deep + floating action bar both link to experts (HTML #sumExp + #bExp).
+        $this->assertSame(2, substr_count($html, 'data-tarot-cta="expert"'));
 
         $beforeKey = session(TarotDraft::KEY)['completion_key'];
         $this->actingAs($user, 'user')

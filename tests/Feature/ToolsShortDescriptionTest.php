@@ -84,10 +84,6 @@ class ToolsShortDescriptionTest extends TestCase
                 'lead' => ToolPageLeads::for('purpose-values-finder'),
                 'control' => 'data-ps-wizard',
             ],
-            'tools.tarot.intro' => [
-                'lead' => ToolPageLeads::for('tarot-reflection'),
-                'control' => 'Start a Reading',
-            ],
             'tools.pfm.debt-emi' => [
                 'lead' => 'Estimate your monthly loan repayments',
                 'control' => 'name="principal"',
@@ -117,6 +113,17 @@ class ToolsShortDescriptionTest extends TestCase
             $this->assertNotFalse($controlPos, "Missing functional control on {$route}");
             $this->assertLessThan($controlPos, $leadPos, "Lead must appear before functional control on {$route}");
         }
+
+        // Tarot journey HTML opens on focus (no welcome / tool-page-lead chrome).
+        $tarotFocus = $this->actingAs($user, 'user')
+            ->followingRedirects()
+            ->get(route('tools.tarot.intro'))
+            ->assertOk()
+            ->assertSee('What would you like clarity on?', false)
+            ->assertSee('Tap one to begin.', false)
+            ->assertSee('data-yk-tarot-focus', false)
+            ->getContent();
+        $this->assertStringContainsString('Love & Relationships', $tarotFocus);
     }
 
     public function test_required_disclaimers_and_start_actions_remain(): void
@@ -131,10 +138,14 @@ class ToolsShortDescriptionTest extends TestCase
         $this->assertStringContainsString('not financial advice', $debt);
         $this->assertStringContainsString('data-pfm-form', $debt);
 
-        $tarot = $this->actingAs($user, 'user')->get(route('tools.tarot.intro'))->assertOk()->getContent();
-        $this->assertStringContainsString('yk-tarot__disclaimer', $tarot);
-        $this->assertStringContainsString('yk-tarot__steps', $tarot);
-        $this->assertStringContainsString('Start a Reading', $tarot);
+        $tarot = $this->actingAs($user, 'user')
+            ->followingRedirects()
+            ->get(route('tools.tarot.intro'))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('data-yk-tarot-focus', $tarot);
+        $this->assertStringContainsString('Tap one to begin.', $tarot);
+        $this->assertStringContainsString('For personal reflection only', $tarot);
 
         $career = $this->actingAs($user, 'user')->get(route('tools.career-interest'))->assertOk()->getContent();
         $this->assertStringContainsString('does not measure ability', $career);

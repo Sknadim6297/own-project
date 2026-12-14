@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\TarotCard;
 use App\Support\Tarot\TarotCatalog;
+use App\Support\Tarot\TarotJourneyReadingContent;
+use App\Support\Tarot\TarotJourneyReflection;
 use InvalidArgumentException;
 
 class TarotInterpretationService
@@ -31,9 +33,11 @@ class TarotInterpretationService
         if (! is_string($category) || ! isset(TarotCatalog::categories()[$category])) {
             throw new InvalidArgumentException('Category is missing.');
         }
-        if (! is_string($question) || trim($question) === '') {
+        // Empty string is valid (skipped / optional question → "General guidance" in UI).
+        if (! is_string($question)) {
             throw new InvalidArgumentException('Question is missing.');
         }
+        $question = trim($question);
 
         $needed = TarotCatalog::spreads()[$spreadType]['count'];
         if (count($picks) !== $needed) {
@@ -71,50 +75,60 @@ class TarotInterpretationService
                 throw new InvalidArgumentException('Card meaning content is missing for '.$card->card_id.'.');
             }
 
+            $journeyCard = TarotJourneyReadingContent::forCard((string) $card->card_id);
+            if ($journeyCard === null) {
+                throw new InvalidArgumentException('Journey reading content missing for '.$card->card_id.'.');
+            }
+
+            // Journey HTML line / keywords / action are the primary results copy.
+            $journeyKeywords = implode(', ', $journeyCard['keywords']);
+            $journeyLine = $journeyCard['line'];
+            $journeyAction = $journeyCard['action'];
+
             $readingContext = $this->composeReadingContext(
                 categoryKey: $category,
                 categoryLabel: $categoryMeta['label'],
                 categoryLens: $categoryMeta['lens'],
                 question: $question,
-                cardName: $card->card_name,
+                cardName: $journeyCard['name'],
                 orientation: $isReversed ? 'reversed' : 'upright',
                 positionKey: $position['key'],
                 positionLabel: $position['label'],
                 positionPrompt: $position['prompt'],
-                meaning: $meaning,
-                keywords: $keywords,
+                meaning: $journeyLine,
+                keywords: $journeyKeywords,
             );
 
             $revealedCards[] = [
                 'card_id' => $card->card_id,
-                'card_name' => $card->card_name,
+                'card_name' => $journeyCard['name'],
                 'arcana' => $card->arcana,
                 'suit' => $card->suit,
-                'number' => $card->number,
+                'journey_suit' => $journeyCard['suit'],
+                'number' => $journeyCard['number'],
                 'position' => $position['key'],
                 'position_label' => $position['label'],
                 'position_order' => (int) ($pick['position_order'] ?? ($index + 1)),
                 'is_reversed' => $isReversed,
                 'orientation_label' => $isReversed ? 'Reversed' : 'Upright',
-                'keywords' => $keywords,
-                'core_meaning' => $meaning,
+                'keywords' => $journeyKeywords,
+                'core_meaning' => $journeyLine,
+                'journey_line' => $journeyLine,
+                'journey_action' => $journeyAction,
                 'insight' => $readingContext['insight'],
                 'reflection_question' => $readingContext['reflection_question'],
-                'suggested_action' => $readingContext['suggested_action'],
+                'suggested_action' => $journeyAction,
                 'image_path' => $card->image_path,
             ];
         }
 
-        $overall = null;
-        if ($spreadType === TarotCatalog::SPREAD_THREE) {
-            $overall = $this->composeSynthesis($categoryMeta['label'], $question, $revealedCards);
-        } elseif ($spreadType === TarotCatalog::SPREAD_ONE) {
-            $overall = $this->composeOneCardReflection($revealedCards[0], $categoryMeta['label'], $question);
-        }
+        $journey = TarotJourneyReflection::build($category, $spreadType, $revealedCards);
+        $overall = $journey['story'];
 
         $payload = [
             'cards' => $revealedCards,
             'overall_reflection' => $overall,
+            'journey' => $journey,
             'category' => $category,
             'category_label' => $categoryMeta['label'],
             'question' => $question,
