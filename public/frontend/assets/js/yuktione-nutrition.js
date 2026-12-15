@@ -477,12 +477,12 @@
       return `<p class="empty">No foods matched. Try a shorter word, or add it from the pack label below.</p>`;
     }
     if (cfg.catalogueCount > 0) {
-      return `<p class="empty">Published catalogue foods will appear here after admin approval.</p>`;
+      return `<p class="empty">No foods matched. Try a shorter word, or add it from the pack label below.</p>`;
     }
     if (!cfg.authenticated) {
-      return `<p class="empty">Sign in with a development account to preview the imported draft catalogue locally.</p>`;
+      return `<p class="empty">Sign in to search the food catalogue and add meals.</p>`;
     }
-    return `<p class="empty">Draft catalogue preview is off. Enable <code>YUKTIONE_NUTRITION_CATALOGUE_PREVIEW</code> in local .env.</p>`;
+    return `<p class="empty">The food catalogue is not available for this account yet. You can still add a food from its pack label.</p>`;
   }
 
   function dietMark(f) {
@@ -697,9 +697,6 @@
       }
 
       html += '<button type="button" class="addpk2" id="addPk">📦 Can\'t find it? <u>Add a food from its pack label</u></button>';
-      if (cfg.cataloguePreview) {
-        html += '<p class="hint" style="margin-top:8px">Local draft catalogue preview is on — foods are not publicly published.</p>';
-      }
       $('shb').innerHTML = html;
       $('shb').scrollTop = 0;
       $('shb').querySelectorAll('[data-cm]').forEach((b) => {
