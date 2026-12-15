@@ -100,13 +100,21 @@
                             </div>
                         @endforeach
 
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label class="form-label" for="source_name">Source name</label>
                             <input id="source_name" class="form-control" name="source_name" value="{{ old('source_name', $food->source_name) }}">
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label class="form-label" for="source_url">Source URL</label>
                             <input id="source_url" class="form-control" name="source_url" value="{{ old('source_url', $food->source_url) }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="source_license">Source license</label>
+                            <input id="source_license" class="form-control" name="source_license" value="{{ old('source_license', $food->source_license) }}" maxlength="80" placeholder="e.g. ODbL, IFCT, INDB">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="source_attribution">Source attribution</label>
+                            <input id="source_attribution" class="form-control" name="source_attribution" value="{{ old('source_attribution', $food->source_attribution) }}" maxlength="500">
                         </div>
                         <div class="col-md-4">
                             <label class="form-label" for="verification_status">Verification</label>
@@ -116,11 +124,44 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="nutrient_completeness">Completeness</label>
+                            <select id="nutrient_completeness" class="form-select" name="nutrient_completeness">
+                                <option value="">—</option>
+                                @foreach (($completeness ?? []) as $key => $label)
+                                    <option value="{{ $key }}" @selected(old('nutrient_completeness', $food->nutrient_completeness) === $key)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Catalogue type</label>
+                            <div class="form-control-plaintext">{{ ($catalogueTypes[$food->catalogue_type] ?? null) ?: ($food->catalogue_type ?: '—') }}</div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="notes">Internal notes</label>
+                            <textarea id="notes" class="form-control" name="notes" rows="2" maxlength="2000">{{ old('notes', $food->notes) }}</textarea>
+                        </div>
                         <div class="col-md-4 d-flex align-items-end">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="is_published" value="1" id="is_published" @checked(old('is_published', $food->is_published))>
-                                <label class="form-check-label" for="is_published">Published in catalogue (verified only)</label>
+                                <label class="form-check-label" for="is_published">Published in catalogue</label>
                             </div>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="is_flagged" value="1" id="is_flagged" @checked(old('is_flagged', $food->is_flagged))>
+                                <label class="form-check-label" for="is_flagged">Flagged for review</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="requires_deep_fry_review" value="1" id="requires_deep_fry_review" @checked(old('requires_deep_fry_review', $food->requires_deep_fry_review))>
+                                <label class="form-check-label" for="requires_deep_fry_review">Deep-fry review required</label>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="flag_reason">Flag reason</label>
+                            <input id="flag_reason" class="form-control" name="flag_reason" value="{{ old('flag_reason', $food->flag_reason) }}" maxlength="500">
                         </div>
                         @if ($food->exists && $food->isVerified())
                             <div class="col-md-4 d-flex align-items-end">
@@ -130,7 +171,23 @@
                                 </div>
                             </div>
                         @endif
-                        <div class="col-12"><hr><h2 class="fs-16">Serving definition (optional)</h2></div>
+
+                        @if ($food->exists && isset($licensing, $publishEligibility))
+                            <div class="col-12">
+                                <div class="border rounded p-3 bg-light">
+                                    <div class="fw-semibold mb-1">Publication readiness</div>
+                                    <div class="small mb-1">Licensing: {{ $licensing['label'] }}</div>
+                                    @if ($publishEligibility['eligible'])
+                                        <div class="small text-success">Eligible to publish (verification + licensing + flags OK).</div>
+                                    @else
+                                        <div class="small text-danger">{{ implode(' ', $publishEligibility['reasons']) }}</div>
+                                    @endif
+                                    <div class="form-text">Verification, licensing clearance, and publication are separate controls.</div>
+                                </div>
+                            </div>
+                        @endif
+
+                        <div class="col-12"><hr><h2 class="fs-16">Primary serving (editable)</h2></div>
 
                         @php $serving = $food->relationLoaded('servings') ? $food->servings->first() : null; @endphp
                         <div class="col-md-3">
@@ -149,6 +206,34 @@
                             <label class="form-label" for="serving_grams">Grams equivalent</label>
                             <input id="serving_grams" class="form-control" type="number" step="0.0001" name="serving_grams" value="{{ old('serving_grams', optional($serving)->grams_equivalent) }}" placeholder="Leave blank if unknown">
                         </div>
+
+                        @if ($food->exists && $food->relationLoaded('servings') && $food->servings->count() > 1)
+                            <div class="col-12">
+                                <div class="fw-semibold fs-14 mb-1">All servings on record</div>
+                                <ul class="mb-0 small">
+                                    @foreach ($food->servings as $s)
+                                        <li>#{{ $s->id }} {{ $s->label }} — {{ $s->quantity }} {{ $s->unit }}@if ($s->grams_equivalent) ({{ $s->grams_equivalent }} g)@endif</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
+                        @if ($food->exists && $food->relationLoaded('plateComponents') && $food->plateComponents->isNotEmpty())
+                            <div class="col-12">
+                                <div class="fw-semibold fs-14 mb-1">Plate components</div>
+                                <ul class="mb-0 small">
+                                    @foreach ($food->plateComponents as $comp)
+                                        <li>{{ $comp->component_name ?: ($comp->component_client_food_id ?: 'Component') }}
+                                            @if ($comp->component_food_id)
+                                                · food #{{ $comp->component_food_id }}
+                                            @else
+                                                · unresolved reference
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
                     </div>
 
                     <div class="mt-4 d-flex gap-2">
@@ -163,14 +248,15 @@
             <div class="card custom-card mt-3">
                 <div class="card-header">Review actions</div>
                 <div class="card-body">
-                    <p class="small text-muted">Verification requires source basis notes. Publication requires verified status. Imported values are never auto-verified.</p>
+                    <p class="small text-muted">Verification requires source basis notes. Licensing clearance is a separate audit action for IFCT/INDB. Publication requires verified status plus licensing clearance where required. Imported values are never auto-verified.</p>
                     <form method="post" action="{{ route('admin.nutrition-foods.review', $food) }}" class="row g-2">
                         @csrf
                         <div class="col-md-3">
                             <label class="form-label" for="review-action">Action</label>
                             <select id="review-action" class="form-select" name="action" required>
-                                <option value="verify">Verify</option>
+                                <option value="verify">Verify nutrition</option>
                                 <option value="needs_verification">Needs verification</option>
+                                <option value="clear_licensing">Clear licensing (audit)</option>
                                 <option value="reject">Reject</option>
                                 <option value="publish">Publish</option>
                                 <option value="unpublish">Unpublish</option>

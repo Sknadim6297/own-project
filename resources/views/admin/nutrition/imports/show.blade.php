@@ -59,7 +59,9 @@
                 </div>
             </div>
             @if ($rows->hasPages())
-                <div class="card-footer">{{ $rows->links() }}</div>
+                <div class="card-footer d-flex justify-content-end">
+                    {{ $rows->onEachSide(1)->links('pagination::bootstrap-4') }}
+                </div>
             @endif
         </div>
     </div>

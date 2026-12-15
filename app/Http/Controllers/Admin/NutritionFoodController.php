@@ -6,8 +6,10 @@ use App\Http\Controllers\Admin\Concerns\AuthorizesToolRegistry;
 use App\Http\Controllers\Controller;
 use App\Models\NutritionFood;
 use App\Models\NutritionFoodCategory;
+use App\Services\Nutrition\NutritionFoodBulkActionService;
 use App\Services\Nutrition\NutritionFoodReviewService;
 use App\Support\Nutrition\NutritionCatalog;
+use App\Support\Nutrition\NutritionPublicationRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,45 +21,23 @@ class NutritionFoodController extends Controller
 {
     use AuthorizesToolRegistry;
 
-    public function index(Request $request)
+    public function index(Request $request, NutritionFoodBulkActionService $bulk)
     {
         $this->authorizeToolRegistry('tools_management');
 
-        $foods = NutritionFood::query()
+        $perPage = (int) $request->query('per_page', 25);
+        if (! in_array($perPage, [25, 50, 100], true)) {
+            $perPage = 25;
+        }
+
+        $filters = $request->only([
+            'q', 'status', 'completeness', 'catalogue_type', 'published', 'flagged', 'batch_id', 'license',
+        ]);
+
+        $foods = $bulk->filteredQuery($filters)
             ->with(['category', 'importBatch'])
-            ->when($request->query('q'), function ($query, $q) {
-                $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string) $q).'%';
-                $query->where(function ($inner) use ($like) {
-                    $inner->where('name', 'like', $like)
-                        ->orWhere('brand', 'like', $like)
-                        ->orWhere('variant', 'like', $like)
-                        ->orWhere('alternative_names', 'like', $like)
-                        ->orWhere('client_food_id', 'like', $like)
-                        ->orWhere('food_group', 'like', $like);
-                });
-            })
-            ->when($request->query('status'), fn ($q, $s) => $q->where('verification_status', $s))
-            ->when($request->query('completeness'), fn ($q, $c) => $q->where('nutrient_completeness', $c))
-            ->when($request->query('catalogue_type'), fn ($q, $t) => $q->where('catalogue_type', $t))
-            ->when($request->query('published'), function ($q, $p) {
-                if ($p === '1') {
-                    $q->where('is_published', true);
-                } elseif ($p === '0') {
-                    $q->where('is_published', false);
-                }
-            })
-            ->when($request->query('flagged'), function ($q, $f) {
-                if ($f === '1') {
-                    $q->where('is_flagged', true);
-                } elseif ($f === '0') {
-                    $q->where(function ($inner) {
-                        $inner->where('is_flagged', false)->orWhereNull('is_flagged');
-                    });
-                }
-            })
-            ->when($request->query('batch_id'), fn ($q, $id) => $q->where('nutrition_import_batch_id', $id))
             ->orderByDesc('id')
-            ->paginate(40)
+            ->paginate($perPage)
             ->withQueryString();
 
         return view('admin.nutrition.foods.index', [
@@ -65,7 +45,76 @@ class NutritionFoodController extends Controller
             'statuses' => NutritionCatalog::VERIFICATION_STATUSES,
             'completeness' => NutritionCatalog::NUTRIENT_COMPLETENESS,
             'catalogueTypes' => NutritionCatalog::CATALOGUE_TYPES,
+            'stats' => $bulk->catalogueStats(),
+            'filters' => $filters,
+            'matchedTotal' => $foods->total(),
         ]);
+    }
+
+    public function bulk(Request $request, NutritionFoodBulkActionService $bulk)
+    {
+        $this->authorizeToolRegistry('tools_management');
+
+        $data = $request->validate([
+            'action' => ['required', 'in:preview_publish,publish,unpublish,needs_verification,clear_licensing'],
+            'selection_mode' => ['required', 'in:ids,filtered'],
+            'food_ids' => ['nullable', 'array'],
+            'food_ids.*' => ['integer'],
+            'confirm_filtered' => ['sometimes', 'boolean'],
+            'confirm_publish' => ['sometimes', 'boolean'],
+            'source_basis' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'q' => ['nullable', 'string', 'max:180'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'completeness' => ['nullable', 'string', 'max:40'],
+            'catalogue_type' => ['nullable', 'string', 'max:40'],
+            'published' => ['nullable', 'string', 'max:10'],
+            'flagged' => ['nullable', 'string', 'max:10'],
+            'batch_id' => ['nullable', 'integer'],
+            'license' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        if ($data['action'] === 'publish' && ! $request->boolean('confirm_publish')) {
+            return back()->withErrors([
+                'action' => 'Confirm bulk publication after reviewing the eligibility summary.',
+            ])->withInput();
+        }
+
+        try {
+            $result = $bulk->run(
+                $data['action'],
+                $data['food_ids'] ?? [],
+                $data['selection_mode'],
+                $request->only([
+                    'q', 'status', 'completeness', 'catalogue_type', 'published', 'flagged', 'batch_id', 'license',
+                ]),
+                auth('admin')->id(),
+                $data['source_basis'] ?? null,
+                $data['notes'] ?? null,
+                $request->boolean('confirm_filtered')
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['action' => $e->getMessage()])->withInput();
+        }
+
+        if ($data['action'] === 'preview_publish') {
+            return back()
+                ->with('bulk_preview', $result['classification'] ?? null)
+                ->with('success', implode(' ', $result['messages'] ?? []));
+        }
+
+        $summary = sprintf(
+            'Bulk %s finished: %d succeeded, %d skipped, %d failed (of %d processed).',
+            $data['action'],
+            $result['succeeded'],
+            $result['skipped'],
+            $result['failed'],
+            $result['processed']
+        );
+
+        return back()
+            ->with('success', $summary)
+            ->with('bulk_messages', $result['messages'] ?? []);
     }
 
 
@@ -79,6 +128,8 @@ class NutritionFoodController extends Controller
             'states' => NutritionCatalog::PREPARATION_STATES,
             'bases' => NutritionCatalog::REFERENCE_BASES,
             'statuses' => NutritionCatalog::VERIFICATION_STATUSES,
+            'completeness' => NutritionCatalog::NUTRIENT_COMPLETENESS,
+            'catalogueTypes' => NutritionCatalog::CATALOGUE_TYPES,
         ]);
     }
 
@@ -92,10 +143,16 @@ class NutritionFoodController extends Controller
         return redirect()->route('admin.nutrition-foods.edit', $food)->with('success', 'Food created as unverified until reviewed.');
     }
 
-    public function edit(NutritionFood $nutritionFood)
+    public function edit(NutritionFood $nutritionFood, NutritionPublicationRules $publicationRules)
     {
         $this->authorizeToolRegistry('tools_management');
-        $nutritionFood->load(['servings', 'category', 'reviewEvents' => fn ($q) => $q->latest()->limit(20), 'duplicateReviews.candidate']);
+        $nutritionFood->load([
+            'servings' => fn ($q) => $q->orderBy('display_order')->orderBy('id'),
+            'category',
+            'plateComponents' => fn ($q) => $q->orderBy('display_order'),
+            'reviewEvents' => fn ($q) => $q->latest()->limit(30),
+            'duplicateReviews.candidate',
+        ]);
 
         return view('admin.nutrition.foods.form', [
             'food' => $nutritionFood,
@@ -104,16 +161,36 @@ class NutritionFoodController extends Controller
             'bases' => NutritionCatalog::REFERENCE_BASES,
             'statuses' => NutritionCatalog::VERIFICATION_STATUSES,
             'completeness' => NutritionCatalog::NUTRIENT_COMPLETENESS,
+            'catalogueTypes' => NutritionCatalog::CATALOGUE_TYPES,
+            'licensing' => $publicationRules->licensingState($nutritionFood),
+            'publishEligibility' => $publicationRules->publishEligibility($nutritionFood),
         ]);
     }
 
-    public function update(Request $request, NutritionFood $nutritionFood)
+    public function update(Request $request, NutritionFood $nutritionFood, NutritionPublicationRules $publicationRules)
     {
         $this->authorizeToolRegistry('tools_management');
         if ($nutritionFood->isVerified() && ! $request->boolean('allow_verified_edit')) {
             return back()->withErrors(['verification_status' => 'Verified foods are protected. Confirm allow_verified_edit to change nutrient values.']);
         }
-        $nutritionFood->update($this->validated($request));
+        $data = $this->validated($request);
+        if (($data['is_published'] ?? false) === true) {
+            if (! $nutritionFood->relationLoaded('reviewEvents')) {
+                $nutritionFood->load(['reviewEvents' => fn ($q) => $q->where('action', 'clear_licensing')]);
+            }
+            $probe = $nutritionFood->replicate();
+            $probe->id = $nutritionFood->id;
+            $probe->exists = true;
+            $probe->fill($data);
+            $probe->setRelation('reviewEvents', $nutritionFood->reviewEvents);
+            $eligibility = $publicationRules->publishEligibility($probe);
+            if (! $eligibility['eligible']) {
+                return back()->withErrors([
+                    'is_published' => implode(' ', $eligibility['reasons']),
+                ])->withInput();
+            }
+        }
+        $nutritionFood->update($data);
         $this->syncDefaultServing($nutritionFood, $request);
 
         return redirect()->route('admin.nutrition-foods.edit', $nutritionFood)->with('success', 'Food updated.');
@@ -123,7 +200,7 @@ class NutritionFoodController extends Controller
     {
         $this->authorizeToolRegistry('tools_management');
         $data = $request->validate([
-            'action' => ['required', 'in:verify,needs_verification,reject,publish,unpublish'],
+            'action' => ['required', 'in:verify,needs_verification,reject,publish,unpublish,clear_licensing'],
             'source_basis' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'publish_after_verify' => ['sometimes', 'boolean'],
@@ -183,11 +260,19 @@ class NutritionFoodController extends Controller
             'saturated_fat_g' => ['nullable', 'numeric'],
             'source_name' => ['nullable', 'string', 'max:180'],
             'source_url' => ['nullable', 'string', 'max:255'],
+            'source_attribution' => ['nullable', 'string', 'max:500'],
+            'source_license' => ['nullable', 'string', 'max:80'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'verification_status' => ['required', Rule::in(array_keys(NutritionCatalog::VERIFICATION_STATUSES))],
             'nutrient_completeness' => ['nullable', Rule::in(array_keys(NutritionCatalog::NUTRIENT_COMPLETENESS))],
+            'is_flagged' => ['sometimes', 'boolean'],
+            'flag_reason' => ['nullable', 'string', 'max:500'],
+            'requires_deep_fry_review' => ['sometimes', 'boolean'],
             'is_published' => ['sometimes', 'boolean'],
         ]);
         $data['is_published'] = $request->boolean('is_published');
+        $data['is_flagged'] = $request->boolean('is_flagged');
+        $data['requires_deep_fry_review'] = $request->boolean('requires_deep_fry_review');
         if (($data['is_published'] ?? false) && ($data['verification_status'] ?? '') !== 'verified') {
             $data['is_published'] = false;
         }

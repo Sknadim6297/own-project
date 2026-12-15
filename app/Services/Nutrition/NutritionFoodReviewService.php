@@ -39,9 +39,22 @@ class NutritionFoodReviewService
             $food->source_verified_at = null;
         } elseif ($action === 'unpublish') {
             $food->is_published = false;
+        } elseif ($action === 'clear_licensing') {
+            if (! filled($sourceBasis)) {
+                throw new InvalidArgumentException('Licensing clearance requires an identifiable permission / credit basis.');
+            }
+            if (! filled($notes)) {
+                throw new InvalidArgumentException('Licensing clearance requires review notes.');
+            }
+            // Licensing clearance is recorded only via audit events; verification and publish stay separate.
         } elseif ($action === 'publish') {
             if ($food->verification_status !== 'verified') {
                 throw new InvalidArgumentException('Only verified foods may be published to the public catalogue.');
+            }
+            $rules = app(\App\Support\Nutrition\NutritionPublicationRules::class);
+            $eligibility = $rules->publishEligibility($food);
+            if (! $eligibility['eligible']) {
+                throw new InvalidArgumentException(implode(' ', $eligibility['reasons']));
             }
             $food->is_published = true;
         } elseif ($action === 'update_status') {
@@ -62,6 +75,11 @@ class NutritionFoodReviewService
         if ($publish === true) {
             if ($food->verification_status !== 'verified') {
                 throw new InvalidArgumentException('Cannot publish an unverified food.');
+            }
+            $rules = app(\App\Support\Nutrition\NutritionPublicationRules::class);
+            $eligibility = $rules->publishEligibility($food);
+            if (! $eligibility['eligible']) {
+                throw new InvalidArgumentException(implode(' ', $eligibility['reasons']));
             }
             $food->is_published = true;
         }

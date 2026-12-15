@@ -18,8 +18,13 @@
         </div>
 
         <div class="alert alert-info">
-            Import via CLI only: <code>php artisan nutrition:import-foods --dry-run</code> then
-            <code>php artisan nutrition:import-foods --source=all</code>. Source workbooks stay in private storage.
+            <div class="mb-2"><strong>Current Food Master importer</strong> (production catalogue):</div>
+            <div><code>php artisan nutrition:import-food-master --dry-run</code></div>
+            <div class="mb-2"><code>php artisan nutrition:import-food-master</code></div>
+            <div class="small mb-0 text-muted">
+                Legacy importer <code>nutrition:import-foods</code> remains available for older worksheets.
+                Do not reimport an already completed Food Master batch. Source workbooks stay outside the public document root.
+            </div>
         </div>
 
         <div class="card custom-card">
@@ -62,7 +67,9 @@
                 </div>
             </div>
             @if ($batches->hasPages())
-                <div class="card-footer">{{ $batches->links() }}</div>
+                <div class="card-footer d-flex justify-content-end">
+                    {{ $batches->onEachSide(1)->links('pagination::bootstrap-4') }}
+                </div>
             @endif
         </div>
     </div>

@@ -436,6 +436,7 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
         Route::get('nutrition-foods', [\App\Http\Controllers\Admin\NutritionFoodController::class, 'index'])->name('nutrition-foods.index');
         Route::get('nutrition-foods/create', [\App\Http\Controllers\Admin\NutritionFoodController::class, 'create'])->name('nutrition-foods.create');
         Route::post('nutrition-foods', [\App\Http\Controllers\Admin\NutritionFoodController::class, 'store'])->name('nutrition-foods.store');
+        Route::post('nutrition-foods/bulk', [\App\Http\Controllers\Admin\NutritionFoodController::class, 'bulk'])->name('nutrition-foods.bulk');
         Route::get('nutrition-foods/{nutritionFood}/edit', [\App\Http\Controllers\Admin\NutritionFoodController::class, 'edit'])->name('nutrition-foods.edit');
         Route::put('nutrition-foods/{nutritionFood}', [\App\Http\Controllers\Admin\NutritionFoodController::class, 'update'])->name('nutrition-foods.update');
         Route::post('nutrition-foods/{nutritionFood}/review', [\App\Http\Controllers\Admin\NutritionFoodController::class, 'review'])->name('nutrition-foods.review');
