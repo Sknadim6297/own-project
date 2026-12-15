@@ -257,9 +257,15 @@
 		<link href="{{ asset('frontend/assets/css/yuktione-pfm.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-pfm.css')) }}" rel="stylesheet">
 		<script src="{{ asset('frontend/assets/js/yuktione-pfm.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-pfm.js')) }}" defer></script>
 	@endif
+<<<<<<< Updated upstream
 	@if (request()->routeIs('tools.pfm.money-planner*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-money-planner.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-money-planner.css')) }}" rel="stylesheet">
 		<script src="{{ asset('frontend/assets/js/yuktione-money-planner.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-money-planner.js')) }}" defer></script>
+=======
+	@if (request()->routeIs('tools.pfm.savings-investment*'))
+		<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+		<link href="{{ asset('frontend/assets/css/yuktione-savings.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-savings.css')) }}" rel="stylesheet">
+>>>>>>> Stashed changes
 	@endif
 	@if (request()->routeIs('tools.ps', 'tools.ps.*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-ps.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-ps.css')) }}" rel="stylesheet">

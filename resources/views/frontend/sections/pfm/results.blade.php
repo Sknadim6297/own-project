@@ -14,9 +14,9 @@
     $recalculateLabel = $isEmergency
         ? 'Recalculate'
         : ($isEditing ? 'Edit inputs' : 'Edit &amp; recalculate');
-    $saveLabel = in_array($toolKey, ['monthly-money-planner', 'emergency-fund-calculator'], true)
-        ? 'Save Calculation'
-        : 'Save result';
+    $saveLabel = $isSavings
+        ? 'Save'
+        : (in_array($toolKey, ['monthly-money-planner', 'emergency-fund-calculator'], true) ? 'Save Calculation' : 'Save result');
     $saveGuestLabel = $saveLabel.' (sign in)';
     $resultHeroIcons = [
         'monthly-money-planner' => 'wallet',
@@ -39,6 +39,7 @@
             'authenticated' => $authenticated,
         ])
     @else
+    @unless ($isSavings)
     @include('frontend.sections.pfm.partials.page-hero', [
         'crumbs' => $isEditing
             ? [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Edit preview', null]]
@@ -57,9 +58,10 @@
                     ? 'Understand your total contributions and estimated investment growth under the assumptions you entered.'
                     : ($result['summary'] ?? ''))),
     ])
+    @endunless
 
-    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet">
-        <section class="yk-pfm__card" aria-labelledby="pfm-results-heading">
+    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet{{ $isSavings ? ' yksi-wrap' : '' }}">
+        <section class="yk-pfm__card{{ $isSavings ? ' yksi-shell' : '' }}" aria-labelledby="pfm-results-heading">
             @if ($errors->any())
                 <p class="yk-pfm__error" role="alert">{{ $errors->first() }}</p>
             @endif
@@ -71,8 +73,7 @@
             @endif
 
             @if ($isSavings)
-                {{-- Task 51 — consolidated maturity / returns presentation (includes KPI, charts, conclusion). --}}
-                @include('frontend.sections.pfm.partials.savings-conclusion', [
+                @include('frontend.sections.pfm.partials.savings-result', [
                     'result' => $result,
                     'inputs' => $inputs ?? [],
                 ])
@@ -94,6 +95,7 @@
                 @endif
             @endif
 
+            @unless ($isSavings)
             <div class="yk-pfm__actions {{ $isEmergency ? 'yk-ef__actions' : '' }}">
                 @if ($isEditing)
                     <form method="post" action="{{ route($tool['route'].'.save') }}">
@@ -120,7 +122,7 @@
                         'confirm' => true,
                     ])
                 @else
-                    @if ($authenticated)
+                    @if ($authenticated && ! $isSavings)
                         <form method="post" action="{{ route($tool['route'].'.save') }}">
                             @csrf
                             <button type="submit" class="yk-pfm__btn">
@@ -152,7 +154,7 @@
                         'confirm' => true,
                     ])
 
-                    @if ($authenticated)
+                    @if ($authenticated || $isSavings)
                         <a class="yk-pfm__btn yk-pfm__btn--ghost" href="{{ route($tool['route'].'.history') }}">
                             @if ($isEmergency)<x-yk-icon name="history" class="yk-icon--sm" />@endif
                             View History
@@ -165,6 +167,7 @@
                     @endif
                 @endif
             </div>
+            @endunless
         </section>
     </div>
     @endif
