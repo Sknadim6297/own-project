@@ -717,12 +717,13 @@
 
   function drawPack() {
     $('shT').textContent = 'Add from pack label';
-    $('shb').innerHTML = `<div class="pk">
+    const shb = $('shb');
+    shb.innerHTML = `<div class="pk">
       <p class="info">Enter values exactly as printed on the pack. Do not invent nutrients. Pack foods are private to your account.</p>
-      <label>Food name<input type="text" id="pkN" maxlength="120" required></label>
-      <label>Brand (optional)<input type="text" id="pkB" maxlength="80"></label>
+      <label>Food name<input type="text" id="pkN" maxlength="120" required autocomplete="off"></label>
+      <label>Brand (optional)<input type="text" id="pkB" maxlength="80" autocomplete="organization"></label>
       <div class="two">
-        <label>Serving size<input type="number" id="pkG" min="1" max="1000" step="1" value="100"></label>
+        <label>Serving size<input type="number" id="pkG" min="1" max="1000" step="1" value="100" inputmode="decimal"></label>
         <label>Unit
           <select id="pkU" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-top:4px;font:inherit">
             <option value="g">g</option><option value="ml">ml</option>
@@ -730,17 +731,18 @@
         </label>
       </div>
       <div class="two">
-        <label>Energy (kcal / 100)<input type="number" id="pkK" min="0" max="900" step="0.1"></label>
-        <label>Protein (g / 100)<input type="number" id="pkP" min="0" max="100" step="0.1"></label>
+        <label>Energy (kcal / 100)<input type="number" id="pkK" min="0" max="900" step="0.1" inputmode="decimal"></label>
+        <label>Protein (g / 100)<input type="number" id="pkP" min="0" max="100" step="0.1" inputmode="decimal"></label>
       </div>
       <div class="two">
-        <label>Carbs (g / 100)<input type="number" id="pkC" min="0" max="100" step="0.1"></label>
-        <label>Fat (g / 100)<input type="number" id="pkF" min="0" max="100" step="0.1"></label>
+        <label>Carbs (g / 100)<input type="number" id="pkC" min="0" max="100" step="0.1" inputmode="decimal"></label>
+        <label>Fat (g / 100)<input type="number" id="pkF" min="0" max="100" step="0.1" inputmode="decimal"></label>
       </div>
-      <label>Fibre (g / 100, optional)<input type="number" id="pkFb" min="0" max="100" step="0.1"></label>
+      <label>Fibre (g / 100, optional)<input type="number" id="pkFb" min="0" max="100" step="0.1" inputmode="decimal"></label>
       <button type="button" class="btn" id="pkSave">Save pack food</button>
       <button type="button" class="btn2 edt" id="pkBack">Back to search</button>
     </div>`;
+    shb.scrollTop = 0;
     $('pkBack').onclick = () => { $('pickHead').hidden = false; drawPick(); };
     $('pkSave').onclick = async () => {
       if (!requireAuth('Saving a pack food')) return;
@@ -1136,6 +1138,7 @@
     const sheet = $('sheet');
     sheet.hidden = false;
     $('pickHead').hidden = false;
+    document.documentElement.classList.add('yk-cal-sheet-open');
     requestAnimationFrame(() => sheet.classList.add('is-open'));
     drawPick();
   }
@@ -1143,6 +1146,7 @@
   function closeSheet() {
     const sheet = $('sheet');
     sheet.classList.remove('is-open');
+    document.documentElement.classList.remove('yk-cal-sheet-open');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.setTimeout(() => { sheet.hidden = true; }, reduce ? 0 : 200);
   }
@@ -1222,6 +1226,7 @@
       SH.meal = x.meal;
       const sheet = $('sheet');
       sheet.hidden = false;
+      document.documentElement.classList.add('yk-cal-sheet-open');
       requestAnimationFrame(() => sheet.classList.add('is-open'));
       if (x.pack_id) drawAmtFood(null, +ed.dataset.ed, x.pack_id);
       else if (x.food_id) drawAmtFood(x.food_id, +ed.dataset.ed, null);

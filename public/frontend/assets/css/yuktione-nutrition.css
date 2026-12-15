@@ -35,3 +35,32 @@ body.yk-cal-page{background:#f6f6f8}
 @media(prefers-reduced-motion:reduce){
   .yk-cal .sheet,.yk-cal .sheet .sh,.yk-cal #rg,.yk-cal .track i,.yk-cal .fc,.yk-cal .split i,.yk-cal .toast{transition:none!important;animation:none!important}
 }
+
+/* Pack / add-food sheet: keep full form reachable on short viewports */
+.yk-cal .sheet{z-index:80;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.yk-cal .sh{
+  max-height:min(92vh,100dvh - 12px);
+  min-height:0;
+}
+@media(min-width:760px){
+  .yk-cal .sh{max-height:min(86vh,100dvh - 24px)}
+}
+.yk-cal .shh{flex:0 0 auto}
+.yk-cal .shb{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));
+}
+.yk-cal .pk{padding-bottom:8px}
+.yk-cal .pk .btn,
+.yk-cal .pk .btn2{position:relative;z-index:1}
+.yk-cal:has(.sheet.is-open) .cta,
+html.yk-cal-sheet-open .yk-cal .cta{visibility:hidden;pointer-events:none}
+html.yk-cal-sheet-open{overflow:hidden}
+@supports not (height:100dvh){
+  .yk-cal .sh{max-height:92vh}
+  @media(min-width:760px){.yk-cal .sh{max-height:86vh}}
+}
