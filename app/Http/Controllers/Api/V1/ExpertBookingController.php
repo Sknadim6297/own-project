@@ -190,7 +190,7 @@ class ExpertBookingController extends Controller
                 return $this->confirmed($existing);
             }
 
-            $professional = Professional::with('profile')->findOrFail($intent['professional_id']);
+            $professional = Professional::with(['profile', 'professionalServices.service'])->findOrFail($intent['professional_id']);
             if ($professional->status !== 'accepted' || ! $professional->active) {
                 Log::error('Mobile booking: expert unavailable after payment', [
                     'order' => $data['razorpay_order_id'],
@@ -202,6 +202,22 @@ class ExpertBookingController extends Controller
                     'message' => 'This expert is no longer available. If money was deducted, please contact support with your payment ID.',
                     'payment_id' => $data['razorpay_payment_id'],
                     'reconciliation' => 'expert_unavailable',
+                ], 409);
+            }
+
+            $bookingBlock = app(\App\Services\ExpertCategoryRegistry::class)->bookingBlockReason($professional);
+            if ($bookingBlock !== null) {
+                Log::error('Mobile booking: consultation unavailable after payment', [
+                    'order' => $data['razorpay_order_id'],
+                    'professional_id' => $professional->id,
+                    'reason' => $bookingBlock,
+                ]);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $bookingBlock.' If money was deducted, please contact support with your payment ID.',
+                    'payment_id' => $data['razorpay_payment_id'],
+                    'reconciliation' => 'consultation_unavailable',
                 ], 409);
             }
 
@@ -553,6 +569,11 @@ class ExpertBookingController extends Controller
             ->find($data['professional_id']);
         if (! $professional) {
             $this->fail(404, 'This expert is not taking bookings right now.');
+        }
+
+        $bookingBlock = app(\App\Services\ExpertCategoryRegistry::class)->bookingBlockReason($professional);
+        if ($bookingBlock !== null) {
+            $this->fail(422, $bookingBlock);
         }
 
         $rate = $this->catalog->rates($professional->id)->firstWhere('id', (int) $data['rate_id']);

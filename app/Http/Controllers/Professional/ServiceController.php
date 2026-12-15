@@ -49,40 +49,40 @@ class ServiceController extends Controller
         $profile = $professional->profile;
         $specialization = $profile ? $profile->specialization : null;
         
-        // Only get services that match the professional's specialization
         $services = collect();
         $matchingServiceId = null;
-        
-        if ($specialization) {
-            $allServices = Service::all();
-            
-            // Try to find an exact match first
-            $matchingService = $allServices->first(function($service) use ($specialization) {
-                return strtolower($service->name) === strtolower($specialization);
-            });
-            
-            // If no exact match, try to find partial match
-            if (!$matchingService) {
-                $matchingService = $allServices->first(function($service) use ($specialization) {
-                    return stripos($service->name, $specialization) !== false || 
-                           stripos($specialization, $service->name) !== false;
-                });
-            }
-            
-            if ($matchingService) {
-                $matchingServiceId = $matchingService->id;
-                // Only provide the matching service(s) - professionals can only create services in their specialization
-                $services = collect([$matchingService]);
+
+        $intended = $profile?->consultation_service_id
+            ? Service::query()->bookable()->find($profile->consultation_service_id)
+            : null;
+
+        if (! $intended && $profile?->expert_category_id) {
+            $services = Service::query()
+                ->bookableActive()
+                ->where('expert_category_id', $profile->expert_category_id)
+                ->ordered()
+                ->get();
+        } elseif ($intended) {
+            $matchingServiceId = $intended->id;
+            $services = collect([$intended]);
+        } elseif ($specialization) {
+            // Deterministic exact name only — no fuzzy matching.
+            $exact = Service::query()
+                ->bookable()
+                ->whereRaw('LOWER(name) = ?', [strtolower(trim(explode(',', $specialization)[0]))])
+                ->first();
+            if ($exact) {
+                $matchingServiceId = $exact->id;
+                $services = collect([$exact]);
             }
         }
-        
-        // Check if professional has no specialization or no matching services
-        if (!$specialization) {
-            return redirect()->back()->with('error', 'Please complete your profile with a valid specialization before creating services.');
+
+        if (! $profile?->expert_category_id && ! $profile?->consultation_service_id && ! $specialization) {
+            return redirect()->back()->with('error', 'Please complete your profile category before creating services.');
         }
-        
+
         if ($services->isEmpty()) {
-            return redirect()->back()->with('error', 'No service categories found matching your specialization: ' . $specialization . '. Please contact support for assistance.');
+            return redirect()->back()->with('error', 'No bookable consultation type is linked to your profile. Please contact support.');
         }
         
         // Log information for debugging
@@ -465,8 +465,21 @@ class ServiceController extends Controller
 
     private function matchesSpecialization(Service $service, string $specialization): bool
     {
-        return strtolower($service->name) === strtolower($specialization)
-            || stripos($service->name, $specialization) !== false
-            || stripos($specialization, $service->name) !== false;
+        if (! $service->is_bookable) {
+            return false;
+        }
+
+        $professional = Auth::guard('professional')->user();
+        $profile = $professional?->profile;
+        if ($profile?->consultation_service_id) {
+            return (int) $profile->consultation_service_id === (int) $service->id;
+        }
+        if ($profile?->expert_category_id) {
+            return (int) $profile->expert_category_id === (int) $service->expert_category_id;
+        }
+
+        $primary = strtolower(trim(explode(',', $specialization)[0]));
+
+        return $primary !== '' && strtolower((string) $service->name) === $primary;
     }
 }

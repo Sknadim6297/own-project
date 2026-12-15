@@ -37,6 +37,11 @@ class Professional extends Authenticatable
     {
         return $this->hasMany(ProfessionalService::class);
     }
+
+    public function expertMappingReview()
+    {
+        return $this->hasOne(ExpertMappingReview::class);
+    }
     public function rates()
     {
         return $this->hasMany(Rate::class);

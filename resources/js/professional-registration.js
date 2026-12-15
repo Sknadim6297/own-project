@@ -372,7 +372,7 @@ if (form) {
 
     function validateProfessionalDetails() {
         clearErrors();
-        const valid = validateRequired(['specialization', 'experience', 'address', 'education']);
+        const valid = validateRequired(['expert_category_id', 'consultation_service_id', 'experience', 'address', 'education']);
         if (!valid) {
             focusFirstError();
             notify('warning', 'Complete this step', 'Please fill in the required professional details.');
@@ -600,6 +600,49 @@ if (form) {
             loadingOverlay.classList.add('hidden');
             submitButton.disabled = false;
         }
+    });
+
+    const categorySelect = document.querySelector('#expert_category_id');
+    const serviceSelect = document.querySelector('#consultation_service_id');
+    const servicesUrl = '/professional/expert-category-services';
+
+    async function loadConsultationServices(categoryId) {
+        if (!serviceSelect) {
+            return;
+        }
+        serviceSelect.innerHTML = '<option value="">Loading…</option>';
+        serviceSelect.disabled = true;
+        if (!categoryId) {
+            serviceSelect.innerHTML = '<option value="">Select category first</option>';
+            return;
+        }
+        try {
+            const response = await fetch(`${servicesUrl}?category_id=${encodeURIComponent(categoryId)}`, {
+                headers: { Accept: 'application/json' },
+            });
+            const data = await response.json();
+            const services = Array.isArray(data.services) ? data.services : [];
+            serviceSelect.innerHTML = '<option value="">Select professional type</option>';
+            services.forEach((service) => {
+                const option = document.createElement('option');
+                option.value = String(service.id);
+                option.textContent = service.name;
+                serviceSelect.appendChild(option);
+            });
+            serviceSelect.disabled = services.length === 0;
+            if (services.length === 0) {
+                serviceSelect.innerHTML = '<option value="">No types in this category</option>';
+            }
+        } catch (error) {
+            console.error('Failed to load consultation services.', error);
+            serviceSelect.innerHTML = '<option value="">Unable to load types</option>';
+        }
+    }
+
+    categorySelect?.addEventListener('change', () => {
+        clearError('expert_category_id');
+        clearError('consultation_service_id');
+        loadConsultationServices(categorySelect.value);
     });
 
     updateProgress(1);

@@ -93,12 +93,13 @@ class ExpertController extends Controller
             'experts' => $experts,
             'meta' => $meta,
             'experience_buckets' => ExploreCatalog::EXPERIENCE_BUCKETS,
-            // Explore / experts hub keys (legacy discovery).
-            'categories' => collect(ExploreCatalog::CATEGORIES)
+            // Explore / experts hub keys (DB-backed registry with constant fallback).
+            'categories' => collect($catalog->expertCategoryFilterCards())
                 ->map(fn (array $category, string $slug) => [
                     'slug' => $slug,
                     'label' => $category['label'],
                     'image_url' => CategoryImages::url($slug),
+                    'count' => (int) ($category['count'] ?? 0),
                 ])
                 ->values(),
             // Same homepage "Explore by Need" cards as the website (services.show_on_homepage).

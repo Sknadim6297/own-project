@@ -403,8 +403,10 @@
                         <label for="service_id" style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Service Category</label>
                         <select class="form-control" id="service_id" name="service_id" required onchange="updateServiceFeatures('add'); loadSubServices(this.value, 'add');" style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;box-shadow:none;">
                             <option value="">Select a service</option>
-                            @foreach(\App\Models\Service::all() as $service)
-                                <option value="{{ $service->id }}" data-features='@json($service->features ?? [])'>{{ $service->name }}</option>
+                            @foreach(\App\Models\Service::query()->bookable()->whereNotNull('expert_category_id')->orderBy('name')->get() as $service)
+                                <option value="{{ $service->id }}" data-features='@json($service->features ?? [])'>
+                                    {{ $service->name }}{{ $service->status !== 'active' ? ' ('.$service->status.')' : '' }}
+                                </option>
                             @endforeach
                         </select>
                         <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Choose a service category to see relevant features</small>
@@ -461,8 +463,10 @@
                         <label for="edit_service_id" style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Service Category *</label>
                         <select class="form-control" id="edit_service_id" name="service_id" required onchange="updateServiceFeatures('edit'); loadSubServices(this.value, 'edit');" style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;box-shadow:none;">
                             <option value="">Select a service</option>
-                            @foreach(\App\Models\Service::all() as $service)
-                                <option value="{{ $service->id }}" data-features='@json($service->features ?? [])'>{{ $service->name }}</option>
+                            @foreach(\App\Models\Service::query()->bookable()->whereNotNull('expert_category_id')->orderBy('name')->get() as $service)
+                                <option value="{{ $service->id }}" data-features='@json($service->features ?? [])'>
+                                    {{ $service->name }}{{ $service->status !== 'active' ? ' ('.$service->status.')' : '' }}
+                                </option>
                             @endforeach
                         </select>
                         <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Choose a service category to see relevant features and sub-services</small>

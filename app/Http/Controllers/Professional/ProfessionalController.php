@@ -75,8 +75,17 @@ class ProfessionalController extends Controller
 
         AuthIntent::remember(AuthIntent::PROFESSIONAL);
 
-        $services = Service::query()->active()->ordered()->get();
-        return view('professional.login.register', compact('services'));
+        $expertCategories = \App\Models\ExpertCategory::query()
+            ->active()
+            ->ordered()
+            ->get(['id', 'name', 'slug']);
+        $bookableServices = Service::query()
+            ->bookableActive()
+            ->whereNotNull('expert_category_id')
+            ->ordered()
+            ->get(['id', 'name', 'slug', 'expert_category_id']);
+
+        return view('professional.login.register', compact('expertCategories', 'bookableServices'));
     }
 
     public function store(Request $request)
@@ -222,7 +231,9 @@ public function register(Request $request)
             'email'                 => 'required|email', // Removed unique check since we already verified it above
             'password'              => 'required|min:6|confirmed',
             'phone'                 => 'required|string|max:20',
-            'specialization'        => 'required|string|max:255',
+            'expert_category_id'    => 'required|integer|exists:expert_categories,id',
+            'consultation_service_id' => 'required|integer|exists:services,id',
+            'display_title'         => 'nullable|string|max:255',
             'experience'            => 'required|string|in:0-2,2-4,4-6,6-8,8-10,10+',
             'address'               => 'required|string|max:500',
             'education'             => 'required|string|max:255',
@@ -256,6 +267,26 @@ public function register(Request $request)
 
         $request->validate($validationRules, $customMessages);
 
+        $consultationService = Service::query()
+            ->bookableActive()
+            ->whereKey((int) $request->consultation_service_id)
+            ->where('expert_category_id', (int) $request->expert_category_id)
+            ->first();
+        if (! $consultationService) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Selected professional type is not valid for the chosen category.',
+                'errors' => [
+                    'consultation_service_id' => ['Select a consultation type that belongs to the selected category.'],
+                ],
+            ], 422);
+        }
+
+        $displayTitle = trim((string) $request->input('display_title', ''));
+        if ($displayTitle === '') {
+            $displayTitle = $consultationService->name;
+        }
+
         try {
             $professional = Professional::create([
                 'name'     => $request->first_name . ' ' . $request->last_name,
@@ -284,7 +315,9 @@ public function register(Request $request)
                 'name'                  => $request->first_name . ' ' . $request->last_name,
                 'phone'                 => $request->phone,
                 'email'                 => $verifiedEmail,
-                'specialization'        => $request->specialization,
+                'specialization'        => $displayTitle,
+                'expert_category_id'    => $consultationService->expert_category_id,
+                'consultation_service_id' => $consultationService->id,
                 'experience'            => $request->experience,
                 // Pricing is set later via professional rates/profile — not collected during onboarding.
                 'starting_price'        => null,

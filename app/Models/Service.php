@@ -31,6 +31,8 @@ class Service extends Model
         'display_order',
         'show_on_homepage',
         'show_in_explore_tools',
+        'is_bookable',
+        'expert_category_id',
         'discovery_needles',
         'tone',
     ];
@@ -39,6 +41,7 @@ class Service extends Model
         'display_order' => 'integer',
         'show_on_homepage' => 'boolean',
         'show_in_explore_tools' => 'boolean',
+        'is_bookable' => 'boolean',
         'discovery_needles' => 'array',
     ];
 
@@ -69,6 +72,10 @@ class Service extends Model
         Cache::forget('yuktione.catalog.homepage-categories');
         Cache::forget('yuktione.catalog.explore-tool-categories');
         Cache::forget('yuktione.catalog.category-tool-map');
+        Cache::forget('yuktione.expert-category-cards');
+        Cache::forget('yuktione.expert-categories.definitions');
+        Cache::forget('yuktione.expert-specializations');
+        Cache::forget('yuktione.expert-specialization-cards');
     }
 
     public function detail(): HasOne
@@ -92,6 +99,11 @@ class Service extends Model
     public function professionalServices(): HasMany
     {
         return $this->hasMany(ProfessionalService::class, 'service_id');
+    }
+
+    public function expertCategory(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(ExpertCategory::class, 'expert_category_id');
     }
 
     public function categoryTools(): HasMany
@@ -125,6 +137,19 @@ class Service extends Model
     public function scopeExploreTools($query)
     {
         return $query->active()->where('show_in_explore_tools', true)->ordered();
+    }
+
+    /**
+     * Bookable consultation offerings (not homepage/tools Category hubs).
+     */
+    public function scopeBookable($query)
+    {
+        return $query->where('is_bookable', true);
+    }
+
+    public function scopeBookableActive($query)
+    {
+        return $query->bookable()->active();
     }
 
     public function getRouteKeyName(): string

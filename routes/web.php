@@ -862,6 +862,10 @@ Route::post('professional/store', [ProfessionalController::class, 'store'])->mid
 Route::get('professional/logout', [ProfessionalController::class, 'logout'])->name('professional.logout');
 Route::get('professional/register', [ProfessionalController::class, 'registerForm'])->name('professional.register');
 Route::post('professional/register', [ProfessionalController::class, 'register'])->name('professional.register.submit');
+Route::get('professional/expert-category-services', [\App\Http\Controllers\Professional\ExpertCategoryOptionsController::class, 'services'])
+    ->name('professional.expert-category.services');
+Route::get('professional/expert-category-sub-services', [\App\Http\Controllers\Professional\ExpertCategoryOptionsController::class, 'subServices'])
+    ->name('professional.expert-category.sub-services');
 Route::post('professional/send-otp', [ProfessionalController::class, 'sendOTP'])->name('professional.send.otp');
 Route::post('professional/verify-otp', [ProfessionalController::class, 'verifyOTP'])->name('professional.verify.otp');
 

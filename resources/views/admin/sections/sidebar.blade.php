@@ -319,6 +319,9 @@
                                     <i class="ri-arrow-down-s-line side-menu__angle"></i></a>
                                 <ul class="slide-menu child2">
                                     <li class="slide">
+                                        <a href="{{ route('admin.expert-categories.index') }}" class="side-menu__item">Expert Categories</a>
+                                    </li>
+                                    <li class="slide">
                                         <a href="{{ route('admin.service.index') }}" class="side-menu__item">Categories</a>
                                     </li>
                                     <li class="slide">

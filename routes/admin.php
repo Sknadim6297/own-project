@@ -144,6 +144,9 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
 
     Route::resource('banner', BannerController::class);
     Route::resource('service', ServiceController::class);
+    Route::get('expert-categories/reviews', [\App\Http\Controllers\Admin\ExpertCategoryController::class, 'reviews'])->name('expert-categories.reviews');
+    Route::post('expert-categories/reviews/{review}', [\App\Http\Controllers\Admin\ExpertCategoryController::class, 'resolveReview'])->name('expert-categories.reviews.resolve');
+    Route::resource('expert-categories', \App\Http\Controllers\Admin\ExpertCategoryController::class);
     Route::resource('manage-professional', ManageProfessionalController::class);
 
     // Additional routes for professional management

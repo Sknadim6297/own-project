@@ -319,8 +319,9 @@ class HomeController extends Controller
         // Skip explore facet counts — professionals UI does not use them and they dominate latency.
         $data = $catalog->browse($request, false);
 
-        // Directory filters by profile specialization (yk-profile__meta), not Explore hub buckets.
-        $data['categories'] = $catalog->specializationFilterCards();
+        // Main chips = authoritative expert hubs; specialization chips refine within/without hubs.
+        $data['categories'] = $catalog->expertCategoryFilterCards();
+        $data['specializations'] = $catalog->specializationFilterCards();
 
         if ($request->boolean('partial') || $request->ajax()) {
             return response()

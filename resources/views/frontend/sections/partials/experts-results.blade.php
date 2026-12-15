@@ -27,6 +27,7 @@
     $clearFiltersUrl = $link([], ['q', 'category', 'specialization', 'service', 'sub_service', 'experience', 'price', 'rating', 'availability', 'sort']);
     $specializationLabel = $categories[$filters['specialization'] ?? '']['label']
         ?? $categories[$filters['category'] ?? '']['label']
+        ?? (\App\Services\ExploreCatalog::CATEGORIES[$filters['category'] ?? '']['label'] ?? null)
         ?? 'category';
     $searching = ($filters['q'] ?? '') !== '';
 @endphp

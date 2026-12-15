@@ -4,6 +4,7 @@ namespace App\Services\Professional;
 
 use App\Models\Professional;
 use App\Models\Profile;
+use App\Models\Service;
 use App\Services\AccountRecovery;
 use App\Traits\ImageUploadTraits;
 use Illuminate\Http\Request;
@@ -25,7 +26,9 @@ class ProfessionalRegistrationService
             'email' => 'required|email',
             'password' => 'required|min:6|confirmed',
             'phone' => 'required|string|max:20',
-            'specialization' => 'required|string|max:255',
+            'expert_category_id' => 'required|integer|exists:expert_categories,id',
+            'consultation_service_id' => 'required|integer|exists:services,id',
+            'display_title' => 'nullable|string|max:255',
             'experience' => 'required|string|in:0-2,2-4,4-6,6-8,8-10,10+',
             'address' => 'required|string|max:500',
             'education' => 'required|string|max:255',
@@ -82,6 +85,22 @@ class ProfessionalRegistrationService
         [$validationRules, $customMessages] = $this->validationRulesAndMessages($request);
         $request->validate($validationRules, $customMessages);
 
+        $consultationService = Service::query()
+            ->bookableActive()
+            ->whereKey((int) $request->consultation_service_id)
+            ->where('expert_category_id', (int) $request->expert_category_id)
+            ->first();
+        if (! $consultationService) {
+            throw ValidationException::withMessages([
+                'consultation_service_id' => ['Select a consultation type that belongs to the selected category.'],
+            ]);
+        }
+
+        $displayTitle = trim((string) $request->input('display_title', ''));
+        if ($displayTitle === '') {
+            $displayTitle = $consultationService->name;
+        }
+
         $professional = Professional::create([
             'name' => $request->first_name.' '.$request->last_name,
             'email' => $verifiedEmail,
@@ -109,7 +128,9 @@ class ProfessionalRegistrationService
             'name' => $request->first_name.' '.$request->last_name,
             'phone' => $request->phone,
             'email' => $verifiedEmail,
-            'specialization' => $request->specialization,
+            'specialization' => $displayTitle,
+            'expert_category_id' => $consultationService->expert_category_id,
+            'consultation_service_id' => $consultationService->id,
             'experience' => $request->experience,
             'starting_price' => null,
             'address' => $request->address,

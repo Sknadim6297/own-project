@@ -13,6 +13,8 @@ class Profile extends Model
         'email',
         'phone',
         'specialization',
+        'expert_category_id',
+        'consultation_service_id',
         'experience',
         'starting_price',
         'address',
@@ -129,5 +131,15 @@ class Profile extends Model
     public function professional()
     {
         return $this->belongsTo(Professional::class);
+    }
+
+    public function expertCategory()
+    {
+        return $this->belongsTo(ExpertCategory::class, 'expert_category_id');
+    }
+
+    public function consultationService()
+    {
+        return $this->belongsTo(Service::class, 'consultation_service_id');
     }
 }

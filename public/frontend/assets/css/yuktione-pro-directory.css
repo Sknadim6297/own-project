@@ -701,6 +701,21 @@ body.yk-experts-page {
     color: #fff;
 }
 
+.yk-experts-filterbar__rail--secondary {
+    margin-top: 0.55rem;
+}
+
+.yk-experts-filterbar__rail .yk-pro__pill--ghost {
+    border-style: dashed;
+    background: rgba(255, 255, 255, 0.72);
+    font-weight: 550;
+    font-size: 0.78rem;
+}
+
+.yk-experts-filterbar__rail .yk-pro__pill--ghost.is-active {
+    border-style: solid;
+}
+
 .yk-experts__filters .yk-catalog-toolbar--experts {
     display: flex;
     flex-wrap: wrap;

@@ -22,18 +22,22 @@
         return route('professionals', $params);
     };
 
-    $activeSlug = $filters['specialization'] ?: $filters['category'];
+    $activeSlug = (string) (($filters['category'] ?? '') ?: ($filters['specialization'] ?? ''));
     $activeCategory = $activeSlug !== '' ? ($categories[$activeSlug] ?? null) : null;
+    $activeSpecialization = ($filters['specialization'] ?? '') !== ''
+        ? (($specializations ?? [])[$filters['specialization']] ?? null)
+        : null;
     $categoryLabel = $activeCategory['label']
-        ?? \App\Services\ExploreCatalog::CATEGORIES[$filters['category']]['label']
+        ?? $activeSpecialization['label']
+        ?? (\App\Services\ExploreCatalog::CATEGORIES[$filters['category'] ?? '']['label'] ?? null)
         ?? null;
     $heroLead = $categoryLabel
         ? 'Verified '.$categoryLabel.' professionals — compare profiles and book a session that fits you.'
         : 'Find verified professionals across career, wellness, lifestyle and more — then open a profile to book.';
     $hasCategoryFilter = ($filters['specialization'] ?? '') !== '' || ($filters['category'] ?? '') !== '';
-    $allExpertsCount = collect($categories)->sum('count');
+    $allExpertsCount = (int) ($stats['experts'] ?? 0);
     if ($allExpertsCount <= 0) {
-        $allExpertsCount = (int) ($stats['experts'] ?? ($items->total() ?? 0));
+        $allExpertsCount = (int) ($items->total() ?? 0);
     }
     $selectedCategoryLabel = $categoryLabel ?: 'All';
     $expertsCatDialogId = 'experts-cat-dialog';
@@ -119,8 +123,8 @@
                                     <svg viewBox="0 0 24 24" width="20" height="20" focusable="false" aria-hidden="true"><path d="M6.4 6.4 17.6 17.6M17.6 6.4 6.4 17.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
                                 </button>
                             </div>
-                            <p class="yk-tools-cat__hint">Choose a specialisation to filter experts. The list updates when you select one.</p>
-                            <ul class="yk-tools-cat__list" role="listbox" aria-label="Expert specialisations">
+                            <p class="yk-tools-cat__hint">Choose a category to filter experts. The list updates when you select one.</p>
+                            <ul class="yk-tools-cat__list" role="listbox" aria-label="Expert categories">
                                 <li>
                                     <a
                                         href="{{ $link([], ['category', 'specialization', 'service', 'sub_service']) }}"
@@ -134,10 +138,10 @@
                                     </a>
                                 </li>
                                 @foreach ($categories as $slug => $category)
-                                    @php $isActive = ($filters['specialization'] ?? '') === $slug; @endphp
+                                    @php $isActive = ($filters['category'] ?? '') === $slug; @endphp
                                     <li>
                                         <a
-                                            href="{{ $link(['specialization' => $slug], ['category', 'service', 'sub_service']) }}"
+                                            href="{{ $link(['category' => $slug], ['specialization', 'service', 'sub_service']) }}"
                                             class="yk-tools-cat__option is-{{ $category['tone'] ?? 'lilac' }}{{ $isActive ? ' is-active' : '' }}"
                                             role="option"
                                             aria-selected="{{ $isActive ? 'true' : 'false' }}"
@@ -154,24 +158,40 @@
                 </div>
 
                 <div class="yk-pro__cats yk-experts-filterbar__rail" data-pro-cats>
-                    <button type="button" class="yk-pro__cats-nav yk-pro__cats-nav--prev" data-pro-cats-prev aria-label="Previous specialisations" disabled>
+                    <button type="button" class="yk-pro__cats-nav yk-pro__cats-nav--prev" data-pro-cats-prev aria-label="Previous categories" disabled>
                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12l6 6"/></svg>
                     </button>
-                    <div class="yk-pro__cats-scroll" data-pro-cats-scroll role="list" aria-label="Browse specialisations">
+                    <div class="yk-pro__cats-scroll" data-pro-cats-scroll role="list" aria-label="Browse expert categories">
                         @foreach ($categories as $slug => $category)
-                            @php $isActive = ($filters['specialization'] ?? '') === $slug; @endphp
+                            @php $isActive = ($filters['category'] ?? '') === $slug; @endphp
                             <a
-                                href="{{ $link(['specialization' => $slug], ['category', 'service', 'sub_service']) }}"
+                                href="{{ $link(['category' => $slug], ['specialization', 'service', 'sub_service']) }}"
                                 class="yk-pro__pill{{ $isActive ? ' is-active' : '' }}"
                                 role="listitem"
                                 aria-current="{{ $isActive ? 'true' : 'false' }}"
                             >{{ $category['label'] }}</a>
                         @endforeach
                     </div>
-                    <button type="button" class="yk-pro__cats-nav yk-pro__cats-nav--next" data-pro-cats-next aria-label="Next specialisations" disabled>
+                    <button type="button" class="yk-pro__cats-nav yk-pro__cats-nav--next" data-pro-cats-next aria-label="Next categories" disabled>
                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg>
                     </button>
                 </div>
+
+                @if (! empty($specializations))
+                    <div class="yk-pro__cats yk-experts-filterbar__rail yk-experts-filterbar__rail--secondary" data-pro-specs>
+                        <div class="yk-pro__cats-scroll" role="list" aria-label="Browse specialisations">
+                            @foreach ($specializations as $slug => $spec)
+                                @php $isActive = ($filters['specialization'] ?? '') === $slug; @endphp
+                                <a
+                                    href="{{ $link(['specialization' => $slug], ['service', 'sub_service']) }}"
+                                    class="yk-pro__pill yk-pro__pill--ghost{{ $isActive ? ' is-active' : '' }}"
+                                    role="listitem"
+                                    aria-current="{{ $isActive ? 'true' : 'false' }}"
+                                >{{ $spec['label'] }}</a>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             </div>
 
             <section class="yk-catalog-panel yk-experts__filters" aria-label="Search and filters">

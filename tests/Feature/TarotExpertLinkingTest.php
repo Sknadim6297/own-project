@@ -228,6 +228,45 @@ class TarotExpertLinkingTest extends TestCase
         $this->assertStringNotContainsString('question=', $discovery['url']);
     }
 
+    public function test_tarot_service_without_accepted_experts_falls_back_to_category(): void
+    {
+        DB::table('services')->insert([
+            [
+                'id' => 10,
+                'name' => 'Astrologers',
+                'slug' => 'top-online-astrologers-india',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id' => 20,
+                'name' => 'Tarot Readers',
+                'slug' => 'online-tarot-reading-consultation',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        // Service exists, but only inactive/unaccepted experts offer it.
+        $this->seedExpert(1, 'Pending Tarot', 'Tarot Readers', 20, 'Tarot Readers', accepted: false);
+        $this->seedExpert(2, 'Hidden Tarot', 'Tarot Readers', 20, 'Tarot Readers', active: false);
+        $this->seedExpert(3, 'Astrologer Ash', 'Astrologers', 10, 'Astrologers');
+
+        $discovery = app(ExpertsDiscovery::class)->forTarotCategory('love-relationships');
+
+        $this->assertSame('astrology-tarot', $discovery['category']);
+        $this->assertNull($discovery['service']);
+        $this->assertSame('astrology_tarot_category', $discovery['resolved_via']);
+        $this->assertSame('Talk to an Astrology & Tarot Expert', $discovery['label']);
+        $this->assertStringNotContainsString('service=', $discovery['url']);
+        $this->assertSame(
+            route('professionals', ['category' => 'astrology-tarot']),
+            $discovery['url']
+        );
+    }
+
     public function test_tarot_named_service_is_preferred_and_filters_listing(): void
     {
         DB::table('services')->insert([
@@ -305,6 +344,7 @@ class TarotExpertLinkingTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        $this->seedExpert(1, 'Tarot Reader Tess', 'Tarot Readers', 20, 'Tarot Readers');
 
         $user = User::query()->create([
             'name' => 'Task19 Member',

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AllEvent;
 use App\Models\Availability;
 use App\Models\BlogPost;
+use App\Models\ExpertCategory;
 use App\Models\Professional;
 use App\Models\Profile;
 use App\Models\Review;
@@ -158,13 +159,36 @@ class ExploreCatalog
             $type = 'all';
         }
 
-        // Expert / explore hub filters keep the 11 ExploreCatalog keys (and mobile
-        // API contracts). Do not collapse them into the nine tools Category slugs.
-        // Professionals directory also accepts specialization slugs (profile.specialization).
+        // Expert hubs (DB-backed) + specialization slugs (profile.specialization).
+        // Accept both ?category= and ?specialization= for public URL compatibility.
         $rawCategory = trim((string) $request->query('category', ''));
-        $category = $this->normalizeExpertCategory($rawCategory);
+        $rawSpecialization = trim((string) $request->query('specialization', ''));
+        if (! preg_match('/^[a-z0-9-]{0,160}$/', $rawSpecialization)) {
+            $rawSpecialization = '';
+        }
+
+        $registry = app(ExpertCategoryRegistry::class);
+        $category = $registry->normalizeSlug($rawCategory);
+        if ($category === '') {
+            $category = $this->normalizeExpertCategory($rawCategory);
+        }
+
+        $specialization = '';
+        if ($rawSpecialization !== '') {
+            if (array_key_exists($rawSpecialization, $registry->definitions())
+                || array_key_exists($rawSpecialization, self::CATEGORIES)) {
+                // Hub slug passed as specialization= — treat as category.
+                if ($category === '') {
+                    $category = $registry->normalizeSlug($rawSpecialization) ?: $rawSpecialization;
+                }
+            } elseif ($this->looksLikeSpecializationSlug($rawSpecialization)) {
+                $specialization = $rawSpecialization;
+            }
+        }
+
         if ($category === '' && $this->looksLikeSpecializationSlug($rawCategory)) {
-            $category = $rawCategory;
+            // Legacy: ?category=psychologists (specialization slug).
+            $specialization = $specialization !== '' ? $specialization : $rawCategory;
         }
 
         $service = (string) $request->query('service', '');
@@ -175,10 +199,19 @@ class ExploreCatalog
         if ($service !== '' && !$serviceModel) {
             $service = '';
         }
-        if ($category === '' && $serviceModel) {
-            $inferred = $this->categoryKeyForText($serviceModel->name.' '.$serviceModel->slug);
-            if ($inferred) {
-                $category = $inferred;
+        // Only keep service pins that are bookable consultation offerings with experts.
+        if ($serviceModel !== null) {
+            $isBookable = Schema::hasColumn('services', 'is_bookable')
+                ? (bool) $serviceModel->is_bookable
+                : true;
+            if (! $isBookable || ! $this->serviceHasAcceptedExperts($serviceModel)) {
+                $service = '';
+            }
+        }
+        if ($category === '' && $serviceModel && Schema::hasColumn('services', 'expert_category_id') && $serviceModel->expert_category_id) {
+            $hub = ExpertCategory::query()->find($serviceModel->expert_category_id);
+            if ($hub) {
+                $category = $hub->slug;
             }
         }
 
@@ -212,6 +245,7 @@ class ExploreCatalog
             'type' => $type,
             'types' => $types,
             'category' => $category,
+            'specialization' => $specialization,
             'service' => $service,
             'sub_service' => $subService,
             'experience' => $experience,
@@ -437,12 +471,22 @@ class ExploreCatalog
         }
 
         if ($filters['category'] !== '') {
-            $hubCategory = $this->normalizeExpertCategory($filters['category']);
-            if ($hubCategory !== '') {
-                $this->whereExpertCategory($query, $hubCategory);
-            } else {
-                $this->whereExpertSpecialization($query, $filters['category']);
+            $hubCategory = app(ExpertCategoryRegistry::class)->normalizeSlug($filters['category']);
+            if ($hubCategory === '') {
+                $hubCategory = $this->normalizeExpertCategory($filters['category']);
             }
+            if ($hubCategory !== '' && (array_key_exists($hubCategory, $this->categoryDefinitions()) || array_key_exists($hubCategory, self::CATEGORIES))) {
+                $this->whereExpertCategory($query, $hubCategory);
+            } elseif ($this->looksLikeSpecializationSlug($filters['category'])) {
+                $this->whereExpertSpecialization($query, $filters['category']);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+
+        // Specialization chips: AND with category when both present.
+        if (($filters['specialization'] ?? '') !== '') {
+            $this->whereExpertSpecialization($query, $filters['specialization']);
         }
 
         if ($filters['service'] !== '') {
@@ -598,7 +642,7 @@ class ExploreCatalog
      */
     public function categoryDefinitions(): array
     {
-        return self::CATEGORIES;
+        return app(ExpertCategoryRegistry::class)->customerDefinitions() ?: self::CATEGORIES;
     }
 
     /**
@@ -721,6 +765,51 @@ class ExploreCatalog
         });
     }
 
+    /**
+     * Main expert category chips for /professionals (authoritative hubs).
+     *
+     * @return array<string, array{label: string, tone: string, icon: string, needles: list<string>, count: int}>
+     */
+    public function expertCategoryFilterCards(): array
+    {
+        return Cache::remember('yuktione.expert-category-cards', 300, function () {
+            $definitions = $this->categoryDefinitions();
+            $cards = [];
+            foreach ($definitions as $slug => $meta) {
+                $filters = [
+                    'q' => '',
+                    'type' => 'experts',
+                    'types' => ['experts'],
+                    'category' => $slug,
+                    'specialization' => '',
+                    'service' => '',
+                    'sub_service' => '',
+                    'experience' => '',
+                    'price' => [],
+                    'rating' => [],
+                    'availability' => [],
+                    'sort' => 'relevant',
+                    'view' => 'grid',
+                ];
+                $count = $this->expertIdQuery($filters)->count();
+                $hideWhenEmpty = (bool) ($meta['hide_when_empty'] ?? true);
+                if ($hideWhenEmpty && $count === 0) {
+                    continue;
+                }
+                $cards[$slug] = [
+                    'label' => $meta['label'],
+                    'tone' => $meta['tone'] ?? 'lilac',
+                    'icon' => $meta['icon'] ?? 'leaf',
+                    'needles' => [],
+                    'count' => $count,
+                    'hide_when_empty' => $hideWhenEmpty,
+                ];
+            }
+
+            return $cards;
+        });
+    }
+
     private function looksLikeSpecializationSlug(string $value): bool
     {
         return (bool) preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $value)
@@ -764,7 +853,10 @@ class ExploreCatalog
      *
      * @var array<string, string>
      */
-    private const TOOLS_SLUG_TO_HUB = [
+    /**
+     * @var array<string, string>
+     */
+    public const TOOLS_SLUG_TO_HUB = [
         'mental-wellness' => 'mental-health',
         'career-counselling' => 'career-business',
         'business-consulting' => 'career-business',
@@ -776,12 +868,27 @@ class ExploreCatalog
         'tax-matters' => 'money-finance',
     ];
 
+    public static function normalizeToolsSlugToHub(string $slug): string
+    {
+        if ($slug === '' || array_key_exists($slug, self::CATEGORIES)) {
+            return array_key_exists($slug, self::CATEGORIES) ? $slug : '';
+        }
+
+        $hub = self::TOOLS_SLUG_TO_HUB[$slug] ?? null;
+
+        return ($hub !== null && array_key_exists($hub, self::CATEGORIES)) ? $hub : '';
+    }
+
     /**
      * Apply an Explore hub category filter to an experts query (mobile API / shared).
      */
     public function constrainExpertsToCategory(Builder $query, string $categoryKey): void
     {
-        $normalized = $this->normalizeExpertCategory($categoryKey);
+        $registry = app(ExpertCategoryRegistry::class);
+        $normalized = $registry->normalizeSlug($categoryKey);
+        if ($normalized === '') {
+            $normalized = $this->normalizeExpertCategory($categoryKey);
+        }
         if ($normalized === '') {
             $query->whereRaw('1 = 0');
 
@@ -789,6 +896,30 @@ class ExploreCatalog
         }
 
         $this->whereExpertCategory($query, $normalized);
+    }
+
+    /**
+     * Constrain experts to a profile specialization slug (same chips as /professionals).
+     */
+    public function constrainExpertsToSpecialization(Builder $query, string $specializationSlug): void
+    {
+        $slug = trim($specializationSlug);
+        if ($slug === '' || ! preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        // Hub slug passed as specialization → category constraint.
+        $registry = app(ExpertCategoryRegistry::class);
+        $asHub = $registry->normalizeSlug($slug);
+        if ($asHub !== '' && (array_key_exists($asHub, $registry->definitions()) || array_key_exists($asHub, self::CATEGORIES))) {
+            $this->whereExpertCategory($query, $asHub);
+
+            return;
+        }
+
+        $this->whereExpertSpecialization($query, $slug);
     }
 
     /**
@@ -815,47 +946,35 @@ class ExploreCatalog
 
     private function whereExpertCategory(Builder $query, string $categoryKey): void
     {
+        $registry = app(ExpertCategoryRegistry::class);
+        $normalized = $registry->normalizeSlug($categoryKey) ?: $categoryKey;
+
+        // Prefer explicit expert_category → bookable service relationships.
+        if ($registry->available() && Schema::hasColumn('services', 'expert_category_id')) {
+            $registry->constrainProfessionalsToCategory($query, $normalized);
+
+            return;
+        }
+
+        // Legacy fallback (pre-migrate / tests without expert_categories rows).
         $definitions = $this->categoryDefinitions();
-        if (! array_key_exists($categoryKey, $definitions)) {
+        if (! array_key_exists($normalized, $definitions) && ! array_key_exists($normalized, self::CATEGORIES)) {
             $query->whereRaw('1 = 0');
 
             return;
         }
 
-        $serviceIds = $this->serviceIdsMappedToCategory($categoryKey);
-        $otherMappedServiceIds = $this->serviceIdsMappedToOtherCategories($categoryKey);
-        $needles = $definitions[$categoryKey]['needles'] ?? [];
+        $serviceIds = $this->serviceIdsMappedToCategory($normalized);
+        if ($serviceIds === []) {
+            $query->whereRaw('1 = 0');
 
-        $query->where(function (Builder $outer) use ($serviceIds, $otherMappedServiceIds, $needles) {
-            if ($serviceIds !== []) {
-                $outer->whereHas(
-                    'professionalServices',
-                    fn (Builder $service) => $service->whereIn('service_id', $serviceIds)
-                );
-            }
+            return;
+        }
 
-            $outer->orWhere(function (Builder $fallback) use ($otherMappedServiceIds, $needles) {
-                if ($otherMappedServiceIds !== []) {
-                    $fallback->whereDoesntHave(
-                        'professionalServices',
-                        fn (Builder $service) => $service->whereIn('service_id', $otherMappedServiceIds)
-                    );
-                }
-
-                $fallback->where(function (Builder $text) use ($needles) {
-                    foreach ($needles as $needle) {
-                        $like = $this->like($needle);
-                        $text->orWhereHas(
-                            'profile',
-                            fn (Builder $profile) => $profile->where('specialization', 'like', $like)
-                        )->orWhereHas('professionalServices', function (Builder $service) use ($like) {
-                            $service->where('service_name', 'like', $like)
-                                ->orWhere('tags', 'like', $like);
-                        });
-                    }
-                });
-            });
-        });
+        $query->whereHas(
+            'professionalServices',
+            fn (Builder $service) => $service->whereIn('service_id', $serviceIds)
+        );
     }
 
     /**
@@ -1245,6 +1364,18 @@ class ExploreCatalog
             })
             ->orderBy('id')
             ->first();
+    }
+
+    private function serviceHasAcceptedExperts(Service $service): bool
+    {
+        return Professional::query()
+            ->where('status', 'accepted')
+            ->where('active', true)
+            ->whereHas(
+                'professionalServices',
+                fn (Builder $query) => $query->where('service_id', $service->id)
+            )
+            ->exists();
     }
 
     /**

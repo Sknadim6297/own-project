@@ -819,8 +819,16 @@ class ManageProfessionalController extends Controller
             return back()->with('error', 'A professional may have only one service.');
         }
 
-        // Get service details
-        $service = Service::findOrFail($request->service_id);
+        // Get service details — must be a bookable consultation type.
+        $service = Service::query()->bookable()->findOrFail($request->service_id);
+        if (! $service->expert_category_id) {
+            return back()->with('error', 'Select a consultation service that belongs to an expert category.');
+        }
+
+        $profile = $professional->profile;
+        if ($profile?->expert_category_id && (int) $profile->expert_category_id !== (int) $service->expert_category_id) {
+            return back()->with('error', 'This service is outside the professional\'s expert category. Resolve the mapping review first or update the profile category.');
+        }
 
         $professionalService = ProfessionalService::create([
             'professional_id' => $professionalId,
@@ -842,6 +850,11 @@ class ManageProfessionalController extends Controller
 
         // Keep profile specialization aligned when it is empty or still matches the old blank state.
         $this->syncProfileSpecializationFromService($professional, $service->name, null);
+        if ($profile) {
+            $profile->expert_category_id = $service->expert_category_id;
+            $profile->consultation_service_id = $service->id;
+            $profile->save();
+        }
 
         return back()->with('success', 'Service added successfully!');
     }
@@ -867,8 +880,17 @@ class ManageProfessionalController extends Controller
 
         $previousServiceName = $professionalService->service_name;
 
-        // Get updated service details
-        $service = Service::findOrFail($request->service_id);
+        // Get updated service details — must stay within bookable expert categories.
+        $service = Service::query()->bookable()->findOrFail($request->service_id);
+        if (! $service->expert_category_id) {
+            return back()->with('error', 'Select a consultation service that belongs to an expert category.');
+        }
+
+        $professional = Professional::with('profile')->findOrFail($professionalId);
+        if ($professional->profile?->expert_category_id
+            && (int) $professional->profile->expert_category_id !== (int) $service->expert_category_id) {
+            return back()->with('error', 'Service is outside this professional\'s expert category. Use mapping review to change categories.');
+        }
 
         $professionalService->update([
             'service_id' => $request->service_id,
@@ -889,8 +911,12 @@ class ManageProfessionalController extends Controller
         }
 
         // If specialization still mirrored the previous service name (or was empty), keep it in sync.
-        $professional = Professional::with('profile')->findOrFail($professionalId);
         $this->syncProfileSpecializationFromService($professional, $service->name, $previousServiceName);
+        if ($professional->profile) {
+            $professional->profile->expert_category_id = $service->expert_category_id;
+            $professional->profile->consultation_service_id = $service->id;
+            $professional->profile->save();
+        }
 
         return back()->with('success', 'Service updated successfully!');
     }

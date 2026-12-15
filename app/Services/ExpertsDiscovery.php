@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Professional;
 use App\Models\Service;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Schema;
@@ -130,7 +131,9 @@ class ExpertsDiscovery
         }
 
         $tarotService = $this->resolveTarotService();
-        if ($tarotService !== null) {
+        // Only pin the Tarot service filter when at least one accepted expert
+        // actually offers it — otherwise the CTA lands on an empty listing.
+        if ($tarotService !== null && $this->hasAcceptedExpertForService($tarotService)) {
             return [
                 'url' => route('professionals', [
                     'category' => $categoryKey,
@@ -143,8 +146,8 @@ class ExpertsDiscovery
             ];
         }
 
-        // No Tarot-named service in the catalogue — do not pick a Vastu/Astrology
-        // sibling and label it as Tarot. Category filter remains truthful.
+        // No bookable Tarot service (missing, or zero accepted experts) — do not
+        // invent a sibling Vastu/Astrology service slug. Category filter remains truthful.
         return [
             'url' => route('professionals', ['category' => $categoryKey]),
             'category' => $categoryKey,
@@ -168,6 +171,26 @@ class ExpertsDiscovery
             return app(ExploreCatalog::class)->resolveTarotService();
         } catch (QueryException) {
             return null;
+        }
+    }
+
+    private function hasAcceptedExpertForService(Service $service): bool
+    {
+        try {
+            if (! Schema::hasTable('professionals') || ! Schema::hasTable('professional_services')) {
+                return false;
+            }
+
+            return Professional::query()
+                ->where('status', 'accepted')
+                ->where('active', true)
+                ->whereHas(
+                    'professionalServices',
+                    fn ($query) => $query->where('service_id', $service->id)
+                )
+                ->exists();
+        } catch (QueryException) {
+            return false;
         }
     }
 

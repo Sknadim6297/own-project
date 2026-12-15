@@ -65,6 +65,20 @@ class CustomerBookingController extends Controller
 
             $catalog = app(ExpertBookingCatalog::class);
             $professionalId = (int) ($bookingData['professional_id'] ?? 0);
+            $professionalForOrder = \App\Models\Professional::with(['professionalServices.service'])->find($professionalId);
+            if (! $professionalForOrder) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This expert is no longer available. Please choose another expert.',
+                ], 422);
+            }
+            $orderBlock = app(\App\Services\ExpertCategoryRegistry::class)->bookingBlockReason($professionalForOrder);
+            if ($orderBlock !== null) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $orderBlock,
+                ], 422);
+            }
             $rates = $catalog->rates($professionalId);
             $rate = null;
             if (! empty($bookingData['rate_id'])) {
@@ -329,6 +343,16 @@ class CustomerBookingController extends Controller
                     'message' => 'This expert is no longer available. If money was deducted, please contact support with your payment ID.',
                     'payment_id' => $request->razorpay_payment_id,
                     'reconciliation' => 'expert_unavailable',
+                ], 409);
+            }
+
+            $bookingBlock = app(\App\Services\ExpertCategoryRegistry::class)->bookingBlockReason($professional);
+            if ($bookingBlock !== null) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $bookingBlock.' If money was deducted, please contact support with your payment ID.',
+                    'payment_id' => $request->razorpay_payment_id,
+                    'reconciliation' => 'consultation_unavailable',
                 ], 409);
             }
 
