@@ -18,10 +18,42 @@ class NutritionFoodBulkActionService
     }
 
     /**
+     * Empty strings from admin hidden fields must not become SQL filters.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function normalizeFilters(array $filters): array
+    {
+        $keys = ['q', 'status', 'completeness', 'catalogue_type', 'published', 'flagged', 'batch_id', 'license'];
+        $out = [];
+        foreach ($keys as $key) {
+            if (! array_key_exists($key, $filters)) {
+                continue;
+            }
+            $value = $filters[$key];
+            if ($value === null) {
+                continue;
+            }
+            if (is_string($value)) {
+                $value = trim($value);
+                if ($value === '') {
+                    continue;
+                }
+            }
+            $out[$key] = $value;
+        }
+
+        return $out;
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     public function filteredQuery(array $filters): Builder
     {
+        $filters = $this->normalizeFilters($filters);
+
         return NutritionFood::query()
             ->when($filters['q'] ?? null, function ($query, $q) {
                 $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string) $q).'%';
@@ -281,11 +313,17 @@ class NutritionFoodBulkActionService
 
         unset($requireConfirm);
 
-        $ids = $this->resolveTargetIds($ids, $selectionMode, $filters, $selectionMode === 'filtered');
+        $filters = $this->normalizeFilters($filters);
+        $ids = $this->resolveTargetIds($ids, $selectionMode, $filters, $confirmFiltered);
         $selectionCount = count($ids);
 
         if ($ids === []) {
-            throw new InvalidArgumentException('Select at least one food record.');
+            throw new InvalidArgumentException('Select at least one food record (filtered mode uses the full matching filter set, not only the current page).');
+        }
+
+        // Large filtered runs exceed typical PHP-FPM timeouts; CLI activation is preferred for 1k+.
+        if ($selectionCount >= 200) {
+            @set_time_limit(0);
         }
 
         if ($action === 'preview_publish' || $action === 'preview_source_approve') {

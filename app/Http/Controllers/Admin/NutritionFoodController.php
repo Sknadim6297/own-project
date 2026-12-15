@@ -30,9 +30,9 @@ class NutritionFoodController extends Controller
             $perPage = 25;
         }
 
-        $filters = $request->only([
+        $filters = $bulk->normalizeFilters($request->only([
             'q', 'status', 'completeness', 'catalogue_type', 'published', 'flagged', 'batch_id', 'license',
-        ]);
+        ]));
 
         $foods = $bulk->filteredQuery($filters)
             ->with(['category', 'importBatch'])
@@ -91,9 +91,9 @@ class NutritionFoodController extends Controller
                 $data['action'],
                 $data['food_ids'] ?? [],
                 $data['selection_mode'],
-                $request->only([
+                $bulk->normalizeFilters($request->only([
                     'q', 'status', 'completeness', 'catalogue_type', 'published', 'flagged', 'batch_id', 'license',
-                ]),
+                ])),
                 auth('admin')->id(),
                 $data['source_basis'] ?? null,
                 $data['notes'] ?? null,

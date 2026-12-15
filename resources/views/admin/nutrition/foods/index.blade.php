@@ -70,6 +70,24 @@
             </div>
         @endif
 
+        <div class="alert alert-info">
+            <div class="fw-semibold mb-1">Customer catalogue activation (source approval ≠ professional verification)</div>
+            <ol class="mb-2 small ps-3">
+                <li>Filter <strong>unpublished + not flagged</strong>. Prefer ODbL / packaged first; leave IFCT/INDB permission rows until written clearance is recorded.</li>
+                <li>Selection scope → <strong>All matching filtered records across every page</strong> (not “current page only”).</li>
+                <li>Run <em>Preview source-approval eligibility</em>, then <em>Source-approve eligible</em> with source evidence + audit notes.</li>
+                <li>Where needed, <em>Record licensing clearance</em> (IFCT/INDB only after documented permission).</li>
+                <li>Run <em>Preview publish eligibility</em>, then <em>Publish eligible only</em>.</li>
+                <li>Confirm https://yuktione.in/tools/nutrition search / filters show foods. Keep catalogue preview env off in production.</li>
+            </ol>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-primary" href="{{ route('admin.nutrition-foods.index', ['published' => '0', 'flagged' => '0', 'license' => 'odbl', 'status' => 'unverified', 'per_page' => 100]) }}">Activate-ready ODbL</a>
+                <a class="btn btn-sm btn-outline-primary" href="{{ route('admin.nutrition-foods.index', ['published' => '0', 'flagged' => '0', 'status' => 'source_approved', 'per_page' => 100]) }}">Source-approved → publish</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.nutrition-foods.index', ['flagged' => '1', 'per_page' => 100]) }}">Flagged / deep-fry (keep blocked)</a>
+            </div>
+            <p class="small text-muted mb-0 mt-2">Large runs (1k+): prefer CLI <code>php artisan nutrition:catalogue-activate --dry-run</code> then <code>--approve --force</code> / <code>--publish --force</code> after approval. Do not enable <code>YUKTIONE_NUTRITION_CATALOGUE_PREVIEW</code> in production.</p>
+        </div>
+
         <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3 mb-3">
             <div class="col">
                 <div class="card custom-card mb-0">
@@ -216,21 +234,21 @@
                 </form>
             </div>
 
-            <div class="card-body border-bottom py-3">
-                <form method="post" action="{{ route('admin.nutrition-foods.bulk') }}" id="nutrition-bulk-form">
-                    @csrf
-                    <input type="hidden" name="selection_mode" id="bulk-selection-mode" value="ids">
-                    <input type="hidden" name="confirm_filtered" id="bulk-confirm-filtered" value="0">
-                    <input type="hidden" name="confirm_publish" id="bulk-confirm-publish" value="0">
-                    <input type="hidden" name="q" value="{{ request('q') }}">
-                    <input type="hidden" name="status" value="{{ request('status') }}">
-                    <input type="hidden" name="completeness" value="{{ request('completeness') }}">
-                    <input type="hidden" name="catalogue_type" value="{{ request('catalogue_type') }}">
-                    <input type="hidden" name="published" value="{{ request('published') }}">
-                    <input type="hidden" name="flagged" value="{{ request('flagged') }}">
-                    <input type="hidden" name="license" value="{{ request('license') }}">
-                    <input type="hidden" name="batch_id" value="{{ request('batch_id') }}">
+            <form method="post" action="{{ route('admin.nutrition-foods.bulk') }}" id="nutrition-bulk-form">
+                @csrf
+                <input type="hidden" name="selection_mode" id="bulk-selection-mode" value="ids">
+                <input type="hidden" name="confirm_filtered" id="bulk-confirm-filtered" value="0">
+                <input type="hidden" name="confirm_publish" id="bulk-confirm-publish" value="0">
+                <input type="hidden" name="q" value="{{ request('q') }}">
+                <input type="hidden" name="status" value="{{ request('status') }}">
+                <input type="hidden" name="completeness" value="{{ request('completeness') }}">
+                <input type="hidden" name="catalogue_type" value="{{ request('catalogue_type') }}">
+                <input type="hidden" name="published" value="{{ request('published') }}">
+                <input type="hidden" name="flagged" value="{{ request('flagged') }}">
+                <input type="hidden" name="license" value="{{ request('license') }}">
+                <input type="hidden" name="batch_id" value="{{ request('batch_id') }}">
 
+            <div class="card-body border-bottom py-3">
                     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                         <div class="text-muted fs-13">
                             @if ($foods->total() > 0)
@@ -294,8 +312,7 @@
                             <button class="btn btn-primary w-100" type="submit" id="bulk-submit">Run</button>
                         </div>
                     </div>
-                    <p class="small text-muted mb-0">Source approval validates provenance, licensing class, macros and servings — it is <strong>not</strong> professional verification. Publish still requires source-approved or professionally verified status, clear licensing where needed, and no nutrition flags. Nothing is auto-approved or auto-published.</p>
-                </form>
+                    <p class="small text-muted mb-0">Source approval validates provenance, licensing class, macros and servings — it is <strong>not</strong> professional verification. Publish still requires source-approved or professionally verified status, clear licensing where needed, and no nutrition flags. Nothing is auto-approved or auto-published. “All matching filtered records” always re-queries every matching page — page checkboxes alone never cover other pages.</p>
             </div>
 
             <div class="card-body p-0">
@@ -304,7 +321,7 @@
                         <thead>
                             <tr>
                                 <th style="width:42px">
-                                    <input type="checkbox" class="form-check-input" id="bulk-select-page" title="Select all on this page" form="nutrition-bulk-form">
+                                    <input type="checkbox" class="form-check-input" id="bulk-select-page" title="Select all on this page">
                                 </th>
                                 <th style="min-width:110px">ID / Client</th>
                                 <th style="min-width:220px">Name</th>
@@ -324,8 +341,7 @@
                                         <input type="checkbox"
                                                class="form-check-input food-row-check"
                                                name="food_ids[]"
-                                               value="{{ $food->id }}"
-                                               form="nutrition-bulk-form">
+                                               value="{{ $food->id }}">
                                     </td>
                                     <td>
                                         <div class="fw-semibold">{{ $food->id }}</div>
@@ -382,6 +398,7 @@
                     </div>
                 </div>
             @endif
+                </form>
         </div>
     </div>
 </div>
@@ -465,11 +482,18 @@
     });
 
     function onScopeChange() {
-        if (usingFiltered()) {
+            if (usingFiltered()) {
+            if (matchedTotal < 1) {
+                alert('No filtered records match. Adjust filters first.');
+                if (scopePage) scopePage.checked = true;
+                updateCount();
+                return;
+            }
             var ok = window.confirm(
                 'Use ALL ' + matchedTotal.toLocaleString() +
                 ' matching filtered records across every page?\n\n' +
-                'This replaces current-page checkbox selection.\n' +
+                'This is not limited to the current page (' + rowChecks().length +
+                ' rows). Page checkboxes will be ignored.\n' +
                 'It does not approve or publish anything by itself.'
             );
             if (!ok) {
