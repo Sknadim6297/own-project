@@ -969,7 +969,10 @@
     }
 
     const srcBits = [];
-    if (food.source_name) srcBits.push(food.source_name);
+    if (food.attribution_line) srcBits.push(food.attribution_line);
+    else if (food.source_name) srcBits.push(food.source_name);
+    if (food.review_level_label) srcBits.push(food.review_level_label);
+    if (food.nutrition_disclaimer) srcBits.push(food.nutrition_disclaimer);
     if (food.preview_draft) srcBits.push('draft preview');
     if (food.requires_deep_fry_review) srcBits.push('deep-fried estimate — needs review');
     if (food.is_flagged) srcBits.push('flagged for review');

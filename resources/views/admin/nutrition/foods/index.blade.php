@@ -39,16 +39,16 @@
         @php $preview = session('bulk_preview'); @endphp
         @if (is_array($preview))
             <div class="alert alert-secondary">
-                <div class="fw-semibold mb-2">Publication eligibility preview</div>
+                <div class="fw-semibold mb-2">{{ ($preview['kind'] ?? '') === 'source_approve' ? 'Source-approval eligibility preview' : 'Publication eligibility preview' }}</div>
                 <div class="row g-2 mb-2">
-                    <div class="col-6 col-md-2"><strong>{{ number_format($preview['total'] ?? 0) }}</strong><div class="fs-12 text-muted">Selected</div></div>
+                    <div class="col-6 col-md-2"><strong>{{ number_format($preview['selection_count'] ?? $preview['total'] ?? 0) }}</strong><div class="fs-12 text-muted">Selected ({{ $preview['selection_mode'] ?? 'ids' }})</div></div>
                     <div class="col-6 col-md-2"><strong class="text-success">{{ number_format($preview['eligible'] ?? 0) }}</strong><div class="fs-12 text-muted">Eligible</div></div>
                     <div class="col-6 col-md-2"><strong class="text-danger">{{ number_format($preview['blocked'] ?? 0) }}</strong><div class="fs-12 text-muted">Blocked</div></div>
-                    <div class="col-6 col-md-2"><strong>{{ number_format($preview['needs_verification'] ?? 0) }}</strong><div class="fs-12 text-muted">Need verification</div></div>
+                    <div class="col-6 col-md-2"><strong>{{ number_format($preview['needs_verification'] ?? 0) }}</strong><div class="fs-12 text-muted">Need review level</div></div>
                     <div class="col-6 col-md-2"><strong>{{ number_format($preview['needs_licensing'] ?? 0) }}</strong><div class="fs-12 text-muted">Need licensing</div></div>
-                    <div class="col-6 col-md-2"><strong>{{ number_format($preview['already_published'] ?? 0) }}</strong><div class="fs-12 text-muted">Already published</div></div>
+                    <div class="col-6 col-md-2"><strong>{{ number_format(($preview['already_published'] ?? 0) + ($preview['already_approved'] ?? 0)) }}</strong><div class="fs-12 text-muted">{{ ($preview['kind'] ?? '') === 'source_approve' ? 'Already approved/verified' : 'Already published' }}</div></div>
                 </div>
-                <p class="mb-2 small text-muted">Verification, licensing clearance, and publication remain separate. Blocked records are skipped on bulk publish. Nothing is published until you confirm a publish action.</p>
+                <p class="mb-2 small text-muted">Source approval is not professional verification. Licensing clearance and publication remain separate. Nothing is approved or published until you confirm the corresponding action.</p>
                 @if (! empty($preview['items']))
                     <div class="table-responsive">
                         <table class="table table-sm mb-0">
@@ -70,7 +70,7 @@
             </div>
         @endif
 
-        <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3 mb-3">
+        <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3 mb-3">
             <div class="col">
                 <div class="card custom-card mb-0">
                     <div class="card-body py-3">
@@ -100,6 +100,23 @@
                     <div class="card-body py-3">
                         <div class="text-muted fs-12">Unreviewed</div>
                         <div class="fw-semibold fs-18">{{ number_format($stats['unreviewed'] ?? 0) }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card custom-card mb-0">
+                    <div class="card-body py-3">
+                        <div class="text-muted fs-12">Source-approved</div>
+                        <div class="fw-semibold fs-18">{{ number_format($stats['source_approved'] ?? 0) }}</div>
+                        <div class="fs-12 text-muted">Not professional verification</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card custom-card mb-0">
+                    <div class="card-body py-3">
+                        <div class="text-muted fs-12">Professionally verified</div>
+                        <div class="fw-semibold fs-18">{{ number_format($stats['verified'] ?? 0) }}</div>
                     </div>
                 </div>
             </div>
@@ -214,7 +231,7 @@
                     <input type="hidden" name="license" value="{{ request('license') }}">
                     <input type="hidden" name="batch_id" value="{{ request('batch_id') }}">
 
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                         <div class="text-muted fs-13">
                             @if ($foods->total() > 0)
                                 Showing
@@ -227,20 +244,37 @@
                             @else
                                 No matching foods
                             @endif
-                            <span class="ms-2">· <strong id="bulk-selected-count">0</strong> selected</span>
                         </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="bulk-select-filtered">
-                            <label class="form-check-label" for="bulk-select-filtered">
-                                Select all <strong>{{ number_format($matchedTotal ?? $foods->total()) }}</strong> matching filtered records
+                        <div class="alert alert-light border py-2 px-3 mb-0">
+                            <div class="fw-semibold">Selected for bulk action: <span id="bulk-selected-count">0</span></div>
+                            <div class="fs-12 text-muted" id="bulk-selection-label">Current page checkboxes only</div>
+                        </div>
+                    </div>
+
+                    <div class="border rounded p-3 mb-3 bg-light">
+                        <div class="fw-semibold mb-2">Selection scope</div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="bulk_scope_ui" id="bulk-scope-page" value="page" checked>
+                            <label class="form-check-label" for="bulk-scope-page">
+                                Current page only — use row checkboxes / “select page” (max {{ $foods->count() }} on this page)
                             </label>
                         </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="bulk_scope_ui" id="bulk-scope-filtered" value="filtered">
+                            <label class="form-check-label" for="bulk-scope-filtered">
+                                All matching filtered records across every page —
+                                <strong>{{ number_format($matchedTotal ?? $foods->total()) }}</strong> foods
+                            </label>
+                        </div>
+                        <p class="small text-muted mb-0 mt-2">Page checkboxes never include other pages. Choose “all matching filtered records” to operate on the full filter result ({{ number_format($matchedTotal ?? $foods->total()) }}).</p>
                     </div>
 
                     <div class="row g-2 align-items-end mb-2">
                         <div class="col-md-3">
                             <label class="form-label" for="bulk-action">Bulk action</label>
                             <select id="bulk-action" class="form-select" name="action" required>
+                                <option value="preview_source_approve">Preview source-approval eligibility</option>
+                                <option value="source_approve">Source-approve eligible (not professional verify)</option>
                                 <option value="preview_publish">Preview publish eligibility</option>
                                 <option value="publish">Publish eligible only</option>
                                 <option value="unpublish">Unpublish</option>
@@ -249,18 +283,18 @@
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label" for="bulk-source-basis">Source / permission basis</label>
-                            <input id="bulk-source-basis" class="form-control" name="source_basis" maxlength="255" placeholder="Required for licensing / useful for audit">
+                            <label class="form-label" for="bulk-source-basis">Source / permission evidence</label>
+                            <input id="bulk-source-basis" class="form-control" name="source_basis" maxlength="255" placeholder="Required for source-approve / licensing">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label" for="bulk-notes">Review notes</label>
-                            <input id="bulk-notes" class="form-control" name="notes" maxlength="2000" placeholder="Required for review / licensing actions">
+                            <label class="form-label" for="bulk-notes">Audit notes</label>
+                            <input id="bulk-notes" class="form-control" name="notes" maxlength="2000" placeholder="Required for source-approve / review / licensing">
                         </div>
                         <div class="col-md-2">
                             <button class="btn btn-primary w-100" type="submit" id="bulk-submit">Run</button>
                         </div>
                     </div>
-                    <p class="small text-muted mb-0">Bulk publish never auto-verifies. Only already Verified + licensing-cleared + unflagged records are published. Run “Preview publish eligibility” first for large selections.</p>
+                    <p class="small text-muted mb-0">Source approval validates provenance, licensing class, macros and servings — it is <strong>not</strong> professional verification. Publish still requires source-approved or professionally verified status, clear licensing where needed, and no nutrition flags. Nothing is auto-approved or auto-published.</p>
                 </form>
             </div>
 
@@ -364,31 +398,57 @@
 <script>
 (function () {
     var pageToggle = document.getElementById('bulk-select-page');
-    var filteredToggle = document.getElementById('bulk-select-filtered');
+    var scopePage = document.getElementById('bulk-scope-page');
+    var scopeFiltered = document.getElementById('bulk-scope-filtered');
     var modeInput = document.getElementById('bulk-selection-mode');
     var confirmFiltered = document.getElementById('bulk-confirm-filtered');
     var confirmPublish = document.getElementById('bulk-confirm-publish');
+    var confirmSourceApprove = document.createElement('input');
+    confirmSourceApprove.type = 'hidden';
+    confirmSourceApprove.name = 'confirm_source_approve';
+    confirmSourceApprove.id = 'bulk-confirm-source-approve';
+    confirmSourceApprove.value = '0';
     var countEl = document.getElementById('bulk-selected-count');
+    var labelEl = document.getElementById('bulk-selection-label');
     var form = document.getElementById('nutrition-bulk-form');
     var matchedTotal = {{ (int) ($matchedTotal ?? $foods->total()) }};
+    if (form) form.appendChild(confirmSourceApprove);
 
     function rowChecks() {
         return Array.prototype.slice.call(document.querySelectorAll('.food-row-check'));
     }
 
+    function usingFiltered() {
+        return !!(scopeFiltered && scopeFiltered.checked);
+    }
+
+    function selectedCount() {
+        return usingFiltered()
+            ? matchedTotal
+            : rowChecks().filter(function (el) { return el.checked; }).length;
+    }
+
     function updateCount() {
-        if (filteredToggle && filteredToggle.checked) {
-            countEl.textContent = matchedTotal.toLocaleString();
-            return;
+        var n = selectedCount();
+        countEl.textContent = n.toLocaleString();
+        if (usingFiltered()) {
+            modeInput.value = 'filtered';
+            confirmFiltered.value = '1';
+            labelEl.textContent = 'All ' + matchedTotal.toLocaleString() + ' matching filtered records across every page';
+            rowChecks().forEach(function (el) { el.disabled = true; el.checked = false; });
+            if (pageToggle) { pageToggle.checked = false; pageToggle.disabled = true; }
+        } else {
+            modeInput.value = 'ids';
+            confirmFiltered.value = '0';
+            labelEl.textContent = 'Current page checkboxes only (' + n + ' of ' + rowChecks().length + ' on this page)';
+            rowChecks().forEach(function (el) { el.disabled = false; });
+            if (pageToggle) pageToggle.disabled = false;
         }
-        countEl.textContent = String(rowChecks().filter(function (el) { return el.checked; }).length);
     }
 
     if (pageToggle) {
         pageToggle.addEventListener('change', function () {
-            if (filteredToggle) filteredToggle.checked = false;
-            modeInput.value = 'ids';
-            confirmFiltered.value = '0';
+            if (usingFiltered()) return;
             rowChecks().forEach(function (el) { el.checked = pageToggle.checked; });
             updateCount();
         });
@@ -396,78 +456,98 @@
 
     rowChecks().forEach(function (el) {
         el.addEventListener('change', function () {
-            if (filteredToggle) filteredToggle.checked = false;
-            modeInput.value = 'ids';
-            confirmFiltered.value = '0';
+            if (usingFiltered()) return;
             if (pageToggle) {
-                pageToggle.checked = rowChecks().every(function (c) { return c.checked; });
+                pageToggle.checked = rowChecks().length > 0 && rowChecks().every(function (c) { return c.checked; });
             }
             updateCount();
         });
     });
 
-    if (filteredToggle) {
-        filteredToggle.addEventListener('change', function () {
-            if (filteredToggle.checked) {
-                var ok = window.confirm(
-                    'Select all ' + matchedTotal.toLocaleString() +
-                    ' matching filtered records for the bulk action?\n\nThis does not publish anything by itself.'
-                );
-                if (!ok) {
-                    filteredToggle.checked = false;
-                    modeInput.value = 'ids';
-                    confirmFiltered.value = '0';
-                    updateCount();
-                    return;
-                }
-                modeInput.value = 'filtered';
-                confirmFiltered.value = '1';
-                if (pageToggle) pageToggle.checked = false;
-                rowChecks().forEach(function (el) { el.checked = false; });
-            } else {
-                modeInput.value = 'ids';
-                confirmFiltered.value = '0';
+    function onScopeChange() {
+        if (usingFiltered()) {
+            var ok = window.confirm(
+                'Use ALL ' + matchedTotal.toLocaleString() +
+                ' matching filtered records across every page?\n\n' +
+                'This replaces current-page checkbox selection.\n' +
+                'It does not approve or publish anything by itself.'
+            );
+            if (!ok) {
+                if (scopePage) scopePage.checked = true;
+                updateCount();
+                return;
             }
-            updateCount();
-        });
+        }
+        updateCount();
     }
+
+    if (scopePage) scopePage.addEventListener('change', onScopeChange);
+    if (scopeFiltered) scopeFiltered.addEventListener('change', onScopeChange);
 
     if (form) {
         form.addEventListener('submit', function (e) {
+            updateCount();
             var action = document.getElementById('bulk-action').value;
-            var usingFiltered = modeInput.value === 'filtered';
-            var selected = usingFiltered ? matchedTotal : rowChecks().filter(function (el) { return el.checked; }).length;
+            var selected = selectedCount();
             if (!selected) {
                 e.preventDefault();
-                alert('Select at least one food record.');
+                alert('Select at least one food record, or choose all matching filtered records.');
                 return;
             }
+            if (usingFiltered() && confirmFiltered.value !== '1') {
+                e.preventDefault();
+                alert('Confirm all matching filtered records before running.');
+                return;
+            }
+
+            var scopeText = usingFiltered()
+                ? ('ALL ' + selected.toLocaleString() + ' matching filtered records')
+                : (selected.toLocaleString() + ' checkbox-selected record(s) on this page');
+
+            confirmPublish.value = '0';
+            confirmSourceApprove.value = '0';
+
+            if (action === 'source_approve') {
+                var approveMsg = 'Source-approve eligible records among ' + scopeText +
+                    '?\n\nThis is NOT professional nutrition verification.\n' +
+                    'Flagged / deep-fry / invalid data rows will be skipped.\n' +
+                    'Run Preview source-approval eligibility first if you have not.';
+                if (!window.confirm(approveMsg)) {
+                    e.preventDefault();
+                    return;
+                }
+                confirmSourceApprove.value = '1';
+            }
+
             if (action === 'publish') {
-                var msg = 'Publish only eligible records among ' + selected.toLocaleString() +
-                    ' selected?\n\nBlocked / unverified / uncleared licensing records will be skipped.\nRun Preview first if you have not reviewed eligibility.';
+                var msg = 'Publish only eligible records among ' + scopeText +
+                    '?\n\nBlocked / not source-approved / uncleared licensing / flagged records will be skipped.\n' +
+                    'Run Preview publish eligibility first if you have not.';
                 if (!window.confirm(msg)) {
                     e.preventDefault();
-                    confirmPublish.value = '0';
                     return;
                 }
                 confirmPublish.value = '1';
-            } else {
-                confirmPublish.value = '0';
             }
-            if (action === 'clear_licensing' || action === 'needs_verification') {
-                var notes = document.getElementById('bulk-notes').value.trim();
-                if (!notes) {
+
+            if (action === 'clear_licensing' || action === 'needs_verification' || action === 'source_approve') {
+                if (!document.getElementById('bulk-notes').value.trim()) {
                     e.preventDefault();
-                    alert('Review notes are required for this action.');
+                    alert('Audit notes are required for this action.');
                     return;
                 }
             }
-            if (action === 'clear_licensing') {
-                var basis = document.getElementById('bulk-source-basis').value.trim();
-                if (!basis) {
+            if (action === 'clear_licensing' || action === 'source_approve') {
+                if (!document.getElementById('bulk-source-basis').value.trim()) {
                     e.preventDefault();
-                    alert('Source / permission basis is required for licensing clearance.');
+                    alert('Source / permission evidence is required for this action.');
                     return;
+                }
+            }
+
+            if (usingFiltered() && selected >= 500 && (action === 'preview_publish' || action === 'preview_source_approve' || action === 'source_approve' || action === 'publish')) {
+                if (!window.confirm('Exact selected count: ' + selected.toLocaleString() + '.\nContinue with “' + action + '”?')) {
+                    e.preventDefault();
                 }
             }
         });

@@ -77,7 +77,8 @@ class NutritionCatalog
     public const VERIFICATION_STATUSES = [
         'unverified' => 'Imported / unreviewed',
         'needs_verification' => 'Needs verification',
-        'verified' => 'Verified',
+        'source_approved' => 'Source-approved (not professionally verified)',
+        'verified' => 'Professionally verified',
         'rejected' => 'Rejected',
     ];
 

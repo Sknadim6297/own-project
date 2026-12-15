@@ -32,14 +32,17 @@
                     · {{ \App\Support\Nutrition\NutritionCatalog::REFERENCE_BASES[$food->reference_basis] ?? $food->reference_basis }}
                     @if ($food->category) · {{ $food->category->name }} @endif
                 </span>
+                @php
+                    $sourcePresentation = app(\App\Support\Nutrition\NutritionPublicationRules::class)->customerSourcePresentation($food);
+                @endphp
                 <span @class(['yk-nut__pill', 'is-verified' => $food->verification_status === 'verified'])>
-                    {{ $food->verification_status === 'verified' ? 'Verified' : 'Unverified' }}
+                    {{ $sourcePresentation['review_level_label'] }}
                 </span>
             </div>
-            @if ($food->source_name)
-                <p class="yk-nut__note">Source: {{ $food->source_name }}@if ($food->source_url) · reference on file @endif</p>
+            @if ($sourcePresentation['attribution_line'] || $food->source_name)
+                <p class="yk-nut__note">Source: {{ $sourcePresentation['attribution_line'] ?: $food->source_name }}@if ($food->source_url) · reference on file @endif</p>
             @endif
-            <p class="yk-nut__note">Nutritional values are reference estimates and can vary with preparation, ingredients and serving size.</p>
+            <p class="yk-nut__note">{{ $sourcePresentation['nutrition_disclaimer'] }}</p>
 
             <form method="get" action="{{ route('tools.nutrition.portion', $food) }}" class="yk-nut__portion-form" id="nut-portion-form">
                 <input type="hidden" name="meal" value="{{ $meal }}">

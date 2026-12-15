@@ -248,13 +248,14 @@
             <div class="card custom-card mt-3">
                 <div class="card-header">Review actions</div>
                 <div class="card-body">
-                    <p class="small text-muted">Verification requires source basis notes. Licensing clearance is a separate audit action for IFCT/INDB. Publication requires verified status plus licensing clearance where required. Imported values are never auto-verified.</p>
+                    <p class="small text-muted">Source approval is for source-reported / estimated data and is not professional verification. Professional verification is a separate action. Licensing clearance is a separate audit for IFCT/INDB. Publication requires source-approved or professionally verified status, plus licensing clearance where required.</p>
                     <form method="post" action="{{ route('admin.nutrition-foods.review', $food) }}" class="row g-2">
                         @csrf
                         <div class="col-md-3">
                             <label class="form-label" for="review-action">Action</label>
                             <select id="review-action" class="form-select" name="action" required>
-                                <option value="verify">Verify nutrition</option>
+                                <option value="source_approve">Source-approve (not professional verify)</option>
+                                <option value="verify">Professionally verify</option>
                                 <option value="needs_verification">Needs verification</option>
                                 <option value="clear_licensing">Clear licensing (audit)</option>
                                 <option value="reject">Reject</option>

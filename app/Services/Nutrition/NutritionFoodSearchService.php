@@ -224,6 +224,9 @@ class NutritionFoodSearchService
             $kcalHint = (float) $food->calories_kcal;
         }
 
+        $presentation = app(\App\Support\Nutrition\NutritionPublicationRules::class)
+            ->customerSourcePresentation($food);
+
         return [
             'id' => (int) $food->id,
             'client_food_id' => $food->client_food_id,
@@ -231,6 +234,7 @@ class NutritionFoodSearchService
             'brand' => $food->brand,
             'catalogue_type' => $food->catalogue_type,
             'food_group' => $food->food_group,
+            'verification_status' => $food->verification_status,
             'is_published' => (bool) $food->is_published,
             'preview_draft' => $preview && ! $food->is_published,
             'is_flagged' => (bool) $food->is_flagged,
@@ -239,6 +243,11 @@ class NutritionFoodSearchService
             'calories_hint' => $kcalHint,
             'default_serving_label' => $serving?->label,
             'source_name' => $food->source_name,
+            'source_license' => $food->source_license,
+            'source_attribution' => $food->source_attribution,
+            'attribution_line' => $presentation['attribution_line'],
+            'nutrition_disclaimer' => $presentation['nutrition_disclaimer'],
+            'review_level_label' => $presentation['review_level_label'],
             'use_count' => (int) ($freqMap[(int) $food->id] ?? 0),
         ];
     }

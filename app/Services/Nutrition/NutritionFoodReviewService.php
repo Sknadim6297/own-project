@@ -4,6 +4,7 @@ namespace App\Services\Nutrition;
 
 use App\Models\NutritionFood;
 use App\Models\NutritionFoodReviewEvent;
+use App\Support\Nutrition\NutritionPublicationRules;
 use InvalidArgumentException;
 
 class NutritionFoodReviewService
@@ -19,16 +20,34 @@ class NutritionFoodReviewService
     ): NutritionFood {
         $fromStatus = $food->verification_status;
         $fromPublished = (bool) $food->is_published;
+        $rules = app(NutritionPublicationRules::class);
 
         if ($action === 'verify') {
             if (! filled($sourceBasis)) {
-                throw new InvalidArgumentException('Verification requires an identifiable source basis.');
+                throw new InvalidArgumentException('Professional verification requires an identifiable source basis.');
             }
             if (! filled($notes)) {
-                throw new InvalidArgumentException('Verification requires review notes.');
+                throw new InvalidArgumentException('Professional verification requires review notes.');
             }
             $food->verification_status = 'verified';
             $food->source_verified_at = now();
+        } elseif ($action === 'source_approve') {
+            if (! filled($sourceBasis)) {
+                throw new InvalidArgumentException('Source approval requires identifiable source evidence / basis.');
+            }
+            if (! filled($notes)) {
+                throw new InvalidArgumentException('Source approval requires audit notes.');
+            }
+            if ($food->verification_status === 'verified') {
+                throw new InvalidArgumentException('Food is already professionally verified; do not downgrade via source approval.');
+            }
+            $eligibility = $rules->sourceApprovalEligibility($food);
+            if (! $eligibility['eligible']) {
+                throw new InvalidArgumentException(implode(' ', $eligibility['reasons']));
+            }
+            // Source-reported approval only — never sets professionally verified timestamp.
+            $food->verification_status = 'source_approved';
+            $food->source_verified_at = null;
         } elseif ($action === 'needs_verification') {
             $food->verification_status = 'needs_verification';
             $food->source_verified_at = null;
@@ -46,12 +65,8 @@ class NutritionFoodReviewService
             if (! filled($notes)) {
                 throw new InvalidArgumentException('Licensing clearance requires review notes.');
             }
-            // Licensing clearance is recorded only via audit events; verification and publish stay separate.
+            // Licensing clearance is recorded only via audit events; review level and publish stay separate.
         } elseif ($action === 'publish') {
-            if ($food->verification_status !== 'verified') {
-                throw new InvalidArgumentException('Only verified foods may be published to the public catalogue.');
-            }
-            $rules = app(\App\Support\Nutrition\NutritionPublicationRules::class);
             $eligibility = $rules->publishEligibility($food);
             if (! $eligibility['eligible']) {
                 throw new InvalidArgumentException(implode(' ', $eligibility['reasons']));
@@ -64,7 +79,7 @@ class NutritionFoodReviewService
             $food->verification_status = $toStatus;
             if ($toStatus !== 'verified') {
                 $food->source_verified_at = null;
-                if ($publish === false || $toStatus === 'rejected') {
+                if ($publish === false || $toStatus === 'rejected' || $toStatus === 'needs_verification') {
                     $food->is_published = false;
                 }
             }
@@ -73,10 +88,6 @@ class NutritionFoodReviewService
         }
 
         if ($publish === true) {
-            if ($food->verification_status !== 'verified') {
-                throw new InvalidArgumentException('Cannot publish an unverified food.');
-            }
-            $rules = app(\App\Support\Nutrition\NutritionPublicationRules::class);
             $eligibility = $rules->publishEligibility($food);
             if (! $eligibility['eligible']) {
                 throw new InvalidArgumentException(implode(' ', $eligibility['reasons']));

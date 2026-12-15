@@ -56,12 +56,13 @@ class NutritionFoodController extends Controller
         $this->authorizeToolRegistry('tools_management');
 
         $data = $request->validate([
-            'action' => ['required', 'in:preview_publish,publish,unpublish,needs_verification,clear_licensing'],
+            'action' => ['required', 'in:preview_publish,preview_source_approve,source_approve,publish,unpublish,needs_verification,clear_licensing'],
             'selection_mode' => ['required', 'in:ids,filtered'],
             'food_ids' => ['nullable', 'array'],
             'food_ids.*' => ['integer'],
             'confirm_filtered' => ['sometimes', 'boolean'],
             'confirm_publish' => ['sometimes', 'boolean'],
+            'confirm_source_approve' => ['sometimes', 'boolean'],
             'source_basis' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'q' => ['nullable', 'string', 'max:180'],
@@ -77,6 +78,11 @@ class NutritionFoodController extends Controller
         if ($data['action'] === 'publish' && ! $request->boolean('confirm_publish')) {
             return back()->withErrors([
                 'action' => 'Confirm bulk publication after reviewing the eligibility summary.',
+            ])->withInput();
+        }
+        if ($data['action'] === 'source_approve' && ! $request->boolean('confirm_source_approve')) {
+            return back()->withErrors([
+                'action' => 'Confirm bulk source approval after reviewing the eligibility summary. This is not professional verification.',
             ])->withInput();
         }
 
@@ -97,19 +103,20 @@ class NutritionFoodController extends Controller
             return back()->withErrors(['action' => $e->getMessage()])->withInput();
         }
 
-        if ($data['action'] === 'preview_publish') {
+        if (in_array($data['action'], ['preview_publish', 'preview_source_approve'], true)) {
             return back()
                 ->with('bulk_preview', $result['classification'] ?? null)
                 ->with('success', implode(' ', $result['messages'] ?? []));
         }
 
         $summary = sprintf(
-            'Bulk %s finished: %d succeeded, %d skipped, %d failed (of %d processed).',
+            'Bulk %s finished: %d succeeded, %d skipped, %d failed (of %d processed; selection %d).',
             $data['action'],
             $result['succeeded'],
             $result['skipped'],
             $result['failed'],
-            $result['processed']
+            $result['processed'],
+            $result['selection_count'] ?? $result['processed']
         );
 
         return back()
@@ -174,6 +181,13 @@ class NutritionFoodController extends Controller
             return back()->withErrors(['verification_status' => 'Verified foods are protected. Confirm allow_verified_edit to change nutrient values.']);
         }
         $data = $this->validated($request);
+        $requestedStatus = (string) ($data['verification_status'] ?? '');
+        $currentStatus = (string) $nutritionFood->verification_status;
+        if (in_array($requestedStatus, ['source_approved', 'verified'], true) && $requestedStatus !== $currentStatus) {
+            return back()->withErrors([
+                'verification_status' => 'Use the Review actions panel to source-approve or professionally verify. The food form cannot silently upgrade review level.',
+            ])->withInput();
+        }
         if (($data['is_published'] ?? false) === true) {
             if (! $nutritionFood->relationLoaded('reviewEvents')) {
                 $nutritionFood->load(['reviewEvents' => fn ($q) => $q->where('action', 'clear_licensing')]);
@@ -200,7 +214,7 @@ class NutritionFoodController extends Controller
     {
         $this->authorizeToolRegistry('tools_management');
         $data = $request->validate([
-            'action' => ['required', 'in:verify,needs_verification,reject,publish,unpublish,clear_licensing'],
+            'action' => ['required', 'in:verify,source_approve,needs_verification,reject,publish,unpublish,clear_licensing'],
             'source_basis' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'publish_after_verify' => ['sometimes', 'boolean'],
@@ -273,7 +287,8 @@ class NutritionFoodController extends Controller
         $data['is_published'] = $request->boolean('is_published');
         $data['is_flagged'] = $request->boolean('is_flagged');
         $data['requires_deep_fry_review'] = $request->boolean('requires_deep_fry_review');
-        if (($data['is_published'] ?? false) && ($data['verification_status'] ?? '') !== 'verified') {
+        // Form publish checkbox is only a request; eligibility (source-approved OR professionally verified + licensing/flags/data) is enforced in update().
+        if (($data['is_published'] ?? false) && ! in_array($data['verification_status'] ?? '', ['verified', 'source_approved'], true)) {
             $data['is_published'] = false;
         }
         foreach (['calories_kcal', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g', 'sugar_g', 'sodium_mg', 'saturated_fat_g'] as $field) {
