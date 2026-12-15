@@ -107,6 +107,10 @@ Route::get('tools/psychology/gratitude/finish', [\App\Http\Controllers\Frontend\
 Route::get('tools/psychology/gratitude/complete/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'saved'])
     ->whereUuid('entry')
     ->name('tools.psychology.gratitude.complete');
+Route::get('tools/psychology/gratitude/download', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'download'])
+    ->name('tools.psychology.gratitude.download');
+Route::get('tools/psychology/gratitude/history/all', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'historyAll'])
+    ->name('tools.psychology.gratitude.history.all');
 Route::get('tools/psychology/gratitude/history', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'history'])->name('tools.psychology.gratitude.history');
 Route::get('tools/psychology/gratitude/entries/{entry}/edit', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'edit'])
     ->whereNumber('entry')
@@ -139,6 +143,13 @@ Route::get('tools/psychology/journal/entries/{entry}', [\App\Http\Controllers\Fr
 Route::get('tools/psychology/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'create'])->name('tools.psychology.journal');
 Route::post('tools/psychology/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'store'])->name('tools.psychology.journal.store');
 Route::get('tools/psychology', [HomeController::class, 'psychology'])->name('tools.psychology');
+Route::get('tools/guided-meditations', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'create'])->name('tools.guided-meditations');
+Route::post('tools/guided-meditations/sessions', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'store'])
+    ->middleware('throttle:30,1')
+    ->name('tools.guided-meditations.sessions.store');
+Route::delete('tools/guided-meditations/sessions/{session}', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'destroy'])
+    ->whereNumber('session')
+    ->name('tools.guided-meditations.sessions.destroy');
 
 Route::get('tools/nutrition/search', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'search'])->name('tools.nutrition.search');
 Route::get('tools/nutrition/foods/{food}/portion', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'portion'])->name('tools.nutrition.portion');
@@ -211,6 +222,7 @@ foreach ([
     Route::get($pfmPrefix.'/continue/{calculation}', [\App\Http\Controllers\Frontend\PfmToolController::class, 'continueSaved'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.continue');
     Route::get($pfmPrefix.'/finish', [\App\Http\Controllers\Frontend\PfmToolController::class, 'finish'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.finish');
     Route::post($pfmPrefix.'/save', [\App\Http\Controllers\Frontend\PfmToolController::class, 'save'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.save');
+    Route::post($pfmPrefix.'/save-result', [\App\Http\Controllers\Frontend\PfmToolController::class, 'saveResult'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.save-result');
     Route::post($pfmPrefix.'/recalculate', [\App\Http\Controllers\Frontend\PfmToolController::class, 'recalculate'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.recalculate');
     Route::post($pfmPrefix.'/new-test', [\App\Http\Controllers\Frontend\PfmToolController::class, 'newTest'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.new-test');
     Route::post($pfmPrefix.'/cancel-edit', [\App\Http\Controllers\Frontend\PfmToolController::class, 'cancelEdit'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.cancel-edit');
@@ -230,6 +242,9 @@ foreach ([
 ] as $psToolKey => $psRouteKey) {
     $psPrefix = 'tools/ps/'.$psRouteKey;
     $psName = 'tools.ps.'.$psRouteKey;
+    if ($psToolKey === 'parenting-stress-check') {
+        Route::post($psPrefix.'/save-result', [\App\Http\Controllers\Frontend\PsToolController::class, 'saveResult'])->defaults('toolKey', $psToolKey)->name($psName.'.save-result');
+    }
     Route::get($psPrefix.'/history', [\App\Http\Controllers\Frontend\PsToolController::class, 'history'])->defaults('toolKey', $psToolKey)->name($psName.'.history');
     Route::get($psPrefix.'/history/{result}', [\App\Http\Controllers\Frontend\PsToolController::class, 'show'])->defaults('toolKey', $psToolKey)->name($psName.'.history.show');
     Route::delete($psPrefix.'/history/{result}', [\App\Http\Controllers\Frontend\PsToolController::class, 'destroy'])->defaults('toolKey', $psToolKey)->name($psName.'.history.destroy');
@@ -315,6 +330,7 @@ Route::middleware(['auth:user', 'terms.accepted'])->prefix('tools/tarot')->name(
     Route::post('/save', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'save'])
         ->middleware('throttle:30,1')
         ->name('save');
+    Route::get('/library', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'library'])->name('library');
     Route::get('/history', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'history'])->name('history');
     Route::get('/history/{reading}', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'show'])
         ->whereNumber('reading')
