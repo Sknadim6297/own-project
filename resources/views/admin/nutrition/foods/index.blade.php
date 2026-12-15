@@ -58,6 +58,23 @@
                         </select>
                     </div>
                     <div class="col-md-2">
+                        <label class="form-label" for="food-type">Catalogue type</label>
+                        <select id="food-type" class="form-select" name="catalogue_type">
+                            <option value="">All</option>
+                            @foreach (($catalogueTypes ?? []) as $key => $label)
+                                <option value="{{ $key }}" @selected(request('catalogue_type') === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="food-flagged">Flagged</label>
+                        <select id="food-flagged" class="form-select" name="flagged">
+                            <option value="">All</option>
+                            <option value="1" @selected(request('flagged') === '1')>Yes</option>
+                            <option value="0" @selected(request('flagged') === '0')>No</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
                         <button class="btn btn-primary w-100" type="submit">Filter</button>
                     </div>
                 </form>
@@ -67,9 +84,10 @@
                     <table class="table mb-0">
                         <thead>
                             <tr>
+                                <th>ID / Client</th>
                                 <th>Name</th>
+                                <th>Type</th>
                                 <th>Brand</th>
-                                <th>Category</th>
                                 <th>Status</th>
                                 <th>Completeness</th>
                                 <th>Published</th>
@@ -80,9 +98,21 @@
                         <tbody>
                             @forelse ($foods as $food)
                                 <tr>
-                                    <td>{{ $food->name }}</td>
+                                    <td>
+                                        <div>{{ $food->id }}</div>
+                                        <small class="text-muted">{{ $food->client_food_id ?: '—' }}</small>
+                                    </td>
+                                    <td>
+                                        {{ $food->name }}
+                                        @if ($food->is_flagged)
+                                            <span class="badge bg-warning text-dark">flagged</span>
+                                        @endif
+                                        @if ($food->requires_deep_fry_review)
+                                            <span class="badge bg-secondary">deep-fry review</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ ($catalogueTypes[$food->catalogue_type] ?? null) ?: ($food->catalogue_type ?: '—') }}</td>
                                     <td>{{ $food->brand ?: '—' }}</td>
-                                    <td>{{ $food->category->name ?? '—' }}</td>
                                     <td>{{ $statuses[$food->verification_status] ?? $food->verification_status }}</td>
                                     <td>{{ $completeness[$food->nutrient_completeness] ?? ($food->nutrient_completeness ?: '—') }}</td>
                                     <td>{{ $food->is_published ? 'Yes' : 'No' }}</td>
@@ -90,7 +120,7 @@
                                     <td><a href="{{ route('admin.nutrition-foods.edit', $food) }}">Review</a></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="8" class="text-center p-4">No foods yet. Place Excel sources in private storage and run the import command.</td></tr>
+                                <tr><td colspan="9" class="text-center p-4">No foods yet. Place Excel sources in private storage and run the import command.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

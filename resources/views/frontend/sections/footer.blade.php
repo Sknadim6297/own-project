@@ -30,7 +30,8 @@
                 <li><a href="{{ url('/') }}">Home</a></li>
                 <li><a href="{{ url('/about') }}">About Us</a></li>
                 <li><a href="{{ route('professional.register') }}">Join Us as professional</a></li>
-                <li><a href="{{ route('login') }}">Customer Login</a></li>
+                <li><a href="{{ route('login', ['role' => 'customer']) }}">Customer Login</a></li>
+                <li><a href="{{ route('professional.login') }}">Professional Login</a></li>
                 <li><a href="{{ route('career') }}">Careers</a></li>
             </ul>
         </nav>

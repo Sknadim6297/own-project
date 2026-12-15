@@ -8,6 +8,7 @@ use App\Models\Professional;
 use App\Models\ProfessionalRejection;
 use App\Models\Profile;
 use App\Models\Service;
+use App\Support\Auth\AuthIntent;
 use App\Support\Auth\IntendedUrl;
 use App\Traits\ImageUploadTraits;
 use Illuminate\Http\Request;
@@ -48,7 +49,11 @@ class ProfessionalController extends Controller
             return redirect()->route('professional.pending.view');
         }
 
-        return view('frontend.login.login');
+        AuthIntent::remember(AuthIntent::PROFESSIONAL);
+
+        return view('frontend.login.login', [
+            'authRole' => AuthIntent::PROFESSIONAL,
+        ]);
     }
 
     public function registerForm()
@@ -67,6 +72,8 @@ class ProfessionalController extends Controller
 
             return redirect()->route('professional.pending.view');
         }
+
+        AuthIntent::remember(AuthIntent::PROFESSIONAL);
 
         $services = Service::query()->active()->ordered()->get();
         return view('professional.login.register', compact('services'));
@@ -93,14 +100,25 @@ class ProfessionalController extends Controller
         }
 
         try {
-            $credentials = $request->only('email', 'password');
+            $email = \App\Services\AccountRecovery::normalizeEmail($request->email);
+            $password = (string) $request->input('password');
+            $credentials = [
+                'email' => $email,
+                'password' => $password,
+            ];
             $remember = $request->filled('remember');
 
-            if (Auth::guard('professional')->attempt($credentials, $remember)) {
-                $professional = Auth::guard('professional')->user();
+            AuthIntent::remember(AuthIntent::PROFESSIONAL);
 
+            $professional = Professional::query()
+                ->whereRaw('LOWER(email) = ?', [$email])
+                ->first();
+
+            if ($professional && Hash::check($password, $professional->password)) {
+                Auth::guard('professional')->login($professional, $remember);
                 $request->session()->regenerate();
-                if (!$professional->active) {
+
+                if (! $professional->active) {
                     Auth::guard('professional')->logout();
                     return response()->json([
                         'status'  => 'deactivated',
@@ -129,6 +147,23 @@ class ProfessionalController extends Controller
                 return response()->json([
                     'redirect_url' => route('professional.pending.view'),
                 ]);
+            }
+
+            // Credentials match a customer account — guide without granting professional access.
+            $customerMatch = \App\Models\User::query()
+                ->whereRaw('LOWER(email) = ?', [$email])
+                ->first();
+            if (
+                $customerMatch
+                && is_string($customerMatch->password)
+                && $customerMatch->password !== ''
+                && Hash::check($password, $customerMatch->password)
+            ) {
+                return response()->json([
+                    'status' => 'role_mismatch',
+                    'message' => 'Those details belong to a Customer account. Please use Customer Sign In.',
+                    'redirect_url' => AuthIntent::loginUrl(AuthIntent::CUSTOMER),
+                ], 403);
             }
 
             return response()->json([

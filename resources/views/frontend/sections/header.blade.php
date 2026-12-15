@@ -180,7 +180,7 @@
                     </div>
                 </div>
             @else
-                <a class="yk-navbar__quick-login" href="{{ route('login') }}" aria-label="Log in">
+                <a class="yk-navbar__quick-login" href="{{ route('login', ['role' => 'customer']) }}" aria-label="Log in">
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <circle cx="12" cy="8.5" r="3.6"></circle>
                         <path d="M4.8 20c.9-3.6 3.5-5.4 7.2-5.4s6.3 1.8 7.2 5.4"></path>
@@ -411,7 +411,7 @@
                         </div>
                     </div>
                 @else
-                        <a class="yk-navbar__login" href="{{ route('login') }}">Log In</a>
+                        <a class="yk-navbar__login" href="{{ route('login', ['role' => 'customer']) }}">Log In</a>
                         <a class="yk-navbar__signup" href="{{ route('register') }}">Get Started</a>
                     @endif
                 </div>

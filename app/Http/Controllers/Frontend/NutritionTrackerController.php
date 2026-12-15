@@ -7,9 +7,13 @@ use App\Models\NutritionFood;
 use App\Models\NutritionFoodCategory;
 use App\Models\NutritionMealEntry;
 use App\Models\Tool;
+use App\Services\Nutrition\NutritionCalculator;
 use App\Services\NutritionPortionCalculator;
 use App\Services\NutritionTrackerService;
+use App\Support\Auth\IntendedUrl;
+use App\Support\Nutrition\NutritionCatalogueAccess;
 use App\Support\Nutrition\NutritionCatalog;
+use App\Support\Nutrition\NutritionProfileRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -22,6 +26,8 @@ class NutritionTrackerController extends Controller
     public function __construct(
         private NutritionTrackerService $tracker,
         private NutritionPortionCalculator $calculator,
+        private NutritionCalculator $nutritionCalculator,
+        private NutritionCatalogueAccess $catalogueAccess,
     ) {
     }
 
@@ -30,28 +36,33 @@ class NutritionTrackerController extends Controller
         if (! $this->isOpen()) {
             return view('frontend.sections.nutrition.closed');
         }
-        if (! Auth::guard('user')->check()) {
-            return view('frontend.sections.nutrition.welcome', [
-                'open' => true,
-                'catalogueCount' => $this->catalogueCount(),
-            ]);
+
+        $authenticated = Auth::guard('user')->check();
+        $profile = null;
+        $screen = $request->query('screen');
+
+        if ($authenticated) {
+            $userId = (int) Auth::guard('user')->id();
+            $pendingSaved = $this->tracker->consumePendingProfile($userId);
+            $goal = $pendingSaved ?: $this->tracker->goalsFor($userId);
+            $profile = $this->tracker->presentProfile($goal);
+
+            if ($screen === null || $screen === '') {
+                $screen = $this->tracker->hasCompleteProfile($goal) ? 'today' : 'target';
+            }
         }
 
-        $date = $this->resolveDate($request->query('date'));
-        $userId = (int) Auth::guard('user')->id();
-        $summary = $this->tracker->daySummary($userId, $date);
-        $goals = $this->tracker->goalsFor($userId);
+        $user = Auth::guard('user')->user();
 
-        return view('frontend.sections.nutrition.dashboard', [
-            'summary' => $summary,
-            'goals' => $goals,
-            'meals' => NutritionCatalog::MEAL_TYPES,
-            'catalogueCount' => $this->catalogueCount(),
+        return view('frontend.sections.nutrition.tracker', [
+            'authenticated' => $authenticated,
+            'catalogueCount' => $this->catalogueCount($user),
+            'cataloguePreview' => $this->catalogueAccess->canPreviewDrafts($user),
             'importWorkbooksMissing' => NutritionCatalog::missingImportWorkbooks() !== [],
-            'prev' => CarbonImmutable::createFromFormat('Y-m-d', $date, NutritionCatalog::TIMEZONE)->subDay()->toDateString(),
-            'next' => CarbonImmutable::createFromFormat('Y-m-d', $date, NutritionCatalog::TIMEZONE)->addDay()->toDateString(),
-            'isToday' => $date === $this->tracker->today(),
-            'status' => session('status'),
+            'screen' => $screen,
+            'profile' => $profile,
+            'calcConstants' => NutritionCalculator::clientConstants(),
+            'trackingToday' => $this->tracker->today(),
         ]);
     }
 
@@ -231,13 +242,21 @@ class NutritionTrackerController extends Controller
         return back()->with('status', 'Entry updated.');
     }
 
-    public function destroyEntry(NutritionMealEntry $entry)
+    public function destroyEntry(Request $request, NutritionMealEntry $entry)
     {
         $this->requireOpenAuth();
         $this->authorizeEntry($entry);
-        $date = $entry->consumed_at->timezone(NutritionCatalog::TIMEZONE)->toDateString();
+        $date = $entry->consumed_at
+            ? $entry->consumed_at->timezone(NutritionCatalog::TIMEZONE)->toDateString()
+            : ($entry->tracking_date?->toDateString() ?: $this->tracker->today());
         $meal = $entry->meal_type;
+        // Remove side dishes with the parent entry.
+        $entry->sideEntries()->delete();
         $this->tracker->deleteMealEntry($entry);
+
+        if ($request->expectsJson() || $request->ajax() || $request->wantsJson()) {
+            return response()->json(['status' => 'success', 'message' => 'Entry removed.']);
+        }
 
         return redirect()->route('tools.nutrition.meal', ['date' => $date, 'meal' => $meal])
             ->with('status', 'Entry removed.');
@@ -245,35 +264,92 @@ class NutritionTrackerController extends Controller
 
     public function insights(Request $request)
     {
-        $this->requireOpenAuth();
-        $end = $this->resolveDate($request->query('end'));
-        $userId = (int) Auth::guard('user')->id();
-        $days = $this->tracker->weekTrends($userId, $end);
-        $goals = $this->tracker->goalsFor($userId);
-        $today = $this->tracker->daySummary($userId, $end);
+        if (! $this->isOpen()) {
+            return view('frontend.sections.nutrition.closed');
+        }
 
-        return view('frontend.sections.nutrition.insights', [
-            'days' => $days,
-            'goals' => $goals,
-            'today' => $today,
-            'end' => $end,
-            'prevEnd' => CarbonImmutable::createFromFormat('Y-m-d', $end, NutritionCatalog::TIMEZONE)->subDays(7)->toDateString(),
-            'meals' => NutritionCatalog::MEAL_TYPES,
+        $authenticated = Auth::guard('user')->check();
+        $profile = null;
+        if ($authenticated) {
+            $profile = $this->tracker->presentProfile(
+                $this->tracker->goalsFor((int) Auth::guard('user')->id())
+            );
+        }
+
+        $user = Auth::guard('user')->user();
+
+        return view('frontend.sections.nutrition.tracker', [
+            'authenticated' => $authenticated,
+            'catalogueCount' => $this->catalogueCount($user),
+            'cataloguePreview' => $this->catalogueAccess->canPreviewDrafts($user),
+            'importWorkbooksMissing' => NutritionCatalog::missingImportWorkbooks() !== [],
+            'screen' => 'history',
+            'profile' => $profile,
+            'calcConstants' => NutritionCalculator::clientConstants(),
+            'trackingToday' => $this->tracker->today(),
         ]);
     }
 
     public function goalsForm()
     {
-        $this->requireOpenAuth();
+        if (! $this->isOpen()) {
+            return view('frontend.sections.nutrition.closed');
+        }
 
-        return view('frontend.sections.nutrition.goals', [
-            'goals' => $this->tracker->goalsFor((int) Auth::guard('user')->id()),
+        $authenticated = Auth::guard('user')->check();
+        $profile = null;
+        if ($authenticated) {
+            $profile = $this->tracker->presentProfile(
+                $this->tracker->goalsFor((int) Auth::guard('user')->id())
+            );
+        }
+        $user = Auth::guard('user')->user();
+
+        return view('frontend.sections.nutrition.tracker', [
+            'authenticated' => $authenticated,
+            'catalogueCount' => $this->catalogueCount($user),
+            'cataloguePreview' => $this->catalogueAccess->canPreviewDrafts($user),
+            'importWorkbooksMissing' => NutritionCatalog::missingImportWorkbooks() !== [],
+            'screen' => 'target',
+            'profile' => $profile,
+            'calcConstants' => NutritionCalculator::clientConstants(),
+            'trackingToday' => $this->tracker->today(),
         ]);
     }
 
     public function updateGoals(Request $request)
     {
         $this->requireOpenAuth();
+
+        // Full My Target profile save (SPA). Derived BMR/BMI/macros are calculated server-side.
+        if ($request->filled('sex') || $request->filled('activity_level') || $request->filled('activity_index')) {
+            $data = $request->validate(NutritionProfileRules::saveRules());
+            if (empty($data['activity_level']) && ! array_key_exists('activity_index', $data)) {
+                return $this->goalsErrorResponse($request, 'Activity level is required.');
+            }
+
+            try {
+                $goal = $this->tracker->saveProfile((int) Auth::guard('user')->id(), $data);
+            } catch (InvalidArgumentException $exception) {
+                return $this->goalsErrorResponse($request, $exception->getMessage());
+            }
+
+            $payload = [
+                'status' => 'success',
+                'message' => 'Nutrition target saved.',
+                'profile' => $this->tracker->presentProfile($goal),
+            ];
+
+            if ($request->expectsJson() || $request->ajax() || $request->wantsJson()) {
+                return response()->json($payload);
+            }
+
+            return redirect()
+                ->route('tools.nutrition', ['screen' => 'today'])
+                ->with('status', 'Nutrition target saved.');
+        }
+
+        // Legacy calorie-only goal update (admin/API-compatible form posts).
         $data = $request->validate([
             'track_only' => ['sometimes', 'boolean'],
             'calories_kcal' => ['nullable', 'integer', 'min:500', 'max:10000'],
@@ -282,9 +358,60 @@ class NutritionTrackerController extends Controller
             'fat_g' => ['nullable', 'numeric', 'min:0', 'max:500'],
         ]);
         $data['track_only'] = $request->boolean('track_only');
-        $this->tracker->updateGoals((int) Auth::guard('user')->id(), $data);
+        $goal = $this->tracker->updateGoals((int) Auth::guard('user')->id(), $data);
+
+        if ($request->expectsJson() || $request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'profile' => $this->tracker->presentProfile($goal),
+            ]);
+        }
 
         return redirect()->route('tools.nutrition')->with('status', 'Nutrition goals updated.');
+    }
+
+    /**
+     * Guest: stash My Target inputs in the server session and send them through login.
+     */
+    public function stashPendingProfile(Request $request)
+    {
+        if (! $this->isOpen()) {
+            abort(403);
+        }
+
+        if (Auth::guard('user')->check()) {
+            return $this->updateGoals($request);
+        }
+
+        $data = $request->validate(NutritionProfileRules::saveRules());
+        if (empty($data['activity_level']) && ! array_key_exists('activity_index', $data)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Activity level is required.',
+            ], 422);
+        }
+
+        try {
+            $this->tracker->stashPendingProfile($data);
+        } catch (InvalidArgumentException $exception) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
+
+        $resume = route('tools.nutrition', ['screen' => 'today']);
+        session([
+            IntendedUrl::USER_KEY => $resume,
+            'url.intended' => $resume,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Sign in to save your nutrition target.',
+            'login_url' => route('login', ['role' => 'customer']),
+            'redirect_url' => $resume,
+        ]);
     }
 
     private function resolveDate(?string $date): string
@@ -297,6 +424,18 @@ class NutritionTrackerController extends Controller
         } catch (\Throwable) {
             return $this->tracker->today();
         }
+    }
+
+    private function goalsErrorResponse(Request $request, string $message)
+    {
+        if ($request->expectsJson() || $request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $message,
+            ], 422);
+        }
+
+        return back()->withInput()->withErrors(['profile' => $message]);
     }
 
     private function requireOpenAuth(): void
@@ -327,10 +466,12 @@ class NutritionTrackerController extends Controller
         return $tool ? $tool->canLaunch() : false;
     }
 
-    private function catalogueCount(): int
+    private function catalogueCount($user = null): int
     {
         try {
-            return (int) NutritionFood::query()->catalogueVisible()->count();
+            return (int) NutritionFood::query()
+                ->tap(fn ($q) => $this->catalogueAccess->scopeAccessible($q, $user))
+                ->count();
         } catch (QueryException) {
             return 0;
         }

@@ -184,7 +184,6 @@
 	<link href="{{ asset('frontend/assets/css/yuktione-brand.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-brand.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/yuktione-icons.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-icons.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/yuktione-programmes-empty.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programmes-empty.css')) }}" rel="stylesheet">
-	<link href="{{ asset('frontend/assets/css/yuktione-auth-gate.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-auth-gate.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/tazen-public-chrome.css') }}?v={{ filemtime(public_path('frontend/assets/css/tazen-public-chrome.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/yuktione-footer.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-footer.css')) }}" rel="stylesheet">
 	@if (request()->routeIs('home'))
@@ -257,10 +256,6 @@
 		<link href="{{ asset('frontend/assets/css/yuktione-pfm.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-pfm.css')) }}" rel="stylesheet">
 		<script src="{{ asset('frontend/assets/js/yuktione-pfm.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-pfm.js')) }}" defer></script>
 	@endif
-	@if (request()->routeIs('tools.pfm.money-planner*'))
-		<link href="{{ asset('frontend/assets/css/yuktione-money-planner.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-money-planner.css')) }}" rel="stylesheet">
-		<script src="{{ asset('frontend/assets/js/yuktione-money-planner.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-money-planner.js')) }}" defer></script>
-	@endif
 	@if (request()->routeIs('tools.ps', 'tools.ps.*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-ps.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-ps.css')) }}" rel="stylesheet">
 		<script src="{{ asset('frontend/assets/js/yuktione-ps.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-ps.js')) }}" defer></script>
@@ -297,13 +292,10 @@
 		{{-- Soft-bright overrides last so they win over home/hero/tools/navbar --}}
 		<link href="{{ asset('frontend/assets/css/yuktione-home-bright.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-home-bright.css')) }}" rel="stylesheet">
 	@endif
-	@if (request()->routeIs('tools.pfm.debt-emi'))
-		<link href="{{ asset('frontend/assets/css/yuktione-debt-emi-calculator.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-debt-emi-calculator.css')) }}" rel="stylesheet">
-	@endif
 	@endif
 </head>
 
-<body class="@yield('body_class')" data-user-authenticated="{{ auth('user')->check() ? '1' : '0' }}" data-login-url="{{ route('login') }}">
+<body class="@yield('body_class')">
 
 	@if (!$isAuthenticationRoute)
 		@include('frontend.sections.header')
@@ -760,25 +752,6 @@ $(document).ready(function () {
 			}
 		</script>
 	@endif
-	@if (request()->routeIs('tools.pfm.money-planner.results') && session('status'))
-		<script type="module">
-			const saveStatus = @json(session('status'));
-			const saveTitle = saveStatus === 'Calculation already saved.'
-				? 'Already saved'
-				: 'Calculation saved';
-			const notifySave = () => {
-				if (!window.YuktioneToast?.success) {
-					return false;
-				}
-				window.YuktioneToast.success(saveStatus, { title: saveTitle });
-				return true;
-			};
-			if (!notifySave()) {
-				window.addEventListener('load', notifySave, { once: true });
-			}
-		</script>
-	@endif
-	<script src="{{ asset('frontend/assets/js/yuktione-auth-gate.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-auth-gate.js')) }}" defer></script>
 </body>
 </html>
 

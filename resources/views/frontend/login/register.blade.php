@@ -587,9 +587,10 @@
 </head>
 <body class="yuktione-auth-page customer-registration-page min-h-screen bg-background font-sans text-text-primary antialiased">
     @php
-        $accountAs = strtolower((string) request()->query('as', ''));
-        $startAsCustomer = $accountAs === 'customer';
+        $startAsCustomer = (bool) ($startAsCustomer ?? false);
         $professionalRegisterUrl = route('professional.register');
+        $customerLoginUrl = route('login', ['role' => 'customer']);
+        $genericLoginUrl = route('login');
     @endphp
 
     <div id="accountTypeStep" class="yk-signup" @if ($startAsCustomer) hidden @endif>
@@ -700,7 +701,7 @@
 
                     <p class="yk-signup__foot">
                         Already have an account?
-                        <a href="{{ route('login') }}">Sign In</a>
+                        <a href="{{ $genericLoginUrl }}">Sign In</a>
                     </p>
             </div>
         </section>
@@ -718,17 +719,17 @@
                     </div>
 
                     <div class="mb-1.5 flex items-center justify-between gap-3">
-                        <h1 id="customer-registration-title" class="text-xl font-semibold leading-tight tracking-tight text-brand-950 sm:text-2xl md:text-3xl">Create your account</h1>
+                        <h1 id="customer-registration-title" class="text-xl font-semibold leading-tight tracking-tight text-brand-950 sm:text-2xl md:text-3xl">Register as a Customer</h1>
                         <span class="shrink-0 text-xs font-medium text-text-muted" data-registration-step-label>Step 1 of 2</span>
                     </div>
-                    <p class="mt-1.5 text-sm leading-6 text-text-muted">Join YuktiOne to connect with trusted professionals.</p>
+                    <p class="mt-1.5 text-sm leading-6 text-text-muted">Create your customer account to book experts and use YuktiOne tools.</p>
                     <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-brand-100" role="progressbar" aria-label="Registration progress" aria-valuemin="1" aria-valuemax="2" aria-valuenow="1">
                         <div class="h-full w-1/2 rounded-full bg-brand-primary transition-[width] duration-300" data-registration-progress></div>
                     </div>
-                    <button type="button" id="backToAccountType" class="mt-3 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
+                    <a href="{{ route('register') }}" id="backToAccountType" class="mt-3 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
                         <svg class="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
                         Change account type
-                    </button>
+                    </a>
             </header>
 
             <form
@@ -857,7 +858,7 @@
 
                 <p class="mt-5 text-center text-sm text-text-secondary">
                     Already have an account?
-                    <a href="{{ route('login') }}" class="font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">Sign in</a>
+                    <a href="{{ $customerLoginUrl }}" class="font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">Sign in as Customer</a>
                 </p>
             </form>
 
@@ -896,9 +897,9 @@
             const typeStep = document.getElementById('accountTypeStep');
             const customerStep = document.getElementById('customerRegisterStep');
             const continueBtn = document.getElementById('accountTypeContinue');
-            const backBtn = document.getElementById('backToAccountType');
             const roles = [...document.querySelectorAll('[data-account-type]')];
             const professionalUrl = continueBtn?.dataset.professionalRegisterUrl || @json($professionalRegisterUrl);
+            const customerRegisterUrl = @json(route('register', ['as' => 'customer']));
             let selected = 'customer';
 
             const setSelected = (type) => {
@@ -922,20 +923,18 @@
                     window.location.assign(professionalUrl);
                     return;
                 }
-                if (selected === 'customer' && typeStep && customerStep) {
-                    typeStep.hidden = true;
-                    customerStep.hidden = false;
-                    document.getElementById('first_name')?.focus();
+                if (selected === 'customer') {
+                    // Keep role in the URL so refresh / validation returns stay on customer registration.
+                    if (window.location.search.indexOf('as=customer') === -1) {
+                        window.location.assign(customerRegisterUrl);
+                        return;
+                    }
+                    if (typeStep && customerStep) {
+                        typeStep.hidden = true;
+                        customerStep.hidden = false;
+                        document.getElementById('first_name')?.focus();
+                    }
                 }
-            });
-
-            backBtn?.addEventListener('click', () => {
-                if (!typeStep || !customerStep) {
-                    return;
-                }
-                customerStep.hidden = true;
-                typeStep.hidden = false;
-                setSelected('customer');
             });
 
             setSelected('customer');

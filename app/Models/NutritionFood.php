@@ -12,6 +12,7 @@ class NutritionFood extends Model
     protected $table = 'nutrition_foods';
 
     protected $fillable = [
+        'client_food_id',
         'nutrition_food_category_id',
         'name',
         'normalized_name',
@@ -19,6 +20,8 @@ class NutritionFood extends Model
         'variant',
         'description',
         'alternative_names',
+        'catalogue_type',
+        'food_group',
         'preparation_state',
         'reference_basis',
         'calories_kcal',
@@ -26,13 +29,21 @@ class NutritionFood extends Model
         'carbs_g',
         'fat_g',
         'fibre_g',
+        'is_vegetarian',
         'sugar_g',
         'sodium_mg',
         'saturated_fat_g',
         'source_name',
         'source_url',
+        'notes',
+        'source_attribution',
+        'source_license',
         'verification_status',
         'nutrient_completeness',
+        'is_flagged',
+        'flag_reason',
+        'requires_deep_fry_review',
+        'plate_composition_text',
         'source_verified_at',
         'is_published',
         'import_batch',
@@ -51,6 +62,9 @@ class NutritionFood extends Model
         'sodium_mg' => 'decimal:4',
         'saturated_fat_g' => 'decimal:4',
         'alternative_names' => 'array',
+        // is_vegetarian intentionally uncast so null (unknown) stays distinct from false.
+        'is_flagged' => 'boolean',
+        'requires_deep_fry_review' => 'boolean',
         'is_published' => 'boolean',
         'source_verified_at' => 'datetime',
     ];
@@ -81,6 +95,21 @@ class NutritionFood extends Model
         return $this->hasMany(NutritionFoodServing::class);
     }
 
+    public function plateComponents(): HasMany
+    {
+        return $this->hasMany(NutritionPlateComponent::class, 'plate_food_id');
+    }
+
+    public function sideOptions(): HasMany
+    {
+        return $this->hasMany(NutritionFoodSideOption::class, 'nutrition_food_id');
+    }
+
+    public function mealIdeas(): HasMany
+    {
+        return $this->hasMany(NutritionMealIdea::class, 'nutrition_food_id');
+    }
+
     public function importBatch(): BelongsTo
     {
         return $this->belongsTo(NutritionImportBatch::class, 'nutrition_import_batch_id');
@@ -102,8 +131,18 @@ class NutritionFood extends Model
             ->where('verification_status', '!=', 'rejected');
     }
 
+    public function scopeOfCatalogueType(Builder $query, string $type): Builder
+    {
+        return $query->where('catalogue_type', $type);
+    }
+
     public function isVerified(): bool
     {
         return $this->verification_status === 'verified';
+    }
+
+    public function isCompletePlate(): bool
+    {
+        return $this->catalogue_type === 'complete_plate';
     }
 }

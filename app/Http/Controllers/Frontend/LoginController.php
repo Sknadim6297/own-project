@@ -9,6 +9,7 @@ use App\Models\OtpVerification;
 use App\Services\OtpService;
 use App\Services\YuktiRewards\ReferralAttributionService;
 use App\Services\Terms\TermsAcceptanceService;
+use App\Support\Auth\AuthIntent;
 use App\Support\Auth\IntendedUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,16 +39,8 @@ class LoginController extends Controller
     }
     
     // Show login form
-    public function showLoginForm(Request $request)
+    public function showLoginForm()
     {
-        $requestedReturnTo = $request->query('return_to');
-        $returnTo = is_string($requestedReturnTo)
-            ? IntendedUrl::sanitize($requestedReturnTo, 'user')
-            : null;
-        if ($returnTo !== null) {
-            session([IntendedUrl::USER_KEY => $returnTo]);
-        }
-
         if (Auth::guard('user')->check()) {
             $user = Auth::guard('user')->user();
 
@@ -80,7 +73,20 @@ class LoginController extends Controller
             return redirect()->route('professional.pending.view');
         }
 
-        return view('frontend.login.login');
+        $requestedRole = AuthIntent::normalize(request()->query('role'))
+            ?? AuthIntent::normalize(request()->query('as'));
+
+        if ($requestedRole === AuthIntent::PROFESSIONAL) {
+            AuthIntent::remember(AuthIntent::PROFESSIONAL);
+
+            return redirect()->route('professional.login');
+        }
+
+        AuthIntent::remember(AuthIntent::CUSTOMER);
+
+        return view('frontend.login.login', [
+            'authRole' => AuthIntent::CUSTOMER,
+        ]);
     }
 
     // Handle login request with device check
@@ -98,6 +104,8 @@ class LoginController extends Controller
                 'password' => $request->input('password'),
             ];
             $remember = $request->filled('remember');
+
+            AuthIntent::remember(AuthIntent::CUSTOMER);
 
             if (Auth::guard('user')->validate($credentials)) {
                 $user = User::query()
@@ -176,6 +184,23 @@ class LoginController extends Controller
                     'message' => 'You are successfully logged in!',
                     'redirect_url' => $redirectUrl,
                 ]);
+            }
+
+            // Credentials match a professional account — guide without logging them into customer.
+            $professionalMatch = \App\Models\Professional::query()
+                ->whereRaw('LOWER(email) = ?', [$email])
+                ->first();
+            if (
+                $professionalMatch
+                && is_string($professionalMatch->password)
+                && $professionalMatch->password !== ''
+                && Hash::check($credentials['password'], $professionalMatch->password)
+            ) {
+                return response()->json([
+                    'status' => 'role_mismatch',
+                    'message' => 'Those details belong to a Professional account. Please use Professional Sign In.',
+                    'redirect_url' => AuthIntent::loginUrl(AuthIntent::PROFESSIONAL),
+                ], 403);
             }
 
             return response()->json([
@@ -300,7 +325,24 @@ class LoginController extends Controller
             return redirect()->route('professional.pending.view');
         }
 
-        return view('frontend.login.register');
+        $requestedRole = AuthIntent::normalize(request()->query('as'))
+            ?? AuthIntent::normalize(request()->query('role'));
+
+        if ($requestedRole === AuthIntent::PROFESSIONAL) {
+            AuthIntent::remember(AuthIntent::PROFESSIONAL);
+
+            return redirect()->route('professional.register');
+        }
+
+        $startAsCustomer = $requestedRole === AuthIntent::CUSTOMER;
+        if ($startAsCustomer) {
+            AuthIntent::remember(AuthIntent::CUSTOMER);
+        }
+
+        return view('frontend.login.register', [
+            'startAsCustomer' => $startAsCustomer,
+            'authRole' => $startAsCustomer ? AuthIntent::CUSTOMER : null,
+        ]);
     }
 
     /**
@@ -542,11 +584,13 @@ class LoginController extends Controller
             // Bind first-touch referral capture after completed signup (no points granted).
             $this->referralAttributions->bindCompletedRegistration($user);
 
-            // Return success response with redirect to login
+            AuthIntent::remember(AuthIntent::CUSTOMER);
+
+            // Return success response with redirect to customer login
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Your account has been created successfully. Please login.',
-                'redirect_url' => route('login'),
+                'redirect_url' => AuthIntent::loginUrl(AuthIntent::CUSTOMER),
                 'registered_email' => $request->email
             ]);
         } catch (\Exception $e) {
@@ -690,10 +734,12 @@ class LoginController extends Controller
             // Bind first-touch referral capture only after verified completed signup (no points).
             $this->referralAttributions->bindCompletedRegistration($user);
 
+            AuthIntent::remember(AuthIntent::CUSTOMER);
+
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Registration completed successfully. Please login.',
-                'redirect_url' => route('login'),
+                'redirect_url' => AuthIntent::loginUrl(AuthIntent::CUSTOMER),
                 'registered_email' => $user->email
             ]);
         } catch (\Exception $e) {

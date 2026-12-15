@@ -21,7 +21,7 @@ class MyBookingController extends Controller
             ->where('user_id', $userId)
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc')
-            ->paginate(20);
+            ->paginate(10);
 
         return view('customer.bookings.index', compact('bookings'));
     }

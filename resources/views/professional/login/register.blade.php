@@ -64,13 +64,17 @@
                 </div>
 
                 <div class="mb-1.5 flex items-center justify-between gap-3">
-                    <h1 id="registration-title" class="text-xl font-semibold leading-tight tracking-tight text-brand-950 sm:text-2xl md:text-3xl">Create your account</h1>
+                    <h1 id="registration-title" class="text-xl font-semibold leading-tight tracking-tight text-brand-950 sm:text-2xl md:text-3xl">Register as a Professional</h1>
                     <span class="shrink-0 text-xs font-medium text-text-muted" data-registration-step-label>Step 1 of 3</span>
                 </div>
-                <p class="mt-1.5 text-sm leading-6 text-text-muted">Join Yuktione and grow your professional practice.</p>
+                <p class="mt-1.5 text-sm leading-6 text-text-muted">Join YuktiOne and grow your professional practice.</p>
                 <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-brand-100" role="progressbar" aria-label="Registration progress" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1">
                     <div class="h-full w-1/3 rounded-full bg-brand-primary transition-[width] duration-300" data-registration-progress></div>
                 </div>
+                <a href="{{ route('register') }}" class="mt-3 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
+                    <svg class="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+                    Change account type
+                </a>
             </header>
 
             <form

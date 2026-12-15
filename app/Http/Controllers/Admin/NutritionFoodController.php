@@ -31,11 +31,14 @@ class NutritionFoodController extends Controller
                     $inner->where('name', 'like', $like)
                         ->orWhere('brand', 'like', $like)
                         ->orWhere('variant', 'like', $like)
-                        ->orWhere('alternative_names', 'like', $like);
+                        ->orWhere('alternative_names', 'like', $like)
+                        ->orWhere('client_food_id', 'like', $like)
+                        ->orWhere('food_group', 'like', $like);
                 });
             })
             ->when($request->query('status'), fn ($q, $s) => $q->where('verification_status', $s))
             ->when($request->query('completeness'), fn ($q, $c) => $q->where('nutrient_completeness', $c))
+            ->when($request->query('catalogue_type'), fn ($q, $t) => $q->where('catalogue_type', $t))
             ->when($request->query('published'), function ($q, $p) {
                 if ($p === '1') {
                     $q->where('is_published', true);
@@ -43,15 +46,25 @@ class NutritionFoodController extends Controller
                     $q->where('is_published', false);
                 }
             })
+            ->when($request->query('flagged'), function ($q, $f) {
+                if ($f === '1') {
+                    $q->where('is_flagged', true);
+                } elseif ($f === '0') {
+                    $q->where(function ($inner) {
+                        $inner->where('is_flagged', false)->orWhereNull('is_flagged');
+                    });
+                }
+            })
             ->when($request->query('batch_id'), fn ($q, $id) => $q->where('nutrition_import_batch_id', $id))
             ->orderByDesc('id')
-            ->paginate(20)
+            ->paginate(40)
             ->withQueryString();
 
         return view('admin.nutrition.foods.index', [
             'foods' => $foods,
             'statuses' => NutritionCatalog::VERIFICATION_STATUSES,
             'completeness' => NutritionCatalog::NUTRIENT_COMPLETENESS,
+            'catalogueTypes' => NutritionCatalog::CATALOGUE_TYPES,
         ]);
     }
 

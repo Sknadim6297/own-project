@@ -94,7 +94,7 @@ class ForgotPasswordController extends Controller
         );
 
         return $status === Password::PASSWORD_RESET
-            ? redirect()->route('login')->with('status', 'Your password has been reset successfully. Please sign in with your new password.')
+            ? redirect()->route('login', ['role' => 'customer'])->with('status', 'Your password has been reset successfully. Please sign in with your new password.')
             : back()
                 ->withInput($request->only('email'))
                 ->withErrors(['email' => [__($status)]]);

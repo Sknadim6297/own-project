@@ -45,4 +45,28 @@ return [
     | Preview without changing config: /?topic_layout=two-row|label-wrap|single-row
     */
     'topic_layout' => env('YUKTIONE_TOPIC_LAYOUT', 'single-row'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Nutrition catalogue development preview
+    |--------------------------------------------------------------------------
+    | Imported Food Master rows stay unpublished. Local developers may preview
+    | draft catalogue records only when this flag is explicitly enabled AND the
+    | app environment is local/testing. Never enable in production.
+    |
+    | Enable locally (both required):
+    |   YUKTIONE_NUTRITION_CATALOGUE_PREVIEW=true
+    |   YUKTIONE_NUTRITION_PREVIEW_USER_IDS=1,2
+    | The allow-list is mandatory. An empty list means preview stays off.
+    | Never enable in production.
+    */
+    'nutrition' => [
+        'catalogue_preview' => [
+            'enabled' => (bool) env('YUKTIONE_NUTRITION_CATALOGUE_PREVIEW', false),
+            'allowed_user_ids' => array_values(array_filter(array_map(
+                static fn ($id) => (int) trim((string) $id),
+                explode(',', (string) env('YUKTIONE_NUTRITION_PREVIEW_USER_IDS', ''))
+            ))),
+        ],
+    ],
 ];

@@ -86,15 +86,9 @@ class MyActivityController extends Controller
     public function moods(Request $request, MySpacePresenter $present): JsonResponse
     {
         $user = $this->customer($request);
-        $allTime = $this->allTimeHistory($request);
-        $range = $allTime ? null : $this->range($request);
+        [$from, $to] = $this->range($request);
 
-        $query = PsychologyMoodCheckin::query()->where('user_id', $user->id);
-        if ($range !== null) {
-            $query = $this->within($query, 'checked_in_at', $range[0], $range[1]);
-        }
-
-        $page = $query
+        $page = $this->within(PsychologyMoodCheckin::query()->where('user_id', $user->id), 'checked_in_at', $from, $to)
             ->orderByDesc('checked_in_at')
             ->orderByDesc('id')
             ->paginate($this->perPage($request))
@@ -102,7 +96,7 @@ class MyActivityController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'range' => $range ? $this->rangePayload($range[0], $range[1]) : null,
+            'range' => $this->rangePayload($from, $to),
             'entries' => $page->getCollection()->map(fn (PsychologyMoodCheckin $record) => $present->mood($record))->values(),
             'meta' => $this->meta($page),
         ]);
@@ -111,8 +105,7 @@ class MyActivityController extends Controller
     public function journal(Request $request, MySpacePresenter $present, DigitalJournal $journal): JsonResponse
     {
         $user = $this->customer($request);
-        $allTime = $this->allTimeHistory($request);
-        $range = $allTime ? null : $this->range($request);
+        [$from, $to] = $this->range($request);
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
@@ -125,11 +118,12 @@ class MyActivityController extends Controller
             throw ValidationException::withMessages(['prompt' => 'The selected prompt is invalid.']);
         }
 
-        $query = $journal->historyQuery($user->id, $search !== '' ? $search : null, $month, $prompt);
-        if ($range !== null) {
-            $query = $this->within($query, 'written_at', $range[0], $range[1]);
-        }
-        $page = $query->paginate($this->perPage($request))->withQueryString();
+        $page = $this->within(
+            $journal->historyQuery($user->id, $search !== '' ? $search : null, $month, $prompt),
+            'written_at',
+            $from,
+            $to
+        )->paginate($this->perPage($request))->withQueryString();
 
         $entries = $page->getCollection()->map(fn (PsychologyJournalEntry $entry) => $present->journal($entry))->values();
         $groups = [];
@@ -147,7 +141,7 @@ class MyActivityController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'range' => $range ? $this->rangePayload($range[0], $range[1]) : null,
+            'range' => $this->rangePayload($from, $to),
             'filters' => [
                 'q' => $search !== '' ? $search : null,
                 'month' => $month,
@@ -160,31 +154,25 @@ class MyActivityController extends Controller
         ]);
     }
 
-    public function showJournal(Request $request, int $entry, MySpacePresenter $present): JsonResponse
+    public function showJournal(Request $request, PsychologyJournalEntry $entry, MySpacePresenter $present): JsonResponse
     {
         $user = $this->customer($request);
-        $record = PsychologyJournalEntry::query()
-            ->where('user_id', $user->id)
-            ->findOrFail($entry);
+        if ((int) $entry->user_id !== (int) $user->id) {
+            abort(404);
+        }
 
         return response()->json([
             'status' => 'success',
-            'entry' => $present->journal($record, true),
-        ])->header('Cache-Control', 'private, no-store');
+            'entry' => $present->journal($entry, true),
+        ]);
     }
 
     public function gratitude(Request $request, MySpacePresenter $present): JsonResponse
     {
         $user = $this->customer($request);
-        $allTime = $this->allTimeHistory($request);
-        $range = $allTime ? null : $this->range($request);
+        [$from, $to] = $this->range($request);
 
-        $query = PsychologyGratitudeEntry::query()->where('user_id', $user->id);
-        if ($range !== null) {
-            $query = $this->within($query, 'written_at', $range[0], $range[1]);
-        }
-
-        $page = $query
+        $page = $this->within(PsychologyGratitudeEntry::query()->where('user_id', $user->id), 'written_at', $from, $to)
             ->orderByDesc('written_at')
             ->orderByDesc('id')
             ->paginate($this->perPage($request))
@@ -192,7 +180,7 @@ class MyActivityController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'range' => $range ? $this->rangePayload($range[0], $range[1]) : null,
+            'range' => $this->rangePayload($from, $to),
             'entries' => $page->getCollection()->map(fn (PsychologyGratitudeEntry $entry) => $present->gratitude($entry))->values(),
             'meta' => $this->meta($page),
         ]);
@@ -206,13 +194,6 @@ class MyActivityController extends Controller
         }
 
         return $user;
-    }
-
-    private function allTimeHistory(Request $request): bool
-    {
-        $data = $request->validate(['all_time' => ['nullable', 'boolean']]);
-
-        return (bool) ($data['all_time'] ?? false);
     }
 
     /**

@@ -62,7 +62,7 @@
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"></path>
                     </svg>
                 </button>
-                <a href="{{ route('login') }}" class="block text-center text-sm font-medium text-brand-primary transition hover:text-brand-800">Back to Login</a>
+                <a href="{{ route('login', ['role' => 'customer']) }}" class="block text-center text-sm font-medium text-brand-primary transition hover:text-brand-800">Back to Customer Sign In</a>
             </form>
         </section>
     </main>

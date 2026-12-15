@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__).'/public_html/vendor/autoload.php';
-$app = require dirname(__DIR__).'/public_html/bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+require dirname(__DIR__).'/vendor/autoload.php';
 
 use App\Support\Tarot\TarotJourneyReadingContent;
 use App\Support\Tarot\TarotLibrary;
@@ -21,7 +19,7 @@ foreach ($cards as $i => $c) {
         $issues[] = "duplicate id $id";
     }
     $ids[$id] = true;
-    $path = dirname(__DIR__).'/public_html/public/'.$c['image_path'];
+    $path = dirname(__DIR__).'/public/'.$c['image_path'];
     if (! is_file($path)) {
         $issues[] = "missing artwork $id -> {$c['image_path']}";
     }
@@ -40,7 +38,7 @@ foreach ($cards as $i => $c) {
         $issues[] = "keywords mismatch $id";
     }
 }
-$back = dirname(__DIR__).'/public_html/public/frontend/assets/img/tarot/card-back.svg';
+$back = dirname(__DIR__).'/public/frontend/assets/img/tarot/card-back.svg';
 if (! is_file($back)) {
     $issues[] = 'missing card-back.svg';
 }

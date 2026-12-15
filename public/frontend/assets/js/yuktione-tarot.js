@@ -197,10 +197,26 @@
         var drawPhase = root.querySelector('[data-tarot-draw-phase]');
         var stack = root.querySelector('[data-tarot-stack]');
         var playOnce = root.getAttribute('data-yk-tarot-shuffle-once') === '1';
+        var fanWrap = root.querySelector('.yk-tarot__fanwrap');
+        var fanForm = root.querySelector('[data-tarot-fan-form]');
+        // A pick posts to Laravel and replaces the fan DOM. Carry only the
+        // horizontal offset across that navigation, never the slot tokens.
+        var scrollKey = 'tarot-fan-scroll';
+        if (fanForm && fanWrap) {
+            fanForm.addEventListener('submit', function () {
+                try { sessionStorage.setItem(scrollKey, String(fanWrap.scrollLeft)); } catch (_) {}
+            });
+        }
 
         function showDraw() {
             if (shufflePhase) shufflePhase.hidden = true;
             if (drawPhase) drawPhase.hidden = false;
+            if (fanWrap) {
+                try {
+                    if (!playOnce) fanWrap.scrollLeft = Number(sessionStorage.getItem(scrollKey)) || 0;
+                    sessionStorage.removeItem(scrollKey);
+                } catch (_) {}
+            }
             root.setAttribute('data-yk-tarot-shuffle-once', '0');
         }
 
@@ -366,10 +382,11 @@
                     navigator.clipboard.writeText(text).then(function () {
                         tarotToast('Copied to share');
                     }).catch(function () {
-                        tarotToast('Copied to share');
+                        tarotToast('Could not copy the reading');
                     });
                     return;
                 }
+                var copied = false;
                 try {
                     var ta = document.createElement('textarea');
                     ta.value = text;
@@ -378,10 +395,10 @@
                     ta.style.left = '-9999px';
                     document.body.appendChild(ta);
                     ta.select();
-                    document.execCommand('copy');
+                    copied = document.execCommand('copy');
                     document.body.removeChild(ta);
                 } catch (e) { /* ignore */ }
-                tarotToast('Copied to share');
+                tarotToast(copied ? 'Copied to share' : 'Could not copy the reading');
             });
         }
 

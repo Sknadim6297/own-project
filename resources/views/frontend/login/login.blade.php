@@ -1,9 +1,10 @@
 @extends('layouts.layout')
 
 @php
-    $initialRole = request()->is('professional/login') || request('role') === 'professional'
-        ? 'professional'
-        : 'customer';
+    $initialRole = $authRole
+        ?? ((request()->routeIs('professional.login') || request()->is('professional/login') || request('role') === 'professional')
+            ? 'professional'
+            : 'customer');
 @endphp
 
 @push('head')
@@ -80,8 +81,10 @@
     </style>
 @endpush
 
-@section('title', 'Sign In | YuktiOne')
-@section('meta_description', 'Sign in to your YuktiOne account to manage consultations and bookings.')
+@section('title', $initialRole === 'professional' ? 'Professional Sign In | YuktiOne' : 'Customer Sign In | YuktiOne')
+@section('meta_description', $initialRole === 'professional'
+    ? 'Sign in to your YuktiOne professional account to manage your practice and bookings.'
+    : 'Sign in to your YuktiOne customer account to manage consultations and bookings.')
 @section('body_class', 'yuktione-auth-page')
 
 @section('content')
@@ -94,18 +97,24 @@
 
             <div class="mt-4">
                 <p id="roleEyebrow" class="text-xs font-semibold uppercase tracking-[0.14em] text-brand-primary">
-                    {{ $initialRole === 'customer' ? 'Customer account' : 'Professional account' }}
+                    {{ $initialRole === 'customer' ? 'Customer Sign In' : 'Professional Sign In' }}
                 </p>
-                <h1 id="login-heading" class="mt-1 font-display text-3xl font-semibold tracking-tight text-brand-secondary">Welcome back</h1>
-                <p class="mt-1.5 text-sm leading-5 text-text-secondary">Sign in to continue to your YuktiOne account.</p>
+                <h1 id="login-heading" class="mt-1 font-display text-3xl font-semibold tracking-tight text-brand-secondary">
+                    {{ $initialRole === 'customer' ? 'Customer Sign In' : 'Professional Sign In' }}
+                </h1>
+                <p id="roleLead" class="mt-1.5 text-sm leading-5 text-text-secondary">
+                    {{ $initialRole === 'customer'
+                        ? 'Sign in to book experts, manage appointments, and use your customer tools.'
+                        : 'Sign in to manage your practice, client bookings, and professional dashboard.' }}
+                </p>
             </div>
 
             <div class="mt-4 grid grid-cols-2 rounded-control border border-border bg-surface-muted p-1" role="tablist" aria-label="Choose account type">
                 <button type="button" id="customerTab" role="tab" aria-controls="loginForm" aria-selected="{{ $initialRole === 'customer' ? 'true' : 'false' }}" tabindex="{{ $initialRole === 'customer' ? '0' : '-1' }}" data-role="customer" class="min-h-10 rounded-[0.25rem] px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring {{ $initialRole === 'customer' ? 'bg-surface text-brand-secondary shadow-card' : 'text-text-secondary hover:text-brand-primary' }}">
-                    I’m a Customer
+                    Customer
                 </button>
                 <button type="button" id="professionalTab" role="tab" aria-controls="loginForm" aria-selected="{{ $initialRole === 'professional' ? 'true' : 'false' }}" tabindex="{{ $initialRole === 'professional' ? '0' : '-1' }}" data-role="professional" class="min-h-10 rounded-[0.25rem] px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring {{ $initialRole === 'professional' ? 'bg-surface text-brand-secondary shadow-card' : 'text-text-secondary hover:text-brand-primary' }}">
-                    I’m a Professional
+                    Professional
                 </button>
             </div>
 
@@ -182,7 +191,7 @@
                     id="signInButton"
                     class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-brand-primary bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-brand-800 hover:bg-brand-800 hover:shadow-popover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-wait disabled:opacity-70"
                 >
-                    <span id="signInLabel">Sign In</span>
+                    <span id="signInLabel">{{ $initialRole === 'professional' ? 'Sign In as Professional' : 'Sign In as Customer' }}</span>
                     <svg id="signInSpinner" class="hidden size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"></path>
@@ -190,10 +199,16 @@
                 </button>
 
                 <p class="text-center text-sm text-text-secondary">
-                    <span id="registerPrompt">{{ $initialRole === 'professional' ? 'Join YuktiOne as a professional?' : 'New to YuktiOne?' }}</span>
-                    <a id="registerLink" href="{{ $initialRole === 'professional' ? route('professional.register') : route('register') }}" class="font-semibold text-brand-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
-                        {{ $initialRole === 'professional' ? 'Start onboarding' : 'Create an account' }}
+                    <span id="registerPrompt">{{ $initialRole === 'professional' ? 'New professional on YuktiOne?' : 'New customer on YuktiOne?' }}</span>
+                    <a id="registerLink" href="{{ $initialRole === 'professional' ? route('professional.register') : route('register', ['as' => 'customer']) }}" class="font-semibold text-brand-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
+                        {{ $initialRole === 'professional' ? 'Register as a Professional' : 'Register as a Customer' }}
                     </a>
+                </p>
+                <p class="text-center text-xs text-text-muted">
+                    Chose the wrong account type?
+                    <button type="button" id="changeAccountTypeHint" class="font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
+                        Change account type
+                    </button>
                 </p>
             </form>
         </div>
@@ -248,18 +263,26 @@
         customer: {
             action: @json(route('login.submit')),
             forgot: @json(route('forgot.form')),
-            register: @json(route('register')),
-            label: 'Create an account',
-            prompt: 'New to YuktiOne?',
-            eyebrow: 'Customer account',
+            register: @json(route('register', ['as' => 'customer'])),
+            pageUrl: @json(route('login', ['role' => 'customer'])),
+            label: 'Register as a Customer',
+            prompt: 'New customer on YuktiOne?',
+            eyebrow: 'Customer Sign In',
+            heading: 'Customer Sign In',
+            lead: 'Sign in to book experts, manage appointments, and use your customer tools.',
+            button: 'Sign In as Customer',
         },
         professional: {
             action: @json(route('professional.store')),
             forgot: @json(route('professional.forgot.form')),
             register: @json(route('professional.register')),
-            label: 'Start onboarding',
-            prompt: 'Join YuktiOne as a professional?',
-            eyebrow: 'Professional account',
+            pageUrl: @json(route('professional.login')),
+            label: 'Register as a Professional',
+            prompt: 'New professional on YuktiOne?',
+            eyebrow: 'Professional Sign In',
+            heading: 'Professional Sign In',
+            lead: 'Sign in to manage your practice, client bookings, and professional dashboard.',
+            button: 'Sign In as Professional',
         },
     };
     let role = @json($initialRole);
@@ -291,16 +314,29 @@
         termsError.textContent = message;
         termsError.classList.remove('hidden');
     };
+    const signInButtonLabel = () => roleLinks[role]?.button || 'Sign In';
     const setLoading = (loading) => {
         signInButton.disabled = loading;
-        signInLabel.textContent = loading ? 'Signing in…' : 'Sign In';
+        signInLabel.textContent = loading ? 'Signing in…' : signInButtonLabel();
         signInSpinner.classList.toggle('hidden', !loading);
     };
+    const syncRoleUrl = () => {
+        const config = roleLinks[role];
+        if (!config?.pageUrl || !window.history?.replaceState) return;
+        try {
+            window.history.replaceState({}, '', config.pageUrl);
+            document.title = role === 'professional'
+                ? 'Professional Sign In | YuktiOne'
+                : 'Customer Sign In | YuktiOne';
+        } catch (error) {
+            // Ignore history failures; form role still works.
+        }
+    };
     const setRole = (nextRole, focusTab = false) => {
-        if (!roleLinks[nextRole] || role === nextRole) {
-            if (focusTab) document.querySelector(`[data-role="${role}"]`).focus();
+        if (!roleLinks[nextRole]) {
             return;
         }
+        const roleChanged = role !== nextRole;
         role = nextRole;
         // Keep login on plum brand; do not attach customer-panel teal tokens.
         delete loginPanel.dataset.yuktionePanel;
@@ -313,6 +349,11 @@
         document.getElementById('registerLink').textContent = config.label;
         document.getElementById('registerPrompt').textContent = config.prompt;
         document.getElementById('roleEyebrow').textContent = config.eyebrow;
+        document.getElementById('login-heading').textContent = config.heading;
+        document.getElementById('roleLead').textContent = config.lead;
+        if (!loginRequestInProgress) {
+            signInLabel.textContent = config.button;
+        }
         document.getElementById('customerTerms').hidden = role !== 'customer';
         document.getElementById('professionalTerms').hidden = role !== 'professional';
         autoAcceptTerms();
@@ -322,6 +363,7 @@
             tab.tabIndex = selected ? 0 : -1;
             tab.className = `min-h-10 rounded-[0.25rem] px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring ${selected ? 'bg-surface text-brand-secondary shadow-card' : 'text-text-secondary hover:text-brand-primary'}`;
         });
+        if (roleChanged) syncRoleUrl();
         if (focusTab) document.querySelector(`[data-role="${role}"]`).focus();
     };
 
@@ -339,7 +381,12 @@
             setRole(roleTabs[nextIndex].dataset.role, true);
         });
     });
+    document.getElementById('changeAccountTypeHint')?.addEventListener('click', () => {
+        const alternate = role === 'customer' ? 'professional' : 'customer';
+        setRole(alternate, true);
+    });
     setRole(role);
+    syncRoleUrl();
     autoAcceptTerms();
     window.addEventListener('pageshow', autoAcceptTerms);
 
@@ -533,6 +580,16 @@
 
             if (response.status === 403 && payload.status === 'deactivated') {
                 showLoginError('Account unavailable', 'This professional account is currently unavailable. Please contact support.');
+                return;
+            }
+
+            if (response.status === 403 && payload.status === 'role_mismatch') {
+                showLoginError('Wrong account type', payload.message || 'Please use the matching Customer or Professional Sign In.', 'warning');
+                if (payload.redirect_url) {
+                    window.setTimeout(() => window.location.assign(payload.redirect_url), 1200);
+                } else {
+                    setRole(role === 'customer' ? 'professional' : 'customer', true);
+                }
                 return;
             }
 

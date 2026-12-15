@@ -60,7 +60,7 @@
                 <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-control bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 focus:outline-none focus:ring-4 focus:ring-brand-200">
                     {{ __('Reset Password') }}
                 </button>
-                <a href="{{ route('login') }}" class="block text-center text-sm font-medium text-brand-primary transition hover:text-brand-800">Back to Login</a>
+                <a href="{{ route('login', ['role' => 'customer']) }}" class="block text-center text-sm font-medium text-brand-primary transition hover:text-brand-800">Back to Customer Sign In</a>
             </form>
         </section>
     </main>

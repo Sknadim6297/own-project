@@ -46,7 +46,9 @@
                                 @include('frontend.sections.tarot.partials.emoji', ['icon' => $ui['icon']])
                                 {{ \App\Support\Tarot\TarotCatalog::categoryLabel($item->category) }}
                             </h2>
-                            <p class="yk-tarot__history-q">“{{ \Illuminate\Support\Str::limit($item->question, 110) }}”</p>
+                            @if (filled($item->question))
+                                <p class="yk-tarot__history-q">“{{ \Illuminate\Support\Str::limit($item->question, 110) }}”</p>
+                            @endif
                             <p class="yk-tarot__history-meta">
                                 {{ \App\Support\Tarot\TarotCatalog::spreadLabel($item->spread_type) }}
                                 · {{ $item->cards_count }} {{ \Illuminate\Support\Str::plural('card', $item->cards_count) }}

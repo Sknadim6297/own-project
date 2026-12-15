@@ -56,4 +56,4 @@ yarn-error.log
 # Local configuration
 /.env
 /.env.*
-!/.env.example
+!/.env.example/qa/step10-qa-credentials.json

@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\BlogController;
 use App\Http\Controllers\Admin\AboutBannerController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BlogPostController;
+use App\Http\Controllers\Admin\MCQController;
 use App\Http\Controllers\Admin\HelpController;
 use App\Http\Controllers\CurrencyController;
 
@@ -106,10 +107,6 @@ Route::get('tools/psychology/gratitude/finish', [\App\Http\Controllers\Frontend\
 Route::get('tools/psychology/gratitude/complete/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'saved'])
     ->whereUuid('entry')
     ->name('tools.psychology.gratitude.complete');
-Route::get('tools/psychology/gratitude/download', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'download'])
-    ->name('tools.psychology.gratitude.download');
-Route::get('tools/psychology/gratitude/history/all', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'historyAll'])
-    ->name('tools.psychology.gratitude.history.all');
 Route::get('tools/psychology/gratitude/history', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'history'])->name('tools.psychology.gratitude.history');
 Route::get('tools/psychology/gratitude/entries/{entry}/edit', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'edit'])
     ->whereNumber('entry')
@@ -142,13 +139,6 @@ Route::get('tools/psychology/journal/entries/{entry}', [\App\Http\Controllers\Fr
 Route::get('tools/psychology/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'create'])->name('tools.psychology.journal');
 Route::post('tools/psychology/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'store'])->name('tools.psychology.journal.store');
 Route::get('tools/psychology', [HomeController::class, 'psychology'])->name('tools.psychology');
-Route::get('tools/guided-meditations', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'create'])->name('tools.guided-meditations');
-Route::post('tools/guided-meditations/sessions', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'store'])
-    ->middleware('throttle:30,1')
-    ->name('tools.guided-meditations.sessions.store');
-Route::delete('tools/guided-meditations/sessions/{session}', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'destroy'])
-    ->whereNumber('session')
-    ->name('tools.guided-meditations.sessions.destroy');
 
 Route::get('tools/nutrition/search', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'search'])->name('tools.nutrition.search');
 Route::get('tools/nutrition/foods/{food}/portion', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'portion'])->name('tools.nutrition.portion');
@@ -159,6 +149,26 @@ Route::get('tools/nutrition/meal', [\App\Http\Controllers\Frontend\NutritionTrac
 Route::get('tools/nutrition/insights', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'insights'])->name('tools.nutrition.insights');
 Route::get('tools/nutrition/goals', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'goalsForm'])->name('tools.nutrition.goals');
 Route::post('tools/nutrition/goals', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'updateGoals'])->middleware('throttle:30,1')->name('tools.nutrition.goals.update');
+Route::post('tools/nutrition/profile/pending', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'stashPendingProfile'])->middleware('throttle:30,1')->name('tools.nutrition.profile.pending');
+
+Route::prefix('tools/nutrition/api')->name('tools.nutrition.api.')->group(function () {
+    Route::get('search', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'search'])->name('search');
+    Route::get('ideas', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'ideas'])->name('ideas');
+    Route::get('frequent', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'frequent'])->name('frequent');
+    Route::get('brands', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'brands'])->name('brands');
+    Route::get('foods/{food}', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'showFood'])->name('foods.show');
+    Route::post('portion', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'portion'])->middleware('throttle:120,1')->name('portion');
+    Route::get('packs', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'packsIndex'])->name('packs.index');
+    Route::post('packs', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'packsStore'])->middleware('throttle:30,1')->name('packs.store');
+    Route::delete('packs/{pack}', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'packsDestroy'])->name('packs.destroy');
+    Route::post('add-food', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'addFood'])->middleware('throttle:60,1')->name('add-food');
+    Route::get('day', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'day'])->name('day');
+    Route::get('history', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'history'])->name('history');
+    Route::post('save-day', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'saveDay'])->middleware('throttle:30,1')->name('save-day');
+    Route::post('clear-day', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'clearDay'])->middleware('throttle:30,1')->name('clear-day');
+    Route::post('delete-day', [\App\Http\Controllers\Frontend\NutritionCatalogueController::class, 'deleteDay'])->middleware('throttle:30,1')->name('delete-day');
+});
+
 Route::get('tools/nutrition', [\App\Http\Controllers\Frontend\NutritionTrackerController::class, 'dashboard'])->name('tools.nutrition');
 
 Route::get('tools/weight-journey/goal', [\App\Http\Controllers\Frontend\WeightJourneyController::class, 'goalForm'])->name('tools.weight-journey.goal');
@@ -201,7 +211,6 @@ foreach ([
     Route::get($pfmPrefix.'/continue/{calculation}', [\App\Http\Controllers\Frontend\PfmToolController::class, 'continueSaved'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.continue');
     Route::get($pfmPrefix.'/finish', [\App\Http\Controllers\Frontend\PfmToolController::class, 'finish'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.finish');
     Route::post($pfmPrefix.'/save', [\App\Http\Controllers\Frontend\PfmToolController::class, 'save'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.save');
-    Route::post($pfmPrefix.'/save-result', [\App\Http\Controllers\Frontend\PfmToolController::class, 'saveResult'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.save-result');
     Route::post($pfmPrefix.'/recalculate', [\App\Http\Controllers\Frontend\PfmToolController::class, 'recalculate'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.recalculate');
     Route::post($pfmPrefix.'/new-test', [\App\Http\Controllers\Frontend\PfmToolController::class, 'newTest'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.new-test');
     Route::post($pfmPrefix.'/cancel-edit', [\App\Http\Controllers\Frontend\PfmToolController::class, 'cancelEdit'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.cancel-edit');
@@ -221,9 +230,6 @@ foreach ([
 ] as $psToolKey => $psRouteKey) {
     $psPrefix = 'tools/ps/'.$psRouteKey;
     $psName = 'tools.ps.'.$psRouteKey;
-    if ($psToolKey === 'parenting-stress-check') {
-        Route::post($psPrefix.'/save-result', [\App\Http\Controllers\Frontend\PsToolController::class, 'saveResult'])->defaults('toolKey', $psToolKey)->name($psName.'.save-result');
-    }
     Route::get($psPrefix.'/history', [\App\Http\Controllers\Frontend\PsToolController::class, 'history'])->defaults('toolKey', $psToolKey)->name($psName.'.history');
     Route::get($psPrefix.'/history/{result}', [\App\Http\Controllers\Frontend\PsToolController::class, 'show'])->defaults('toolKey', $psToolKey)->name($psName.'.history.show');
     Route::delete($psPrefix.'/history/{result}', [\App\Http\Controllers\Frontend\PsToolController::class, 'destroy'])->defaults('toolKey', $psToolKey)->name($psName.'.history.destroy');
@@ -309,7 +315,6 @@ Route::middleware(['auth:user', 'terms.accepted'])->prefix('tools/tarot')->name(
     Route::post('/save', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'save'])
         ->middleware('throttle:30,1')
         ->name('save');
-    Route::get('/library', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'library'])->name('library');
     Route::get('/history', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'history'])->name('history');
     Route::get('/history/{reading}', [\App\Http\Controllers\Frontend\TarotReflectionController::class, 'show'])
         ->whereNumber('reading')
@@ -354,12 +359,8 @@ Route::get('about', function () {
         'listedProfessionals'
     ));
 })->name('about');
-$hasApprovedProgrammes = static fn (): bool => AllEvent::query()
-    ->where('status', 'approved')
-    ->exists();
-
-Route::get('/eventlist', function (Request $request) use ($hasApprovedProgrammes) {
-    if (! $hasApprovedProgrammes()) {
+Route::get('/eventlist', function (Request $request) {
+    if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
@@ -499,15 +500,15 @@ Route::get('/eventlist', function (Request $request) use ($hasApprovedProgrammes
 
     return view('frontend.sections.eventlist', compact('events', 'services', 'filter', 'categories', 'category', 'price_range', 'cities', 'city', 'event_modes', 'event_mode'));
 })->name('event.list');
-Route::get('/programmes', function (Request $request) use ($hasApprovedProgrammes) {
-    if (! $hasApprovedProgrammes()) {
+Route::get('/programmes', function (Request $request) {
+    if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
     return redirect()->route('event.list', $request->query(), 302);
 })->name('programmes.index');
-Route::get('/allevent/{id}', function ($id) use ($hasApprovedProgrammes) {
-    if (! $hasApprovedProgrammes()) {
+Route::get('/allevent/{id}', function ($id) {
+    if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
@@ -565,15 +566,15 @@ Route::get('/allevent/{id}', function ($id) use ($hasApprovedProgrammes) {
 
     return view('frontend.sections.allevent', compact('event', 'services', 'eventfaqs', 'eventDetail'));
 })->name('event.details');
-Route::get('/programmes/{id}', function ($id) use ($hasApprovedProgrammes) {
-    if (! $hasApprovedProgrammes()) {
+Route::get('/programmes/{id}', function ($id) {
+    if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
     return redirect()->to(url('/allevent/' . $id), 302);
 })->whereNumber('id')->name('programmes.show');
-Route::get('allevent', function ($id) use ($hasApprovedProgrammes) {
-    if (! $hasApprovedProgrammes()) {
+Route::get('allevent', function ($id) {
+    if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
@@ -585,8 +586,8 @@ Route::get('allevent', function ($id) use ($hasApprovedProgrammes) {
     return view('frontend.sections.allevent', compact('eventdetails', 'eventfaqs', 'event'));
 });
 
-Route::get('/allevents', function () use ($hasApprovedProgrammes) {
-    if (! $hasApprovedProgrammes()) {
+Route::get('/allevents', function () {
+    if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
@@ -850,6 +851,7 @@ Route::post('professional/verify-otp', [ProfessionalController::class, 'verifyOT
 
 
 // Route::get('/get-mcqs/{service_id}', [ServiceController::class, 'getMcqs']);
+Route::post('/submit-mcq', [MCQController::class, 'store'])->name('submit.mcq');
 Route::get('/get-mcq-questions/{serviceId}', [HomeController::class, 'getServiceQuestions']);
 // Customer password recovery (email-based). Single canonical route set.
 Route::middleware('guest')->group(function () {
