@@ -16,7 +16,7 @@
         'debt-emi-calculator' => ['partial' => 'debt-fields', 'steps' => []],
         'retirement-calculator' => ['partial' => 'retirement-fields', 'steps' => ['Profile', 'Assumptions']],
         'inflation-calculator' => ['partial' => 'inflation-fields', 'steps' => []],
-        'savings-investment-calculator' => ['partial' => 'savings-fields', 'steps' => []],
+        'savings-investment-calculator' => ['partial' => 'savings-calculator', 'steps' => []],
     ];
     $config = $partialMap[$toolKey] ?? null;
     $partial = $config['partial'] ?? null;
@@ -74,6 +74,7 @@
             </div>
         </noscript>
     @else
+    @unless ($isSavings)
     @include('frontend.sections.pfm.partials.page-hero', [
         'crumbs' => $isEditing
             ? [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Edit Calculation', null]]
@@ -92,14 +93,15 @@
             ? 'Update your saved financial inputs, recalculate, then Save Changes. '.\App\Support\Tools\ToolPageLeads::PFM_DISCLAIMER
             : \App\Support\Tools\ToolPageLeads::forPfm($toolKey),
     ])
+    @endunless
 
-    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet">
-        <section class="yk-pfm__card" aria-labelledby="pfm-form-heading">
+    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet{{ $isSavings ? ' yksi-wrap' : '' }}">
+        <section class="yk-pfm__card{{ $isSavings ? ' yksi-shell' : '' }}" aria-labelledby="pfm-form-heading">
             @if (! $open)
                 <p class="yk-pfm__error" role="alert">This calculator is unavailable right now.</p>
             @else
                 @if (session('status'))
-                    <p class="yk-pfm__status" role="status">{{ session('status') }}</p>
+                    <p class="yk-pfm__status" role="status" @if ($isSavings) data-yki-toast @endif>{{ session('status') }}</p>
                 @endif
 
                 @if ($errors->any())
@@ -115,6 +117,7 @@
                         <span>You have a saved calculation.</span>
                         <a href="{{ route($tool['route'].'.history.show', $latestSaved) }}">Show Saved</a>
                         <a href="{{ route($tool['route'].'.history') }}">View History</a>
+                        @unless ($isSavings)
                         @include('frontend.sections.pfm.partials.new-calculation-action', [
                             'tool' => $tool,
                             'toolKey' => $toolKey,
@@ -122,6 +125,7 @@
                             'buttonClass' => 'yk-pfm__text-btn',
                             'formClass' => 'yk-pfm__inline-form',
                         ])
+                        @endunless
                     </div>
                 @endif
 
@@ -129,6 +133,7 @@
                     <div class="yk-pfm__status yk-pfm__status--row">
                         <span>You have a recent unsaved result.</span>
                         <a href="{{ route($tool['route'].'.results') }}">View results</a>
+                        @unless ($isSavings)
                         @include('frontend.sections.pfm.partials.new-calculation-action', [
                             'tool' => $tool,
                             'toolKey' => $toolKey,
@@ -136,6 +141,7 @@
                             'buttonClass' => 'yk-pfm__text-btn',
                             'formClass' => 'yk-pfm__inline-form',
                         ])
+                        @endunless
                     </div>
                 @endif
 
@@ -162,6 +168,7 @@
                         @include('frontend.sections.pfm.partials.'.$partial, ['old' => $old, 'goalTypes' => $goalTypes ?? []])
                     @endif
 
+                    @unless ($isSavings)
                     <div class="yk-pfm__actions {{ $isDebt ? 'yk-debt__actions' : '' }}">
                         @if ($wizard)
                             <button type="button" class="yk-pfm__btn yk-pfm__btn--ghost" data-pfm-prev hidden>
@@ -181,6 +188,8 @@
                                 Recalculate
                             @elseif ($isDebt)
                                 Calculate EMI
+                            @elseif ($isSavings)
+                                See my result
                             @else
                                 Calculate
                             @endif
@@ -194,6 +203,7 @@
                             @endauth
                         @endif
                     </div>
+                    @endunless
                 </form>
 
                 @if ($isEditing)

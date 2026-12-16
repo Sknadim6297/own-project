@@ -48,7 +48,6 @@ class ToolsCompactHeaderTest extends TestCase
             'tools.pfm.debt-emi' => ['Debt', 'calculator'],
             'tools.pfm.retirement' => ['Retirement', 'wallet'],
             'tools.pfm.inflation' => ['Inflation', 'calculator'],
-            'tools.pfm.savings-investment' => ['Savings', 'wallet'],
         ] as $route => [$titleNeedle, $icon]) {
             $html = $this->actingAs($user, 'user')
                 ->get(route($route))
@@ -63,6 +62,23 @@ class ToolsCompactHeaderTest extends TestCase
             $this->assertStringNotContainsString('id="pfmHeroBar"', $html);
             $this->assertStringNotContainsString('viewBox="0 0 440 260"', $html);
         }
+    }
+
+    public function test_savings_investment_uses_its_light_calculator_layout(): void
+    {
+        $html = $this->actingAs($this->member('t37-savings@example.com'), 'user')
+            ->get(route('tools.pfm.savings-investment'))
+            ->assertOk()
+            ->assertSee('data-yk-si-calculator', false)
+            ->assertSee('data-yksi-slider="lump"', false)
+            ->assertSee('data-yksi-slider="sip"', false)
+            ->assertSee('data-yksi-slider="years"', false)
+            ->assertSee('data-yksi-slider="return"', false)
+            ->assertSee('See my result')
+            ->assertSee('yuktione-savings.css', false)
+            ->getContent();
+
+        $this->assertStringNotContainsString('data-yk-tool-compact-header', $html);
     }
 
     public function test_financial_goal_compact_header_from_task_31_remains(): void

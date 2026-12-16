@@ -188,6 +188,29 @@
 
         document.querySelectorAll('[data-yk-debt-down-payment]').forEach(initDebtFinancedPreview);
         document.querySelectorAll('[data-yk-si-amount]').forEach(initSavingsInvestmentAmount);
+        document.querySelectorAll('[data-yk-si-calculator]').forEach(initSavingsCalculator);
+        document.querySelectorAll('[data-yk-si-share]').forEach(initSavingsShare);
+
+        var savingsStatus = document.querySelector('[data-yki-toast]');
+        if (savingsStatus) {
+            var toastRoot = document.querySelector('.yksi-ref') || document.body;
+            var toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            toast.textContent = savingsStatus.textContent.trim();
+            toastRoot.appendChild(toast);
+            window.requestAnimationFrame(function () {
+                toast.classList.add('on');
+            });
+            window.setTimeout(function () {
+                toast.classList.remove('on');
+                window.setTimeout(function () {
+                    toast.remove();
+                }, 300);
+            }, 3000);
+            savingsStatus.remove();
+        }
 
         // Successful fresh start / save landing clears client dirty flag.
         var status = document.querySelector('.yk-pfm__status');
@@ -735,5 +758,214 @@
 
         applyType(currentType(), false);
         refreshDurationUi();
+    }
+
+    function initSavingsCalculator(root) {
+        var form = root.closest('form');
+        var initial = root.querySelector('[data-yk-si-initial]');
+        var monthly = root.querySelector('[data-yk-si-monthly]');
+        var years = root.querySelector('[data-yk-si-years]');
+        var rate = root.querySelector('[name="expected_return_percent"]');
+        var typeOptions = root.querySelectorAll('[data-yk-si-type-option]');
+        var submit = form ? form.querySelector('[data-pfm-submit]') : null;
+        var sliders = {
+            lump: root.querySelector('[data-yksi-slider="lump"]'),
+            sip: root.querySelector('[data-yksi-slider="sip"]'),
+            years: root.querySelector('[data-yksi-slider="years"]'),
+            return: root.querySelector('[data-yksi-slider="return"]')
+        };
+        var output = {
+            lump: root.querySelector('[data-yksi-value="lump"]'),
+            sip: root.querySelector('[data-yksi-value="sip"]'),
+            years: root.querySelector('[data-yksi-value="years"]'),
+            return: root.querySelector('[data-yksi-value="return"]')
+        };
+        var story = root.querySelector('[data-yksi-story]');
+
+        if (!form || !initial || !monthly || !years || !rate) {
+            return;
+        }
+
+        function parseValue(input) {
+            var value = parseFloat(input.value);
+            return isFinite(value) ? value : 0;
+        }
+
+        function nice(value) {
+            var step = value < 1e4 ? 500 : value < 1e5 ? 1000 : value < 1e6 ? 10000 : value < 1e7 ? 50000 : value < 5e7 ? 100000 : 500000;
+            return Math.round(value / step) * step;
+        }
+
+        function fromSlider(position, low, high, allowZero) {
+            var value = Math.pow(10, low + (position / 1000) * (high - low));
+            return allowZero ? nice(value) : nice(value);
+        }
+
+        function toSlider(value, low, high, allowZero) {
+            if (allowZero && value <= 0) {
+                return 0;
+            }
+            return Math.max(allowZero ? 1 : 0, Math.min(1000, Math.round((Math.log10(Math.max(value, Math.pow(10, low))) - low) / (high - low) * 1000)));
+        }
+
+        function compact(value) {
+            var amount = Math.round(value);
+            if (amount >= 1e7) {
+                return '₹' + (amount / 1e7).toFixed(2).replace(/\.?0+$/, '') + ' Cr';
+            }
+            if (amount >= 1e5) {
+                return '₹' + (amount / 1e5).toFixed(2).replace(/\.?0+$/, '') + 'L';
+            }
+            if (amount >= 1e3) {
+                return '₹' + (amount / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+            }
+            return '₹' + amount.toLocaleString('en-IN');
+        }
+
+        function inr(value) {
+            return '₹' + Math.round(value).toLocaleString('en-IN');
+        }
+
+        function paint(input) {
+            var percent = ((parseFloat(input.value) - parseFloat(input.min)) / (parseFloat(input.max) - parseFloat(input.min))) * 100;
+            input.style.setProperty('--p', Math.max(0, Math.min(100, percent)) + '%');
+        }
+
+        function setType() {
+            var lump = parseValue(initial) > 0;
+            var sip = parseValue(monthly) > 0;
+            var next = lump && sip ? 'combined' : (sip ? 'monthly' : 'lump');
+            var selected = root.querySelector('[data-yk-si-type-option][value="' + next + '"]');
+            if (selected && !selected.checked) {
+                selected.checked = true;
+                selected.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+
+        function updateHidden(input) {
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function refresh() {
+            var lump = parseValue(initial);
+            var sip = parseValue(monthly);
+            var duration = Math.max(1, Math.min(40, parseValue(years)));
+            var annualRate = parseValue(rate);
+            var monthlyRate = annualRate / 1200;
+            var count = Math.round(duration * 12);
+            var futureLump = lump * Math.pow(1 + monthlyRate, count);
+            var futureSip = sip > 0
+                ? (monthlyRate ? sip * (Math.pow(1 + monthlyRate, count) - 1) / monthlyRate : sip * count)
+                : 0;
+            var total = futureLump + futureSip;
+            var what = [];
+
+            output.lump.textContent = lump ? compact(lump) : 'None';
+            output.sip.textContent = sip ? compact(sip) + '/mo' : 'None';
+            output.years.textContent = duration + (duration === 1 ? ' yr' : ' yrs');
+            output.return.textContent = annualRate + '%';
+            Object.keys(sliders).forEach(function (key) {
+                paint(sliders[key]);
+            });
+
+            if (lump) {
+                what.push('<b>' + compact(lump) + '</b> once');
+            }
+            if (sip) {
+                what.push('<b>' + compact(sip) + '</b> every month');
+            }
+            story.innerHTML = what.length
+                ? what.join(' and ') + ' for <b>' + duration + (duration === 1 ? ' year' : ' years') + '</b> → <em>' + inr(total) + '</em>'
+                : 'Add an amount above.';
+            if (submit) {
+                submit.disabled = !lump && !sip;
+            }
+        }
+
+        var hasExistingPlan = parseValue(initial) > 0 || parseValue(monthly) > 0 || years.value !== '';
+        if (!hasExistingPlan) {
+            initial.value = '100000';
+            monthly.value = '10000';
+            years.value = '15';
+            rate.value = '12';
+        }
+
+        var monthlyFrequency = root.querySelector('[data-yk-si-frequency-option][value="monthly"]');
+        if (monthlyFrequency && !monthlyFrequency.checked) {
+            monthlyFrequency.checked = true;
+            monthlyFrequency.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        var initialValue = parseValue(initial);
+        var monthlyValue = parseValue(monthly);
+        sliders.lump.value = String(toSlider(initialValue, 3.7, 8, true));
+        sliders.sip.value = String(toSlider(monthlyValue, 2.7, 5.7, true));
+        sliders.years.value = String(Math.max(1, Math.min(40, parseValue(years) || 15)));
+        sliders.return.value = String(Math.max(4, Math.min(16, parseValue(rate) || 12)));
+
+        var startingType = initialValue > 0 && monthlyValue > 0
+            ? 'combined'
+            : (monthlyValue > 0 ? 'monthly' : 'lump');
+        var selectedType = root.querySelector('[data-yk-si-type-option][value="' + startingType + '"]');
+        if (selectedType && !selectedType.checked) {
+            selectedType.checked = true;
+            selectedType.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        Object.keys(sliders).forEach(function (key) {
+            sliders[key].addEventListener('input', function () {
+                if (key === 'lump') {
+                    initial.value = sliders.lump.value === '0' ? '0' : String(fromSlider(parseFloat(sliders.lump.value), 3.7, 8, true));
+                    updateHidden(initial);
+                    setType();
+                } else if (key === 'sip') {
+                    monthly.value = sliders.sip.value === '0' ? '0' : String(fromSlider(parseFloat(sliders.sip.value), 2.7, 5.7, true));
+                    updateHidden(monthly);
+                    setType();
+                } else if (key === 'years') {
+                    years.value = sliders.years.value;
+                    updateHidden(years);
+                } else {
+                    rate.value = sliders.return.value;
+                    updateHidden(rate);
+                }
+                refresh();
+            });
+        });
+
+        refresh();
+    }
+
+    function initSavingsShare(root) {
+        var toggle = root.querySelector('[data-yksi-share-toggle]');
+        var sheet = root.querySelector('[data-yksi-share-sheet]');
+        var copy = root.querySelector('[data-yksi-copy]');
+        var message = root.querySelector('[data-yksi-share-text]');
+        var whatsapp = root.querySelector('[data-yksi-whatsapp]');
+        var email = root.querySelector('[data-yksi-email]');
+
+        if (!toggle || !sheet || !message) {
+            return;
+        }
+
+        var text = message.textContent.replace(/\s+/g, ' ').trim();
+        whatsapp.href = 'https://wa.me/?text=' + encodeURIComponent(text);
+        email.href = 'mailto:?subject=' + encodeURIComponent('My investment plan') + '&body=' + encodeURIComponent(text);
+        toggle.addEventListener('click', function () {
+            sheet.classList.toggle('on');
+        });
+        copy.addEventListener('click', function () {
+            if (!navigator.clipboard || !navigator.clipboard.writeText) {
+                return;
+            }
+            navigator.clipboard.writeText(text).then(function () {
+                copy.textContent = 'Copied';
+                window.setTimeout(function () { copy.textContent = 'Copy text'; }, 1800);
+            }).catch(function () {
+                copy.textContent = 'Copy not allowed here';
+                window.setTimeout(function () { copy.textContent = 'Copy text'; }, 1800);
+            });
+        });
     }
 })();

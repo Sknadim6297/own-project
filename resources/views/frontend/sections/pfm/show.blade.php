@@ -15,6 +15,7 @@
     $isSavings = $toolKey === 'savings-investment-calculator';
 @endphp
 <main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isRetirement ? ' yk-pfm--rt' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isRetirement) data-yk-rt-saved="1" @endif @if ($isSavings) data-yk-si-saved="1" @endif>
+    @unless ($isSavings)
     @include('frontend.sections.pfm.partials.page-hero', [
         'crumbs' => [['Money & Finance', route('tools.pfm')], ['History', route($tool['route'].'.history')], ['Show Saved', null]],
         'eyebrow' => $statusLabel,
@@ -28,13 +29,15 @@
                 : ($calculation->summary ?: ($result['summary'] ?? 'Your saved financial picture.'))),
         'meta' => $savedAt ? 'Saved '.$savedAt : null,
     ])
+    @endunless
 
-    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet">
-        <section class="yk-pfm__card" aria-labelledby="pfm-show-heading">
+    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet{{ $isSavings ? ' yksi-wrap' : '' }}">
+        <section class="yk-pfm__card{{ $isSavings ? ' yksi-shell' : '' }}" aria-labelledby="{{ $isSavings ? 'pfm-results-heading' : 'pfm-show-heading' }}">
             @if (session('status'))
-                <p class="yk-pfm__status" role="status">{{ session('status') }}</p>
+                <p class="yk-pfm__status" role="status" @if ($isSavings) data-yki-toast @endif>{{ session('status') }}</p>
             @endif
 
+            @unless ($isSavings)
             <p class="yk-pfm__note yk-pfm__show-banner" role="status">
                 Showing saved calculation #{{ $calculation->id }}
                 @if ($savedAt)
@@ -42,11 +45,14 @@
                 @endif
                 · read-only
             </p>
+            @endunless
 
             @if ($isSavings)
-                @include('frontend.sections.pfm.partials.savings-conclusion', [
+                @include('frontend.sections.pfm.partials.savings-result', [
                     'result' => $result,
                     'inputs' => $inputs,
+                    'savedPage' => true,
+                    'editUrl' => route($tool['route'].'.continue', $calculation),
                 ])
             @else
                 @unless ($isEmergency)
@@ -98,6 +104,7 @@
                 @endif
             @endif
 
+            @unless ($isSavings)
             <div class="yk-pfm__actions {{ $isEmergency ? 'yk-ef__actions' : '' }}">
                 <a class="yk-pfm__btn" href="{{ route($tool['route'].'.continue', $calculation) }}">
                     @if ($isEmergency)<x-yk-icon name="pencil" class="yk-icon--sm" />@endif
@@ -119,6 +126,7 @@
                     <button type="submit" class="yk-pfm__btn yk-pfm__btn--ghost">Delete</button>
                 </form>
             </div>
+            @endunless
         </section>
     </div>
 </main>

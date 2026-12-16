@@ -5,7 +5,7 @@
      */
     $isMoneyPlanner = ($toolKey ?? null) === 'monthly-money-planner';
     $isEmergency = ($toolKey ?? null) === 'emergency-fund-calculator';
-    $label = $isMoneyPlanner ? 'New Calculation' : 'New Test';
+    $label = $isMoneyPlanner ? 'New Calculation' : (($toolKey ?? null) === 'savings-investment-calculator' ? 'New' : 'New Test');
     $confirmUnsaved = (bool) ($confirm ?? false);
     $confirmMessage = 'Start a new calculation? Your unsaved changes will be discarded. Previously saved calculations will not be affected.';
     $buttonClass = $buttonClass ?? 'yk-pfm__btn yk-pfm__btn--ghost';
