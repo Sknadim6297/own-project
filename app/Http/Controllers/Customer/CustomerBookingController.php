@@ -330,6 +330,19 @@ class CustomerBookingController extends Controller
             }
             $gstDetails = is_array($gstDetails) ? $gstDetails : [];
 
+            // Idempotent retry: return the already authorized booking before current eligibility checks.
+            $existingPaid = Booking::where('payment_id', $request->razorpay_payment_id)
+                ->where('user_id', $user->id)
+                ->first();
+            if ($existingPaid) {
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Payment already confirmed',
+                    'booking_id' => $existingPaid->id,
+                    'redirect' => route('user.booking.success'),
+                ]);
+            }
+
             // Get professional details
             $professional = \App\Models\Professional::with('profile')->find($bookingData['professional_id']);
             if (!$professional) {
@@ -375,19 +388,6 @@ class CustomerBookingController extends Controller
                     'payment_id' => $request->razorpay_payment_id,
                     'reconciliation' => 'slot_conflict',
                 ], 409);
-            }
-
-            // Idempotent: same Razorpay payment must not create a second booking.
-            $existingPaid = Booking::where('payment_id', $request->razorpay_payment_id)
-                ->where('user_id', $user->id)
-                ->first();
-            if ($existingPaid) {
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'Payment already confirmed',
-                    'booking_id' => $existingPaid->id,
-                    'redirect' => route('user.booking.success'),
-                ]);
             }
             
             // Get service name with fallbacks
