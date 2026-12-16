@@ -10,6 +10,7 @@ use App\Services\CategoryCatalog;
 use App\Services\CategoryHub;
 use App\Services\ExploreCatalog;
 use App\Services\Mobile\ExpertBookingCatalog;
+use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Explore\CategoryImages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -183,7 +184,7 @@ class ExpertController extends Controller
             ? (float) $profile->starting_price
             : (is_numeric($expert->min_rate) ? (float) $expert->min_rate : null);
 
-        $services = $expert->professionalServices
+        $services = app(ExpertConsultationAccess::class)->uniqueConsultationLinks($expert)
             ->map(fn ($row) => $row->service?->name ?: $row->service_name)
             ->filter()
             ->unique()
@@ -242,7 +243,7 @@ class ExpertController extends Controller
     private function profileDetails(Professional $expert): array
     {
         $profile = $expert->profile;
-        $service = $expert->professionalServices->first();
+        $service = app(ExpertConsultationAccess::class)->canonicalProfessionalService($expert);
         $other = ProfessionalOtherInformation::where('professional_id', $expert->id)->first();
 
         $chips = collect();

@@ -8,15 +8,16 @@ use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Service;
 use App\Services\ExpertCategoryRegistry;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Preview and optionally apply deterministic expert category reconciliations.
  *
- * Never auto-changes conflicting specialization vs service pairs (e.g. 18, 104).
- * Never invents rates/availability for unmapped professionals.
- * Manual review IDs (never guess): {@see ExpertCategoryRegistry::MANUAL_REVIEW_PROFESSIONAL_IDS}.
+ * Deterministic means specialization, stored service_name, and live services.name
+ * all identify the same consultation offering. Explore hubs and ID coincidences
+ * are conflicts, never backfill_profile candidates.
  */
 class ReconcileExpertMappingsCommand extends Command
 {
@@ -26,7 +27,7 @@ class ReconcileExpertMappingsCommand extends Command
 
     protected $description = 'Preview/apply safe expert category ↔ service reconciliations';
 
-    public function handle(ExpertCategoryRegistry $registry): int
+    public function handle(ExpertCategoryRegistry $registry, ExpertConsultationCatalogue $catalogue): int
     {
         $professionals = Professional::query()
             ->with(['profile', 'professionalServices.service'])
@@ -40,12 +41,14 @@ class ReconcileExpertMappingsCommand extends Command
 
         foreach ($professionals as $professional) {
             $profile = $professional->profile;
-            $ps = $professional->professionalServices->first();
+            $ps = app(\App\Support\Experts\ExpertConsultationAccess::class)->canonicalProfessionalService($professional);
             $linked = $ps?->service;
             $specialization = trim((string) ($profile?->specialization ?? ''));
             $resolved = $specialization !== ''
-                ? $registry->resolveBookableServiceDeterministic($specialization)
+                ? $registry->resolveConsultationServiceDeterministic($specialization)
                 : null;
+            $linkedClass = $linked ? $catalogue->classifyService($linked) : ['role' => 'none', 'key' => null];
+            $semanticConflict = $catalogue->familiesConflict($specialization, $linked, $ps?->service_name);
 
             $conflict = null;
             $proposedCategory = null;
@@ -53,23 +56,21 @@ class ReconcileExpertMappingsCommand extends Command
             $evidence = null;
             $status = 'ok';
 
-            $manualReview = in_array((int) $professional->id, ExpertCategoryRegistry::MANUAL_REVIEW_PROFESSIONAL_IDS, true);
-
-            if ($linked && $linked->is_bookable && $resolved && (int) $linked->id !== (int) $resolved->id) {
+            if ($semanticConflict) {
                 $status = 'conflict';
-                $conflict = 'Specialization resolves to '.$resolved->name.' but linked service is '.$linked->name;
+                $conflict = $semanticConflict;
                 $proposedService = $resolved;
-                $proposedCategory = $resolved->expertCategory;
-                $evidence = 'deterministic_name_alias_vs_linked_service';
-            } elseif ($linked && $linked->is_bookable) {
+                $proposedCategory = $resolved?->expertCategory;
+                $evidence = 'semantic_specialization_vs_linked_service';
+            } elseif ($linked && $linkedClass['role'] === 'consultation_offering' && $resolved && (int) $linked->id === (int) $resolved->id) {
                 $status = 'linked';
                 $proposedService = $linked;
                 $proposedCategory = $linked->expertCategory;
-                $evidence = 'existing_professional_service';
-                // Deterministic profile column backfill only (no service rewrite).
+                $evidence = 'semantic_consultation_link';
                 if (
-                    ! $manualReview
-                    && $profile
+                    $profile
+                    && $linked->is_bookable
+                    && $linked->expert_category_id
                     && (! $profile->expert_category_id || ! $profile->consultation_service_id)
                 ) {
                     $status = 'backfill_profile';
@@ -79,13 +80,17 @@ class ReconcileExpertMappingsCommand extends Command
                         'service_id' => $linked->id,
                         'category_id' => $linked->expert_category_id,
                     ];
+                } elseif ($profile && (! $linked->is_bookable || ! $linked->expert_category_id)) {
+                    $status = 'unresolved';
+                    $conflict = 'Linked consultation offering is not yet bookable/categorized — run experts:repair-service-semantics first';
+                    $evidence = 'service_semantics_unrepaired';
                 }
             } elseif (! $linked && $resolved) {
                 $status = 'backfill_service';
                 $proposedService = $resolved;
                 $proposedCategory = $resolved->expertCategory;
                 $evidence = 'exact_or_alias_specialization_match';
-                if (! $manualReview) {
+                if ($resolved->status === 'active') {
                     $applyable[] = [
                         'type' => 'create_service_link',
                         'professional_id' => $professional->id,
@@ -95,23 +100,22 @@ class ReconcileExpertMappingsCommand extends Command
                     ];
                 } else {
                     $status = 'unresolved';
-                    $conflict = 'Manual review required — no automatic service link';
-                    $evidence = 'manual_review_list';
+                    $conflict = 'Matched consultation offering is inactive — will not auto-link';
+                    $evidence = 'inactive_consultation_offering';
                 }
             } elseif (! $linked && $specialization !== '') {
                 $status = 'unresolved';
-                $conflict = 'No deterministic bookable service for specialization';
+                $conflict = 'No unique consultation offering for specialization';
                 $evidence = 'free_text_or_ambiguous';
             } elseif (! $linked) {
                 $status = 'unresolved';
                 $conflict = 'No specialization and no service link';
-            }
-
-            if ($manualReview && in_array($status, ['linked', 'backfill_profile', 'backfill_service', 'ok'], true)) {
-                // Keep listed conflicts/unresolved; never treat reserved IDs as silently OK for apply.
-                if ($status === 'linked' || $status === 'ok') {
-                    $status = $conflict ? 'conflict' : 'linked';
-                }
+            } else {
+                $status = 'unresolved';
+                $conflict = 'Linked service is not a verified consultation offering for this specialization';
+                $evidence = 'non_deterministic_link';
+                $proposedService = $resolved;
+                $proposedCategory = $resolved?->expertCategory;
             }
 
             $rows[] = [
@@ -168,16 +172,20 @@ class ReconcileExpertMappingsCommand extends Command
 
         $applied = 0;
         foreach ($applyable as $item) {
-            if (in_array((int) $item['professional_id'], ExpertCategoryRegistry::MANUAL_REVIEW_PROFESSIONAL_IDS, true)) {
-                continue;
-            }
-            DB::transaction(function () use ($item, &$applied) {
-                $professional = Professional::with('profile')->find($item['professional_id']);
+            DB::transaction(function () use ($item, &$applied, $catalogue) {
+                $professional = Professional::with(['profile', 'professionalServices.service'])->find($item['professional_id']);
                 if (! $professional?->profile) {
                     return;
                 }
 
                 if ($item['type'] === 'profile_columns') {
+                    $linked = $professional->professionalServices->first()?->service;
+                    if (! $linked || (int) $linked->id !== (int) $item['service_id']) {
+                        return;
+                    }
+                    if ($catalogue->familiesConflict((string) $professional->profile->specialization, $linked, $professional->professionalServices->first()?->service_name)) {
+                        return;
+                    }
                     $professional->profile->expert_category_id = $item['category_id'];
                     $professional->profile->consultation_service_id = $item['service_id'];
                     $professional->profile->save();
@@ -190,8 +198,8 @@ class ReconcileExpertMappingsCommand extends Command
                     if (ProfessionalService::query()->where('professional_id', $professional->id)->exists()) {
                         return;
                     }
-                    $service = Service::query()->bookable()->find($item['service_id']);
-                    if (! $service) {
+                    $service = Service::query()->whereKey($item['service_id'])->first();
+                    if (! $service || $catalogue->classifyService($service)['role'] !== 'consultation_offering') {
                         return;
                     }
                     ProfessionalService::create([

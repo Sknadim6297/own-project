@@ -15,6 +15,7 @@ use App\Models\Rate;
 use App\Models\ServiceMCQ;
 use App\Models\User;
 use App\Services\Mobile\ExpertBookingCatalog;
+use App\Support\Experts\ExpertConsultationAccess;
 use App\Services\Payments\RazorpayPaymentGuard;
 use App\Services\Terms\TermsAcceptanceService;
 use Carbon\Carbon;
@@ -586,7 +587,7 @@ class ExpertBookingController extends Controller
 
     private function summary(Professional $professional, Rate $rate, array $picks): array
     {
-        $service = $professional->professionalServices->first();
+        $service = app(ExpertConsultationAccess::class)->canonicalProfessionalService($professional);
         $amounts = $this->catalog->amounts($rate);
 
         return [

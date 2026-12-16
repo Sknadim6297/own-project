@@ -147,6 +147,20 @@ class Service extends Model
         return $query->where('is_bookable', true);
     }
 
+    public function scopeExploreHub($query)
+    {
+        return $query->where('show_in_explore_tools', true);
+    }
+
+    public function scopeConsultationOffering($query)
+    {
+        return $query->where('is_bookable', true)
+            ->where(function ($inner) {
+                $inner->where('show_in_explore_tools', false)
+                    ->orWhereNull('show_in_explore_tools');
+            });
+    }
+
     public function scopeBookableActive($query)
     {
         return $query->bookable()->active();

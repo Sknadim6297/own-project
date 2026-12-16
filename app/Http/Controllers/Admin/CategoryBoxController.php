@@ -335,7 +335,11 @@ class CategoryBoxController extends Controller
      */
     public function getSubServices($serviceId)
     {
-        $subServices = SubService::where('service_id', $serviceId)->get();
+        $service = \App\Models\Service::query()->find($serviceId);
+        $catalogue = app(\App\Support\Experts\ExpertConsultationCatalogue::class);
+        $subServices = ($service && $catalogue->classifyService($service)['role'] === 'consultation_offering')
+            ? app(\App\Support\Experts\ExpertConsultationAccess::class)->consultationSubServices($service)
+            : SubService::where('service_id', $serviceId)->get();
         
         return response()->json([
             'success' => true,

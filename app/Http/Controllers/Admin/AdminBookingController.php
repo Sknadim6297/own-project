@@ -14,6 +14,8 @@ use App\Models\ProfessionalService;
 use App\Models\Rate;
 use App\Models\Availability;
 use App\Models\AvailabilitySlot;
+use App\Support\Experts\ExpertConsultationAccess;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -94,8 +96,15 @@ class AdminBookingController extends Controller
         // Get paginated results
         $bookings = $query->orderBy('created_at', 'desc')->paginate($perPage);
         
-        // Load services for the multi-step admin booking UI
-        $services = Service::where('status', 'active')->get();
+        $catalogue = app(ExpertConsultationCatalogue::class);
+        $services = Service::where('status', 'active')
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering' && $service->is_bookable)
+            ->values();
+        if ($services->isEmpty()) {
+            $services = Service::where('status', 'active')->where('is_bookable', true)->orderBy('name')->get();
+        }
 
         // Load a small set of customers for initial display (limit to 50)
         // Users are considered customers if they have a related CustomerProfile
@@ -213,8 +222,16 @@ class AdminBookingController extends Controller
         }
 
         $customer = User::find(session('admin_booking_customer_id'));
-        $services = Service::where('status', 'active')->get();
-        
+        $catalogue = app(ExpertConsultationCatalogue::class);
+        $services = Service::where('status', 'active')
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering' && $service->is_bookable)
+            ->values();
+        if ($services->isEmpty()) {
+            $services = Service::where('status', 'active')->where('is_bookable', true)->orderBy('name')->get();
+        }
+
         return view('admin.admin-booking.select-service', compact('customer', 'services'));
     }
 
@@ -228,10 +245,10 @@ class AdminBookingController extends Controller
             }
 
             // Fetch active sub-services for the selected service
-            $subServices = SubService::where('service_id', $serviceId)
-                ->where('status', 1) // 1 = active
-                ->select('id', 'name', 'description')
-                ->get();
+            $service = Service::query()->find($serviceId);
+            $subServices = $service
+                ? app(ExpertConsultationAccess::class)->consultationSubServices($service)->where('status', 1)->values()
+                : collect();
 
             return response()->json($subServices);
         } catch (\Exception $e) {
@@ -456,7 +473,9 @@ class AdminBookingController extends Controller
             ->with([
                 'professional.profile', 
                 'professional.rates' => function($q) use ($serviceId, $subServiceId) {
-                    $q->where('service_id', $serviceId);
+                    $q->where(function ($inner) use ($serviceId) {
+                        $inner->where('service_id', $serviceId)->orWhereNull('service_id');
+                    });
                     if ($subServiceId) {
                         $q->where('sub_service_id', $subServiceId);
                     } else {
@@ -536,7 +555,9 @@ class AdminBookingController extends Controller
 
         // Load available rate sessions for this professional based on service/sub-service
         $sessionsQuery = Rate::where('professional_id', $professional->id)
-            ->where('service_id', $serviceId);
+            ->where(function ($query) use ($serviceId) {
+                $query->where('service_id', $serviceId)->orWhereNull('service_id');
+            });
 
         // If sub-service is selected, filter by sub-service, otherwise get service-level rates
         if ($subServiceId) {

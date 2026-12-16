@@ -59,6 +59,10 @@ class ExpertCategory extends Model
     {
         return $this->hasMany(Service::class, 'expert_category_id')
             ->where('is_bookable', true)
+            ->where(function ($query) {
+                $query->where('show_in_explore_tools', false)
+                    ->orWhereNull('show_in_explore_tools');
+            })
             ->orderBy('display_order')
             ->orderBy('name');
     }

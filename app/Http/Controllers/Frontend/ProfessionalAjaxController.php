@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Models\Availability;
 use App\Models\Rate;
+use App\Support\Experts\ExpertConsultationAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -26,12 +27,13 @@ class ProfessionalAjaxController extends Controller
         $subServiceId = $request->input('sub_service_id');
 
         // Build rates query
-        $ratesQuery = Rate::where('professional_id', $professionalId);
-        if (!empty($subServiceId)) {
-            $ratesQuery->where('sub_service_id', $subServiceId);
-        } elseif (!empty($professionalServiceId)) {
-            $ratesQuery->where('professional_service_id', $professionalServiceId);
-        }
+        $ratesQuery = Rate::query();
+        app(ExpertConsultationAccess::class)->constrainRates(
+            $ratesQuery,
+            $professionalId,
+            $professionalServiceId,
+            $subServiceId
+        );
 
         $rates = $ratesQuery
             ->orderBy('final_rate')

@@ -8,6 +8,7 @@ use App\Models\Professional;
 use App\Models\ProfessionalRejection;
 use App\Models\Profile;
 use App\Models\Service;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use App\Support\Auth\AuthIntent;
 use App\Support\Auth\IntendedUrl;
 use App\Traits\ImageUploadTraits;
@@ -79,11 +80,14 @@ class ProfessionalController extends Controller
             ->active()
             ->ordered()
             ->get(['id', 'name', 'slug']);
+        $catalogue = app(ExpertConsultationCatalogue::class);
         $bookableServices = Service::query()
             ->bookableActive()
             ->whereNotNull('expert_category_id')
             ->ordered()
-            ->get(['id', 'name', 'slug', 'expert_category_id']);
+            ->get(['id', 'name', 'slug', 'expert_category_id'])
+            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
+            ->values();
 
         return view('professional.login.register', compact('expertCategories', 'bookableServices'));
     }
@@ -272,7 +276,8 @@ public function register(Request $request)
             ->whereKey((int) $request->consultation_service_id)
             ->where('expert_category_id', (int) $request->expert_category_id)
             ->first();
-        if (! $consultationService) {
+        if (! $consultationService
+            || app(ExpertConsultationCatalogue::class)->classifyService($consultationService)['role'] !== 'consultation_offering') {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Selected professional type is not valid for the chosen category.',

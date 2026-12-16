@@ -821,7 +821,8 @@ class ManageProfessionalController extends Controller
 
         // Get service details — must be a bookable consultation type.
         $service = Service::query()->bookable()->findOrFail($request->service_id);
-        if (! $service->expert_category_id) {
+        if (! $service->expert_category_id
+            || app(\App\Support\Experts\ExpertConsultationCatalogue::class)->classifyService($service)['role'] !== 'consultation_offering') {
             return back()->with('error', 'Select a consultation service that belongs to an expert category.');
         }
 
@@ -882,7 +883,8 @@ class ManageProfessionalController extends Controller
 
         // Get updated service details — must stay within bookable expert categories.
         $service = Service::query()->bookable()->findOrFail($request->service_id);
-        if (! $service->expert_category_id) {
+        if (! $service->expert_category_id
+            || app(\App\Support\Experts\ExpertConsultationCatalogue::class)->classifyService($service)['role'] !== 'consultation_offering') {
             return back()->with('error', 'Select a consultation service that belongs to an expert category.');
         }
 

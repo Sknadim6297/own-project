@@ -7,6 +7,8 @@ use App\Models\ExpertMappingReview;
 use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Service;
+use App\Support\Experts\ExpertConsultationAccess;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -26,12 +28,23 @@ class ExpertCategoryRegistry
     public const FALLBACK_DEFINITIONS = ExploreCatalog::CATEGORIES;
 
     /**
-     * Professionals that must stay on manual admin review — never auto-guess.
-     * Conflicts: 18, 104. Unresolved free-text / no service: 1, 57, 68, 87.
+     * Deprecated: local numeric professional IDs are not a production review rule.
+     * Mapping reviews are decided from semantic specialization ↔ service conflicts.
      *
      * @var list<int>
      */
-    public const MANUAL_REVIEW_PROFESSIONAL_IDS = [1, 18, 57, 68, 87, 104];
+    public const MANUAL_REVIEW_PROFESSIONAL_IDS = [];
+
+    public function __construct(
+        private readonly ExpertConsultationCatalogue $catalogue,
+        private readonly ExpertConsultationAccess $access,
+    ) {
+    }
+
+    public function catalogue(): ExpertConsultationCatalogue
+    {
+        return $this->catalogue;
+    }
 
     public function available(): bool
     {
@@ -135,6 +148,25 @@ class ExpertCategoryRegistry
         }
 
         // Customer hubs and booking eligibility require active consultation services.
+        $consultationIds = Service::query()
+            ->bookableActive()
+            ->where('expert_category_id', $category->id)
+            ->get()
+            ->filter(fn (Service $service) => $this->catalogue->classifyService($service)['role'] === 'consultation_offering')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        if ($consultationIds !== []) {
+            return $consultationIds;
+        }
+
+        if ($this->access->consultationCatalogueExists()) {
+            return [];
+        }
+
+        // Pre-restore fallback: production may still only have Explore hub rows.
         return Service::query()
             ->bookableActive()
             ->where('expert_category_id', $category->id)
@@ -156,7 +188,9 @@ class ExpertCategoryRegistry
             $query->where('expert_category_id', $categoryId);
         }
 
-        return $query->get();
+        return $query->get()
+            ->filter(fn (Service $service) => $this->catalogue->classifyService($service)['role'] === 'consultation_offering')
+            ->values();
     }
 
     public function serviceBelongsToCategory(Service $service, ExpertCategory|int|string $category): bool
@@ -208,7 +242,14 @@ class ExpertCategoryRegistry
             return;
         }
 
-        $query->where(function (Builder $outer) use ($serviceIds, $categoryId) {
+        $offeringKeys = [];
+        foreach (ExpertConsultationCatalogue::CONSULTATION_OFFERINGS as $offering) {
+            if ($offering['category'] === $normalized) {
+                $offeringKeys[] = $offering['key'];
+            }
+        }
+
+        $query->where(function (Builder $outer) use ($serviceIds, $categoryId, $offeringKeys) {
             if ($serviceIds !== []) {
                 $outer->whereHas(
                     'professionalServices',
@@ -216,9 +257,40 @@ class ExpertCategoryRegistry
                 );
             }
 
-            if ($categoryId !== null && Schema::hasColumn('profiles', 'expert_category_id')) {
+            // Transition + historical names: service_name/specialization identify the offering
+            // even while professional_services still points at an Explore hub.
+            if ($offeringKeys !== []) {
                 $method = $serviceIds !== [] ? 'orWhere' : 'where';
-                $outer->{$method}(function (Builder $fallback) use ($categoryId) {
+                $outer->{$method}(function (Builder $historical) use ($offeringKeys) {
+                    $historical->whereHas('professionalServices', function (Builder $ps) use ($offeringKeys) {
+                        $ps->where(function (Builder $names) use ($offeringKeys) {
+                            foreach ($offeringKeys as $index => $key) {
+                                $needles = $this->historicalNeedlesForOffering($key);
+                                foreach ($needles as $needleIndex => $needle) {
+                                    $clause = ($index === 0 && $needleIndex === 0) ? 'whereRaw' : 'orWhereRaw';
+                                    $names->{$clause}('LOWER(service_name) = ?', [mb_strtolower($needle)]);
+                                }
+                            }
+                        });
+                    })->orWhereHas('profile', function (Builder $profile) use ($offeringKeys) {
+                        $profile->where(function (Builder $specs) use ($offeringKeys) {
+                            foreach ($offeringKeys as $index => $key) {
+                                $needles = $this->historicalNeedlesForOffering($key);
+                                foreach ($needles as $needleIndex => $needle) {
+                                    $clause = ($index === 0 && $needleIndex === 0) ? 'whereRaw' : 'orWhereRaw';
+                                    $specs->{$clause}('LOWER(specialization) = ? OR LOWER(specialization) LIKE ?', [
+                                        mb_strtolower($needle),
+                                        mb_strtolower($needle).',%',
+                                    ]);
+                                }
+                            }
+                        });
+                    });
+                });
+            }
+
+            if ($categoryId !== null && Schema::hasColumn('profiles', 'expert_category_id')) {
+                $outer->orWhere(function (Builder $fallback) use ($categoryId) {
                     $fallback->whereDoesntHave('professionalServices')
                         ->whereHas(
                             'profile',
@@ -261,18 +333,21 @@ class ExpertCategoryRegistry
             return false;
         }
 
-        $professional->loadMissing('professionalServices.service');
-        $link = $professional->professionalServices->first();
-        $service = $link?->service;
-        if (! $service && $link?->service_id) {
-            $service = Service::query()->find($link->service_id);
-        }
-
+        $service = $this->access->resolvedConsultationService($professional);
         if (! $service) {
+            $professional->loadMissing('professionalServices.service');
+            $link = $this->access->canonicalProfessionalService($professional);
+            $service = $link?->service;
+            if (! $this->access->consultationCatalogueExists() && $service) {
+                return (bool) $service->is_bookable && $service->status === 'active';
+            }
+
             return false;
         }
 
-        return (bool) $service->is_bookable && $service->status === 'active';
+        return (bool) $service->is_bookable
+            && $service->status === 'active'
+            && $this->catalogue->classifyService($service)['role'] === 'consultation_offering';
     }
 
     public function professionalHasOpenMappingReview(int $professionalId): bool
@@ -297,14 +372,26 @@ class ExpertCategoryRegistry
             return 'This expert profile is under review and cannot accept bookings yet.';
         }
 
-        $professional->loadMissing('professionalServices.service');
-        $service = $professional->professionalServices->first()?->service;
+        $service = $this->access->resolvedConsultationService($professional);
         if (! $service) {
-            return 'This expert does not have an active consultation service.';
+            $professional->loadMissing('professionalServices.service');
+            $linked = $this->access->canonicalProfessionalService($professional)?->service;
+            if (! $linked) {
+                return 'This expert does not have an active consultation service.';
+            }
+            if ($this->access->consultationCatalogueExists()) {
+                return 'This expert is linked to an Explore Tools category, not a consultation service.';
+            }
+            $service = $linked;
         }
 
         if (! $service->is_bookable || $service->status !== 'active') {
             return 'This consultation service is not currently available for booking.';
+        }
+
+        if ($this->access->consultationCatalogueExists()
+            && $this->catalogue->classifyService($service)['role'] !== 'consultation_offering') {
+            return 'This expert is linked to an Explore Tools category, not a consultation service.';
         }
 
         return null;
@@ -328,80 +415,79 @@ class ExpertCategoryRegistry
     }
 
     /**
-     * Exact match bookable service by specialization display name (deterministic).
+     * Exact consultation offering by specialization name/slug. Never uses numeric IDs.
+     * Does not require is_bookable — production bookable flags may be wrong until repaired.
      */
     public function resolveBookableServiceByExactName(string $specialization): ?Service
     {
-        $name = trim($specialization);
-        if ($name === '') {
-            return null;
-        }
-
-        // Use first comma segment as title when multi-topic free text exists.
-        $primary = trim(explode(',', $name)[0]);
-        if ($primary === '') {
-            return null;
-        }
-
-        return Service::query()
-            ->bookable()
-            ->whereRaw('LOWER(name) = ?', [strtolower($primary)])
-            ->orderBy('id')
-            ->first();
+        return $this->resolveConsultationServiceDeterministic($specialization);
     }
 
     /**
      * Known exact aliases that are deterministic (not fuzzy).
      *
-     * @var array<string, string> specialization lower → service name
+     * @var array<string, string> specialization lower → offering key
      */
-    public const DETERMINISTIC_SPECIALIZATION_ALIASES = [
-        'psychologist' => 'Psychologists',
-        'dietitian' => 'Nutritionists',
-        'dietician' => 'Nutritionists',
-    ];
+    public const DETERMINISTIC_SPECIALIZATION_ALIASES = ExpertConsultationCatalogue::SPECIALIZATION_ALIASES;
 
     public function resolveBookableServiceDeterministic(string $specialization): ?Service
     {
-        $exact = $this->resolveBookableServiceByExactName($specialization);
-        if ($exact) {
-            return $exact;
-        }
+        return $this->resolveConsultationServiceDeterministic($specialization);
+    }
 
-        $primary = strtolower(trim(explode(',', trim($specialization))[0]));
-        $alias = self::DETERMINISTIC_SPECIALIZATION_ALIASES[$primary] ?? null;
-        if ($alias === null) {
+    public function resolveConsultationServiceDeterministic(string $specialization): ?Service
+    {
+        $key = $this->catalogue->offeringKeyForSpecialization($specialization);
+        if ($key === null) {
             return null;
         }
 
-        return Service::query()
-            ->bookable()
-            ->whereRaw('LOWER(name) = ?', [strtolower($alias)])
-            ->orderBy('id')
-            ->first();
+        $services = Service::query()->orderBy('id')->get();
+        $found = $this->catalogue->findConsultationService($services, $key, false);
+        if ($found) {
+            return $found;
+        }
+
+        $slug = $this->catalogue->canonicalConsultationSlug($key);
+
+        return Service::query()->where('slug', $slug)->first();
     }
 
     public function professionalHasConflict(Professional $professional): ?array
     {
         $profile = $professional->profile;
-        $ps = $professional->professionalServices->first();
+        $ps = $this->access->canonicalProfessionalService($professional);
         if (! $profile || ! $ps || ! $ps->service_id) {
             return null;
         }
 
-        $service = Service::query()->find($ps->service_id);
-        if (! $service || ! $service->is_bookable) {
+        $service = $ps->relationLoaded('service') ? $ps->service : Service::query()->find($ps->service_id);
+        if (! $service) {
             return [
-                'reason' => 'Linked service is missing or not bookable',
+                'reason' => 'Linked service row is missing',
                 'specialization' => $profile->specialization,
                 'service_id' => $ps->service_id,
             ];
         }
 
-        $resolved = $this->resolveBookableServiceDeterministic((string) $profile->specialization);
+        $semantic = $this->catalogue->familiesConflict(
+            (string) $profile->specialization,
+            $service,
+            $ps->service_name ?? null
+        );
+        if ($semantic) {
+            return [
+                'reason' => $semantic,
+                'specialization' => $profile->specialization,
+                'service_id' => $service->id,
+                'linked_service_name' => $service->name,
+            ];
+        }
+
+        $resolved = $this->resolveConsultationServiceDeterministic((string) $profile->specialization);
         if ($resolved && (int) $resolved->id !== (int) $service->id) {
             return [
-                'reason' => 'Profile specialization resolves to a different bookable service than the linked service',
+                'reason' => 'Profile specialization resolves to a different consultation service than the linked service',
                 'specialization' => $profile->specialization,
                 'service_id' => $service->id,
                 'resolved_service_id' => $resolved->id,
@@ -409,5 +495,35 @@ class ExpertCategoryRegistry
         }
 
         return null;
+    }
+
+    /**
+     * True when specialization, denormalized service_name, and live services.name agree
+     * on the same consultation offering. Explore hubs never qualify.
+     */
+    public function professionalLinkIsSemanticallyConsistent(Professional $professional): bool
+    {
+        return $this->professionalHasConflict($professional) === null
+            && (bool) $this->access->canonicalProfessionalService($professional)?->service_id;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function historicalNeedlesForOffering(string $key): array
+    {
+        $needles = [];
+        foreach (ExpertConsultationCatalogue::CONSULTATION_OFFERINGS as $offering) {
+            if ($offering['key'] === $key) {
+                $needles = array_merge($needles, $offering['names']);
+            }
+        }
+        foreach (ExpertConsultationCatalogue::SPECIALIZATION_ALIASES as $alias => $mapped) {
+            if ($mapped === $key) {
+                $needles[] = $alias;
+            }
+        }
+
+        return array_values(array_unique(array_filter($needles)));
     }
 }

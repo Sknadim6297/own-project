@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\ExpertCategory;
 use App\Models\Service;
 use App\Models\SubService;
+use App\Support\Experts\ExpertConsultationAccess;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -26,11 +28,14 @@ class ExpertCategoryOptionsController extends Controller
             return response()->json(['services' => []], 404);
         }
 
+        $catalogue = app(ExpertConsultationCatalogue::class);
         $services = Service::query()
             ->bookableActive()
             ->where('expert_category_id', $category->id)
             ->ordered()
-            ->get(['id', 'name', 'slug']);
+            ->get(['id', 'name', 'slug'])
+            ->filter(fn (Service $s) => $catalogue->classifyService($s)['role'] === 'consultation_offering')
+            ->values();
 
         return response()->json([
             'services' => $services->map(fn (Service $s) => [
@@ -53,12 +58,10 @@ class ExpertCategoryOptionsController extends Controller
             return response()->json(['sub_services' => []], 404);
         }
 
-        $subs = SubService::query()
-            ->where('service_id', $serviceId)
+        $subs = app(ExpertConsultationAccess::class)
+            ->consultationSubServices($service)
             ->where('status', 1)
-            ->orderBy('display_order')
-            ->orderBy('name')
-            ->get(['id', 'name', 'slug']);
+            ->values();
 
         return response()->json([
             'sub_services' => $subs->map(fn (SubService $s) => [

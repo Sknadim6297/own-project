@@ -12,6 +12,7 @@ class Rate extends Model
     protected $fillable = [
         'professional_id',
         'professional_service_id',
+        'service_id',
         'session_type',
         'num_sessions',
         'rate_per_session',

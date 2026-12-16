@@ -7,6 +7,8 @@ use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Service;
 use App\Models\SubService;
+use App\Support\Experts\ExpertConsultationAccess;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use App\Traits\ImageUploadTraits;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,9 +24,12 @@ class ServiceController extends Controller
      */
     public function index()
     {
-        $services = ProfessionalService::with(['service', 'subServices'])
-            ->where('professional_id', Auth::guard('professional')->id())
-            ->get();
+        $professional = Auth::guard('professional')->user();
+        $professional?->load(['professionalServices.service', 'professionalServices.subServices']);
+        $services = $professional
+            ? app(ExpertConsultationAccess::class)->uniqueConsultationLinks($professional)
+            : collect();
+        $services->load(['service', 'subServices']);
 
         // Pass the services to the view
         return view('professional.service.index', compact('services'));
@@ -52,25 +57,28 @@ class ServiceController extends Controller
         $services = collect();
         $matchingServiceId = null;
 
+        $catalogue = app(ExpertConsultationCatalogue::class);
         $intended = $profile?->consultation_service_id
             ? Service::query()->bookable()->find($profile->consultation_service_id)
             : null;
+        if ($intended && $catalogue->classifyService($intended)['role'] !== 'consultation_offering') {
+            $intended = null;
+        }
 
         if (! $intended && $profile?->expert_category_id) {
             $services = Service::query()
                 ->bookableActive()
                 ->where('expert_category_id', $profile->expert_category_id)
                 ->ordered()
-                ->get();
+                ->get()
+                ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
+                ->values();
         } elseif ($intended) {
             $matchingServiceId = $intended->id;
             $services = collect([$intended]);
         } elseif ($specialization) {
-            // Deterministic exact name only — no fuzzy matching.
-            $exact = Service::query()
-                ->bookable()
-                ->whereRaw('LOWER(name) = ?', [strtolower(trim(explode(',', $specialization)[0]))])
-                ->first();
+            $exact = app(\App\Services\ExpertCategoryRegistry::class)
+                ->resolveConsultationServiceDeterministic((string) $specialization);
             if ($exact) {
                 $matchingServiceId = $exact->id;
                 $services = collect([$exact]);
@@ -122,10 +130,10 @@ class ServiceController extends Controller
             ], 403);
         }
 
-        $subServices = SubService::where('service_id', $serviceId)
+        $subServices = app(ExpertConsultationAccess::class)
+            ->consultationSubServices($service)
             ->where('status', 1)
-            ->select('id', 'name', 'description')
-            ->get();
+            ->values();
         
         return response()->json([
             'success' => true,
@@ -173,8 +181,8 @@ class ServiceController extends Controller
         }
 
         $subServiceIds = $validated['subServices'] ?? [];
-        if ($subServiceIds && SubService::where('service_id', $selectedService->id)
-                ->whereIn('id', $subServiceIds)->count() !== count($subServiceIds)) {
+        $access = app(ExpertConsultationAccess::class);
+        if ($subServiceIds && collect($subServiceIds)->contains(fn ($id) => ! $access->subServiceBelongsToConsultation((int) $id, $selectedService))) {
             return response()->json([
                 'success' => false,
                 'message' => 'One or more selected services do not belong to the selected category.',
@@ -362,8 +370,8 @@ class ServiceController extends Controller
         }
 
         $subServiceIds = $validated['subServices'] ?? [];
-        if ($subServiceIds && SubService::where('service_id', $serviceCategory->id)
-                ->whereIn('id', $subServiceIds)->count() !== count($subServiceIds)) {
+        $access = app(ExpertConsultationAccess::class);
+        if ($subServiceIds && collect($subServiceIds)->contains(fn ($id) => ! $access->subServiceBelongsToConsultation((int) $id, $serviceCategory))) {
             return response()->json([
                 'success' => false,
                 'message' => 'One or more selected sub-services do not belong to your service.',
@@ -466,6 +474,10 @@ class ServiceController extends Controller
     private function matchesSpecialization(Service $service, string $specialization): bool
     {
         if (! $service->is_bookable) {
+            return false;
+        }
+        if (app(ExpertConsultationCatalogue::class)->classifyService($service)['role'] !== 'consultation_offering'
+            && app(ExpertConsultationAccess::class)->consultationCatalogueExists()) {
             return false;
         }
 

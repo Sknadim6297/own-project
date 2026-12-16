@@ -37,6 +37,7 @@ use App\Models\EventDetail;
 use App\Models\Review;
 use App\Models\CategoryBox;
 use App\Services\ExploreCatalog;
+use App\Support\Experts\ExpertConsultationAccess;
 use App\Services\Mobile\ExpertBookingCatalog;
 use App\Services\PsychologyHome;
 use App\Services\ToolsCatalog;
@@ -394,7 +395,13 @@ class HomeController extends Controller
             }])->orderBy('created_at', 'desc');
         }])->where('professional_id', $id)->first();
 
-        $services = ProfessionalService::where('professional_id', $id)->with('professional', 'subServices')->first();
+        $professionalForProfile = Professional::with(['professionalServices.service', 'professionalServices.subServices'])->find($id);
+        $services = $professionalForProfile
+            ? app(ExpertConsultationAccess::class)->canonicalProfessionalService($professionalForProfile)
+            : ProfessionalService::where('professional_id', $id)->with('professional', 'subServices')->first();
+        if ($services) {
+            $services->loadMissing('professional', 'subServices');
+        }
         
         // Process requirements to ensure they are properly formatted
         if ($services && $services->requirements) {
@@ -413,18 +420,11 @@ class HomeController extends Controller
         }
         
         // Filter both rates and availabilities by sub-service if specified
-        $ratesQuery = Rate::where('professional_id', $id)->with('professional', 'subService.service');
-        $availabilitiesQuery = Availability::where('professional_id', $id)->with('slots');
-        
-        if ($requestedSubServiceId) {
-            // Show rates and availabilities for the specific sub-service
-            $ratesQuery->where('sub_service_id', $requestedSubServiceId);
-            $availabilitiesQuery->where('sub_service_id', $requestedSubServiceId);
-        } else {
-            // Show service-level rates and availabilities (without sub-service assignment)
-            $ratesQuery->whereNull('sub_service_id');
-            $availabilitiesQuery->whereNull('sub_service_id');
-        }
+        $access = app(ExpertConsultationAccess::class);
+        $ratesQuery = Rate::query()->with('professional', 'subService.service');
+        $availabilitiesQuery = Availability::query()->with('slots');
+        $access->constrainRates($ratesQuery, (int) $id, $services?->id, $requestedSubServiceId);
+        $access->constrainAvailability($availabilitiesQuery, (int) $id, $services?->id, $requestedSubServiceId);
         
         $rates = $ratesQuery->get();
         $availabilities = $availabilitiesQuery->get();
@@ -566,7 +566,10 @@ class HomeController extends Controller
     public function getSubServices(Request $request)
     {
         $serviceId = $request->input('service_id');
-        $subServices = SubService::where('service_id', $serviceId)->get();
+        $service = Service::query()->find($serviceId);
+        $subServices = $service
+            ? app(ExpertConsultationAccess::class)->consultationSubServices($service)
+            : SubService::where('service_id', $serviceId)->get();
         
         return response()->json([
             'success' => true,
@@ -584,34 +587,13 @@ class HomeController extends Controller
         $subServiceId = $request->input('sub_service_id');
 
         // Get rates - show service-level rates when no sub-service, sub-service rates when specified
-        $ratesQuery = Rate::where('professional_id', $professionalId);
-        // Only filter by professional_service_id if it's provided and not 0
-        if ($professionalServiceId && $professionalServiceId > 0) {
-            $ratesQuery->where('professional_service_id', $professionalServiceId);
-        }
-        if ($subServiceId) {
-            // Show rates for the specific sub-service
-            $ratesQuery->where('sub_service_id', $subServiceId);
-        } else {
-            // Show service-level rates (rates without sub-service assignment)
-            $ratesQuery->whereNull('sub_service_id');
-        }
+        $access = app(ExpertConsultationAccess::class);
+        $ratesQuery = Rate::query();
+        $access->constrainRates($ratesQuery, (int) $professionalId, $professionalServiceId, $subServiceId);
         $rates = $ratesQuery->get();
 
-        // Get availability - show service-level availability when no sub-service, sub-service availability when specified
-        $availabilityQuery = Availability::where('professional_id', $professionalId)
-            ->with('slots');
-        // Only filter by professional_service_id if it's provided and not 0
-        if ($professionalServiceId && $professionalServiceId > 0) {
-            $availabilityQuery->where('professional_service_id', $professionalServiceId);
-        }
-        if ($subServiceId) {
-            // Show availability for the specific sub-service
-            $availabilityQuery->where('sub_service_id', $subServiceId);
-        } else {
-            // Show service-level availability (availability without sub-service assignment)
-            $availabilityQuery->whereNull('sub_service_id');
-        }
+        $availabilityQuery = Availability::query()->with('slots');
+        $access->constrainAvailability($availabilityQuery, (int) $professionalId, $professionalServiceId, $subServiceId);
         $availabilities = $availabilityQuery->get();
         
         // If no availabilities found with sub-service filter, try to get general availabilities

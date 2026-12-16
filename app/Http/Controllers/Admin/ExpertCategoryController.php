@@ -9,6 +9,8 @@ use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Service;
 use App\Services\ExpertCategoryRegistry;
+use App\Support\Experts\ExpertConsultationAccess;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -54,6 +56,7 @@ class ExpertCategoryController extends Controller
     public function edit(ExpertCategory $expertCategory)
     {
         $expertCategory->load(['consultationServices' => fn ($q) => $q->orderBy('name')]);
+        $catalogue = app(ExpertConsultationCatalogue::class);
         $unassigned = Service::query()
             ->bookable()
             ->where(function ($q) use ($expertCategory) {
@@ -61,7 +64,9 @@ class ExpertCategoryController extends Controller
                     ->orWhere('expert_category_id', $expertCategory->id);
             })
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
+            ->values();
 
         return view('admin.expert-categories.edit', [
             'category' => $expertCategory,
@@ -140,9 +145,13 @@ class ExpertCategoryController extends Controller
         }
 
         if ($data['action'] === 'keep_existing') {
-            $service = $professional->professionalServices->first()?->service
+            $service = app(ExpertConsultationAccess::class)->canonicalProfessionalService($professional)?->service
                 ?? Service::query()->find($review->existing_service_id);
-            if ($service && $service->is_bookable && $service->status === 'active' && $service->expert_category_id) {
+            if ($service
+                && $service->is_bookable
+                && $service->status === 'active'
+                && $service->expert_category_id
+                && app(ExpertConsultationCatalogue::class)->classifyService($service)['role'] === 'consultation_offering') {
                 $this->alignProfile($professional, $service);
             }
             $review->update([
@@ -157,7 +166,7 @@ class ExpertCategoryController extends Controller
         // apply_proposed
         $serviceId = $data['service_id'] ?? $review->proposed_service_id;
         $service = Service::query()->bookable()->find($serviceId);
-        if (! $service) {
+        if (! $service || app(ExpertConsultationCatalogue::class)->classifyService($service)['role'] !== 'consultation_offering') {
             return back()->with('error', 'Select a valid bookable consultation service.');
         }
 
@@ -166,16 +175,17 @@ class ExpertCategoryController extends Controller
         }
 
         DB::transaction(function () use ($professional, $service, $review, $data) {
-            $existing = ProfessionalService::query()
+            $existingRows = ProfessionalService::query()
                 ->where('professional_id', $professional->id)
-                ->first();
+                ->orderBy('id')
+                ->get();
 
-            if ($existing) {
-                $existing->update([
-                    'service_id' => $service->id,
-                    'service_name' => $service->name,
-                    'category' => $service->name,
-                ]);
+            if ($existingRows->isNotEmpty()) {
+                foreach ($existingRows as $existing) {
+                    $existing->update([
+                        'service_id' => $service->id,
+                    ]);
+                }
             } else {
                 ProfessionalService::create([
                     'professional_id' => $professional->id,
@@ -272,8 +282,22 @@ class ExpertCategoryController extends Controller
             abort(422, 'Cannot reassign services with professionals: '.$blocked->implode(', '));
         }
 
-        Service::query()
+        $catalogue = app(ExpertConsultationCatalogue::class);
+        $consultationIds = Service::query()
             ->whereIn('id', $serviceIds)
+            ->get()
+            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
+            ->pluck('id')
+            ->all();
+
+        if ($consultationIds === []) {
+            ExpertCategory::clearCaches();
+
+            return;
+        }
+
+        Service::query()
+            ->whereIn('id', $consultationIds)
             ->update([
                 'is_bookable' => true,
                 'expert_category_id' => $category->id,

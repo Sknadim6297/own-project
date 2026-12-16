@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Professional;
 use App\Http\Controllers\Controller;
 use App\Models\Rate;
 use App\Models\ProfessionalService;
+use App\Support\Experts\ExpertConsultationAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,15 +21,17 @@ class RateController extends Controller
         $professionalId = Auth::guard('professional')->id();
         
         $rates = Rate::where('professional_id', $professionalId)
-            ->whereHas('professionalService', fn ($query) => $query->where('professional_id', $professionalId))
+            ->where(function ($query) use ($professionalId) {
+                $query->whereNull('professional_service_id')
+                    ->orWhereHas('professionalService', fn ($inner) => $inner->where('professional_id', $professionalId));
+            })
             ->with(['professionalService.service', 'subService'])
             ->get();
             
-        // Get professional services to show service names
-        $professionalServices = ProfessionalService::where('professional_id', $professionalId)
-            ->with('service')
-            ->get()
-            ->keyBy('service_id');
+        $professional = \App\Models\Professional::with('professionalServices.service')->find($professionalId);
+        $professionalServices = $professional
+            ? app(ExpertConsultationAccess::class)->uniqueConsultationLinks($professional)->load('service')->keyBy('service_id')
+            : collect();
             
         $rateCount = Rate::where('professional_id', $professionalId)->count();
 
@@ -41,9 +44,11 @@ class RateController extends Controller
     public function create()
     {
         $professionalId = Auth::guard('professional')->id();
-        $professionalServices = ProfessionalService::where('professional_id', $professionalId)
-            ->with('service', 'subServices')
-            ->get();
+        $professional = \App\Models\Professional::with(['professionalServices.service', 'professionalServices.subServices'])->find($professionalId);
+        $professionalServices = $professional
+            ? app(ExpertConsultationAccess::class)->uniqueConsultationLinks($professional)
+            : collect();
+        $professionalServices->load(['service', 'subServices']);
 
         return view('professional.rate.create', compact('professionalServices'));
     }
@@ -100,7 +105,10 @@ class RateController extends Controller
         
         foreach ($validated['rateData'] as $rate) {
             $exists = Rate::where('professional_id', $professionalId)
-                    ->where('professional_service_id', $professionalServiceId)
+                    ->where(function ($query) use ($professionalServiceId) {
+                        $query->where('professional_service_id', $professionalServiceId)
+                            ->orWhereNull('professional_service_id');
+                    })
                 ->where('session_type', $rate['session_type'])
                 ->where('sub_service_id', $rate['sub_service_id'] ?? null)
                 ->exists();
@@ -123,7 +131,10 @@ class RateController extends Controller
 
             foreach ($validated['rateData'] as $rate) {
                 $duplicate = Rate::where('professional_id', $professionalId)
-                    ->where('professional_service_id', $professionalServiceId)
+                    ->where(function ($query) use ($professionalServiceId) {
+                        $query->where('professional_service_id', $professionalServiceId)
+                            ->orWhereNull('professional_service_id');
+                    })
                     ->where('session_type', $rate['session_type'])
                     ->where('sub_service_id', $rate['sub_service_id'] ?? null)
                     ->exists();
@@ -148,9 +159,11 @@ class RateController extends Controller
                     $features = null;
                 }
                 
+                $professionalService = ProfessionalService::query()->find($professionalServiceId);
                 Rate::create([
                     'professional_id' => $professionalId,
                         'professional_service_id' => $professionalServiceId,
+                    'service_id' => $professionalService?->service_id,
                     'session_type' => $rate['session_type'],
                     'sub_service_id' => $rate['sub_service_id'] ?? null,
                     'num_sessions' => $rate['num_sessions'],
@@ -194,7 +207,10 @@ class RateController extends Controller
             ->findOrFail($validated['professional_service_id']);
 
         $rates = Rate::where('professional_id', $professionalId)
-            ->where('professional_service_id', $professionalService->id)
+            ->where(function ($query) use ($professionalService) {
+                $query->where('professional_service_id', $professionalService->id)
+                    ->orWhereNull('professional_service_id');
+            })
             ->select('session_type', 'sub_service_id')
             ->get()
             ->map(function($rate) {
@@ -224,11 +240,18 @@ class RateController extends Controller
      */
     public function edit(string $id)
     {
+        $professionalId = Auth::guard('professional')->id();
         $rates = Rate::with('professionalService.service', 'subService')
-            ->where('professional_id', Auth::guard('professional')->id())
-            ->whereHas('professionalService', fn ($query) => $query->where('professional_id', Auth::guard('professional')->id()))
+            ->where('professional_id', $professionalId)
+            ->where(function ($query) use ($professionalId) {
+                $query->whereNull('professional_service_id')
+                    ->orWhereHas('professionalService', fn ($inner) => $inner->where('professional_id', $professionalId));
+            })
             ->findOrFail($id);
-        $professionalService = $rates->professionalService;
+        $professionalService = $rates->professionalService
+            ?: app(ExpertConsultationAccess::class)->canonicalProfessionalService(
+                \App\Models\Professional::with('professionalServices.service')->findOrFail($professionalId)
+            );
 
         return view('professional.rate.edit', compact('rates', 'professionalService'));
     }
@@ -240,7 +263,10 @@ class RateController extends Controller
     {
         $professionalId = Auth::guard('professional')->id();
         $rate = Rate::where('professional_id', $professionalId)
-            ->whereHas('professionalService', fn ($query) => $query->where('professional_id', $professionalId))
+            ->where(function ($query) use ($professionalId) {
+                $query->whereNull('professional_service_id')
+                    ->orWhereHas('professionalService', fn ($inner) => $inner->where('professional_id', $professionalId));
+            })
             ->findOrFail($id);
         $validated = $request->validate([
             'session_type' => 'required|string|in:One Time,Monthly,Quarterly,Free Hand',
@@ -270,7 +296,10 @@ class RateController extends Controller
         }
 
         $duplicate = Rate::where('professional_id', $rate->professional_id)
-            ->where('professional_service_id', $rate->professional_service_id)
+            ->where(function ($query) use ($rate) {
+                $query->where('professional_service_id', $rate->professional_service_id)
+                    ->orWhereNull('professional_service_id');
+            })
             ->where('session_type', $validated['session_type'])
             ->where('sub_service_id', $rate->sub_service_id)
             ->where('id', '!=', $rate->id)
@@ -297,7 +326,10 @@ class RateController extends Controller
     {
         $professionalId = Auth::guard('professional')->id();
         $rate = Rate::where('professional_id', $professionalId)
-            ->whereHas('professionalService', fn ($query) => $query->where('professional_id', $professionalId))
+            ->where(function ($query) use ($professionalId) {
+                $query->whereNull('professional_service_id')
+                    ->orWhereHas('professionalService', fn ($inner) => $inner->where('professional_id', $professionalId));
+            })
             ->findOrFail($id);
         $rate->delete();
 
