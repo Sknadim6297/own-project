@@ -39,6 +39,7 @@ use App\Models\CategoryBox;
 use App\Services\ExploreCatalog;
 use App\Support\Experts\ExpertConsultationAccess;
 use App\Services\Mobile\ExpertBookingCatalog;
+use App\Services\ExpertCategoryRegistry;
 use App\Services\PsychologyHome;
 use App\Services\ToolsCatalog;
 use App\Models\Help;
@@ -312,6 +313,22 @@ class HomeController extends Controller
 
     public function professionals(Request $request, ExploreCatalog $catalog)
     {
+        $queryParameters = $request->query();
+        $pageParameter = $request->query('page');
+        $requestedPage = is_scalar($pageParameter)
+            ? filter_var($pageParameter, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
+        $isPartialRequest = $request->boolean('partial') || $request->ajax();
+
+        if ($pageParameter !== null && ($requestedPage === false || $requestedPage === null)) {
+            unset($queryParameters['page'], $queryParameters['partial']);
+            if ($isPartialRequest) {
+                $queryParameters['partial'] = '1';
+            }
+
+            return redirect()->route('professionals', $queryParameters);
+        }
+
         $request->merge([
             'type' => 'experts',
             'types' => ['experts'],
@@ -320,11 +337,23 @@ class HomeController extends Controller
         // Skip explore facet counts — professionals UI does not use them and they dominate latency.
         $data = $catalog->browse($request, false);
 
+        if ($requestedPage !== false && $requestedPage !== null && $requestedPage > $data['items']->lastPage()) {
+            unset($queryParameters['page'], $queryParameters['partial']);
+            if ($data['items']->lastPage() > 1) {
+                $queryParameters['page'] = $data['items']->lastPage();
+            }
+            if ($isPartialRequest) {
+                $queryParameters['partial'] = '1';
+            }
+
+            return redirect()->route('professionals', $queryParameters);
+        }
+
         // Main chips = authoritative expert hubs; specialization chips refine within/without hubs.
         $data['categories'] = $catalog->expertCategoryFilterCards();
         $data['specializations'] = $catalog->specializationFilterCards();
 
-        if ($request->boolean('partial') || $request->ajax()) {
+        if ($isPartialRequest) {
             return response()
                 ->view('frontend.sections.partials.experts-results', $data)
                 ->header('Cache-Control', 'no-store');
@@ -396,6 +425,9 @@ class HomeController extends Controller
         }])->where('professional_id', $id)->first();
 
         $professionalForProfile = Professional::with(['professionalServices.service', 'professionalServices.subServices'])->find($id);
+        $bookingBlockReason = $professionalForProfile
+            ? app(ExpertCategoryRegistry::class)->bookingBlockReason($professionalForProfile)
+            : 'This expert is no longer available for booking.';
         $services = $professionalForProfile
             ? app(ExpertConsultationAccess::class)->canonicalProfessionalService($professionalForProfile)
             : ProfessionalService::where('professional_id', $id)->with('professional', 'subServices')->first();
@@ -549,6 +581,7 @@ class HomeController extends Controller
         $existingBookings = BookingTimedate::getBookedSlots($id);
 
         return view('frontend.sections.professional-details', compact(
+            'bookingBlockReason',
             'profile',
             'availabilities',
             'services',
@@ -752,6 +785,15 @@ class HomeController extends Controller
     //     return response()->json(['slots' => $availability->slots]);
     // }
 
+    private function consultationBlockReason(int $professionalId): ?string
+    {
+        $professional = Professional::with('professionalServices.service')->find($professionalId);
+
+        return $professional
+            ? app(ExpertCategoryRegistry::class)->bookingBlockReason($professional)
+            : 'This expert is no longer available for booking.';
+    }
+
     public function storeInSession(Request $request)
     {
         try {
@@ -765,6 +807,10 @@ class HomeController extends Controller
 
             $bookingData = [];
             $professionalId = (int) $request->professional_id;
+            $blockReason = $this->consultationBlockReason($professionalId);
+            if ($blockReason !== null) {
+                return response()->json(['status' => 'error', 'message' => $blockReason], 422);
+            }
             $conflictingSlots = [];
 
             foreach ($request->bookings as $date => $slots) {
@@ -803,8 +849,7 @@ class HomeController extends Controller
             $rate = null;
             if ($request->filled('rate_id')) {
                 $rate = $rates->firstWhere('id', (int) $request->rate_id);
-            }
-            if (! $rate) {
+            } else {
                 $requestedPlan = strtolower(str_replace(' ', '_', (string) $request->plan_type));
                 $rate = $rates->first(function ($candidate) use ($catalog, $requestedPlan) {
                     return $catalog->planType($candidate) === $requestedPlan;
@@ -814,6 +859,13 @@ class HomeController extends Controller
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Selected consultation plan is no longer available. Please choose another plan.',
+                ], 422);
+            }
+
+            if (! is_numeric($rate->final_rate)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'The selected consultation price is unavailable. Please choose another plan.',
                 ], 422);
             }
 
@@ -832,19 +884,36 @@ class HomeController extends Controller
             }
 
             // Never trust client-supplied total_amount for checkout.
-            $serverAmount = round((float) $rate->final_rate, 2);
+            $amounts = $catalog->amounts($rate);
+            if ($amounts['total'] < 1) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "This plan can't be booked online yet. Please choose another plan.",
+                ], 422);
+            }
 
-            session(['booking_data' => [
-                'professional_id' => $professionalId,
-                'plan_type' => $catalog->planType($rate),
-                'rate_id' => $rate->id,
-                'bookings' => $bookingData,
-                'total_amount' => $serverAmount,
-                'service_id' => session('selected_service_id'),
-                'service_name' => session('selected_service_name'),
-                'professional_name' => $request->professional_name ?? null,
-                'professional_address' => $request->professional_address ?? null,
-            ]]);
+            $serverAmount = $amounts['base_amount'];
+
+            session([
+                'booking_data' => [
+                    'professional_id' => $professionalId,
+                    'plan_type' => $catalog->planType($rate),
+                    'rate_id' => $rate->id,
+                    'bookings' => $bookingData,
+                    'total_amount' => $serverAmount,
+                    'service_id' => session('selected_service_id'),
+                    'service_name' => session('selected_service_name'),
+                    'professional_name' => $request->professional_name ?? null,
+                    'professional_address' => $request->professional_address ?? null,
+                ],
+                'booking_gst_details' => [
+                    'base_amount' => $amounts['base_amount'],
+                    'cgst' => $amounts['cgst'],
+                    'sgst' => $amounts['sgst'],
+                    'igst' => $amounts['igst'],
+                    'total_with_gst' => $amounts['total'],
+                ],
+            ]);
 
             return response()->json([
                 'status' => 'success',
@@ -1020,9 +1089,64 @@ class HomeController extends Controller
         $creditAvailablePaise = $customer
             ? app(\App\Services\ReferAndEarn\ReferralCreditLedger::class)->balances($customer)['available']
             : 0;
-        
-        // Always show the booking page - let the view handle missing data gracefully
-        return view('customer.booking.booking', compact('services', 'creditAvailablePaise'));
+
+        $bookingData = session('booking_data');
+        $bookingQuote = null;
+        $bookingError = null;
+
+        if (is_array($bookingData)) {
+            $professionalId = (int) ($bookingData['professional_id'] ?? 0);
+            $bookingError = $this->consultationBlockReason($professionalId);
+            $catalog = app(ExpertBookingCatalog::class);
+            $rates = $bookingError === null ? $catalog->rates($professionalId) : collect();
+            $rate = null;
+            $rateId = $bookingData['rate_id'] ?? null;
+
+            if ($rateId !== null && $rateId !== '') {
+                if (filter_var($rateId, FILTER_VALIDATE_INT) !== false) {
+                    $rate = $rates->firstWhere('id', (int) $rateId);
+                }
+            } else {
+                $requestedPlan = strtolower(str_replace(' ', '_', (string) ($bookingData['plan_type'] ?? '')));
+                if ($requestedPlan !== '') {
+                    $rate = $rates->first(fn ($candidate) => $catalog->planType($candidate) === $requestedPlan);
+                }
+            }
+
+            if (! $rate instanceof Rate || ! is_numeric($rate->final_rate)) {
+                $bookingError ??= 'The selected consultation price is unavailable. Please choose another plan.';
+            } else {
+                $bookingQuote = $catalog->amounts($rate);
+                if ($bookingQuote['total'] < 1) {
+                    $bookingQuote = null;
+                    $bookingError = "This plan can't be booked online yet. Please choose another plan.";
+                } else {
+                    $bookingData['rate_id'] = $rate->id;
+                    $bookingData['plan_type'] = $catalog->planType($rate);
+                    $bookingData['total_amount'] = $bookingQuote['base_amount'];
+                    session([
+                        'booking_data' => $bookingData,
+                        'booking_gst_details' => [
+                            'base_amount' => $bookingQuote['base_amount'],
+                            'cgst' => $bookingQuote['cgst'],
+                            'sgst' => $bookingQuote['sgst'],
+                            'igst' => $bookingQuote['igst'],
+                            'total_with_gst' => $bookingQuote['total'],
+                        ],
+                    ]);
+                }
+            }
+
+            if ($bookingQuote === null) {
+                session()->forget(['booking_data', 'booking_gst_details']);
+                $bookingData = null;
+            }
+        } else {
+            session()->forget(['booking_data', 'booking_gst_details']);
+            $bookingData = null;
+        }
+
+        return view('customer.booking.booking', compact('services', 'creditAvailablePaise', 'bookingData', 'bookingQuote', 'bookingError'));
     }
 
     public function getServiceQuestions($slug)

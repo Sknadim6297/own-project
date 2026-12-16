@@ -4,9 +4,7 @@
 
     $user = Auth::guard('user')->user();
     $profile = $user ? $user->customerProfile : null;
-    $avatar = $profile && $profile->profile_image
-        ? asset($profile->profile_image)
-        : asset('img/default-avatar.png');
+    $avatar = \App\Helpers\ImageHelper::customerAvatarUrl($user, $profile, 'img/default-avatar.png');
     $fallbackAvatar = asset('img/default-avatar.png');
 
     $unreadBookingChats = collect();
@@ -139,8 +137,8 @@
         </div>
 
         @if ($user)
-            <div class="flex items-center gap-2 sm:gap-3">
-                <div class="relative" data-panel-dropdown>
+            <div class="relative flex items-center gap-2 sm:gap-3">
+                <div data-panel-dropdown>
                     <button
                         type="button"
                         data-panel-dropdown-trigger

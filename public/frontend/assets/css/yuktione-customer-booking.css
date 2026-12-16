@@ -152,6 +152,15 @@
     width: 4rem;
 }
 
+/* Keep the two checkout defaults previously supplied by Bootstrap's reset. */
+[data-yuktione-booking="1"] .yre-credit small {
+    font-size: .875em;
+}
+
+[data-yuktione-booking="1"] .yre-change {
+    text-decoration: underline;
+}
+
 [data-yuktione-booking="1"] .loading-overlay {
     background: rgb(247 250 251 / 0.72);
     z-index: 40;

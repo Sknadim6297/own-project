@@ -136,7 +136,7 @@
             return;
         }
 
-        filters.querySelectorAll("a[href]").forEach((anchor) => {
+        filters.querySelectorAll("[data-tools-cat-option], [data-pro-cats-scroll] a, [data-pro-specs] a").forEach((anchor) => {
             try {
                 const url = new URL(anchor.href, window.location.origin);
                 if (query) {
@@ -153,7 +153,7 @@
         });
     }
 
-    function syncBrowserUrl(query, page) {
+    function syncBrowserUrl(query, page, historyMode) {
         try {
             const url = new URL(window.location.href);
             if (query) {
@@ -167,7 +167,8 @@
                 url.searchParams.delete("page");
             }
             url.searchParams.delete("partial");
-            window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+            const method = historyMode === "push" ? "pushState" : "replaceState";
+            window.history[method]({}, "", `${url.pathname}${url.search}`);
         } catch (_error) {
             // History API unavailable — ignore.
         }
@@ -195,7 +196,7 @@
         return url;
     }
 
-    async function fetchResults({ query, page = null, pushUrl = true } = {}) {
+    async function fetchResults({ query, page = null, historyMode = "replace", fallbackUrl = null } = {}) {
         const trimmed = normalize(query);
         const id = ++requestId;
 
@@ -232,8 +233,8 @@
             setClearVisible(trimmed !== "");
             syncFilterLinks(trimmed);
             fitCardChips(results);
-            if (pushUrl) {
-                syncBrowserUrl(trimmed, page);
+            if (historyMode !== "none") {
+                syncBrowserUrl(trimmed, page, historyMode);
             }
 
             const hiddenQ = form.querySelector('input[name="q"]');
@@ -242,6 +243,12 @@
             }
         } catch (error) {
             if (error && error.name === "AbortError") {
+                return;
+            }
+            if (fallbackUrl) {
+                const url = new URL(fallbackUrl, window.location.origin);
+                url.searchParams.delete("partial");
+                window.location.assign(`${url.pathname}${url.search}${url.hash}`);
                 return;
             }
             console.error(error);
@@ -262,7 +269,7 @@
             if (query === lastQuery) {
                 return;
             }
-            fetchResults({ query, page: null, pushUrl: true });
+            fetchResults({ query, page: null, historyMode: "replace" });
         }, immediate ? 0 : 180);
     }
 
@@ -309,11 +316,19 @@
             try {
                 const url = new URL(pageLink.href, window.location.origin);
                 const page = url.searchParams.get("page");
-                fetchResults({ query: normalize(input.value), page, pushUrl: true });
+                fetchResults({ query: normalize(input.value), page, historyMode: "push", fallbackUrl: pageLink.href });
             } catch (_error) {
                 window.location.assign(pageLink.href);
             }
         }
+    });
+
+    window.addEventListener("popstate", () => {
+        const url = new URL(window.location.href);
+        const query = normalize(url.searchParams.get("q"));
+        input.value = query;
+        setClearVisible(query !== "");
+        fetchResults({ query, page: url.searchParams.get("page"), historyMode: "none" });
     });
 
     setClearVisible(normalize(input.value) !== "");

@@ -50,9 +50,8 @@
         <div class="loading-spinner"></div>
     </div>
 
-    @if(session()->has('booking_data'))
+    @if(is_array($bookingData ?? null) && is_array($bookingQuote ?? null))
         @php
-            $bookingData = session('booking_data');
             $professionalId = $bookingData['professional_id'] ?? null;
             $professional = \App\Models\Professional::with('profile')->where('id', $professionalId)->first();
 
@@ -89,11 +88,11 @@
                 $subServiceName = session('selected_sub_service_name');
             }
 
-            $baseAmount = $bookingData['total_amount'] ?? 0;
-            $cgst = $baseAmount * 0.09;
-            $sgst = $baseAmount * 0.09;
-            $igst = 0;
-            $totalWithGst = $baseAmount + $cgst + $sgst + $igst;
+            $baseAmount = $bookingQuote['base_amount'];
+            $cgst = $bookingQuote['cgst'];
+            $sgst = $bookingQuote['sgst'];
+            $igst = $bookingQuote['igst'];
+            $totalWithGst = $bookingQuote['total'];
             $user = Auth::guard('user')->user();
         @endphp
 
@@ -102,8 +101,8 @@
             $firstSession = $sessions->first() ?? [];
             $creditAvailablePaise = (int) ($creditAvailablePaise ?? 0);
             $creditAvailable = $creditAvailablePaise / 100;
-            $planLabel = isset($bookingData['plan_type']) &#183; ucwords(str_replace('_', ' ', $bookingData['plan_type'])) : 'Consultation';
-            $bookingDateLabel = !empty($firstSession['date']) &#183; \Carbon\Carbon::parse($firstSession['date'])->format('D j M') : 'Schedule unavailable';
+            $planLabel = isset($bookingData['plan_type']) ? ucwords(str_replace('_', ' ', $bookingData['plan_type'])) : 'Consultation';
+            $bookingDateLabel = !empty($firstSession['date']) ? \Carbon\Carbon::parse($firstSession['date'])->format('D j M') : 'Schedule unavailable';
             $bookingTimeLabel = (string) ($firstSession['time_slot'] ?? '');
         @endphp
 
@@ -143,7 +142,7 @@
         <article class="yk-booking-card">
             <div class="yk-booking-card__body main text-center">
                 <h2 class="font-display text-lg font-semibold text-brand-secondary">No booking data available</h2>
-                <p class="mt-2 text-sm text-text-secondary">Select a service and professional before you can proceed with booking.</p>
+                <p class="mt-2 text-sm text-text-secondary">{{ $bookingError ?? 'Select a service and professional before you can proceed with booking.' }}</p>
                 <div class="yk-booking-actions mt-6">
                     <a href="{{ route('professionals') }}" class="btn_1">View Professionals</a>
                     <a href="{{ route('user.dashboard') }}" class="btn_1 outline">Back to Dashboard</a>

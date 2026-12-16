@@ -14,8 +14,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    {{-- Bootstrap retained only for existing MCQ modal APIs on success --}}
-    <link href="{{ asset('frontend/assets/css/bootstrap.min.css') }}" rel="stylesheet">
+    @stack('modal-styles')
     @vite('resources/css/yuktione-feedback.css')
     @vite('resources/css/tazen.css')
     @vite('resources/css/customer-panel.css')
@@ -24,7 +23,7 @@
     @yield('styles')
     @stack('styles')
 </head>
-<body data-yuktione-panel="customer" data-yuktione-booking="1" class="min-h-screen bg-background font-sans text-text-primary antialiased">
+<body data-yuktione-panel="customer" class="min-h-screen bg-background font-sans text-text-primary antialiased">
     <a href="#main-content" class="sr-only fixed left-4 top-4 z-50 rounded-control bg-brand-primary px-4 py-3 font-semibold text-white focus:not-sr-only">
         Skip to main content
     </a>
@@ -35,7 +34,7 @@
 
     <div class="min-h-screen lg:pl-72">
         @include('customer.sections.header')
-        <main id="main-content" class="px-4 py-6 sm:px-6 lg:px-8" tabindex="-1">
+        <main id="main-content" data-yuktione-booking="1" class="px-4 py-6 sm:px-6 lg:px-8" tabindex="-1">
             @yield('content')
         </main>
     </div>

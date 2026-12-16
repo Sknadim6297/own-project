@@ -24,6 +24,7 @@
         }
         
         document.addEventListener("DOMContentLoaded", function () {
+            @unless ($bookingBlockReason)
             let enabledDates = @json($enabledDates);
             
             // Get existing bookings for this professional
@@ -720,7 +721,7 @@
                     if (res.redirected && res.url.includes('/login')) {
                         throw new Error('Authentication required');
                     }
-                    if (!res.ok) {
+                    if (!res.ok && res.status !== 422) {
                         throw new Error('Network response was not ok');
                     }
                     return res.text(); // Get as text first to check if it's JSON
@@ -781,6 +782,8 @@
                     }
                 });
             }
+
+            @endunless
 
             // Toggle Bio functionality
             const bioShort = document.getElementById("bio-short");

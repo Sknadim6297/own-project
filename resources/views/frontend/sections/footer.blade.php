@@ -26,12 +26,26 @@
 
         <nav class="tazen-footer__column" aria-label="Quick links">
             <h2>Quick Links</h2>
+            @php
+                $customerAuthenticated = auth('user')->check();
+                $professionalAuthenticated = !$customerAuthenticated && auth('professional')->check();
+            @endphp
             <ul>
-                <li><a href="{{ url('/') }}">Home</a></li>
-                <li><a href="{{ url('/about') }}">About Us</a></li>
-                <li><a href="{{ route('professional.register') }}">Join Us as professional</a></li>
-                <li><a href="{{ route('login', ['role' => 'customer']) }}">Customer Login</a></li>
-                <li><a href="{{ route('professional.login') }}">Professional Login</a></li>
+                <li><a href="{{ route('home') }}">Home</a></li>
+                <li><a href="{{ route('about') }}">About Us</a></li>
+                @if ($customerAuthenticated)
+                    <li><a href="{{ route('user.dashboard') }}">My Dashboard</a></li>
+                    <li><a href="{{ route('user.my-bookings') }}">My Bookings</a></li>
+                    <li><a href="{{ route('user.profile.index') }}">My Profile</a></li>
+                @elseif ($professionalAuthenticated)
+                    <li><a href="{{ route('professional.dashboard') }}">My Dashboard</a></li>
+                    <li><a href="{{ route('professional.booking.index') }}">My Appointments</a></li>
+                    <li><a href="{{ route('professional.profile.index') }}">My Profile</a></li>
+                @else
+                    <li><a href="{{ route('professional.register') }}">Join Us as professional</a></li>
+                    <li><a href="{{ route('login', ['role' => 'customer']) }}">Customer Login</a></li>
+                    <li><a href="{{ route('professional.login') }}">Professional Login</a></li>
+                @endif
                 <li><a href="{{ route('career') }}">Careers</a></li>
             </ul>
         </nav>

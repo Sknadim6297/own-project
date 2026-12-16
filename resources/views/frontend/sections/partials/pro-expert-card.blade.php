@@ -100,7 +100,11 @@
         @endif
         <div class="yk-pcard__actions">
             <a class="yk-pcard__btn yk-pcard__btn--ghost" href="{{ $url }}">View Profile</a>
-            <a class="yk-pcard__btn yk-pcard__btn--solid" href="{{ $url }}">Book a Session <span aria-hidden="true">→</span></a>
+            @if (!empty($expert['booking_block_reason']))
+                <span class="yk-pcard__btn yk-pcard__btn--ghost" aria-disabled="true" title="{{ $expert['booking_block_reason'] }}">Booking unavailable</span>
+            @else
+                <a class="yk-pcard__btn yk-pcard__btn--solid" href="{{ $url }}">Book a Session <span aria-hidden="true">→</span></a>
+            @endif
         </div>
     </div>
 </article>

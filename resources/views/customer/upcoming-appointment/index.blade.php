@@ -925,12 +925,6 @@ document.addEventListener('DOMContentLoaded', function() {
         slotsContainer.innerHTML = slotsHtml;
         console.log('=== END TIME SLOT DEBUG ===');
     }
-                </div>
-            `;
-        });
-
-        slotsContainer.innerHTML = slotsHtml;
-    }
 
     // Convert 12-hour to 24-hour format for sorting
     function convertTo24Hour(time12) {

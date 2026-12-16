@@ -1,4 +1,4 @@
-@extends('layouts.layout')
+@extends('customer.layout.layout')
 
 @section('title', 'YuktiPoints Wallet · YuktiOne')
 

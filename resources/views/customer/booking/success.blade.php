@@ -1,4 +1,13 @@
 @extends('customer.layout.booking')
+@push('modal-styles')
+    <style>
+        @verbatim
+        @scope (#mcqModal, .modal-backdrop) {
+        @endverbatim
+            {!! str_replace(':root', ':scope', file_get_contents(public_path('frontend/assets/css/bootstrap.min.css'))) !!}
+        }
+    </style>
+@endpush
 
 @section('title', config('yuktione.name', 'YuktiOne') . ' | Booking Confirmed')
 

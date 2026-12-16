@@ -108,7 +108,7 @@
                         @else
                             <span class="yk-profile__initials">{{ $initials }}</span>
                         @endif
-                        @if ($hasAvailability)
+                        @if ($hasAvailability && !$bookingBlockReason)
                             <span class="yk-profile__available"><i></i> Available for sessions</span>
                         @endif
                     </div>
@@ -141,10 +141,14 @@
                             <p class="yk-profile__price">{{ $profile->starting_price }} <span>starting price</span></p>
                         @endif
                         <div class="yk-profile__actions">
+                            @if ($bookingBlockReason)
+                                <p class="yk-profile__empty" role="status">{{ $bookingBlockReason }}</p>
+                            @else
                             <a class="yk-profile__book-jump" href="#yk-book">
                                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2zm12 8H5v10h14V10z"></path></svg>
                                 Book a Session
                             </a>
+                            @endif
                         </div>
                         @if ($chips->isNotEmpty())
                             <ul class="yk-profile__chips">
@@ -351,6 +355,11 @@
             </div>
 
             <aside class="yk-profile__book" id="yk-book" aria-labelledby="yk-book-title">
+                @if ($bookingBlockReason)
+                    <h2 id="yk-book-title">Booking unavailable</h2>
+                    <p class="yk-profile__empty">{{ $bookingBlockReason }}</p>
+                    <a class="yk-profile__continue" href="{{ route('professionals') }}">View other experts</a>
+                @else
                 <div class="yk-profile__book-head">
                     <span class="yk-profile__book-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2zm12 8H5v10h14V10z"></path></svg>
@@ -464,6 +473,7 @@
                     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6v12h12V10h-1V7a5 5 0 0 0-5-5zm0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3z"></path></svg>
                     Booking continues through your YuktiOne account.
                 </p>
+                @endif
             </aside>
         </div>
     </div>

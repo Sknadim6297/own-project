@@ -110,7 +110,7 @@
     <x-slot:footer>
         <a
             href="{{ route('user.logout') }}"
-            class="flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium text-text-secondary hover:bg-error-surface hover:text-error"
+            class="flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium text-text-secondary hover:bg-error-surface hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         >
             <x-tazen-v2.panel.icon name="logout" class="size-5" />
             Logout

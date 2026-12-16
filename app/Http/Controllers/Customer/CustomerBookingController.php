@@ -85,8 +85,7 @@ class CustomerBookingController extends Controller
             $rate = null;
             if (! empty($bookingData['rate_id'])) {
                 $rate = $rates->firstWhere('id', (int) $bookingData['rate_id']);
-            }
-            if (! $rate) {
+            } else {
                 $requestedPlan = strtolower(str_replace(' ', '_', (string) ($bookingData['plan_type'] ?? '')));
                 $rate = $rates->first(fn ($candidate) => $catalog->planType($candidate) === $requestedPlan);
             }
@@ -94,6 +93,13 @@ class CustomerBookingController extends Controller
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Selected consultation plan is no longer available. Please start the booking again.',
+                ], 422);
+            }
+
+            if (! is_numeric($rate->final_rate)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'The selected consultation price is unavailable. Please start the booking again.',
                 ], 422);
             }
 

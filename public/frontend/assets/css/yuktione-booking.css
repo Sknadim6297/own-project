@@ -1,6 +1,6 @@
 /* YuktiOne token overlay for authenticated customer booking screens.
    Keeps existing markup hooks; restyles colours/typography to customer-panel tokens. */
-[data-yuktione-panel="customer"] {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) {
     --yk-primary: #8A0F4D;
     --yk-primary-hover: #c3196b;
     --yk-heading: #1F1F1F;
@@ -15,15 +15,15 @@
     color: var(--yk-body);
 }
 
-[data-yuktione-panel="customer"] .bg_gray.pattern,
-[data-yuktione-panel="customer"] main.bg_gray {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .bg_gray.pattern,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) main.bg_gray {
     background: var(--yk-background) !important;
 }
 
-[data-yuktione-panel="customer"] .btn_1,
-[data-yuktione-panel="customer"] .btn-primary,
-[data-yuktione-panel="customer"] button.btn_1,
-[data-yuktione-panel="customer"] a.btn_1 {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .btn_1,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .btn-primary,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) button.btn_1,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) a.btn_1 {
     background: var(--yk-primary) !important;
     border: 1px solid var(--yk-primary) !important;
     border-radius: 0.75rem !important;
@@ -33,44 +33,44 @@
     min-height: 2.75rem;
 }
 
-[data-yuktione-panel="customer"] .btn_1:hover,
-[data-yuktione-panel="customer"] .btn-primary:hover,
-[data-yuktione-panel="customer"] a.btn_1:hover {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .btn_1:hover,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .btn-primary:hover,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) a.btn_1:hover {
     background: var(--yk-primary-hover) !important;
     border-color: var(--yk-primary-hover) !important;
     color: #fff !important;
     transform: none !important;
 }
 
-[data-yuktione-panel="customer"] .btn_1.outline,
-[data-yuktione-panel="customer"] a.btn_1.outline {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .btn_1.outline,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) a.btn_1.outline {
     background: var(--yk-surface) !important;
     border-color: var(--yk-border) !important;
     color: var(--yk-heading) !important;
 }
 
-[data-yuktione-panel="customer"] .btn_1.outline:hover,
-[data-yuktione-panel="customer"] a.btn_1.outline:hover {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .btn_1.outline:hover,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) a.btn_1.outline:hover {
     background: var(--yk-mint) !important;
     border-color: var(--yk-primary) !important;
     color: var(--yk-primary) !important;
 }
 
-[data-yuktione-panel="customer"] h1,
-[data-yuktione-panel="customer"] h2,
-[data-yuktione-panel="customer"] h3,
-[data-yuktione-panel="customer"] h4,
-[data-yuktione-panel="customer"] h5,
-[data-yuktione-panel="customer"] h6 {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) h1,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) h2,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) h3,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) h4,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) h5,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) h6 {
     color: var(--yk-heading) !important;
     font-family: "DM Sans", sans-serif;
 }
 
-[data-yuktione-panel="customer"] .box_booking,
-[data-yuktione-panel="customer"] .box_booking_2,
-[data-yuktione-panel="customer"] .booking-card,
-[data-yuktione-panel="customer"] .success-box,
-[data-yuktione-panel="customer"] .card {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking_2,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .booking-card,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .success-box,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .card {
     background: var(--yk-surface) !important;
     border: 1px solid var(--yk-border) !important;
     border-radius: 1.25rem !important;
@@ -78,52 +78,52 @@
     overflow: hidden;
 }
 
-[data-yuktione-panel="customer"] .box_booking_2 .head,
-[data-yuktione-panel="customer"] .box_booking .head {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking_2 .head,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking .head {
     background: var(--yk-mint) !important;
     border-bottom: 1px solid var(--yk-border) !important;
     color: var(--yk-heading) !important;
     text-align: left !important;
 }
 
-[data-yuktione-panel="customer"] .box_booking_2 .head h3,
-[data-yuktione-panel="customer"] .box_booking .head h3,
-[data-yuktione-panel="customer"] .box_booking_2 .head a,
-[data-yuktione-panel="customer"] .box_booking .head a {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking_2 .head h3,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking .head h3,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking_2 .head a,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking .head a {
     color: var(--yk-heading) !important;
     text-decoration: none !important;
 }
 
-[data-yuktione-panel="customer"] .box_booking_2 .main ul li span,
-[data-yuktione-panel="customer"] .box_booking .main ul li span {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking_2 .main ul li span,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .box_booking .main ul li span {
     color: var(--yk-heading);
     font-weight: 600;
 }
 
-[data-yuktione-panel="customer"] a:not(.btn_1):not(.btn-primary):not(.btn-dashboard) {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) a:not(.btn_1):not(.btn-primary):not(.btn-dashboard) {
     color: var(--yk-primary);
 }
 
-[data-yuktione-panel="customer"] .form-control,
-[data-yuktione-panel="customer"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-[data-yuktione-panel="customer"] select,
-[data-yuktione-panel="customer"] textarea {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .form-control,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) select,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) textarea {
     border: 1px solid var(--yk-border) !important;
     border-radius: 0.75rem !important;
     color: var(--yk-heading);
     min-height: 2.75rem;
 }
 
-[data-yuktione-panel="customer"] .form-control:focus,
-[data-yuktione-panel="customer"] input:focus,
-[data-yuktione-panel="customer"] select:focus,
-[data-yuktione-panel="customer"] textarea:focus {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .form-control:focus,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) input:focus,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) select:focus,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) textarea:focus {
     border-color: var(--yk-primary) !important;
     box-shadow: 0 0 0 3px rgb(54 135 127 / 0.12) !important;
     outline: none;
 }
 
-[data-yuktione-panel="customer"] .btn-dashboard {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .btn-dashboard {
     background: var(--yk-primary) !important;
     border-radius: 0.75rem !important;
     color: #fff !important;
@@ -134,22 +134,22 @@
     text-decoration: none !important;
 }
 
-[data-yuktione-panel="customer"] .btn-dashboard:hover {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .btn-dashboard:hover {
     background: var(--yk-primary-hover) !important;
     color: #fff !important;
 }
 
-[data-yuktione-panel="customer"] .success-icon,
-[data-yuktione-panel="customer"] .success-icon i {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .success-icon,
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .success-icon i {
     color: var(--yk-primary) !important;
 }
 
-[data-yuktione-panel="customer"] .booking-details {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .booking-details {
     background: #FFF1F6 !important;
     border: 1px solid var(--yk-border);
     border-radius: 1rem;
 }
 
-[data-yuktione-panel="customer"] .booking-details h5 {
+:is([data-yuktione-booking], :where(div)[data-yuktione-panel=customer]) .booking-details h5 {
     border-bottom-color: var(--yk-primary) !important;
 }

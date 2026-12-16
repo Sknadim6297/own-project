@@ -287,7 +287,10 @@ class ExploreCatalog
             default => $sorted->orderByDesc('relevance')->orderByDesc('sort_at'),
         };
 
-        return $sorted->paginate(self::PER_PAGE)->withQueryString();
+        $sorted->orderBy('kind')->orderBy('item_id');
+
+        return $sorted->paginate(self::PER_PAGE)
+            ->appends(request()->except(['page', 'partial']));
     }
 
     private function cards(LengthAwarePaginator $items)
@@ -368,6 +371,7 @@ class ExploreCatalog
         return [
             'id' => $expert->id,
             'kind' => 'expert',
+            'booking_block_reason' => app(ExpertCategoryRegistry::class)->bookingBlockReason($expert),
             'kicker' => 'Expert',
             'title' => $expert->name,
             'subtitle' => $role !== '' ? $role : $specialization,

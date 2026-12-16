@@ -19,6 +19,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     @vite('resources/css/tazen.css')
     @vite('resources/css/customer-panel.css')
+    @if (request()->routeIs('user.yukti-points.*'))
+        <link href="{{ asset('frontend/assets/css/yuktione-rewards.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-rewards.css')) }}" rel="stylesheet">
+        <script src="{{ asset('frontend/assets/js/yuktione-rewards.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-rewards.js')) }}" defer></script>
+    @endif
     @yield('styles')
     @stack('styles')
 </head>
