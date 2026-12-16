@@ -22,6 +22,7 @@ use App\Http\Controllers\Auth\AdminLoginController;
 // Frontend Controllers
 use App\Http\Controllers\Frontend\HomeController;
 use App\Http\Controllers\Frontend\LoginController;
+use App\Http\Controllers\Frontend\ReferAndEarnController;
 use App\Http\Controllers\Frontend\TermsAcceptanceController;
 use App\Http\Controllers\Frontend\EventController;
 use App\Http\Controllers\Frontend\ServiceController;
@@ -821,6 +822,8 @@ Route::middleware(['auth:user', 'terms.accepted'])->group(function () {
 
     Route::post('/get-mcq-questions', [CustomerBookingController::class, 'getMCQQuestions'])->name('get.mcq.questions');
     Route::post('/submit-mcq-answers', [CustomerBookingController::class, 'submitMCQAnswers'])->name('user.mcq.submit');
+
+    Route::get('/customer/refer-and-earn', ReferAndEarnController::class)->name('user.refer-and-earn.index');
 
     // Phase 3G/3I — YuktiPoints wallet reads + premium customer UX (no debit / grant / redeem).
     Route::get('/customer/yukti-points', [\App\Http\Controllers\Frontend\YuktiWalletController::class, 'index'])

@@ -37,7 +37,7 @@
 
     <div class="min-h-screen lg:pl-72">
         @include('customer.sections.header')
-        <main id="main-content" class="px-4 py-6 sm:px-6 lg:px-8" tabindex="-1">
+        <main id="main-content" class="@yield('main-padding', 'px-4 py-6 sm:px-6 lg:px-8')" tabindex="-1">
             @yield('content')
         </main>
     </div>

@@ -280,6 +280,9 @@
                         <a href="{{ route('user.profile.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">Profile</a>
                         <a href="{{ route('user.billing.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">Billing</a>
                         <a href="{{ route('user.yukti-points.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">Refer &amp; Earn</a>
+                        @if (app()->isLocal() && config('refer-and-earn.preview_enabled') && $user->registration_completed)
+                            <a href="{{ route('user.refer-and-earn.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">Refer &amp; Earn (preview)</a>
+                        @endif
                         <a href="{{ route('user.logout') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-error hover:bg-error-surface">Logout</a>
                     </div>
                 </div>

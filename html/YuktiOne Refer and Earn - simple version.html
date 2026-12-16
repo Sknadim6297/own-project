@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Refer and Earn - simple version</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--mag:#9e1452;--mag2:#c2246f;--ink:#1f1a24;--soft:#6b6672;--line:#e7e3ea;--sil:#f5f3f6;--sil2:#ecebef;--card:#fff;--green:#1f8a55;--greenbg:#e7f6ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,#fbfafc,#f1eff3);min-height:100vh}
+h1,h2,h3,.num{font-family:Outfit,"DM Sans",sans-serif;margin:0}
+button{font:inherit;cursor:pointer}
+.demo{position:sticky;top:0;z-index:5;background:#241c27;color:#fff;display:flex;gap:6px;align-items:center;padding:8px 14px;flex-wrap:wrap}
+.demo span{font-size:12px;opacity:.7;margin-right:6px}
+.demo button{border:0;border-radius:999px;padding:6px 14px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:600}
+.demo button[aria-pressed=true]{background:#fff;color:var(--mag)}
+.wrap{max-width:960px;margin:0 auto;padding:22px 18px 40px}
+.scr[hidden]{display:none}
+.top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;gap:12px}
+.top h1{font-size:28px}.top p{margin:4px 0 0;color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 6px 24px rgba(60,20,50,.05)}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;background:linear-gradient(130deg,#6d0d3a,#a8175c 60%,#c93f80);color:#fff;border:0;padding:26px}
+.hero h2{font-size:30px;line-height:1.15}.hero p{margin:10px 0 18px;opacity:.9;line-height:1.5;max-width:30em}
+.gift{display:flex;gap:10px;flex-wrap:wrap}
+.gift div{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;font-size:13px}
+.gift b{display:block;font:600 20px Outfit,sans-serif}
+.bal{background:#fff;color:var(--ink);border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:center}
+.bal small{color:var(--soft);font-size:13px}.bal .num{font-size:40px;color:var(--mag);margin:2px 0}
+.bal .way{font-size:13px;color:var(--soft);margin-bottom:12px}
+.btn{border:0;border-radius:999px;padding:12px 20px;background:var(--mag);color:#fff;font-weight:700;font-size:15px}
+.btn.ghost{background:#fff;color:var(--mag);border:1.5px solid var(--mag)}
+.btn.lite{background:var(--sil2);color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.card h3{font-size:17px;margin-bottom:12px}
+.link{display:flex;gap:8px}
+.link input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font:500 14px "DM Sans";background:var(--sil);color:var(--ink)}
+.share{display:flex;gap:8px;margin-top:10px}
+.share button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px;font-weight:600;font-size:14px;display:flex;gap:6px;justify-content:center;align-items:center}
+.share svg{width:18px;height:18px}
+.code{font-size:12px;color:var(--soft);margin-top:10px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.steps div{position:relative}
+.steps i{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#fbe9f1;margin:0 auto 6px;font-style:normal;font-size:22px}
+.steps b{display:block;font-size:14px}.steps span{font-size:12px;color:var(--soft);line-height:1.35;display:block}
+.fr{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.fr:first-of-type{border-top:0}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:600 16px Outfit;color:#fff}
+.fr b{font-size:15px}.fr small{display:block;color:var(--soft);font-size:12px;margin-top:2px}
+.prog{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.prog span{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--sil2);color:var(--soft);font-weight:600}
+.prog span.ok{background:var(--greenbg);color:var(--green)}
+.amt{font:600 16px Outfit;text-align:right;white-space:nowrap}
+.amt.got{color:var(--green)}.amt.wait{color:var(--soft);font-size:13px;font-family:"DM Sans";font-weight:600}
+.fhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.fhead h3{margin:0}
+.tlink{background:none;border:0;color:var(--mag);font-weight:700;font-size:14px;padding:0}
+.hist{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}
+.hist[hidden]{display:none}
+.hr{display:flex;justify-content:space-between;padding:7px 0;font-size:14px}
+.hr span{color:var(--soft)}.hr b.p{color:var(--green)}.hr b.m{color:var(--mag)}
+.fine{text-align:center;color:var(--soft);font-size:12px;margin-top:14px}
+.soon{background:#fff7e8;border:1px solid #f2deb5;color:#6b4e12;border-radius:14px;padding:10px 14px;font-size:14px;margin-bottom:14px;display:flex;gap:8px;align-items:center}
+.soon[hidden]{display:none}
+/* friend landing */
+.land{max-width:460px;margin:30px auto;text-align:center;padding:30px 26px}
+.land .tag{display:inline-block;background:#fbe9f1;color:var(--mag);font-weight:700;font-size:13px;border-radius:999px;padding:5px 14px}
+.land h2{font-size:28px;margin:14px 0 8px}.land p{color:var(--soft);line-height:1.5;margin:0 0 18px}
+.coupon{border:2px dashed var(--mag2);border-radius:18px;padding:18px;margin:0 0 20px;background:#fff8fb}
+.coupon .num{font-size:44px;color:var(--mag)}.coupon small{color:var(--soft)}
+.land .btn{width:100%;padding:14px}
+.land .note{font-size:12px;color:var(--soft);margin-top:12px}
+/* booking */
+.book{max-width:520px;margin:20px auto}
+.exp{display:flex;gap:12px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.exp .av{width:52px;height:52px;font-size:20px;background:#7a5af5}
+.row{display:flex;justify-content:space-between;padding:9px 0;font-size:15px}
+.row.tot{border-top:1px solid var(--line);margin-top:6px;padding-top:12px;font-weight:700;font-size:18px}
+.credit{display:flex;gap:12px;align-items:center;background:var(--greenbg);border-radius:14px;padding:12px 14px;margin:14px 0}
+.credit b{display:block}.credit small{color:var(--soft)}
+.sw{width:46px;height:26px;border-radius:999px;background:var(--green);position:relative;flex:none;border:0}
+.sw:after{content:"";position:absolute;top:3px;left:23px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.sw[aria-pressed=false]{background:#c9c5cd}.sw[aria-pressed=false]:after{left:3px}
+.credit div{flex:1}
+.disc{color:var(--green)}
+/* admin */
+.adm{max-width:640px;margin:10px auto}
+.adm h3{margin-bottom:4px}.adm .sub{color:var(--soft);font-size:13px;margin:0 0 16px}
+.af{display:grid;grid-template-columns:1fr 280px;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.af b{font-size:15px}.af small{display:block;color:var(--soft);font-size:12px;margin-top:2px}
+.af .in{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.af .in span{padding:0 10px;color:var(--soft);font-weight:600;background:var(--sil);align-self:stretch;display:grid;place-items:center}
+.af input,.af select{border:0;padding:10px;font:600 15px "DM Sans";width:100%;min-width:0;background:#fff;color:var(--ink)}
+.af select{border:1.5px solid var(--line);border-radius:12px}
+.prev{background:var(--sil);border-radius:14px;padding:12px 14px;font-size:14px;margin-top:8px;line-height:1.5}
+.codebox{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;border:1.5px dashed var(--mag2);border-radius:12px;padding:8px 8px 8px 14px;background:#fff8fb}
+.codebox small{display:block;color:var(--soft);font-size:11px}.codebox b{font:600 18px Outfit;letter-spacing:.08em;color:var(--mag)}
+.codebox button{border:0;background:#fbe9f1;color:var(--mag);font-weight:700;border-radius:999px;padding:7px 12px;font-size:13px}
+.share{display:grid!important;grid-template-columns:repeat(3,1fr)}
+.modal{position:fixed;inset:0;background:rgba(30,15,25,.45);display:grid;place-items:center;z-index:9;padding:16px}
+.modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:24px;padding:24px;width:min(380px,100%);text-align:center;position:relative}
+.mbox h3{font-size:20px;margin-bottom:4px}.mbox p{color:var(--soft);font-size:14px;margin:0 0 14px}
+.qr{width:220px;height:220px;margin:0 auto;padding:10px;border-radius:18px;border:1.5px solid var(--line);position:relative}
+.qr .logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:12px;background:#fff;display:grid;place-items:center;font:700 16px Outfit;color:var(--mag);box-shadow:0 0 0 4px #fff}
+.mbox .gift2{margin:14px 0;font-weight:600}
+.mbox .x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:0;background:var(--sil2);font-size:18px}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.msg{background:#e7fbe9;border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13px;text-align:left;line-height:1.45;margin-bottom:12px;color:#173b22}
+.enter{display:flex;gap:8px;margin-top:4px}.enter input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:11px;font:600 15px "DM Sans";letter-spacing:.06em;text-transform:uppercase}
+.applied{display:flex;gap:8px;align-items:center;justify-content:center;background:var(--greenbg);color:var(--green);font-weight:700;font-size:13px;border-radius:999px;padding:6px 12px;margin:-6px auto 16px;width:max-content}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#241c27;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+.ways{display:grid;gap:10px}
+.way{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--sil)}
+.way i{width:44px;height:44px;border-radius:12px;background:#fbe9f1;display:grid;place-items:center;font-style:normal;font-size:20px}
+.way b{font-size:15px}.way small{display:block;color:var(--soft);font-size:12px;margin-top:2px;line-height:1.35}
+.way .pr{font:600 15px Outfit;color:var(--mag);text-align:right;white-space:nowrap}.way .pr small{font:500 11px "DM Sans";color:var(--soft)}
+.ttag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fbe9f1;color:var(--mag);margin-left:6px;vertical-align:middle}
+.hidden-note{background:#fff;border:2px dashed #d9d3dc;border-radius:20px;padding:40px 20px;text-align:center;color:var(--soft)}
+.hidden-note b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.tt{width:100%;border-collapse:collapse;margin-top:4px}
+.tt th{font-size:12px;color:var(--soft);text-align:left;font-weight:600;padding:8px 6px;border-bottom:1px solid var(--line)}
+.tt td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}
+.tt td b{display:block;font-size:15px}.tt td small{color:var(--soft);font-size:12px}
+.tt .in{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;width:96px}
+.tt .in span{padding:0 8px;color:var(--soft);background:var(--sil);align-self:stretch;display:grid;place-items:center;font-weight:600}
+.tt input{border:0;padding:8px;font:600 14px "DM Sans";width:100%;min-width:0}
+.tt tr.off td:not(:first-child):not(:nth-child(2)){opacity:.35}
+.master{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--sil);border-radius:14px;padding:12px 14px;margin:4px 0 12px}
+.master b{display:block}.master small{color:var(--soft);font-size:12px}
+.seclabel{font-weight:700;font-size:14px;margin:16px 0 4px}
+@media(max-width:720px){.hero{grid-template-columns:1fr;padding:20px}.hero h2{font-size:24px}.grid2{grid-template-columns:1fr}.af{grid-template-columns:1fr}.top h1{font-size:24px}}
+</style>
+</head>
+<body>
+<nav class="demo" aria-label="Screens"><span>Preview:</span>
+<button data-s="1" aria-pressed="true">1 · Refer &amp; Earn page</button>
+<button data-s="2" aria-pressed="false">2 · Friend opens link</button>
+<button data-s="3" aria-pressed="false">3 · Using the credit</button>
+<button data-s="4" aria-pressed="false">4 · Admin settings</button>
+<button id="pre" aria-pressed="false">Before launch view</button>
+</nav>
+
+<div class="wrap">
+<!-- SCREEN 1 -->
+<section class="scr" id="s1">
+  <div class="soon" id="soonBar" hidden>🎁 Rewards start soon. Invite friends now, and your credit is added when we launch.</div>
+  <div class="top"><div><h1>Refer &amp; Earn</h1><p>Invite friends to YuktiOne. You both save.</p></div></div>
+  <div id="custBody">
+  <div class="card hero">
+    <div>
+      <h2>Give <span class="rf">₹100</span>, get <span class="ry">₹100</span></h2>
+      <p>Your friend gets <b class="rf">₹100</b> off their first purchase. You get <b class="ry">₹100</b> when they buy. Use it on any session, tool or programme.</p>
+      <div class="gift"><div><b>📅</b>Sessions</div><div><b>🧰</b>Tools</div><div><b>🎓</b>Programmes</div></div>
+    </div>
+    <div class="bal">
+      <small>Your credit</small>
+      <div class="num">₹300</div>
+      <div class="way" style="background:none;padding:0;display:block">+ ₹100 on the way</div>
+      <button class="btn">Use it now</button>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Your invite link</h3>
+      <div class="link"><input value="yuktione.in/r/F88KGFRQM2" readonly aria-label="Invite link"><button class="btn" data-copy>Copy</button></div>
+      <div class="share">
+        <button><svg viewBox="0 0 24 24" fill="#25d366"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>WhatsApp</button>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
+        <button id="qrBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>QR code</button>
+      </div>
+      <div class="codebox"><div><small>Your invite code</small><b>F88KGFRQM2</b></div><button data-copycode>Copy code</button></div>
+      <div class="code" style="margin-top:12px">Tip: every tool, expert and programme page also has a <b>Share with a friend</b> button. It uses this same link.</div>
+    </div>
+    <div class="card">
+      <h3>How it works</h3>
+      <div class="steps">
+        <div><i>🔗</i><b>Share</b><span>Send your link to a friend</span></div>
+        <div><i>🛒</i><b>They buy</b><span>Their first session, tool or programme</span></div>
+        <div><i>🎉</i><b>You get <span class="ry">₹100</span></b><span>Added to your credit</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="fhead"><h3>Your friends</h3><button class="tlink" id="hb">View credit history ›</button></div>
+    <div id="friends"></div>
+    <div class="hist" id="hist" hidden></div>
+  </div>
+  <p class="fine">Credit can be used on sessions, tools and programmes. Valid for 12 months. <a href="#" style="color:var(--mag)">Terms</a></p>
+  </div>
+  <div class="hidden-note" id="hiddenNote" hidden><b>Refer &amp; Earn is hidden</b>Admin has turned it off. Customers don't see this section or the menu link on their dashboard.</div>
+</section>
+
+<!-- SCREEN 2 -->
+<section class="scr" id="s2" hidden>
+  <div class="card land">
+    <span class="tag">🎁 A gift from Chanchal</span>
+    <h2>Chanchal invited you to YuktiOne</h2>
+    <p>Talk to trusted experts for mind, career, money and more.</p>
+    <div class="coupon"><div class="num r">₹100</div><small>off your first session, tool or programme</small></div>
+    <div class="applied">✓ Code F88KGFRQM2 applied</div>
+    <button class="btn">Join free and claim <span class="r">₹100</span></button>
+    <div class="note" style="margin-top:16px;text-align:left;border-top:1px solid var(--line);padding-top:14px"><b style="color:var(--ink)">Signing up without the link?</b><br>Enter the code your friend gave you:<div class="enter"><input placeholder="e.g. F88KGFRQM2"><button class="btn lite" style="width:auto;padding:11px 18px">Apply</button></div></div>
+    <div class="note">Already have an account? <a href="#" style="color:var(--mag)">Log in</a></div>
+  </div>
+</section>
+
+<!-- SCREEN 3 -->
+<section class="scr" id="s3" hidden>
+  <div class="card book">
+    <h3 style="margin-bottom:14px">Confirm your booking</h3>
+    <div class="exp"><div class="av">M</div><div><b>Dr. Priya Mehta</b><div style="color:var(--soft);font-size:13px">Career Counselling · 45 min · Tue 9 Dec, 6:00 pm</div></div></div>
+    <div class="credit"><div><b>Use your credit</b><small>You have ₹300 credit</small></div><button class="sw" id="sw" aria-pressed="true" aria-label="Use credit"></button></div>
+    <div class="row"><span>Session fee</span><span>₹999</span></div>
+    <div class="row disc" id="dr"><span>Credit used</span><span>− <span class="r">₹100</span></span></div>
+    <div class="row tot"><span>You pay</span><span id="pay">₹899</span></div>
+    <button class="btn" style="width:100%;margin-top:14px;padding:14px">Pay and book</button>
+    <p class="fine" style="margin-top:10px">Up to ₹100 credit can be used per session.</p>
+  </div>
+</section>
+
+<!-- SCREEN 4 -->
+<section class="scr" id="s4" hidden>
+  <div class="card adm" style="max-width:780px">
+    <h3>Refer &amp; Earn settings</h3>
+    <p class="sub">Admin only. Changes apply to new invites.</p>
+    <div class="master"><div><b>Show Refer &amp; Earn on customer dashboard</b><small>Off = hidden everywhere for customers</small></div><button class="sw" id="mShow" aria-pressed="true" aria-label="Show on dashboard"></button></div>
+    <div class="seclabel">Reward (same for sessions, tools and programmes)</div>
+    <div class="af"><div><b>Friend gets</b><small>Off their first purchase</small></div><div class="in"><span>₹</span><input type="number" id="a1" value="100"></div></div>
+    <div class="af"><div><b>Inviter gets</b><small>Added to their credit</small></div><div class="in"><span>₹</span><input type="number" id="a2" value="100"></div></div>
+    <div class="af"><div><b>Reward is given when</b><small>Protects against fake sign-ups</small></div><select><option>First purchase completed</option><option>First purchase paid</option></select></div>
+    <div class="seclabel">Other rules</div>
+    <div class="af"><div><b>Max credit used per payment</b></div><div class="in"><span>₹</span><input type="number" value="100"></div></div>
+    <div class="af"><div><b>Max rewards per person, per month</b></div><div class="in"><input type="number" value="10"><span>friends</span></div></div>
+    <div class="af"><div><b>Credit valid for</b></div><div class="in"><input type="number" value="12"><span>months</span></div></div>
+    <div class="prev" id="prev"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" data-save>Save settings</button></div>
+  </div>
+</section>
+</div>
+<div class="modal" id="qrm" hidden><div class="mbox">
+  <button class="x" id="qrx" aria-label="Close">×</button>
+  <h3>Scan to join YuktiOne</h3><p>Show this to your friend. They scan it with their phone camera.</p>
+  <div class="qr"><svg viewBox="0 0 31 31" shape-rendering="crispEdges" style="width:100%;height:100%;display:block"><rect width="31" height="31" fill="#fff"/><path d="M1,1h1v1h-1zM2,1h1v1h-1zM3,1h1v1h-1zM4,1h1v1h-1zM5,1h1v1h-1zM6,1h1v1h-1zM7,1h1v1h-1zM9,1h1v1h-1zM11,1h1v1h-1zM12,1h1v1h-1zM13,1h1v1h-1zM19,1h1v1h-1zM20,1h1v1h-1zM23,1h1v1h-1zM24,1h1v1h-1zM25,1h1v1h-1zM26,1h1v1h-1zM27,1h1v1h-1zM28,1h1v1h-1zM29,1h1v1h-1zM1,2h1v1h-1zM7,2h1v1h-1zM13,2h1v1h-1zM17,2h1v1h-1zM18,2h1v1h-1zM20,2h1v1h-1zM23,2h1v1h-1zM29,2h1v1h-1zM1,3h1v1h-1zM3,3h1v1h-1zM4,3h1v1h-1zM5,3h1v1h-1zM7,3h1v1h-1zM10,3h1v1h-1zM11,3h1v1h-1zM13,3h1v1h-1zM14,3h1v1h-1zM16,3h1v1h-1zM17,3h1v1h-1zM18,3h1v1h-1zM20,3h1v1h-1zM21,3h1v1h-1zM23,3h1v1h-1zM25,3h1v1h-1zM26,3h1v1h-1zM27,3h1v1h-1zM29,3h1v1h-1zM1,4h1v1h-1zM3,4h1v1h-1zM4,4h1v1h-1zM5,4h1v1h-1zM7,4h1v1h-1zM9,4h1v1h-1zM10,4h1v1h-1zM11,4h1v1h-1zM12,4h1v1h-1zM13,4h1v1h-1zM15,4h1v1h-1zM16,4h1v1h-1zM17,4h1v1h-1zM20,4h1v1h-1zM23,4h1v1h-1zM25,4h1v1h-1zM26,4h1v1h-1zM27,4h1v1h-1zM29,4h1v1h-1zM1,5h1v1h-1zM3,5h1v1h-1zM4,5h1v1h-1zM5,5h1v1h-1zM7,5h1v1h-1zM9,5h1v1h-1zM10,5h1v1h-1zM11,5h1v1h-1zM13,5h1v1h-1zM14,5h1v1h-1zM15,5h1v1h-1zM17,5h1v1h-1zM18,5h1v1h-1zM21,5h1v1h-1zM23,5h1v1h-1zM25,5h1v1h-1zM26,5h1v1h-1zM27,5h1v1h-1zM29,5h1v1h-1zM1,6h1v1h-1zM7,6h1v1h-1zM9,6h1v1h-1zM10,6h1v1h-1zM11,6h1v1h-1zM12,6h1v1h-1zM13,6h1v1h-1zM14,6h1v1h-1zM15,6h1v1h-1zM16,6h1v1h-1zM19,6h1v1h-1zM20,6h1v1h-1zM21,6h1v1h-1zM23,6h1v1h-1zM29,6h1v1h-1zM1,7h1v1h-1zM2,7h1v1h-1zM3,7h1v1h-1zM4,7h1v1h-1zM5,7h1v1h-1zM6,7h1v1h-1zM7,7h1v1h-1zM9,7h1v1h-1zM11,7h1v1h-1zM13,7h1v1h-1zM15,7h1v1h-1zM17,7h1v1h-1zM19,7h1v1h-1zM21,7h1v1h-1zM23,7h1v1h-1zM24,7h1v1h-1zM25,7h1v1h-1zM26,7h1v1h-1zM27,7h1v1h-1zM28,7h1v1h-1zM29,7h1v1h-1zM9,8h1v1h-1zM10,8h1v1h-1zM12,8h1v1h-1zM15,8h1v1h-1zM18,8h1v1h-1zM20,8h1v1h-1zM1,9h1v1h-1zM5,9h1v1h-1zM7,9h1v1h-1zM8,9h1v1h-1zM9,9h1v1h-1zM10,9h1v1h-1zM11,9h1v1h-1zM13,9h1v1h-1zM14,9h1v1h-1zM15,9h1v1h-1zM16,9h1v1h-1zM17,9h1v1h-1zM18,9h1v1h-1zM19,9h1v1h-1zM20,9h1v1h-1zM22,9h1v1h-1zM23,9h1v1h-1zM24,9h1v1h-1zM25,9h1v1h-1zM26,9h1v1h-1zM29,9h1v1h-1zM1,10h1v1h-1zM3,10h1v1h-1zM4,10h1v1h-1zM5,10h1v1h-1zM6,10h1v1h-1zM8,10h1v1h-1zM10,10h1v1h-1zM11,10h1v1h-1zM12,10h1v1h-1zM13,10h1v1h-1zM18,10h1v1h-1zM23,10h1v1h-1zM24,10h1v1h-1zM25,10h1v1h-1zM26,10h1v1h-1zM27,10h1v1h-1zM28,10h1v1h-1zM29,10h1v1h-1zM1,11h1v1h-1zM6,11h1v1h-1zM7,11h1v1h-1zM8,11h1v1h-1zM9,11h1v1h-1zM13,11h1v1h-1zM14,11h1v1h-1zM15,11h1v1h-1zM16,11h1v1h-1zM18,11h1v1h-1zM21,11h1v1h-1zM22,11h1v1h-1zM24,11h1v1h-1zM29,11h1v1h-1zM1,12h1v1h-1zM2,12h1v1h-1zM4,12h1v1h-1zM6,12h1v1h-1zM10,12h1v1h-1zM11,12h1v1h-1zM14,12h1v1h-1zM16,12h1v1h-1zM17,12h1v1h-1zM18,12h1v1h-1zM20,12h1v1h-1zM21,12h1v1h-1zM23,12h1v1h-1zM26,12h1v1h-1zM28,12h1v1h-1zM29,12h1v1h-1zM3,13h1v1h-1zM4,13h1v1h-1zM7,13h1v1h-1zM8,13h1v1h-1zM10,13h1v1h-1zM12,13h1v1h-1zM13,13h1v1h-1zM14,13h1v1h-1zM21,13h1v1h-1zM22,13h1v1h-1zM24,13h1v1h-1zM28,13h1v1h-1zM4,14h1v1h-1zM5,14h1v1h-1zM6,14h1v1h-1zM10,14h1v1h-1zM11,14h1v1h-1zM13,14h1v1h-1zM14,14h1v1h-1zM15,14h1v1h-1zM17,14h1v1h-1zM18,14h1v1h-1zM19,14h1v1h-1zM21,14h1v1h-1zM23,14h1v1h-1zM24,14h1v1h-1zM25,14h1v1h-1zM26,14h1v1h-1zM27,14h1v1h-1zM28,14h1v1h-1zM29,14h1v1h-1zM4,15h1v1h-1zM5,15h1v1h-1zM7,15h1v1h-1zM8,15h1v1h-1zM9,15h1v1h-1zM11,15h1v1h-1zM12,15h1v1h-1zM17,15h1v1h-1zM25,15h1v1h-1zM26,15h1v1h-1zM27,15h1v1h-1zM29,15h1v1h-1zM2,16h1v1h-1zM3,16h1v1h-1zM4,16h1v1h-1zM6,16h1v1h-1zM8,16h1v1h-1zM10,16h1v1h-1zM11,16h1v1h-1zM15,16h1v1h-1zM18,16h1v1h-1zM19,16h1v1h-1zM20,16h1v1h-1zM21,16h1v1h-1zM24,16h1v1h-1zM25,16h1v1h-1zM28,16h1v1h-1zM29,16h1v1h-1zM4,17h1v1h-1zM6,17h1v1h-1zM7,17h1v1h-1zM8,17h1v1h-1zM11,17h1v1h-1zM12,17h1v1h-1zM13,17h1v1h-1zM14,17h1v1h-1zM15,17h1v1h-1zM16,17h1v1h-1zM21,17h1v1h-1zM22,17h1v1h-1zM28,17h1v1h-1zM1,18h1v1h-1zM4,18h1v1h-1zM9,18h1v1h-1zM10,18h1v1h-1zM19,18h1v1h-1zM23,18h1v1h-1zM24,18h1v1h-1zM25,18h1v1h-1zM26,18h1v1h-1zM28,18h1v1h-1zM29,18h1v1h-1zM3,19h1v1h-1zM5,19h1v1h-1zM6,19h1v1h-1zM7,19h1v1h-1zM9,19h1v1h-1zM10,19h1v1h-1zM11,19h1v1h-1zM12,19h1v1h-1zM13,19h1v1h-1zM14,19h1v1h-1zM15,19h1v1h-1zM16,19h1v1h-1zM17,19h1v1h-1zM19,19h1v1h-1zM21,19h1v1h-1zM27,19h1v1h-1zM29,19h1v1h-1zM4,20h1v1h-1zM5,20h1v1h-1zM6,20h1v1h-1zM9,20h1v1h-1zM12,20h1v1h-1zM14,20h1v1h-1zM17,20h1v1h-1zM18,20h1v1h-1zM19,20h1v1h-1zM22,20h1v1h-1zM28,20h1v1h-1zM29,20h1v1h-1zM1,21h1v1h-1zM2,21h1v1h-1zM5,21h1v1h-1zM6,21h1v1h-1zM7,21h1v1h-1zM8,21h1v1h-1zM10,21h1v1h-1zM11,21h1v1h-1zM12,21h1v1h-1zM13,21h1v1h-1zM14,21h1v1h-1zM17,21h1v1h-1zM21,21h1v1h-1zM22,21h1v1h-1zM23,21h1v1h-1zM24,21h1v1h-1zM25,21h1v1h-1zM26,21h1v1h-1zM29,21h1v1h-1zM9,22h1v1h-1zM14,22h1v1h-1zM15,22h1v1h-1zM16,22h1v1h-1zM19,22h1v1h-1zM20,22h1v1h-1zM21,22h1v1h-1zM25,22h1v1h-1zM29,22h1v1h-1zM1,23h1v1h-1zM2,23h1v1h-1zM3,23h1v1h-1zM4,23h1v1h-1zM5,23h1v1h-1zM6,23h1v1h-1zM7,23h1v1h-1zM9,23h1v1h-1zM11,23h1v1h-1zM16,23h1v1h-1zM19,23h1v1h-1zM20,23h1v1h-1zM21,23h1v1h-1zM23,23h1v1h-1zM25,23h1v1h-1zM26,23h1v1h-1zM27,23h1v1h-1zM29,23h1v1h-1zM1,24h1v1h-1zM7,24h1v1h-1zM11,24h1v1h-1zM12,24h1v1h-1zM13,24h1v1h-1zM15,24h1v1h-1zM16,24h1v1h-1zM18,24h1v1h-1zM20,24h1v1h-1zM21,24h1v1h-1zM25,24h1v1h-1zM28,24h1v1h-1zM29,24h1v1h-1zM1,25h1v1h-1zM3,25h1v1h-1zM4,25h1v1h-1zM5,25h1v1h-1zM7,25h1v1h-1zM9,25h1v1h-1zM10,25h1v1h-1zM11,25h1v1h-1zM12,25h1v1h-1zM14,25h1v1h-1zM15,25h1v1h-1zM16,25h1v1h-1zM20,25h1v1h-1zM21,25h1v1h-1zM22,25h1v1h-1zM23,25h1v1h-1zM24,25h1v1h-1zM25,25h1v1h-1zM26,25h1v1h-1zM1,26h1v1h-1zM3,26h1v1h-1zM4,26h1v1h-1zM5,26h1v1h-1zM7,26h1v1h-1zM10,26h1v1h-1zM11,26h1v1h-1zM12,26h1v1h-1zM13,26h1v1h-1zM17,26h1v1h-1zM20,26h1v1h-1zM22,26h1v1h-1zM24,26h1v1h-1zM29,26h1v1h-1zM1,27h1v1h-1zM3,27h1v1h-1zM4,27h1v1h-1zM5,27h1v1h-1zM7,27h1v1h-1zM13,27h1v1h-1zM14,27h1v1h-1zM15,27h1v1h-1zM16,27h1v1h-1zM20,27h1v1h-1zM21,27h1v1h-1zM22,27h1v1h-1zM26,27h1v1h-1zM27,27h1v1h-1zM28,27h1v1h-1zM29,27h1v1h-1zM1,28h1v1h-1zM7,28h1v1h-1zM10,28h1v1h-1zM12,28h1v1h-1zM13,28h1v1h-1zM14,28h1v1h-1zM16,28h1v1h-1zM17,28h1v1h-1zM18,28h1v1h-1zM21,28h1v1h-1zM23,28h1v1h-1zM26,28h1v1h-1zM28,28h1v1h-1zM29,28h1v1h-1zM1,29h1v1h-1zM2,29h1v1h-1zM3,29h1v1h-1zM4,29h1v1h-1zM5,29h1v1h-1zM6,29h1v1h-1zM7,29h1v1h-1zM9,29h1v1h-1zM11,29h1v1h-1zM13,29h1v1h-1zM14,29h1v1h-1zM15,29h1v1h-1zM17,29h1v1h-1zM20,29h1v1h-1zM21,29h1v1h-1zM22,29h1v1h-1zM28,29h1v1h-1z" fill="#4a0a2a"/></svg><div class="logo">Y1</div></div>
+  <div class="gift2">🎁 They get <span class="rf">₹100</span> off · Code <b style="color:var(--mag)">F88KGFRQM2</b></div>
+  <div class="mbtns"><button class="btn ghost">Download QR</button><button class="btn">Share QR</button></div>
+</div></div>
+<div class="modal" id="wam" hidden><div class="mbox">
+  <button class="x" data-close aria-label="Close">×</button>
+  <h3>Message your friend gets</h3><p>Opens WhatsApp with this ready to send.</p>
+  <div class="msg">Hi! I use YuktiOne to talk to trusted experts and use their tools. Join with my link and get <b class="rf">₹100</b> off your first session, tool or programme 🎁<br><br>👉 yuktione.in/r/F88KGFRQM2<br>Or use my code: <b>F88KGFRQM2</b></div>
+  <button class="btn" style="width:100%">Open WhatsApp</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1400)};
+const cfg={show:true,f:100,y:100};
+const FR=[{n:'Riya Shah',c:'#e0558f',t:'Session',d:'Joined 2 Dec',st:[['Joined',1],['Booked a session',1]],r:'got'},
+ {n:'Amit Kumar',c:'#5a8cf5',t:'Session',d:'Joined 5 Dec',st:[['Joined',1],['Session booked, not done yet',0]],r:'wait'},
+ {n:'Kavya',c:'#2fa37a',t:'Tool',d:'Joined 6 Dec',st:[['Joined',1],['Bought a tool',1]],r:'got'},
+ {n:'Rohan',c:'#e59a2f',t:'Programme',d:'Joined 6 Dec',st:[['Joined',1],['Joined a programme',1]],r:'got'},
+ {n:'Neha',c:'#b7b2bb',t:null,d:'Invited 6 Dec',st:[['Not joined yet',0]],r:'none'}];
+function render(){
+ $('custBody').hidden=!cfg.show;$('hiddenNote').hidden=cfg.show;
+ document.querySelectorAll('.ry').forEach(e=>e.textContent='₹'+cfg.y);
+ document.querySelectorAll('.rf,#s2 .r').forEach(e=>e.textContent='₹'+cfg.f);
+ $('friends').innerHTML=FR.map(f=>`<div class="fr"><div class="av" style="background:${f.c}">${f.n[0]}</div><div><b>${f.n}</b>${f.t?`<span class="ttag">${f.t}</span>`:''}<small>${f.d}</small><div class="prog">${f.st.map(x=>`<span class="${x[1]?'ok':''}">${x[1]?'✓ ':''}${x[0]}</span>`).join('')}</div></div>${f.r==='got'?`<div class="amt got">+₹${cfg.y}</div>`:f.r==='wait'?`<div class="amt wait">₹${cfg.y} on the way</div>`:'<div><button class="btn lite" style="padding:8px 14px;font-size:13px">Remind</button></div>'}</div>`).join('');
+ $('hist').innerHTML=FR.filter(f=>f.r==='got').map(f=>`<div class="hr"><span>${f.d.replace('Joined ','')} · ${f.n} bought a ${f.t.toLowerCase()}</span><b class="p">+₹${cfg.y}</b></div>`).join('')+'<div class="hr"><span>28 Nov · Used on session with Dr. Mehta</span><b class="m">−₹100</b></div>';
+ $('prev').innerHTML=cfg.show?`Customers will see: <b>“Give ₹${cfg.f}, get ₹${cfg.y}”</b>, valid on sessions, tools and programmes.`:'Customers will <b>not see</b> Refer &amp; Earn.';
+}
+['a1','a2'].forEach(i=>$(i).oninput=()=>{cfg.f=+$('a1').value||0;cfg.y=+$('a2').value||0;render()});
+$('mShow').onclick=e=>{cfg.show=!cfg.show;e.target.setAttribute('aria-pressed',cfg.show);render()};
+document.querySelectorAll('.demo [data-s]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.demo [data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  document.querySelectorAll('.scr').forEach(s=>s.hidden=s.id!=='s'+b.dataset.s);window.scrollTo(0,0)});
+$('pre').onclick=e=>{const v=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',v);$('soonBar').hidden=!v};
+document.querySelector('[data-copy]').onclick=()=>{try{navigator.clipboard.writeText('https://yuktione.in/r/F88KGFRQM2')}catch(e){}toast('Link copied')};
+$('hb').onclick=()=>{const h=$('hist');h.hidden=!h.hidden;$('hb').textContent=h.hidden?'View credit history ›':'Hide history ‹'};
+$('sw').onclick=e=>{const v=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',v);$('dr').style.display=v?'':'none';$('pay').textContent=v?'₹899':'₹999'};
+$('qrBtn').onclick=()=>$('qrm').hidden=false;$('qrx').onclick=()=>$('qrm').hidden=true;
+document.querySelector('.share button').onclick=()=>$('wam').hidden=false;document.querySelector('[data-close]').onclick=()=>$('wam').hidden=true;
+document.querySelectorAll('.modal').forEach(m=>m.onclick=e=>{if(e.target===m)m.hidden=true});
+document.querySelector('[data-copycode]').onclick=()=>{try{navigator.clipboard.writeText('F88KGFRQM2')}catch(e){}toast('Code copied')};
+document.querySelector('[data-save]').onclick=()=>toast('Settings saved');
+render();
+</script>
+</body>
+</html>

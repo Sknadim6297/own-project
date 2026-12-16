@@ -41,6 +41,24 @@
         ];
     }
 
+    $rewardLinks = [
+        [
+            'label' => 'Refer & Earn',
+            'url' => route('user.yukti-points.index'),
+            'icon' => 'spark',
+            'active' => request()->routeIs('user.yukti-points.*'),
+        ],
+    ];
+
+    if (app()->isLocal() && config('refer-and-earn.preview_enabled') && auth('user')->user()?->registration_completed) {
+        $rewardLinks[] = [
+            'label' => 'Refer & Earn (preview)',
+            'url' => route('user.refer-and-earn.index'),
+            'icon' => 'spark',
+            'active' => request()->routeIs('user.refer-and-earn.index'),
+        ];
+    }
+
     $customerNav = [
         [
             'title' => 'Overview',
@@ -59,14 +77,7 @@
         ],
         [
             'title' => 'Rewards',
-            'links' => [
-                [
-                    'label' => 'Refer & Earn',
-                    'url' => route('user.yukti-points.index'),
-                    'icon' => 'spark',
-                    'active' => request()->routeIs('user.yukti-points.*'),
-                ],
-            ],
+            'links' => $rewardLinks,
         ],
         [
             'title' => 'Account',

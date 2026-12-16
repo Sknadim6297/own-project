@@ -177,11 +177,10 @@
                 </div>
 
                 <div id="termsAcceptBox" class="flex cursor-pointer items-start gap-2.5 rounded-card border border-border bg-surface-muted px-3 py-2.5">
-                    <input type="checkbox" name="terms_accepted" id="terms_accepted" aria-describedby="terms-help terms-error" class="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-border accent-brand-primary">
+                    <input type="checkbox" name="terms_accepted" id="terms_accepted" aria-describedby="terms-error" class="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-border accent-brand-primary">
                     <div class="min-w-0 text-xs leading-5 text-text-secondary">
                         <label for="terms_accepted" class="cursor-pointer">I have read and accept the</label>
                         <button type="button" id="openTerms" class="ml-0.5 font-semibold text-brand-primary underline underline-offset-2 hover:text-brand-800">Terms and Conditions</button>
-                        <p id="terms-help" class="mt-1 text-xs text-text-muted">Click the checkbox to open and review the terms.</p>
                         <p id="terms-error" class="mt-1 hidden text-xs font-medium text-error" role="alert">Please read and accept the terms to continue.</p>
                     </div>
                 </div>
@@ -294,8 +293,6 @@
         termsAccepted.dataset.unlocked = '1';
         termsAccepted.checked = true;
         termsError.classList.add('hidden');
-        const help = document.getElementById('terms-help');
-        if (help) help.textContent = 'Already accepted when you created your account. Click the link to review.';
     };
     const closeTerms = () => termsDialog.close();
     const setFieldError = (field, message) => {
