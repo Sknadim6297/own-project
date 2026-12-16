@@ -156,7 +156,9 @@ return new class extends Migration
             ]);
         }
 
-        // Bookable consultation services → expert category (by existing service id).
+        // Historical ID map used at first deploy. These IDs matched one local catalogue
+        // and must not be treated as production service identities. Repair is handled
+        // by experts:repair-service-semantics (name/slug), not by re-running this map.
         $serviceMap = [
             6 => 'mental-health',       // Psychologists (inactive catalogue; historical links kept)
             10 => 'astrology-tarot',    // Astrologers (+ Tarot/Palm/Vastu sub-services)
