@@ -22,6 +22,8 @@ use App\Http\Controllers\Auth\AdminLoginController;
 // Frontend Controllers
 use App\Http\Controllers\Frontend\HomeController;
 use App\Http\Controllers\Frontend\LoginController;
+use App\Http\Controllers\Frontend\CustomerSignupController;
+use App\Http\Controllers\Frontend\ReferralLandingController;
 use App\Http\Controllers\Frontend\ReferAndEarnController;
 use App\Http\Controllers\Frontend\TermsAcceptanceController;
 use App\Http\Controllers\Frontend\EventController;
@@ -751,26 +753,42 @@ Route::middleware(['auth:user'])->group(function () {
 
 // Phase 3D — referral deep links (capture only; no points granted).
 Route::middleware('throttle:60,1')->group(function () {
-    Route::get('r/{code}', [\App\Http\Controllers\Frontend\ReferralLandingController::class, 'general'])
+    Route::get('r/{code}', [ReferralLandingController::class, 'general'])
         ->where('code', '[A-Za-z0-9]{6,32}')
+        ->block(15, 10)
         ->name('referral.landing');
-    Route::get('r/{code}/tool/{tool}', [\App\Http\Controllers\Frontend\ReferralLandingController::class, 'tool'])
+    Route::get('r/{code}/tool/{tool}', [ReferralLandingController::class, 'tool'])
         ->where('code', '[A-Za-z0-9]{6,32}')
         ->where('tool', '[A-Za-z0-9\-]+')
+        ->block(15, 10)
         ->name('referral.landing.tool');
-    Route::get('r/{code}/expert/{professional}', [\App\Http\Controllers\Frontend\ReferralLandingController::class, 'expert'])
+    Route::get('r/{code}/expert/{professional}', [ReferralLandingController::class, 'expert'])
         ->where('code', '[A-Za-z0-9]{6,32}')
         ->whereNumber('professional')
+        ->block(15, 10)
         ->name('referral.landing.expert');
 });
 
+Route::get('refer-and-earn/invitation', [ReferralLandingController::class, 'invitation'])
+    ->middleware('throttle:30,1,referral-invitation')->block(15, 10)->name('referral.invitation');
+Route::post('refer-and-earn/invitation', [ReferralLandingController::class, 'apply'])
+    ->middleware('throttle:10,1,referral-apply')->block(15, 10)->name('referral.apply');
+
 Route::post('login', [LoginController::class, 'login'])->middleware('throttle:5,1')->name('login.submit');
-Route::post('register', [LoginController::class, 'register'])->name('register.submit');
-Route::post('/register/send-otp', [App\Http\Controllers\Frontend\LoginController::class, 'sendOtp'])->name('register.send-otp');
-Route::post('/register/verify-otp', [App\Http\Controllers\Frontend\LoginController::class, 'verifyOtp'])->name('register.verify-otp');
-Route::post('/register/save-lead', [App\Http\Controllers\Frontend\LoginController::class, 'saveCustomerLead'])->name('register.save-lead');
-Route::post('/register/create-incomplete', [App\Http\Controllers\Frontend\LoginController::class, 'createIncompleteUser'])->name('register.create-incomplete');
-Route::post('/register/complete', [App\Http\Controllers\Frontend\LoginController::class, 'completeRegistration'])->name('register.complete');
+Route::middleware('guest:user,professional,admin')->group(function () {
+    Route::post('register', [CustomerSignupController::class, 'register'])
+        ->middleware('throttle:10,1,customer-signup-verify')->block(30, 10)->name('register.submit');
+    Route::post('/register/send-otp', [CustomerSignupController::class, 'sendOtp'])
+        ->middleware('throttle:5,1,customer-signup-send')->block(60, 10)->name('register.send-otp');
+    Route::post('/register/verify-otp', [CustomerSignupController::class, 'verifyOtp'])
+        ->middleware('throttle:10,1,customer-signup-verify')->block(15, 10)->name('register.verify-otp');
+    Route::post('/register/save-lead', [LoginController::class, 'saveCustomerLead'])
+        ->middleware('throttle:15,1,customer-signup-lead')->block(15, 10)->name('register.save-lead');
+    Route::post('/register/create-incomplete', [CustomerSignupController::class, 'createIncompleteUser'])
+        ->middleware('throttle:15,1,customer-signup-profile')->block(15, 10)->name('register.create-incomplete');
+    Route::post('/register/complete', [CustomerSignupController::class, 'completeRegistration'])
+        ->middleware('throttle:10,1,customer-signup-complete')->block(30, 10)->name('register.complete');
+});
 
 
 Route::get('admin/login', [AdminLoginController::class, 'showLoginForm'])->name('admin.login');
@@ -824,6 +842,8 @@ Route::middleware(['auth:user', 'terms.accepted'])->group(function () {
     Route::post('/submit-mcq-answers', [CustomerBookingController::class, 'submitMCQAnswers'])->name('user.mcq.submit');
 
     Route::get('/customer/refer-and-earn', ReferAndEarnController::class)->name('user.refer-and-earn.index');
+    Route::get('/customer/refer-and-earn/sharing', [ReferAndEarnController::class, 'sharingPanel'])
+        ->middleware('throttle:30,1,referral-sharing')->name('user.refer-and-earn.sharing');
 
     // Phase 3G/3I — YuktiPoints wallet reads + premium customer UX (no debit / grant / redeem).
     Route::get('/customer/yukti-points', [\App\Http\Controllers\Frontend\YuktiWalletController::class, 'index'])

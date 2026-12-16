@@ -5,12 +5,13 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\ActiveSession;
-use App\Models\OtpVerification;
 use App\Services\OtpService;
 use App\Services\YuktiRewards\ReferralAttributionService;
+use App\Services\YuktiRewards\ReferralCaptureStore;
 use App\Services\Terms\TermsAcceptanceService;
 use App\Support\Auth\AuthIntent;
 use App\Support\Auth\IntendedUrl;
+use App\Support\ReferAndEarn\InvitationPreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -151,6 +152,13 @@ class LoginController extends Controller
                 }
 
                 Auth::guard('user')->login($user, $remember);
+                $request->session()->forget(CustomerSignupController::ATTEMPT_KEY);
+                if (InvitationPreview::enabled($request)) {
+                    $capture = app(ReferralCaptureStore::class);
+                    if (isset($capture->get()['campaign_version_id'])) {
+                        $capture->forget();
+                    }
+                }
                 $request->session()->regenerate();
 
                 if ($bookingData) {
@@ -524,87 +532,6 @@ class LoginController extends Controller
         ], 422);
     }
     
-    /**
-     * Register a new user after OTP verification
-     */
-    public function register(Request $request)
-    {
-        // Validation - allow email to exist if registration is incomplete
-        $validated = $request->validate([
-            'first_name' => 'required|string|max:255',
-            'last_name'  => 'required|string|max:255',
-            'phone'      => 'required|string|min:10|max:15',
-            'email'      => 'required|email',
-            'password'   => 'required|min:6|confirmed',
-            'otp'        => 'required|string|size:6', // Changed to string|size:6
-        ]);
-        
-        $email = \App\Services\AccountRecovery::normalizeEmail($request->email);
-
-        // Check if email already exists with completed registration
-        $existingUser = User::query()
-            ->whereRaw('LOWER(email) = ?', [$email])
-            ->first();
-        if ($existingUser && $existingUser->registration_completed) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'This email address is already registered.'
-            ], 422);
-        }
-
-        // Verify OTP code
-        $verification = $this->otpService->verify($email, $request->otp);
-        if (!$verification['success']) {
-            return response()->json([
-                'status' => 'error',
-                'message' => $verification['message'],
-                'error_type' => $verification['error_type'] ?? 'unknown'
-            ], 422);
-        }
-
-        try {
-            // If incomplete user exists, delete it first
-            if ($existingUser && !$existingUser->registration_completed) {
-                $existingUser->delete();
-            }
-            
-            // Create user
-            $user = User::create([
-                'name'                   => $request->first_name . ' ' . $request->last_name,
-                'email'                  => $email,
-                'phone'                  => $request->phone,
-                'password'               => $request->password, // Will be hashed by the mutator
-                'email_verified'         => true,
-                'registration_completed' => true,
-                'registration_status'    => 'completed',
-                'password_set_at'        => now(),
-                'email_verified_at'      => now(),
-            ]);
-
-            // Bind first-touch referral capture after completed signup (no points granted).
-            $this->referralAttributions->bindCompletedRegistration($user);
-
-            AuthIntent::remember(AuthIntent::CUSTOMER);
-
-            // Return success response with redirect to customer login
-            return response()->json([
-                'status'  => 'success',
-                'message' => 'Your account has been created successfully. Please login.',
-                'redirect_url' => AuthIntent::loginUrl(AuthIntent::CUSTOMER),
-                'registered_email' => $request->email
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Failed to create user: ' . $e->getMessage(), [
-                'email' => $request->email
-            ]);
-            
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Failed to create your account. Please try again later.'
-            ], 500);
-        }
-    }
-
     public function logout(Request $request)
     {
         $user = Auth::guard('user')->user();

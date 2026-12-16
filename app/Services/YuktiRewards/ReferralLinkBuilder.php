@@ -24,9 +24,23 @@ class ReferralLinkBuilder
 
     public function generalUrl(User $user): string
     {
-        $code = $this->codeFor($user);
+        return $this->generalUrlForCode($this->codeFor($user));
+    }
 
-        return route('referral.landing', ['code' => $code->code]);
+    public function generalUrlForCode(ReferralCode $code): string
+    {
+        $parameters = ['code' => $code->code];
+
+        if (app()->isLocal()) {
+            return route('referral.landing', $parameters);
+        }
+
+        $root = rtrim(config('app.url'), '/');
+        if (app()->isProduction() && str_starts_with($root, 'http://')) {
+            $root = 'https://'.substr($root, 7);
+        }
+
+        return $root.route('referral.landing', $parameters, absolute: false);
     }
 
     public function toolUrl(User $user, Tool $tool): string

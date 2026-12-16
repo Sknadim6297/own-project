@@ -1,7 +1,9 @@
 @php
     $name = trim((string) $friend->referee?->name);
-    $category = match ($friend->referral_type) {
-        'expert' => 'Session',
+    $claim = $friend->purchaseClaim;
+    $reward = $claim?->reward;
+    $category = match ($claim?->purchase_type) {
+        'session' => 'Session',
         'tool' => 'Tool',
         'programme' => 'Programme',
         default => null,
@@ -11,6 +13,10 @@
         'tool_completion' => 'Completed a tool',
         default => null,
     } : null;
+
+    if ($claim?->completed_at) {
+        $completion = 'First purchase completed';
+    }
 @endphp
 
 <div class="re-fr">
@@ -22,7 +28,19 @@
             <span class="re-ok">✓ Joined</span>
             @if ($completion)
                 <span class="re-ok">✓ {{ $completion }}</span>
+            @elseif ($claim?->paid_at)
+                <span class="re-ok">✓ First purchase paid</span>
+            @endif
+            @if ($reward?->status === 'reversed')
+                <span>Reward reversed</span>
+            @elseif ($reward?->status === 'void')
+                <span>Reward not earned</span>
             @endif
         </div>
     </div>
+    @if ($reward?->status === 'earned' && $reward->grantEntry)
+        <div class="re-amt re-got">+{{ $formatPaise($reward->grantEntry->amount_paise) }}</div>
+    @elseif ($reward?->status === 'pending')
+        <div class="re-amt re-wait">{{ $formatPaise($reward->amount_paise) }} on the way</div>
+    @endif
 </div>

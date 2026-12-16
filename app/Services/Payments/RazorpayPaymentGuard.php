@@ -67,6 +67,44 @@ class RazorpayPaymentGuard
         }
     }
 
+    /** Strict consultation checkout proof: status must be captured and order-bound. */
+    public function assertCapturedOrderPayment(string $paymentId, string $orderId, int $expectedPaise): void
+    {
+        $this->capturedPaymentEvidence($paymentId, $orderId, $expectedPaise);
+    }
+
+    /**
+     * Fetch durable gateway evidence for internal purchase qualification.
+     * Unlike the legacy checkout verifier, qualification accepts captured payments
+     * only (never merely-authorized payments) and binds payment to its order.
+     */
+    public function capturedPaymentEvidence(string $paymentId, string $orderId, int $expectedPaise): \App\Services\ReferAndEarn\CapturedPaymentEvidence
+    {
+        if ($paymentId === '' || $orderId === '' || $expectedPaise <= 0) {
+            throw new RuntimeException('Payment evidence is incomplete.');
+        }
+
+        $payment = $this->api()->payment->fetch($paymentId);
+        $capturedId = (string) ($payment['id'] ?? '');
+        $capturedOrder = (string) ($payment['order_id'] ?? '');
+        $amount = (int) ($payment['amount'] ?? 0);
+        $currency = strtoupper((string) ($payment['currency'] ?? ''));
+        $status = strtolower((string) ($payment['status'] ?? ''));
+
+        if ($capturedId !== $paymentId || $capturedOrder !== $orderId || $amount !== $expectedPaise
+            || $currency !== 'INR' || $status !== 'captured') {
+            throw new RuntimeException('Payment is not authoritative captured evidence for this purchase.');
+        }
+
+        return \App\Services\ReferAndEarn\CapturedPaymentEvidence::fromGateway(
+            $capturedId,
+            $capturedOrder,
+            $amount,
+            $currency,
+            time(), // Local timestamp of this authoritative captured-status fetch.
+        );
+    }
+
     /**
      * Razorpay webhook authenticity: HMAC-SHA256 of the raw body with the webhook secret.
      */

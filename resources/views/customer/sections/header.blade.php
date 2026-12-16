@@ -113,7 +113,7 @@
     }
 @endphp
 
-<header class="sticky top-0 z-30 border-b border-divider bg-surface/95 backdrop-blur">
+<header class="@yield('customer-header-position', 'sticky top-0') z-30 border-b border-divider bg-surface/95 backdrop-blur">
     <div class="flex min-h-16 items-center justify-between gap-3 px-4 sm:px-6">
         <div class="flex min-w-0 items-center gap-3">
             <button
@@ -279,8 +279,9 @@
                     <div data-panel-dropdown-panel class="absolute right-0 mt-2 hidden w-52 rounded-panel border border-border bg-surface p-2 shadow-popover">
                         <a href="{{ route('user.profile.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">Profile</a>
                         <a href="{{ route('user.billing.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">Billing</a>
-                        <a href="{{ route('user.yukti-points.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">Refer &amp; Earn</a>
-                        @if (app()->isLocal() && config('refer-and-earn.preview_enabled') && $user->registration_completed)
+                        @php($showReferralPreview = \App\Support\ReferAndEarn\InvitationPreview::customer(request()) !== null)
+                        <a href="{{ route('user.yukti-points.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">{{ $showReferralPreview ? 'YuktiPoints' : 'Refer & Earn' }}</a>
+                        @if ($showReferralPreview)
                             <a href="{{ route('user.refer-and-earn.index') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">Refer &amp; Earn (preview)</a>
                         @endif
                         <a href="{{ route('user.logout') }}" class="block rounded-control px-3 py-2 text-sm font-medium text-error hover:bg-error-surface">Logout</a>

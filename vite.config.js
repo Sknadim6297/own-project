@@ -21,6 +21,7 @@ export default defineConfig({
                 'resources/css/yuktione-feedback.css',
                 'resources/js/yuktione-feedback.js',
                 'resources/js/password-reset-request.js',
+                'resources/js/refer-and-earn.js',
                 'resources/js/customer-registration.js',
                 'resources/js/professional-registration.js',
                 'resources/js/tazen-v2/panel.js',

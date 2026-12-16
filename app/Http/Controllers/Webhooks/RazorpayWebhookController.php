@@ -9,6 +9,8 @@ use App\Models\EventBooking;
 use App\Models\PaymentFailureLog;
 use App\Models\ProfessionalPlanPurchase;
 use App\Services\Payments\RazorpayPaymentGuard;
+use App\Services\Payments\ConsultationCheckoutIntents;
+use App\Models\ConsultationCheckoutIntent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -44,6 +46,21 @@ class RazorpayWebhookController extends Controller
 
         $eventId = (string) ($event['event_id'] ?? $event['id'] ?? '');
         $eventName = (string) ($event['event'] ?? '');
+
+        $paymentEntity = data_get($event, 'payload.payment.entity', []);
+        $refundEntity = data_get($event, 'payload.refund.entity', []);
+        $orderId = (string) ($paymentEntity['order_id'] ?? data_get($event, 'payload.order.entity.id', ''));
+        $intentPublicId = (string) data_get($paymentEntity, 'notes.consultation_checkout_intent', '');
+        $gatewayPaymentId = (string) ($paymentEntity['id'] ?? $refundEntity['payment_id'] ?? '');
+        $consultationIntent = $orderId !== ''
+            ? ConsultationCheckoutIntent::query()->where('razorpay_order_id', $orderId)->first()
+            : ($gatewayPaymentId !== '' ? ConsultationCheckoutIntent::query()->where('razorpay_payment_id', $gatewayPaymentId)->first() : null);
+        if (! $consultationIntent && $intentPublicId !== '') {
+            $consultationIntent = ConsultationCheckoutIntent::query()->where('public_id', $intentPublicId)->first();
+        }
+        if ($consultationIntent) {
+            app(ConsultationCheckoutIntents::class)->recordEvent($event, $payload, $consultationIntent);
+        }
 
         if (! $this->guard->claimEventOnce($eventId !== '' ? $eventId : sha1($payload))) {
             return response('Duplicate event', 200);
@@ -100,6 +117,21 @@ class RazorpayWebhookController extends Controller
 
         if ($paymentId === '') {
             return;
+        }
+
+        $durableIntent = $orderId !== ''
+            ? ConsultationCheckoutIntent::query()->where('razorpay_order_id', $orderId)->first()
+            : null;
+        if ($durableIntent && strtolower((string) ($payment['status'] ?? '')) === 'captured') {
+            try {
+                app(ConsultationCheckoutIntents::class)->markCaptured($orderId, $paymentId, $amount);
+            } catch (\Throwable $e) {
+                Log::error('Razorpay consultation webhook payment did not match its durable intent', [
+                    'order_id' => $orderId,
+                    'payment_id' => $paymentId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         if ($this->paymentAlreadyRecorded($paymentId)) {
@@ -163,6 +195,10 @@ class RazorpayWebhookController extends Controller
         $paymentId = (string) ($payment['id'] ?? '');
         $orderId = (string) ($payment['order_id'] ?? '');
         $intent = $orderId !== '' ? $this->guard->recallOrder($orderId) : null;
+
+        if ($orderId !== '') {
+            app(ConsultationCheckoutIntents::class)->markFailed($orderId);
+        }
 
         try {
             PaymentFailureLog::query()->create([

@@ -5,6 +5,20 @@
 @section('styles')
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap');
+        .yre-booking-shell{max-width:960px;margin:0 auto;min-height:calc(100vh - 110px);padding:22px 18px 40px;background:linear-gradient(180deg,#fbfafc,#f1eff3)}
+        .yre-booking-card{font-family:"DM Sans",sans-serif;max-width:520px;margin:20px auto;background:#fff;border:1px solid #e7e3ea;border-radius:20px;padding:20px;box-shadow:0 6px 24px rgba(60,20,50,.05);color:#1f1a24}
+        .yre-booking-card h2{font:600 17px Outfit,sans-serif;margin:0 0 12px}
+        .yre-expert{display:flex;gap:12px;align-items:center;padding-bottom:14px;border-bottom:1px solid #e7e3ea}
+        .yre-avatar{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;background:#7a5af5;color:#fff;font:600 20px Outfit,sans-serif}
+        .yre-expert-details{display:grid;gap:3px;min-width:0}.yre-expert-details strong{font:600 16px Outfit,sans-serif}.yre-expert-details span{font-size:13px;color:#77717a;line-height:1.4}.yre-expert-details .yre-more-sessions{font-size:12px}
+        .yre-credit{display:flex;gap:12px;align-items:center;background:#e7f6ee;border-radius:14px;padding:12px 14px;margin:14px 0}.yre-credit>div{flex:1}.yre-credit strong{display:block;font-weight:700}.yre-credit small{color:#6b6672}
+        .yre-switch{width:46px;height:26px;border:0;border-radius:999px;background:#c9c5cd;position:relative;flex:none;opacity:1!important;cursor:not-allowed}.yre-switch:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+        .yre-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:15px}.yre-total{border-top:1px solid #e7e3ea;margin-top:6px;padding-top:12px;font-weight:700;font-size:18px;font-family:Outfit,sans-serif}
+        .yre-phone-label{display:block;margin:14px 0 6px;font-size:13px;font-weight:600}.yre-phone{display:block;width:100%;height:44px;border:1px solid #ded7dc;border-radius:12px;padding:0 12px;font:500 15px "DM Sans",sans-serif;color:#241c27}
+        .yre-pay{display:block;width:100%;margin-top:14px;padding:12px 20px;border:0;border-radius:999px;background:#9e1452;color:#fff;font:700 15px "DM Sans",sans-serif;cursor:pointer}.yre-pay:hover{background:#851044}.yre-change{display:block;margin-top:10px;text-align:center;color:#9e1452;font-size:13px;font-weight:600}
+        .yre-fine{text-align:center;color:#77717a;font-size:12px;line-height:1.45;margin:14px 0 0}
+        @media(max-width:720px){.yre-booking-card{padding:20px;margin:12px auto}}
         .login-popup-title { font-size: 1.5rem !important; color: #1F1F1F !important; }
         .login-popup-title .wave-icon { font-size: 1.8rem !important; color: #8A0F4D !important; }
         .login-popup-custom {
@@ -31,20 +45,7 @@
 @endsection
 
 @section('content')
-<div class="yk-booking-shell mx-auto grid max-w-3xl gap-6">
-    <x-tazen-v2.panel.breadcrumbs :items="[
-        ['label' => 'Dashboard', 'url' => route('user.dashboard')],
-        ['label' => 'Booking Checkout'],
-    ]" />
-
-    <header>
-        <p class="text-sm font-semibold uppercase tracking-wide text-brand-primary">Consultations</p>
-        <h1 class="mt-1 font-display text-page-title font-semibold text-brand-secondary">Booking Checkout</h1>
-        <p class="mt-2 max-w-2xl text-sm leading-6 text-text-secondary sm:text-base">
-            Confirm your consultation details, add a contact number, and complete payment securely.
-        </p>
-    </header>
-
+<div class="yre-booking-shell">
     <div class="loading-overlay" id="loadingOverlay">
         <div class="loading-spinner"></div>
     </div>
@@ -96,97 +97,47 @@
             $user = Auth::guard('user')->user();
         @endphp
 
-        <article class="yk-booking-card box_booking_2">
-            <div class="yk-booking-card__head head">
-                <div class="title">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-brand-primary">Signed in as</p>
-                    <h3>{{ $user->name ?? 'N/A' }}</h3>
-                    <p>{{ $user->email ?? 'N/A' }}</p>
-                </div>
-            </div>
+        @php
+            $sessions = collect($bookingData['bookings'] ?? []);
+            $firstSession = $sessions->first() ?? [];
+            $creditAvailablePaise = (int) ($creditAvailablePaise ?? 0);
+            $creditAvailable = $creditAvailablePaise / 100;
+            $planLabel = isset($bookingData['plan_type']) &#183; ucwords(str_replace('_', ' ', $bookingData['plan_type'])) : 'Consultation';
+            $bookingDateLabel = !empty($firstSession['date']) &#183; \Carbon\Carbon::parse($firstSession['date'])->format('D j M') : 'Schedule unavailable';
+            $bookingTimeLabel = (string) ($firstSession['time_slot'] ?? '');
+        @endphp
 
-            <div class="yk-booking-card__body main">
-                <h2 class="mb-4 text-base font-semibold text-brand-secondary">Booking Summary</h2>
-
-                <dl class="yk-booking-dl">
-                    <div>
-                        <dt>Date &amp; time</dt>
-                        <dd>
-                            @if(!empty($bookingData['bookings']))
-                                <ul class="m-0 list-none space-y-1 p-0 text-right">
-                                    @foreach($bookingData['bookings'] as $booking)
-                                        <li>{{ \Carbon\Carbon::parse($booking['date'])->format('d M Y') }} · {{ $booking['time_slot'] ?? 'N/A' }}</li>
-                                    @endforeach
-                                </ul>
-                            @else
-                                No bookings found.
-                            @endif
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Service</dt>
-                        <dd>{{ $serviceName }}</dd>
-                    </div>
-                    @if(!empty($subServiceName))
-                        <div>
-                            <dt>Sub-service</dt>
-                            <dd>{{ $subServiceName }}</dd>
-                        </div>
+        <article class="yre-booking-card" aria-labelledby="yre-confirm-title">
+            <h2 id="yre-confirm-title">Confirm your booking</h2>
+            <div class="yre-expert">
+                <div class="yre-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr((string) ($professional->name ?? 'E'), 0, 1)) }}</div>
+                <div class="yre-expert-details">
+                    <strong>{{ $professional->name ?? 'Selected expert' }}</strong>
+                    <span>{{ $serviceName }} &#183; {{ $planLabel }} &#183; {{ $bookingDateLabel }}{{ $bookingTimeLabel !== '' ? ', '.$bookingTimeLabel : '' }}</span>
+                    @if($sessions->count() > 1)
+                        <span class="yre-more-sessions">{{ $sessions->count() }} scheduled sessions</span>
                     @endif
-                    <div>
-                        <dt>Plan type</dt>
-                        <dd>{{ isset($bookingData['plan_type']) ? ucwords(str_replace('_', ' ', $bookingData['plan_type'])) : 'N/A' }}</dd>
-                    </div>
-                    <div>
-                        <dt>Type</dt>
-                        <dd>Appointment</dd>
-                    </div>
-                    <div>
-                        <dt>Base amount</dt>
-                        <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency($baseAmount), 2) }}</dd>
-                    </div>
-                    <div>
-                        <dt>CGST (9%)</dt>
-                        <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency($cgst), 2) }}</dd>
-                    </div>
-                    <div>
-                        <dt>SGST (9%)</dt>
-                        <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency($sgst), 2) }}</dd>
-                    </div>
-                    <div>
-                        <dt>IGST (0%)</dt>
-                        <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency($igst), 2) }}</dd>
-                    </div>
-                    <div>
-                        <dt>Total (incl. GST)</dt>
-                        <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency($totalWithGst), 2) }}</dd>
-                    </div>
-                    <div>
-                        <dt>Professional</dt>
-                        <dd>{{ $professional['name'] ?? 'Booking Details' }}</dd>
-                    </div>
-                    <div>
-                        <dt>Address</dt>
-                        <dd>{{ $professional->profile->address ?? 'Booking Address is not available' }}</dd>
-                    </div>
-                </dl>
-
-                <div class="mt-6 rounded-panel border border-border bg-surface-muted/40 p-4">
-                    <h6 class="mb-2 text-sm font-semibold text-brand-secondary">Enter contact number for the booking</h6>
-                    <div class="form-group add_bottom_15 yk-booking-phone relative">
-                        <input type="tel" class="form-control" id="phone" name="phone" placeholder="10-digit mobile number" maxlength="10" pattern="\d{10}" autocomplete="tel" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
-                        <i class="icon_phone" aria-hidden="true"></i>
-                    </div>
-                    <p class="mt-2 text-xs text-text-muted">
-                        Support: {{ config('yuktione.email', 'info@yuktione.in') }} · {{ config('yuktione.phone_display', '+91 96050 08040') }}
-                    </p>
-                </div>
-
-                <div class="yk-booking-actions">
-                    <a href="javascript:void(0);" class="btn_1 full-width mb_5 booking">Book Now</a>
-                    <a href="{{ route('user.reset-booking') }}" class="btn_1 full-width outline mb_25">Change Booking</a>
                 </div>
             </div>
+
+            <div class="yre-credit" aria-describedby="yre-credit-note">
+                <div>
+                    <strong>Use your credit</strong>
+                    <small id="yre-credit-note">You have &#8377;{{ number_format($creditAvailable, 0) }} credit</small>
+                </div>
+                <button class="yre-switch" type="button" aria-pressed="false" aria-label="Credit use is not available yet" disabled></button>
+            </div>
+
+            <div class="yre-row"><span>Session fee</span><span>&#8377;{{ number_format((float) $baseAmount, 2) }}</span></div>
+            <div class="yre-row"><span>CGST (9%)</span><span>&#8377;{{ number_format((float) $cgst, 2) }}</span></div>
+            <div class="yre-row"><span>SGST (9%)</span><span>&#8377;{{ number_format((float) $sgst, 2) }}</span></div>
+            <div class="yre-row yre-total"><span>You pay</span><span>&#8377;{{ number_format((float) $totalWithGst, 2) }}</span></div>
+
+            <label class="yre-phone-label" for="phone">Contact number for this booking</label>
+            <input class="yre-phone" type="tel" id="phone" name="phone" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" autocomplete="tel" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
+            <button type="button" class="yre-pay booking">Pay and book</button>
+            <a class="yre-change" href="{{ route('user.reset-booking') }}">Change booking</a>
+            <p class="yre-fine">Up to &#8377;100 credit can be used per session. Credit use remains unavailable until the payment and reward policies are approved.</p>
         </article>
     @else
         <article class="yk-booking-card">

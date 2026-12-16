@@ -23,6 +23,7 @@ class ReferralCaptureStore
      *   target_type:?string,
      *   target_id:?int,
      *   referrer_user_id:int,
+     *   campaign_version_id?:int,
      *   destination_route:?string,
      *   destination_params?:array<string,mixed>
      * }  $payload
@@ -94,6 +95,7 @@ class ReferralCaptureStore
     public function forget(): void
     {
         session()->forget(self::SESSION_KEY);
+        request()->cookies->remove(self::COOKIE_NAME);
         Cookie::queue(Cookie::forget(self::COOKIE_NAME));
     }
 

@@ -341,6 +341,15 @@ if (registrationForm) {
                 window.location.assign(result.redirect_url);
             }, 900);
         } catch (error) {
+            if (error.validationErrors?.otp) {
+                currentUserId = null;
+                passwordSection.hidden = true;
+                otpSection.hidden = false;
+                backButton.hidden = false;
+                otpInputs.forEach((input) => { input.value = ''; });
+                updateOtpValue();
+                resendButton.focus();
+            }
             applyFieldErrors(error.validationErrors);
             showToast('error', error.message || 'Unable to create your account. Please try again.');
         } finally {

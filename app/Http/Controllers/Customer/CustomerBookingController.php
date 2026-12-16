@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use App\Models\McqAnswer;
 use App\Models\BookingTimedate;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -22,6 +23,7 @@ use App\Models\ProfessionalService;
 use App\Notifications\PaymentFailureNotification;
 use App\Services\Mobile\ExpertBookingCatalog;
 use App\Services\Payments\RazorpayPaymentGuard;
+use App\Services\Payments\ConsultationCheckoutIntents;
 
 class CustomerBookingController extends Controller
 {
@@ -145,6 +147,23 @@ class CustomerBookingController extends Controller
 
             $api = new Api($razorpayKey, $razorpaySecret);
 
+            $checkoutIntents = app(ConsultationCheckoutIntents::class);
+            $checkoutIntent = $checkoutIntents->begin((int) $user->id, $amount, [
+                'professional_id' => $professionalId,
+                'rate_id' => (int) $rate->id,
+                'plan_type' => $bookingData['plan_type'],
+                'booking_data' => $bookingData,
+                'gst_details' => [
+                    'base_amount' => $amounts['base_amount'],
+                    'cgst' => $amounts['cgst'],
+                    'sgst' => $amounts['sgst'],
+                    'igst' => $amounts['igst'],
+                    'total_with_gst' => $amounts['total'],
+                ],
+                'phone' => $request->phone,
+                'benefits_applied' => false,
+            ]);
+
             $order = $api->order->create([
                 'amount' => $amount,
                 'currency' => 'INR',
@@ -154,8 +173,11 @@ class CustomerBookingController extends Controller
                     'user_id' => (string) $user->id,
                     'professional_id' => (string) $professionalId,
                     'rate_id' => (string) $rate->id,
+                    'consultation_checkout_intent' => (string) $checkoutIntent->public_id,
                 ],
             ]);
+
+            $checkoutIntents->attachOrder($checkoutIntent, (string) $order->id);
 
             // Store order details in session
             session(['razorpay_order_id' => $order->id]);
@@ -266,19 +288,44 @@ class CustomerBookingController extends Controller
             }
 
             // Get booking data from session
-            $bookingData = session('booking_data');
-            $gstDetails = session('booking_gst_details');
-            $phone = session('customer_phone');
+            $checkoutIntent = \App\Models\ConsultationCheckoutIntent::query()
+                ->where('razorpay_order_id', $request->razorpay_order_id)
+                ->where('user_id', $user->id)
+                ->first();
+            if (! $checkoutIntent && ! is_array($intent)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This checkout could not be verified for your account. Please contact support if payment was captured.',
+                    'payment_id' => $request->razorpay_payment_id,
+                    'reconciliation' => 'checkout_intent_missing',
+                ], 409);
+            }
+            $durableQuote = $checkoutIntent?->quote_snapshot ?? [];
+            $bookingData = $durableQuote['booking_data'] ?? session('booking_data');
+            $gstDetails = $durableQuote['gst_details'] ?? session('booking_gst_details');
+            $phone = $durableQuote['phone'] ?? session('customer_phone');
 
             if (!$bookingData) {
                 Log::error('BOOKING: No booking data in session');
                 throw new \Exception('No booking data found in session');
             }
 
-            $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) ($gstDetails['total_with_gst'] ?? 0)) * 100));
-            if ($expectedPaise > 0) {
-                $this->payments->assertCapturedAmount($request->razorpay_payment_id, $expectedPaise);
+            $expectedPaise = (int) ($checkoutIntent?->expected_amount_paise
+                ?? $intent['paise']
+                ?? (int) round(((float) ($gstDetails['total'] ?? $gstDetails['total_with_gst'] ?? 0)) * 100));
+            if ($expectedPaise < 1) {
+                throw new \RuntimeException('Payment intent amount is invalid.');
             }
+            $this->payments->assertCapturedOrderPayment(
+                $request->razorpay_payment_id,
+                $request->razorpay_order_id,
+                $expectedPaise
+            );
+            app(ConsultationCheckoutIntents::class)->markCaptured(
+                $request->razorpay_order_id,
+                $request->razorpay_payment_id,
+                $expectedPaise
+            );
 
             $lock = Cache::lock('web-booking-verify:'.$request->razorpay_order_id, 30);
             if (! $lock->get()) {
@@ -335,6 +382,13 @@ class CustomerBookingController extends Controller
                 ->where('user_id', $user->id)
                 ->first();
             if ($existingPaid) {
+                // Idempotent recovery if the first post-booking evidence check was unavailable.
+                $this->recordReferralPurchaseEvidence($existingPaid);
+                app(ConsultationCheckoutIntents::class)->markConfirmed(
+                    (string) $request->razorpay_order_id,
+                    (string) $request->razorpay_payment_id
+                );
+
                 return response()->json([
                     'status' => 'success',
                     'message' => 'Payment already confirmed',
@@ -452,6 +506,7 @@ class CustomerBookingController extends Controller
             $booking->igst_amount = $gstDetails['igst'] ?? 0;
             $booking->payment_id = $request->razorpay_payment_id;
             $booking->payment_status = 'paid';
+            $booking->razorpay_order_id = $request->razorpay_order_id;
 
             $firstBookingDate = Carbon::parse($bookingData['bookings'][0]['date']);
             $booking->month = $firstBookingDate->format('M');
@@ -473,7 +528,26 @@ class CustomerBookingController extends Controller
                 ]
             ]);
             
-            $booking->save();
+            DB::transaction(function () use ($booking, $bookingData, $request): void {
+                $intentId = \App\Models\ConsultationCheckoutIntent::query()
+                    ->where('razorpay_order_id', $request->razorpay_order_id)
+                    ->where('razorpay_payment_id', $request->razorpay_payment_id)
+                    ->value('id');
+                $booking->consultation_checkout_intent_id = $intentId;
+                $booking->save();
+                foreach ($bookingData['bookings'] as $entry) {
+                    BookingTimedate::create([
+                        'booking_id' => $booking->id,
+                        'date' => Carbon::parse($entry['date'])->format('Y-m-d'),
+                        'time_slot' => $entry['time_slot'],
+                        'status' => 'pending',
+                    ]);
+                }
+            }, 3);
+            app(ConsultationCheckoutIntents::class)->markConfirmed(
+                (string) $request->razorpay_order_id,
+                (string) $request->razorpay_payment_id
+            );
             Log::info('BOOKING DEBUG: Booking saved successfully', ['booking_id' => $booking->id]);
 
             // Store booking info in session for MCQ modal
@@ -492,15 +566,8 @@ class CustomerBookingController extends Controller
                 ]);
             }
 
-            // Create booking time dates
-            foreach ($bookingData['bookings'] as $entry) {
-                BookingTimedate::create([
-                    'booking_id' => $booking->id,
-                    'date' => Carbon::parse($entry['date'])->format('Y-m-d'),
-                    'time_slot' => $entry['time_slot'],
-                    'status' => 'pending'
-                ]);
-            }
+            // Phase 6: sidecar qualification never changes checkout success.
+            $this->recordReferralPurchaseEvidence($booking->fresh());
 
             // Auto-generate free meeting links, notify parties, schedule reminders.
             try {
@@ -636,6 +703,28 @@ class CustomerBookingController extends Controller
                 'status' => 'error',
                 'message' => 'Payment verification failed. Please contact support if money was deducted.',
             ], 500);
+        }
+    }
+
+    private function recordReferralPurchaseEvidence(Booking $booking): void
+    {
+        try {
+            $qualification = app(\App\Services\ReferAndEarn\ReferralPurchaseQualification::class);
+            if (! $qualification->hasCampaignAttribution((int) $booking->user_id)) {
+                return;
+            }
+
+            $evidence = $this->payments->capturedPaymentEvidence(
+                (string) $booking->payment_id,
+                (string) $booking->razorpay_order_id,
+                \App\Services\ReferAndEarn\ReferralPurchaseQualification::decimalAmountToPaise($booking->amount),
+            );
+            $qualification->recordPaidBooking($booking, $evidence);
+        } catch (\Throwable $e) {
+            Log::warning('Referral purchase qualification deferred; booking remains confirmed.', [
+                'booking_id' => $booking->id,
+                'exception_type' => $e::class,
+            ]);
         }
     }
 

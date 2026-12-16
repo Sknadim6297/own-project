@@ -4,14 +4,13 @@ namespace App\Services\YuktiRewards;
 
 use App\Models\Professional;
 use App\Models\ReferralAttribution;
+use App\Models\ReferralCampaignVersion;
 use App\Models\ReferralCode;
 use App\Models\Tool;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class ReferralAttributionService
 {
@@ -31,6 +30,7 @@ class ReferralAttributionService
         string $referralType,
         ?string $toolKey = null,
         ?int $professionalId = null,
+        ?ReferralCampaignVersion $campaign = null,
     ): array {
         $fallback = route('home');
 
@@ -77,6 +77,12 @@ class ReferralAttributionService
             'destination_params' => $resolved['destination_params'],
         ];
 
+        if ($campaign !== null) {
+            $payload['campaign_version_id'] = $campaign->id;
+            // A revoked code or unavailable target is not a valid first touch.
+            $this->currentCapture();
+        }
+
         $stored = $this->store->remember($payload, overwrite: false);
 
         return [
@@ -97,47 +103,47 @@ class ReferralAttributionService
             return null;
         }
 
-        if (ReferralAttribution::query()->where('referee_user_id', $referee->id)->exists()) {
-            $this->store->forget();
-
-            return ReferralAttribution::query()->where('referee_user_id', $referee->id)->first();
+        $capture = $this->store->get();
+        $attribution = ReferralAttribution::query()->where('referee_user_id', $referee->id)->first();
+        if ($attribution === null && $capture !== null) {
+            $attribution = $this->bindVerifiedCapture($referee, $capture, pinCampaign: false);
         }
 
+        if ($attribution !== null || $capture !== null) {
+            $this->store->forget();
+        }
+
+        return $attribution;
+    }
+
+    /** Return the effective first touch, not necessarily the link just opened. */
+    public function currentCapture(): ?array
+    {
         $capture = $this->store->get();
         if ($capture === null) {
             return null;
         }
 
-        $referrerId = (int) $capture['referrer_user_id'];
-        if ($referrerId === (int) $referee->id) {
-            $this->store->forget();
-            Log::info('Referral bind skipped: self-referral', ['user_id' => $referee->id]);
-
-            return null;
-        }
-
-        $code = ReferralCode::query()
-            ->where('code', (string) $capture['code'])
-            ->where('is_active', true)
-            ->first();
-
-        if ($code === null || (int) $code->user_id !== $referrerId) {
+        $code = $this->capturedCode($capture);
+        if ($code === null || ! $this->targetsStillValid($capture)) {
             $this->store->forget();
 
             return null;
         }
 
-        // Re-validate target still public if tool/expert.
-        if (! $this->targetsStillValid($capture)) {
-            $this->store->forget();
+        return ['code' => $code, 'capture' => $capture];
+    }
 
+    /** Bind trusted session proof inside the signup transaction; never mutate the session here. */
+    public function bindVerifiedCapture(User $referee, array $capture, bool $pinCampaign): ?ReferralAttribution
+    {
+        if (! $referee->registration_completed || (int) $capture['referrer_user_id'] === (int) $referee->id
+            || now()->timestamp >= (int) ($capture['expires_at'] ?? 0)) {
             return null;
         }
-
-        $idempotencyKey = 'signup:'.$referee->id;
 
         try {
-            $attribution = DB::transaction(function () use ($capture, $code, $referee, $referrerId, $idempotencyKey) {
+            return DB::transaction(function () use ($capture, $referee, $pinCampaign) {
                 $existing = ReferralAttribution::query()
                     ->where('referee_user_id', $referee->id)
                     ->lockForUpdate()
@@ -146,30 +152,46 @@ class ReferralAttributionService
                     return $existing;
                 }
 
-                return ReferralAttribution::query()->create([
-                    'referrer_user_id' => $referrerId,
+                $code = $this->capturedCode($capture, lock: true);
+                if ($code === null || ! $this->targetsStillValid($capture)) {
+                    return null;
+                }
+
+                $attribution = new ReferralAttribution([
+                    'referrer_user_id' => $code->user_id,
                     'referee_user_id' => $referee->id,
                     'referral_code' => $code->code,
                     'referral_type' => (string) $capture['referral_type'],
                     'target_type' => $capture['target_type'] ?? null,
                     'target_id' => isset($capture['target_id']) ? (int) $capture['target_id'] : null,
                     'status' => 'joined',
-                    'idempotency_key' => $idempotencyKey,
+                    'idempotency_key' => 'signup:'.$referee->id,
                     'signed_up_at' => now(),
                 ]);
+                if ($pinCampaign && isset($capture['campaign_version_id'])) {
+                    $campaign = ReferralCampaignVersion::query()->find($capture['campaign_version_id']);
+                    if ($campaign === null) {
+                        return null;
+                    }
+                    $attribution->campaignVersion()->associate($campaign);
+                }
+                $attribution->save();
+
+                return $attribution;
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            $attribution = ReferralAttribution::query()->where('referee_user_id', $referee->id)->first();
-        } catch (QueryException $e) {
-            if (! $this->isUniqueViolation($e)) {
-                throw $e;
-            }
-            $attribution = ReferralAttribution::query()->where('referee_user_id', $referee->id)->first();
+            return ReferralAttribution::query()->where('referee_user_id', $referee->id)->lockForUpdate()->firstOrFail();
         }
+    }
 
-        $this->store->forget();
+    private function capturedCode(array $capture, bool $lock = false): ?ReferralCode
+    {
+        $query = ReferralCode::query()->with('user:id,name,registration_completed')
+            ->where('code', $capture['code'])->where('is_active', true)
+            ->where('user_id', $capture['referrer_user_id']);
+        $code = $lock ? $query->lockForUpdate()->first() : $query->first();
 
-        return $attribution;
+        return $code?->user?->registration_completed ? $code : null;
     }
 
     /**
@@ -330,12 +352,4 @@ class ReferralAttributionService
         return false;
     }
 
-    private function isUniqueViolation(QueryException $e): bool
-    {
-        $message = strtolower($e->getMessage());
-
-        return str_contains($message, 'unique')
-            || str_contains($message, 'duplicate')
-            || (string) $e->getCode() === '23000';
-    }
 }

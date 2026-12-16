@@ -41,16 +41,17 @@
         ];
     }
 
+    $showReferralPreview = \App\Support\ReferAndEarn\InvitationPreview::customer(request()) !== null;
     $rewardLinks = [
         [
-            'label' => 'Refer & Earn',
+            'label' => $showReferralPreview ? 'YuktiPoints' : 'Refer & Earn',
             'url' => route('user.yukti-points.index'),
             'icon' => 'spark',
             'active' => request()->routeIs('user.yukti-points.*'),
         ],
     ];
 
-    if (app()->isLocal() && config('refer-and-earn.preview_enabled') && auth('user')->user()?->registration_completed) {
+    if ($showReferralPreview) {
         $rewardLinks[] = [
             'label' => 'Refer & Earn (preview)',
             'url' => route('user.refer-and-earn.index'),

@@ -1016,9 +1016,13 @@ class HomeController extends Controller
     public function booking()
     {
         $services = Service::latest()->get();
+        $customer = Auth::guard('user')->user();
+        $creditAvailablePaise = $customer
+            ? app(\App\Services\ReferAndEarn\ReferralCreditLedger::class)->balances($customer)['available']
+            : 0;
         
         // Always show the booking page - let the view handle missing data gracefully
-        return view('customer.booking.booking', compact('services'));
+        return view('customer.booking.booking', compact('services', 'creditAvailablePaise'));
     }
 
     public function getServiceQuestions($slug)

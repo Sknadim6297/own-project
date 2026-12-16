@@ -6,6 +6,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	@php
 		$brandName = config('yuktione.name', 'YuktiOne');
+		$showReferralSharing = app(\App\Services\ReferAndEarn\ReferralSharing::class)->availableOnPage(request());
 		$isAuthenticationRoute = request()->routeIs('login', 'professional.login', 'terms.accept.show');
 		$isCustomerPanelFlow = request()->routeIs(
 			'user.booking',
@@ -85,6 +86,10 @@
 
 	@yield('styles')
 	@stack('styles')
+	@if ($showReferralSharing)
+		@include('frontend.refer-and-earn.partials.sharing-styles')
+		@vite('resources/js/refer-and-earn.js')
+	@endif
 
 	<!-- Bootstrap Bundle -->
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -315,6 +320,10 @@
 		</div>
 	@else
 		@yield('content')
+	@endif
+
+	@if ($showReferralSharing)
+		@include('frontend.refer-and-earn.partials.share-with-friend')
 	@endif
 	
 	@if (!$isAuthenticationRoute && (!isset($showFooter) || $showFooter))

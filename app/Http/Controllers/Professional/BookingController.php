@@ -231,6 +231,22 @@ class BookingController extends Controller
             }
         }
 
+        // The INR referral claim is independent of the existing YuktiPoints hook.
+        try {
+            $booking->load('timedates');
+            $allCompleted = $booking->timedates->isNotEmpty()
+                && $booking->timedates->every(fn ($td) => (string) $td->status === 'completed');
+            if ($allCompleted && (string) $booking->payment_status === 'paid') {
+                app(\App\Services\ReferAndEarn\ReferralPurchaseQualification::class)
+                    ->recordCompletedBooking((int) $booking->id);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Refer & Earn booking completion evidence could not be recorded.', [
+                'booking_id' => $booking->id,
+                'exception_type' => $e::class,
+            ]);
+        }
+
         return response()->json(['success' => true, 'message' => 'Booking status updated successfully.']);
     }
     

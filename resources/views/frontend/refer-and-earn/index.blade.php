@@ -2,14 +2,14 @@
 
 @section('title', 'Refer & Earn | YuktiOne')
 @section('main-padding', '')
+@section('customer-header-position', 'relative')
 
 @push('styles')
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-    <link href="{{ asset('frontend/assets/css/refer-and-earn.css') }}?v={{ filemtime(public_path('frontend/assets/css/refer-and-earn.css')) }}" rel="stylesheet">
+    @include('frontend.refer-and-earn.partials.sharing-styles')
 @endpush
 
 @section('content')
-    <div class="refer-earn" data-refer-earn>
+    <div class="refer-earn" data-refer-earn @include('frontend.refer-and-earn.partials.share-data')>
         <div class="re-wrap">
             <section aria-labelledby="refer-earn-title">
                 @if ($beforeLaunch)
@@ -36,9 +36,8 @@
                         </div>
                         <div class="re-bal">
                             <small>Your credit</small>
-                            {{-- No INR ledger yet. Never display YuktiPoints as rupees. --}}
-                            <div class="re-num">₹0</div>
-                            <div class="re-way">+ ₹0 on the way</div>
+                            <div class="re-num">{{ $availableCredit }}</div>
+                            <div class="re-way">+ {{ $pendingCredit }} on the way</div>
                             <button type="button" class="re-btn" disabled title="Credit redemption is not available yet">Use it now</button>
                         </div>
                     </div>
@@ -59,7 +58,7 @@
                     <div class="re-card re-friends">
                         <div class="re-fhead">
                             <h3>Your friends</h3>
-                            <button type="button" class="re-tlink" data-credit-history aria-controls="refer-earn-history" aria-expanded="false">View credit history ›</button>
+                            <button type="button" class="re-tlink" data-credit-history aria-controls="refer-earn-history" aria-expanded="{{ $historyExpanded ? 'true' : 'false' }}">{{ $historyExpanded ? 'Hide history ‹' : 'View credit history ›' }}</button>
                         </div>
                         <div>
                             @forelse ($friends as $friend)
@@ -68,8 +67,27 @@
                                 <p class="re-empty">No friends have joined through your invite yet.</p>
                             @endforelse
                         </div>
-                        <div class="re-hist" id="refer-earn-history" hidden>
-                            <p class="re-empty">No credit transactions yet.</p>
+                        <div class="re-hist" id="refer-earn-history" @if (!$historyExpanded) hidden @endif>
+                            @forelse ($creditHistory as $entry)
+                                <div class="re-hr">
+                                    <span>{{ $entry->created_at->format('j M') }} · {{ match ($entry->kind) {
+                                        'grant' => 'Referral credit earned',
+                                        'spend' => 'Credit used',
+                                        'expire' => 'Credit expired',
+                                        'restore' => 'Credit restored',
+                                        'reversal' => 'Credit reversed',
+                                    } }}</span>
+                                    <b @class(['re-p' => $entry->isCredit(), 're-m' => !$entry->isCredit()])>{{ $entry->isCredit() ? '+' : '−' }}{{ $formatPaise($entry->amount_paise) }}</b>
+                                </div>
+                            @empty
+                                <p class="re-empty">{{ $creditHistory->onFirstPage() ? 'No credit transactions yet.' : 'No credit transactions on this page.' }}</p>
+                            @endforelse
+                            @if ($creditHistory->hasPages())
+                                <nav class="re-hr" aria-label="Credit history pages">
+                                    @if ($creditHistory->previousPageUrl())<a class="re-tlink" href="{{ $creditHistory->previousPageUrl() }}">‹ Previous</a>@endif
+                                    @if ($creditHistory->nextPageUrl())<a class="re-tlink" href="{{ $creditHistory->nextPageUrl() }}">Next ›</a>@endif
+                                </nav>
+                            @endif
                         </div>
                     </div>
 
@@ -84,5 +102,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('frontend/assets/js/refer-and-earn.js') }}?v={{ filemtime(public_path('frontend/assets/js/refer-and-earn.js')) }}" defer></script>
+    @vite('resources/js/refer-and-earn.js')
 @endpush
