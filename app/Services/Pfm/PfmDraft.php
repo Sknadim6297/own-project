@@ -2,6 +2,7 @@
 
 namespace App\Services\Pfm;
 
+use App\Support\Pfm\PfmCatalog;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -131,10 +132,8 @@ class PfmDraft
             return;
         }
 
-        foreach (array_keys(session()->all()) as $sessionKey) {
-            if (! is_string($sessionKey) || ! str_starts_with($sessionKey, self::KEY_PREFIX)) {
-                continue;
-            }
+        foreach (PfmCatalog::toolKeys() as $toolKey) {
+            $sessionKey = $this->key($toolKey);
             $draft = session($sessionKey);
             if (! is_array($draft)) {
                 continue;

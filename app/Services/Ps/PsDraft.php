@@ -2,6 +2,7 @@
 
 namespace App\Services\Ps;
 
+use App\Support\ParentingSpirituality\PsCatalog;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -82,10 +83,8 @@ class PsDraft
             return;
         }
 
-        foreach (array_keys(session()->all()) as $sessionKey) {
-            if (! is_string($sessionKey) || ! str_starts_with($sessionKey, self::KEY_PREFIX)) {
-                continue;
-            }
+        foreach (PsCatalog::toolKeys() as $toolKey) {
+            $sessionKey = $this->key($toolKey);
             $draft = session($sessionKey);
             if (! is_array($draft)) {
                 continue;

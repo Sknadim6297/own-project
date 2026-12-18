@@ -241,6 +241,11 @@ class IntendedUrl
             $path = '/';
         }
 
+        $basePath = '/'.trim((string) request()->getBaseUrl(), '/');
+        if ($basePath !== '/' && ($path === $basePath || str_starts_with($path, $basePath.'/'))) {
+            $path = substr($path, strlen($basePath)) ?: '/';
+        }
+
         if (! empty($parts['query'])) {
             $path .= '?'.$parts['query'];
         }

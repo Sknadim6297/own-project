@@ -199,7 +199,7 @@
 
                 <p class="text-center text-sm text-text-secondary">
                     <span id="registerPrompt">{{ $initialRole === 'professional' ? 'New professional on YuktiOne?' : 'New customer on YuktiOne?' }}</span>
-                    <a id="registerLink" href="{{ $initialRole === 'professional' ? route('professional.register') : route('register', ['as' => 'customer']) }}" class="font-semibold text-brand-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
+                    <a id="registerLink" href="{{ $initialRole === 'professional' ? route('professional.register', request()->only(['return_to', 'intended', 'redirect'])) : route('register', array_merge(['as' => 'customer'], request()->only(['return_to', 'intended', 'redirect']))) }}" class="font-semibold text-brand-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
                         {{ $initialRole === 'professional' ? 'Register as a Professional' : 'Register as a Customer' }}
                     </a>
                 </p>
@@ -338,6 +338,17 @@
             // Ignore history failures; form role still works.
         }
     };
+    const buildRegisterUrl = (baseUrl) => {
+        const destination = new URL(baseUrl, window.location.href);
+        const current = new URL(window.location.href);
+        ['return_to', 'intended', 'redirect'].forEach((key) => {
+            const value = current.searchParams.get(key);
+            if (value) {
+                destination.searchParams.set(key, value);
+            }
+        });
+        return destination.toString();
+    };
     const setRole = (nextRole, focusTab = false) => {
         if (!roleLinks[nextRole]) {
             return;
@@ -351,7 +362,7 @@
         const config = roleLinks[role];
         form.action = config.action;
         document.getElementById('forgotLink').href = config.forgot;
-        document.getElementById('registerLink').href = config.register;
+        document.getElementById('registerLink').href = buildRegisterUrl(config.register);
         document.getElementById('registerLink').textContent = config.label;
         document.getElementById('registerPrompt').textContent = config.prompt;
         document.getElementById('roleEyebrow').textContent = config.eyebrow;
