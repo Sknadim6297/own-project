@@ -19,28 +19,6 @@
         .yre-pay{display:block;width:100%;margin-top:14px;padding:12px 20px;border:0;border-radius:999px;background:#9e1452;color:#fff;font:700 15px "DM Sans",sans-serif;cursor:pointer}.yre-pay:hover{background:#851044}.yre-change{display:block;margin-top:10px;text-align:center;color:#9e1452;font-size:13px;font-weight:600}
         .yre-fine{text-align:center;color:#77717a;font-size:12px;line-height:1.45;margin:14px 0 0}
         @media(max-width:720px){.yre-booking-card{padding:20px;margin:12px auto}}
-        .login-popup-title { font-size: 1.5rem !important; color: #1F1F1F !important; }
-        .login-popup-title .wave-icon { font-size: 1.8rem !important; color: #8A0F4D !important; }
-        .login-popup-custom {
-            background: #ffffff !important;
-            border: 1px solid #D9D9DE !important;
-            border-radius: 1.25rem !important;
-            color: #6B6B7A !important;
-            padding: 25px 20px !important;
-        }
-        .login-popup-btn {
-            background-color: #8A0F4D !important;
-            border: none !important;
-            border-radius: 0.75rem !important;
-            box-shadow: none !important;
-            color: white !important;
-            font-size: 1rem !important;
-            font-weight: 600 !important;
-            padding: 12px 30px !important;
-        }
-        .login-popup-btn:hover { background-color: #6E0B3C !important; box-shadow: none !important; transform: none !important; }
-        .login-popup-close { color: #6B6B7A !important; font-size: 1.5rem !important; opacity: 1 !important; }
-        .login-popup-close:hover { color: #1F1F1F !important; }
     </style>
 @endsection
 
@@ -326,16 +304,17 @@ document.addEventListener('DOMContentLoaded', function () {
                                     error.response.json().then(errorData => {
                                         console.error('PAYMENT: Server error response:', errorData);
                                         if (errorData.redirect) {
-                                            Swal.fire({
-                                                title: 'Hey! You forgot to login',
-                                                text: '',
-                                                showCloseButton: true,
-                                                showCancelButton: false,
-                                                confirmButtonText: 'Login',
-                                                confirmButtonColor: '#8A0F4D'
-                                            }).then(() => {
-                                                window.location.href = errorData.redirect;
-                                            });
+                                            if (window.YuktioneAuthGate && typeof window.YuktioneAuthGate.show === 'function') {
+                                                window.YuktioneAuthGate.show({
+                                                    title: 'Sign in to continue',
+                                                    message: 'Please sign in to complete your booking payment.',
+                                                    returnUrl: window.location.href,
+                                                });
+                                            } else {
+                                                window.location.href = errorData.redirect.includes('return_to=') || errorData.redirect.includes('redirect=')
+                                                    ? errorData.redirect
+                                                    : (errorData.redirect + (errorData.redirect.includes('?') ? '&' : '?') + 'return_to=' + encodeURIComponent(window.location.href));
+                                            }
                                         } else {
                                             if (typeof toastr !== 'undefined') {
                                                 toastr.error(errorData.message || 'Payment verification failed');
@@ -417,24 +396,20 @@ document.addEventListener('DOMContentLoaded', function () {
                     
                     // Handle authentication errors specifically
                     if (data.redirect) {
-                        Swal.fire({
-                            title: '<span class="login-popup-title">Hey! You forgot to login</span>',
-                            text: '',
-                            showCloseButton: true,
-                            showCancelButton: false,
-                            confirmButtonText: 'Login',
-                            customClass: {
-                                popup: 'login-popup-custom',
-                                confirmButton: 'login-popup-btn',
-                                closeButton: 'login-popup-close'
-                            },
-                            confirmButtonColor: '#8A0F4D'
-                        }).then((result) => {
-                            if (result.isConfirmed) {
-                                window.location.href = data.redirect;
-                            }
-                        });
-                    } else {
+                        if (window.YuktioneAuthGate && typeof window.YuktioneAuthGate.show === 'function') {
+                            window.YuktioneAuthGate.show({
+                                title: 'Sign in to continue',
+                                message: 'Please sign in to complete your booking payment.',
+                                returnUrl: window.location.href,
+                            });
+                        } else {
+                            window.location.href = data.redirect.includes('return_to=') || data.redirect.includes('redirect=')
+                                ? data.redirect
+                                : (data.redirect + (data.redirect.includes('?') ? '&' : '?') + 'return_to=' + encodeURIComponent(window.location.href));
+                        }
+                    } else if (window.YuktioneToast) {
+                        window.YuktioneToast.error(data.message);
+                    } else if (typeof toastr !== 'undefined') {
                         toastr.error(data.message);
                     }
                 }
@@ -451,16 +426,19 @@ document.addEventListener('DOMContentLoaded', function () {
                     // Server responded with error status
                     error.response.json().then(errorData => {
                         if (errorData.redirect) {
-                            Swal.fire({
-                                title: 'Hey! You forgot to login',
-                                text: '',
-                                showCloseButton: true,
-                                showCancelButton: false,
-                                confirmButtonText: 'Login',
-                                confirmButtonColor: '#8A0F4D'
-                            }).then(() => {
-                                window.location.href = errorData.redirect;
-                            });
+                            if (window.YuktioneAuthGate && typeof window.YuktioneAuthGate.show === 'function') {
+                                window.YuktioneAuthGate.show({
+                                    title: 'Sign in to continue',
+                                    message: 'Please sign in to complete your booking payment.',
+                                    returnUrl: window.location.href,
+                                });
+                            } else {
+                                window.location.href = errorData.redirect.includes('return_to=') || errorData.redirect.includes('redirect=')
+                                    ? errorData.redirect
+                                    : (errorData.redirect + (errorData.redirect.includes('?') ? '&' : '?') + 'return_to=' + encodeURIComponent(window.location.href));
+                            }
+                        } else if (window.YuktioneToast) {
+                            window.YuktioneToast.error(errorData.message || 'Payment initiation failed');
                         } else {
                             toastr.error(errorData.message || 'Payment initiation failed');
                         }

@@ -51,6 +51,13 @@ class LoginController extends Controller
                 return redirect()->route('terms.accept.show');
             }
 
+            // Honor return_to/intended when already authenticated (e.g. auth-gate → login).
+            IntendedUrl::captureFromRequest(request(), 'user');
+            $intended = IntendedUrl::pull('user');
+            if ($intended) {
+                return redirect($intended);
+            }
+
             // Phase 12 / Excel Row 16: logged-in customers must see a clear message,
             // with Join as a Professional still available.
             return view('frontend.login.already-logged-in', [
@@ -84,6 +91,8 @@ class LoginController extends Controller
         }
 
         AuthIntent::remember(AuthIntent::CUSTOMER);
+        // Preserve tool/booking return URLs across the login form (and validation retries).
+        IntendedUrl::captureFromRequest(request(), 'user');
 
         return view('frontend.login.login', [
             'authRole' => AuthIntent::CUSTOMER,
@@ -234,10 +243,14 @@ class LoginController extends Controller
     /**
      * Resolve where a customer should land after a successful login.
      * Prefer a guard-safe intended destination, then booking resume, else home (`/`).
-     * Query/body `redirect` values are ignored (open-redirect risk).
+     * Prefer the sanitized session intended URL (auth middleware, login/register
+     * return_to|intended|redirect params, or tool save flows). Raw params are never
+     * trusted directly — only IntendedUrl::sanitize() destinations are used.
      */
     private function resolvePostLoginRedirect(Request $request): string
     {
+        IntendedUrl::captureFromRequest($request, 'user');
+
         $intended = IntendedUrl::pull('user');
         if ($intended !== null) {
             return $intended;
@@ -312,6 +325,12 @@ class LoginController extends Controller
     public function showRegisterForm()
     {
         if (Auth::guard('user')->check()) {
+            IntendedUrl::captureFromRequest(request(), 'user');
+            $intended = IntendedUrl::pull('user');
+            if ($intended) {
+                return redirect($intended);
+            }
+
             return view('frontend.login.already-logged-in', [
                 'context' => 'register',
                 'dashboardUrl' => route('user.dashboard'),
@@ -341,6 +360,8 @@ class LoginController extends Controller
 
             return redirect()->route('professional.register');
         }
+
+        IntendedUrl::captureFromRequest(request(), 'user');
 
         $startAsCustomer = $requestedRole === AuthIntent::CUSTOMER;
         if ($startAsCustomer) {
@@ -636,6 +657,7 @@ class LoginController extends Controller
         $request->validate([
             'user_id' => 'required|exists:users,id',
             'password' => 'required|min:6|confirmed',
+            'referral_code' => ['sometimes', 'nullable', 'string', 'regex:/\A[A-Za-z0-9]{6,32}\z/'],
         ]);
 
         try {
@@ -659,14 +681,32 @@ class LoginController extends Controller
             $user->refresh();
 
             // Bind first-touch referral capture only after verified completed signup (no points).
-            $this->referralAttributions->bindCompletedRegistration($user);
+            // Mobile may pass referral_code explicitly (no website session cookie).
+            $mobileCode = $request->input('referral_code');
+            if (is_string($mobileCode) && trim($mobileCode) !== '') {
+                $pinCampaign = (bool) config('refer-and-earn.preview_enabled', true)
+                    && (bool) config('refer-and-earn.invitation_preview_enabled', false);
+                $this->referralAttributions->bindCodeAtRegistration($user, $mobileCode, $pinCampaign);
+            } else {
+                $this->referralAttributions->bindCompletedRegistration($user);
+            }
 
             AuthIntent::remember(AuthIntent::CUSTOMER);
+
+            // Keep the originating destination across register → OTP → login.
+            IntendedUrl::captureFromRequest($request, 'user');
+            $loginUrl = AuthIntent::loginUrl(AuthIntent::CUSTOMER);
+            $intended = session(IntendedUrl::USER_KEY) ?? session('url.intended');
+            $safeIntended = IntendedUrl::sanitize(is_string($intended) ? $intended : null, 'user');
+            if ($safeIntended) {
+                $separator = str_contains($loginUrl, '?') ? '&' : '?';
+                $loginUrl .= $separator.'return_to='.rawurlencode($safeIntended);
+            }
 
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Registration completed successfully. Please login.',
-                'redirect_url' => AuthIntent::loginUrl(AuthIntent::CUSTOMER),
+                'redirect_url' => $loginUrl,
                 'registered_email' => $user->email
             ]);
         } catch (\Exception $e) {

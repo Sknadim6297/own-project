@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="{{ asset('admin/assets/libs/flatpickr/flatpickr.min.css') }}">
     <link rel="stylesheet" href="{{ asset('admin/assets/libs/@tarekraafat/autocomplete.js/css/autoComplete.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
+    @vite('resources/css/yuktione-feedback.css')
     <!-- Replace CDN SweetAlert2 with local version if available, or use alternative CDN -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.0.0/dist/sweetalert2.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -63,8 +64,11 @@
         </div>
         {{-- @include('admin.sections.footer') --}}
 
+        <x-yuktione.feedback />
+
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+        @vite('resources/js/yuktione-feedback.js')
         <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>    
         <script src="{{ asset('admin/assets/libs/@popperjs/core/umd/popper.min.js') }}"></script>
         <script src="{{ asset('admin/assets/libs/bootstrap/js/bootstrap.bundle.min.js') }}"></script>

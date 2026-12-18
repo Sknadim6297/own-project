@@ -86,6 +86,11 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
     Route::resource('logo', LogoController::class);
     Route::resource('manage_admins', ManageAdminController::class);
     Route::resource('admin_menus', AdminMenuController::class);
+
+    Route::get('app-versions', [\App\Http\Controllers\Admin\AppVersionController::class, 'edit'])
+        ->name('app-versions.edit');
+    Route::put('app-versions', [\App\Http\Controllers\Admin\AppVersionController::class, 'update'])
+        ->name('app-versions.update');
     Route::resource('categorybox', CategoryBoxController::class);
     Route::get('/get-sub-services/{serviceId}', [\App\Http\Controllers\Admin\CategoryBoxController::class, 'getSubServices'])->name('get.sub.services');
     Route::resource('faq', FAQController::class);

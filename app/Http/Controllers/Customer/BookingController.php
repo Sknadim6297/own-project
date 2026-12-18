@@ -3,20 +3,21 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Mail\EventBookingSummaryMail;
+use App\Mail\PaymentFailureMail;
 use App\Models\EventBooking;
+use App\Models\PaymentFailureLog;
 use App\Models\Service;
+use App\Notifications\PaymentFailureNotification;
+use App\Services\Payments\RazorpayPaymentGuard;
+use App\Support\Auth\IntendedUrl;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\EventBookingSummaryMail;
-use App\Mail\PaymentFailureMail;
 use Razorpay\Api\Api;
-use App\Models\PaymentFailureLog;
-use App\Notifications\PaymentFailureNotification;
-use App\Services\Payments\RazorpayPaymentGuard;
-use Carbon\Carbon;
 
 class BookingController extends Controller
 {
@@ -26,10 +27,20 @@ class BookingController extends Controller
 
     public function checkLogin(Request $request)
     {
-        if (!Auth::guard('user')->check()) {
+        if (! Auth::guard('user')->check()) {
+            IntendedUrl::captureFromRequest($request, 'user');
+            if (! session()->has(IntendedUrl::USER_KEY) && $request->headers->has('Referer')) {
+                IntendedUrl::put($request->headers->get('Referer'), 'user');
+            }
+
+            $returnTo = session(IntendedUrl::USER_KEY);
+
             return response()->json([
                 'logged_in' => false,
-                'message' => 'Please login to continue.'
+                'message' => 'Please login to continue.',
+                'login_url' => $returnTo
+                    ? route('login', ['return_to' => $returnTo])
+                    : route('login'),
             ], 401);
         }
         if ($request->has('check') && $request->input('check') === true) {

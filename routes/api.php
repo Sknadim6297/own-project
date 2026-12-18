@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ProfessionalAvailabilityController;
+use App\Http\Controllers\Api\V1\AppVersionController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CustomerCareController;
 use App\Http\Controllers\Api\V1\ExpertBookingController;
@@ -18,7 +19,13 @@ use App\Http\Controllers\Api\V1\MyWaterIntakeController;
 use App\Http\Controllers\Api\V1\MyWeightJourneyController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\ProgrammeEventController;
+use App\Http\Controllers\Api\V1\MyBillingController;
+use App\Http\Controllers\Api\V1\MyReferAndEarnController;
+use App\Http\Controllers\Api\V1\MySavedToolsController;
+use App\Http\Controllers\Api\V1\MySupportChatController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\ReferralInviteApiController;
+use App\Http\Controllers\Api\V1\SiteContentController;
 use App\Http\Controllers\Api\V1\ProfessionalAuthController;
 use App\Http\Controllers\Api\V1\ProfessionalDashboardController;
 use App\Http\Controllers\Api\V1\ProfessionalRegistrationController;
@@ -76,6 +83,20 @@ Route::prefix('v1')->group(function () {
         });
     });
 
+    Route::post('/referrals/preview', [ReferralInviteApiController::class, 'preview'])
+        ->middleware('throttle:30,1');
+
+    Route::prefix('content')->middleware('throttle:60,1')->group(function () {
+        Route::get('/faq', [SiteContentController::class, 'faq']);
+        Route::get('/terms', [SiteContentController::class, 'terms']);
+        Route::get('/privacy', [SiteContentController::class, 'privacy']);
+        Route::post('/contact', [SiteContentController::class, 'contact'])->middleware('throttle:10,1');
+    });
+
+    // Public native app update check (no auth). Safe defaults when config is missing/disabled.
+    Route::get('/app/version', [AppVersionController::class, 'show'])
+        ->middleware('throttle:60,1');
+
     Route::middleware(['auth:sanctum', 'api.token.user', 'api.active.session'])->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::get('/profile', [ProfileController::class, 'show']);
@@ -89,6 +110,18 @@ Route::prefix('v1')->group(function () {
         Route::prefix('my')->group(function () {
             Route::get('/bookings', [MyBookingsController::class, 'index']);
             Route::get('/activity/summary', [MyActivityController::class, 'summary']);
+            Route::get('/saved-tools', [MySavedToolsController::class, 'index']);
+            Route::delete('/saved-tools/{source}/{id}', [MySavedToolsController::class, 'destroy'])
+                ->whereIn('source', ['pfm', 'ps', 'cit'])
+                ->whereNumber('id');
+            Route::get('/refer-and-earn', [MyReferAndEarnController::class, 'show']);
+            Route::get('/refer-and-earn/credit-history', [MyReferAndEarnController::class, 'creditHistory']);
+            Route::get('/billing', [MyBillingController::class, 'index']);
+            Route::get('/billing/{id}', [MyBillingController::class, 'show'])->whereNumber('id');
+            Route::get('/billing/{id}/invoice', [MyBillingController::class, 'invoicePdf'])->whereNumber('id');
+            Route::get('/support-chat', [MySupportChatController::class, 'show']);
+            Route::post('/support-chat', [MySupportChatController::class, 'send'])
+                ->middleware('throttle:30,1');
             Route::get('/mood-checkins', [MyActivityController::class, 'moods']);
             Route::get('/journal-entries', [MyActivityController::class, 'journal']);
             Route::get('/journal-entries/{entry}', [MyActivityController::class, 'showJournal'])

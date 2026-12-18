@@ -66,12 +66,24 @@ class ProfileController extends Controller
         $this->ensureCustomerProfile($user);
         $profile = $user->customerProfile;
 
+        // ConvertEmptyStringsToNull turns "" into null before validation. Use exists()
+        // so an explicit clear is applied to both users + customer_profiles (website parity).
+        $phone = $request->exists('phone')
+            ? ($validated['phone'] ?? null)
+            : ($profile->phone ?? $user->phone);
+        $address = $request->exists('address')
+            ? ($validated['address'] ?? null)
+            : $profile->address;
+        $notes = $request->exists('notes')
+            ? ($validated['notes'] ?? null)
+            : $profile->notes;
+
         $data = [
             'name' => $validated['name'],
             'email' => $email,
-            'phone' => $validated['phone'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'notes' => $validated['notes'] ?? null,
+            'phone' => $phone,
+            'address' => $address,
+            'notes' => $notes,
             'city' => $validated['city'],
             'state' => $validated['state'],
             'zip_code' => $validated['zip_code'],
@@ -86,7 +98,7 @@ class ProfileController extends Controller
         $user->update([
             'name' => $validated['name'],
             'email' => $email,
-            'phone' => $validated['phone'] ?? $user->phone,
+            'phone' => $phone,
         ]);
 
         $user->refresh()->load('customerProfile');

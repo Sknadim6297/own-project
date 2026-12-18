@@ -591,6 +591,18 @@
         $professionalRegisterUrl = route('professional.register');
         $customerLoginUrl = route('login', ['role' => 'customer']);
         $genericLoginUrl = route('login');
+        $returnTo = request()->query('return_to')
+            ?? request()->query('intended')
+            ?? request()->query('redirect');
+        $safeReturnTo = is_string($returnTo)
+            ? \App\Support\Auth\IntendedUrl::sanitize($returnTo, 'user')
+            : null;
+        if ($safeReturnTo) {
+            $customerLoginUrl .= (str_contains($customerLoginUrl, '?') ? '&' : '?')
+                .'return_to='.rawurlencode($safeReturnTo);
+            $genericLoginUrl .= (str_contains($genericLoginUrl, '?') ? '&' : '?')
+                .'return_to='.rawurlencode($safeReturnTo);
+        }
     @endphp
 
     <div id="accountTypeStep" class="yk-signup" @if ($startAsCustomer) hidden @endif>

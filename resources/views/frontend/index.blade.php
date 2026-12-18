@@ -604,48 +604,6 @@
 	.text{
 		color: white;
 	}
-.login-popup-title {
-        font-size: 1.5rem !important;
-        color: white !important;
-    }
-
-    .login-popup-title .wave-icon {
-        font-size: 1.8rem !important;
-    }
-
-    .login-popup-custom {
-        background: linear-gradient(135deg, #152a70, #c51010, #f39c12) !important;
-        color: white !important;
-        border-radius: 15px !important;
-        padding: 25px 20px !important;
-    }
-
-    .login-popup-btn {
-        background-color: #1e0d60 !important;
-        color: white !important;
-        font-size: 1.2rem !important;
-        font-weight: 600 !important;
-        padding: 12px 30px !important;
-        border-radius: 50px !important;
-        border: none !important;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
-    }
-
-    .login-popup-btn:hover {
-        transform: translateY(-3px) !important;
-        box-shadow: 0 6px 20px rgba(0,0,0,0.3) !important;
-    }
-    
-    .login-popup-close {
-        color: white !important;
-        opacity: 0.8 !important;
-        font-size: 1.5rem !important;
-    }
-    
-    .login-popup-close:hover {
-        opacity: 1 !important;
-    }
-
     /* New Launches Section Styling */
     .new-launches-section {
         background-color: #f8f9fa !important;

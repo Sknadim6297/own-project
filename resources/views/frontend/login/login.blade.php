@@ -321,7 +321,16 @@
         const config = roleLinks[role];
         if (!config?.pageUrl || !window.history?.replaceState) return;
         try {
-            window.history.replaceState({}, '', config.pageUrl);
+            // Keep return_to / intended / redirect so post-login restore survives role tab sync.
+            const next = new URL(config.pageUrl, window.location.origin);
+            const current = new URL(window.location.href);
+            ['return_to', 'intended', 'redirect'].forEach((key) => {
+                const value = current.searchParams.get(key);
+                if (value) {
+                    next.searchParams.set(key, value);
+                }
+            });
+            window.history.replaceState({}, '', next.pathname + next.search);
             document.title = role === 'professional'
                 ? 'Professional Sign In | YuktiOne'
                 : 'Customer Sign In | YuktiOne';

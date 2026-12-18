@@ -2,15 +2,18 @@
 
 namespace App\Services\YuktiRewards;
 
+use App\Helpers\DisplayName;
 use App\Models\Professional;
 use App\Models\ReferralAttribution;
 use App\Models\ReferralCampaignVersion;
 use App\Models\ReferralCode;
 use App\Models\Tool;
 use App\Models\User;
+use App\Services\ReferAndEarn\ReferralSharing;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ReferralAttributionService
 {
@@ -116,6 +119,88 @@ class ReferralAttributionService
         return $attribution;
     }
 
+    /**
+     * Mobile / API signup path: bind a referral code supplied at registration complete.
+     * Same first-touch + self-referral rules as session capture; never grants rewards.
+     */
+    public function bindCodeAtRegistration(User $referee, string $code, bool $pinCampaign = false): ?ReferralAttribution
+    {
+        if (! $referee->registration_completed) {
+            return null;
+        }
+
+        $existing = ReferralAttribution::query()->where('referee_user_id', $referee->id)->first();
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $resolved = $this->resolveReferral($code, 'general', null, null);
+        if ($resolved === null) {
+            return null;
+        }
+
+        if ((int) $resolved['code']->user_id === (int) $referee->id) {
+            return null;
+        }
+
+        $ttlMinutes = max(1, (int) config('yuktione_rewards.referral_capture_ttl_minutes', 4320));
+        $capture = [
+            'code' => $resolved['code']->code,
+            'referral_type' => 'general',
+            'target_type' => null,
+            'target_id' => null,
+            'referrer_user_id' => (int) $resolved['code']->user_id,
+            'destination_route' => $resolved['destination_route'],
+            'destination_params' => $resolved['destination_params'],
+            'captured_at' => now()->timestamp,
+            'expires_at' => now()->addMinutes($ttlMinutes)->timestamp,
+        ];
+
+        if ($pinCampaign) {
+            $campaign = ReferralCampaignVersion::query()->latest('version')->first();
+            if ($campaign !== null) {
+                $capture['campaign_version_id'] = $campaign->id;
+            }
+        }
+
+        return $this->bindVerifiedCapture($referee, $capture, $pinCampaign);
+    }
+
+    /**
+     * Public preview for a referral code (no private referee data).
+     *
+     * @return array{ok:bool,code:?string,inviter:?string,discount_label:?string,message:?string}
+     */
+    public function previewCode(string $code): array
+    {
+        $resolved = $this->resolveReferral($code, 'general', null, null);
+        if ($resolved === null) {
+            return [
+                'ok' => false,
+                'code' => null,
+                'inviter' => null,
+                'discount_label' => null,
+                'message' => 'This referral code is invalid or unavailable.',
+            ];
+        }
+
+        $resolved['code']->loadMissing('user:id,name');
+        $campaign = ReferralCampaignVersion::query()->latest('version')->first();
+        $discount = $campaign?->friend_discount_paise;
+        $inviterName = DisplayName::present($resolved['code']->user?->name ?? null);
+        $inviter = Str::before($inviterName, ' ') ?: 'A friend';
+
+        return [
+            'ok' => true,
+            'code' => $resolved['code']->code,
+            'inviter' => $inviter,
+            'discount_label' => $discount === null
+                ? null
+                : ReferralSharing::formatPaise((int) $discount),
+            'message' => null,
+        ];
+    }
+
     /** Return the effective first touch, not necessarily the link just opened. */
     public function currentCapture(): ?array
     {
@@ -217,6 +302,7 @@ class ReferralAttributionService
         }
 
         $row = ReferralCode::query()
+            ->with('user:id,name,registration_completed')
             ->where('code', strtoupper(trim($code)))
             ->where('is_active', true)
             ->first();
@@ -225,7 +311,7 @@ class ReferralAttributionService
             return null;
         }
 
-        $referrer = User::query()->whereKey($row->user_id)->first();
+        $referrer = $row->user;
         if ($referrer === null || ! $referrer->registration_completed) {
             return null;
         }

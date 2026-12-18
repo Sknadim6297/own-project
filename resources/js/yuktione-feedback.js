@@ -1,6 +1,6 @@
 const toastRegion = document.querySelector('[data-yuktione-toast-region]');
 const feedbackRoot = document.querySelector('[data-yuktione-feedback]');
-const toastLimit = 4;
+const toastLimit = 3;
 const toastEntries = new Map();
 
 const icons = {
@@ -16,6 +16,15 @@ const titles = {
     warning: 'Please note',
     info: 'Information',
 };
+
+function stripHtml(value) {
+    if (typeof value !== 'string') {
+        return '';
+    }
+    const template = document.createElement('template');
+    template.innerHTML = value;
+    return (template.content.textContent || '').trim();
+}
 
 function normalizedType(type) {
     return Object.hasOwn(icons, type) ? type : 'info';
@@ -35,12 +44,17 @@ function removeToast(key, element) {
 }
 
 function showToast(type, message, options = {}) {
-    if (!toastRegion || typeof message !== 'string' || !message.trim()) {
+    if (!toastRegion) {
+        return null;
+    }
+
+    const cleanMessage = stripHtml(typeof message === 'string' ? message : String(message ?? ''));
+    if (!cleanMessage) {
         return null;
     }
 
     const safeType = normalizedType(type);
-    const key = `${safeType}:${message.trim()}`;
+    const key = `${safeType}:${cleanMessage}`;
     const existing = toastEntries.get(key);
     if (existing) {
         return existing.element;
@@ -53,9 +67,10 @@ function showToast(type, message, options = {}) {
 
     const duration = options.duration === 0
         ? 0
-        : (Number.isFinite(options.duration) && options.duration > 0 ? options.duration : 5000);
+        : (Number.isFinite(options.duration) && options.duration > 0 ? options.duration : 4200);
+    const compact = options.compact !== false;
     const toast = document.createElement('section');
-    toast.className = `yk-toast yk-toast--${safeType}`;
+    toast.className = `yk-toast yk-toast--${safeType}${compact ? ' yk-toast--compact' : ''}`;
     toast.tabIndex = -1;
     toast.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
     toast.setAttribute('aria-live', safeType === 'error' ? 'assertive' : 'polite');
@@ -74,7 +89,7 @@ function showToast(type, message, options = {}) {
 
     const text = document.createElement('div');
     text.className = 'yk-toast__message';
-    text.textContent = message;
+    text.textContent = cleanMessage;
     body.append(title, text);
 
     let progressBar = null;
@@ -292,6 +307,32 @@ window.YuktioneToast = Object.freeze({
     info: (message, options) => showToast('info', message, options),
 });
 
+/** Bridge legacy toastr.* calls into the shared Yuktione toast (one system). */
+(function installToastrBridge() {
+    const bridge = {
+        options: (typeof window.toastr === 'object' && window.toastr?.options) ? window.toastr.options : {},
+        success(message, title) {
+            return showToast('success', message, title ? { title, compact: false } : undefined);
+        },
+        error(message, title) {
+            return showToast('error', message, title ? { title, compact: false } : undefined);
+        },
+        warning(message, title) {
+            return showToast('warning', message, title ? { title, compact: false } : undefined);
+        },
+        info(message, title) {
+            return showToast('info', message, title ? { title, compact: false } : undefined);
+        },
+        clear() {
+            toastEntries.forEach((entry, key) => removeToast(key, entry.element));
+        },
+        remove() {
+            this.clear();
+        },
+    };
+    window.toastr = bridge;
+})();
+
 window.YuktioneDialog = Object.freeze({
     confirm: (options) => createDialog(options, 'confirm'),
     destructive: (options) => createDialog({ ...options, variant: 'danger' }, 'confirm'),
@@ -306,7 +347,9 @@ feedbackRoot?.addEventListener('click', (event) => {
 
 feedbackRoot?.querySelectorAll('[data-yuktione-flash]').forEach((flash) => {
     const type = flash.getAttribute('data-yuktione-flash');
+    const customTitle = flash.getAttribute('data-yuktione-flash-title');
     showToast(type, flash.textContent.trim(), {
-        title: flash.getAttribute('data-yuktione-flash-title') || undefined,
+        title: customTitle || undefined,
+        compact: !customTitle,
     });
 });

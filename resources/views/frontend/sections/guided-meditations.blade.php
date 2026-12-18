@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="{{ asset('frontend/assets/css/yuktione-guided-meditations.css') }}?v={{ @filemtime(public_path('frontend/assets/css/yuktione-guided-meditations.css')) }}">
 <link rel="stylesheet" href="{{ asset('frontend/assets/css/yuktione-auth-gate.css') }}?v={{ @filemtime(public_path('frontend/assets/css/yuktione-auth-gate.css')) }}">
 </head>
-<body data-user-authenticated="{{ $authenticated ? '1' : '0' }}" data-login-url="{{ route('login') }}">
+<body data-user-authenticated="{{ $authenticated ? '1' : '0' }}" data-login-url="{{ route('login') }}" data-register-url="{{ route('register') }}">
 
 <div class="wrap" id="ykMedApp" data-cloud="{{ $authenticated ? '1' : '0' }}" data-save-url="{{ route('tools.guided-meditations.sessions.store') }}" data-delete-url="{{ route('tools.guided-meditations.sessions.destroy', ['session' => '__SESSION__']) }}" data-login-url="{{ route('login') }}"><div class="card"><div class="gm-back"><a href="{{ route('tools.index') }}">&larr; Back to Tools</a><a href="{{ route('login') }}" id="accountLink" hidden>Sign in to sync</a></div>
 

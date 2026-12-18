@@ -109,8 +109,20 @@
 
   function requireAuth(actionLabel) {
     if (cfg.authenticated) return true;
+    if (window.YuktioneAuthGate && typeof window.YuktioneAuthGate.show === 'function') {
+      window.YuktioneAuthGate.show({
+        title: 'Sign in to continue',
+        message: `${actionLabel} needs a customer account. We will bring you back here after you sign in.`,
+        returnUrl: window.location.href,
+      });
+      return false;
+    }
     toast(`${actionLabel} needs a customer account`);
-    window.setTimeout(() => { window.location.assign(cfg.loginUrl); }, 700);
+    const loginBase = cfg.loginUrl || '/login';
+    const joiner = loginBase.includes('?') ? '&' : '?';
+    window.setTimeout(() => {
+      window.location.assign(loginBase + joiner + 'return_to=' + encodeURIComponent(window.location.href));
+    }, 700);
     return false;
   }
 

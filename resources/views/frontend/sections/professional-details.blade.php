@@ -547,51 +547,26 @@
                 });
             }
 
-            // Function to show login popup for plan selection
+            // Shared YuktiOne auth gate (preserves return_to for post-login restore).
             function showLoginPopupForPlanSelection(planButton) {
-                console.log('showLoginPopupForPlanSelection called');
-                console.log('Swal available:', typeof Swal !== 'undefined');
-                
-                const plan = planButton.getAttribute('data-plan');
-                const planDisplayName = plan.split('_')
-                    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(' ');
+                const plan = planButton ? planButton.getAttribute('data-plan') : '';
+                const planDisplayName = plan
+                    ? plan.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+                    : 'a consultation plan';
+                const message = 'Please sign in to select ' + planDisplayName + ' and continue booking with this expert.';
+                const returnUrl = window.location.href;
 
-                console.log('Plan:', plan, 'Display name:', planDisplayName);
-
-                // Check if Swal is available
-                if (typeof Swal === 'undefined') {
-                    console.error('SweetAlert2 not loaded!');
-                    alert('Please login to select a consultation plan and proceed with booking.');
-                    window.location.href = "/login?redirect=" + encodeURIComponent(window.location.href);
+                if (window.YuktioneAuthGate && typeof window.YuktioneAuthGate.show === 'function') {
+                    window.YuktioneAuthGate.show({
+                        title: 'Sign in to continue',
+                        message: message,
+                        returnUrl: returnUrl,
+                    });
                     return;
                 }
 
-                console.log('Showing SweetAlert popup...');
-
-                // Show the login popup with custom styling
-                Swal.fire({
-                    title: '<span class="login-popup-title">Hey! You forgot to login</span>',
-                    html: '<p style="color: white; margin: 15px 0;">Please login to select a consultation plan and proceed with booking.</p>',
-                    showCloseButton: true,
-                    showCancelButton: false,
-                    confirmButtonText: 'Login',
-                    customClass: {
-                        popup: 'login-popup-custom',
-                        confirmButton: 'login-popup-btn',
-                        closeButton: 'login-popup-close'
-                    },
-                    confirmButtonColor: '#1e0d60',
-                    background: 'linear-gradient(135deg, #152a70, #c51010, #f39c12)',
-                    backdrop: 'rgba(0,0,0,0.8)'
-                }).then((result) => {
-                    console.log('SweetAlert result:', result);
-                    if (result.isConfirmed) {
-                        // Redirect to login with current professional page as intended destination
-                        window.location.href = "/login?redirect=" + encodeURIComponent(window.location.href);
-                    }
-                    // If cancelled, do nothing - user stays on current page
-                });
+                window.location.href = (document.body.dataset.loginUrl || '/login')
+                    + '?return_to=' + encodeURIComponent(returnUrl);
             }
 
             // Function to actually select the plan (for authenticated users)

@@ -15,6 +15,7 @@
     <link href="{{ asset('frontend/assets/css/yuktione-programmes-empty.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programmes-empty.css')) }}" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite('resources/css/yuktione-feedback.css')
+    <link href="{{ asset('frontend/assets/css/yuktione-auth-gate.css') }}?v={{ @filemtime(public_path('frontend/assets/css/yuktione-auth-gate.css')) ?: time() }}" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     @vite('resources/css/tazen.css')
@@ -26,7 +27,7 @@
     @yield('styles')
     @stack('styles')
 </head>
-<body data-yuktione-panel="customer" class="min-h-screen bg-background font-sans text-text-primary antialiased">
+<body data-yuktione-panel="customer" class="min-h-screen bg-background font-sans text-text-primary antialiased" data-user-authenticated="{{ auth('user')->check() ? '1' : '0' }}" data-login-url="{{ route('login') }}" data-register-url="{{ route('register') }}">
     <a href="#main-content" class="sr-only fixed left-4 top-4 z-50 rounded-control bg-brand-primary px-4 py-3 font-semibold text-white focus:not-sr-only">
         Skip to main content
     </a>
@@ -62,6 +63,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @vite('resources/js/tazen-v2/panel.js')
     @vite('resources/js/yuktione-feedback.js')
+    <script src="{{ asset('frontend/assets/js/yuktione-auth-gate.js') }}?v={{ @filemtime(public_path('frontend/assets/js/yuktione-auth-gate.js')) ?: time() }}" defer></script>
 
     <script>
         $(document).ready(function() {

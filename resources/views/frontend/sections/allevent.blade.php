@@ -637,48 +637,6 @@
     textarea::-webkit-scrollbar-thumb:hover {
         background: #a8a8a8;
     }
-        /* Login Popup Custom Styling */
-    .login-popup-title {
-        font-size: 1.5rem !important;
-        color: white !important;
-    }
-
-    .login-popup-title .wave-icon {
-        font-size: 1.8rem !important;
-    }
-
-    .login-popup-custom {
-        background: linear-gradient(135deg, #152a70, #c51010, #f39c12) !important;
-        color: white !important;
-        border-radius: 15px !important;
-        padding: 25px 20px !important;
-    }
-
-    .login-popup-btn {
-        background-color: #1e0d60 !important;
-        color: white !important;
-        font-size: 1.2rem !important;
-        font-weight: 600 !important;
-        padding: 12px 30px !important;
-        border-radius: 50px !important;
-        border: none !important;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
-    }
-
-    .login-popup-btn:hover {
-        transform: translateY(-3px) !important;
-        box-shadow: 0 6px 20px rgba(0,0,0,0.3) !important;
-    }
-    
-    .login-popup-close {
-        color: white !important;
-        opacity: 0.8 !important;
-        font-size: 1.5rem !important;
-    }
-    
-    .login-popup-close:hover {
-        opacity: 1 !important;
-    }
    </style>
 @endsection
 @section('content')
@@ -1599,28 +1557,15 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(res => {
             if (res.status === 401) {
-                // User is not logged in, show SweetAlert
-                Swal.fire({
-                    title: '<span class="login-popup-title">Hey! You forgot to login</span>',
-                    text: '',
-                    showCloseButton: true,
-                    showCancelButton: false,
-                    confirmButtonText: 'Login',
-                    customClass: {
-                        popup: 'login-popup-custom',
-                        confirmButton: 'login-popup-btn',
-                        closeButton: 'login-popup-close'
-                    },
-                    confirmButtonColor: '#1e0d60'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        const redirectUrl = encodeURIComponent(window.location.href);
-                        window.location.href = "{{ route('login') }}" + '?redirect=' + redirectUrl;
-                    } else {
-                        // Clear saved data if user cancels
-                        clearFormData();
-                    }
-                });
+                if (window.YuktioneAuthGate && typeof window.YuktioneAuthGate.show === 'function') {
+                    window.YuktioneAuthGate.show({
+                        title: 'Sign in to continue',
+                        message: 'Please sign in to book this programme. We will bring you back here afterwards.',
+                        returnUrl: window.location.href,
+                    });
+                } else {
+                    window.location.href = "{{ route('login') }}" + '?return_to=' + encodeURIComponent(window.location.href);
+                }
                 throw new Error('Unauthorized');
             }
             if (!res.ok) {
@@ -1739,28 +1684,15 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(res => {
             if (res.status === 401) {
-                // Show SweetAlert for login prompt
-                Swal.fire({
-                    title: '<span class="login-popup-title">Hey! You forgot to login</span>',
-                    text: '',
-                    showCloseButton: true,
-                    showCancelButton: false,
-                    confirmButtonText: 'Login',
-                    customClass: {
-                        popup: 'login-popup-custom',
-                        confirmButton: 'login-popup-btn',
-                        closeButton: 'login-popup-close'
-                    },
-                    confirmButtonColor: '#1e0d60'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        const redirectUrl = encodeURIComponent(window.location.href);
-                        window.location.href = "{{ route('login') }}" + '?redirect=' + redirectUrl;
-                    } else {
-                        // Clear saved data if user cancels
-                        clearFormData();
-                    }
-                });
+                if (window.YuktioneAuthGate && typeof window.YuktioneAuthGate.show === 'function') {
+                    window.YuktioneAuthGate.show({
+                        title: 'Sign in to continue',
+                        message: 'Please sign in to complete this programme booking. We will bring you back here afterwards.',
+                        returnUrl: window.location.href,
+                    });
+                } else {
+                    window.location.href = "{{ route('login') }}" + '?return_to=' + encodeURIComponent(window.location.href);
+                }
                 throw new Error('Unauthorized');
             }
             if (!res.ok) {

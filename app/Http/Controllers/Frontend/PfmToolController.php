@@ -8,6 +8,7 @@ use App\Models\Tool;
 use App\Services\Pfm\PfmCalculator;
 use App\Services\Pfm\PfmDraft;
 use App\Services\Pfm\PfmRecorder;
+use App\Support\Auth\IntendedUrl;
 use App\Support\Pfm\DebtEmiPresentation;
 use App\Support\Pfm\GoalProjection;
 use App\Support\Pfm\PfmCatalog;
@@ -195,13 +196,17 @@ class PfmToolController extends Controller
 
         if (! Auth::guard('user')->check()) {
             if ($editingInPlace) {
+                IntendedUrl::put(route($meta['route'].'.results'), 'user');
+                session(['pfm.pending_tool' => $toolKey]);
+
                 return redirect()->route('login');
             }
             $draft->markAwaitingLogin($toolKey);
-            session([
-                'url.intended' => route($meta['route'].'.finish', ['as_draft' => $asDraft ? 1 : 0]),
-                'pfm.pending_tool' => $toolKey,
-            ]);
+            IntendedUrl::put(
+                route($meta['route'].'.finish', ['as_draft' => $asDraft ? 1 : 0]),
+                'user'
+            );
+            session(['pfm.pending_tool' => $toolKey]);
 
             return redirect()->route('login');
         }
@@ -275,7 +280,7 @@ class PfmToolController extends Controller
             abort(403);
         }
         if (! Auth::guard('user')->check()) {
-            session(['url.intended' => route($meta['route'])]);
+            IntendedUrl::put(route($meta['route']), 'user');
 
             return redirect()->route('login');
         }
@@ -305,6 +310,11 @@ class PfmToolController extends Controller
         $toolKey = $this->routeToolKey();
         $meta = $this->requireTool($toolKey);
         if (! Auth::guard('user')->check()) {
+            IntendedUrl::put(
+                route($meta['route'].'.finish', ['as_draft' => $request->boolean('as_draft') ? 1 : 0]),
+                'user'
+            );
+
             return redirect()->route('login');
         }
         if ($draft->result($toolKey) === null) {
@@ -330,6 +340,8 @@ class PfmToolController extends Controller
         $toolKey = $this->routeToolKey();
         $meta = $this->requireTool($toolKey);
         if (! Auth::guard('user')->check()) {
+            IntendedUrl::put(route($meta['route'].'.history'), 'user');
+
             return redirect()->route('login');
         }
 
@@ -360,6 +372,8 @@ class PfmToolController extends Controller
         $toolKey = $this->routeToolKey();
         $meta = $this->requireTool($toolKey);
         if (! Auth::guard('user')->check()) {
+            IntendedUrl::put(route($meta['route'].'.history.show', $calculation), 'user');
+
             return redirect()->route('login');
         }
         $this->authorizeRecord($calculation, $toolKey);
@@ -505,6 +519,8 @@ class PfmToolController extends Controller
         $toolKey = $this->routeToolKey();
         $meta = $this->requireTool($toolKey);
         if ($this->supportsEditInPlace($toolKey) && ! Auth::guard('user')->check()) {
+            IntendedUrl::put(route($meta['route'].'.history.show', $calculation), 'user');
+
             return redirect()->route('login');
         }
         $this->authorizeRecord($calculation, $toolKey);

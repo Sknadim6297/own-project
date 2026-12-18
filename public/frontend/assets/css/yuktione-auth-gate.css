@@ -93,22 +93,40 @@
     transition: background-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 
-.yk-auth-gate__actions a {
+.yk-auth-gate__actions a[data-auth-gate-sign-in] {
     border-color: #a51658;
     background: #a51658;
     color: #fff;
     box-shadow: 0 7px 18px rgba(165, 22, 88, 0.2);
 }
 
-.yk-auth-gate__actions a:hover {
+.yk-auth-gate__actions a[data-auth-gate-sign-in]:hover {
     background: #861047;
     color: #fff;
     transform: translateY(-1px);
 }
 
-.yk-auth-gate__actions button:hover,
-.yk-auth-gate__close:hover {
+.yk-auth-gate__actions a.yk-auth-gate__secondary:hover,
+.yk-auth-gate__close:hover,
+.yk-auth-gate__dismiss:hover {
     background: #faf7f9;
+}
+
+.yk-auth-gate__dismiss {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+    color: #706974;
+    font: 600 14px "DM Sans", system-ui, sans-serif;
+    cursor: pointer;
+}
+
+html.yk-auth-gate-open,
+html.yk-auth-gate-open body {
+    overflow: hidden;
 }
 
 .yk-auth-gate__actions :focus-visible,

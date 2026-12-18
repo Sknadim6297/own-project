@@ -312,7 +312,7 @@
 	@endif
 </head>
 
-<body class="@yield('body_class')" data-user-authenticated="{{ auth('user')->check() ? '1' : '0' }}" data-login-url="{{ route('login') }}">
+<body class="@yield('body_class')" data-user-authenticated="{{ auth('user')->check() ? '1' : '0' }}" data-login-url="{{ route('login') }}" data-register-url="{{ route('register') }}">
 
 	@if (!$isAuthenticationRoute)
 		@include('frontend.sections.header')
@@ -745,52 +745,6 @@ $(document).ready(function () {
 	@endif
 	@stack('scripts')
 	@vite('resources/js/yuktione-feedback.js')
-	@if ($isAuthenticationRoute)
-		@php
-			$authFlashes = array_values(array_filter([
-				session('status') ? ['success', session('status'), 'Password updated'] : null,
-				session('success') ? ['success', session('success'), 'Signed in'] : null,
-				session('error') ? ['error', session('error'), 'Something went wrong'] : null,
-				session('warning') ? ['warning', session('warning'), 'Please note'] : null,
-				session('message') ? ['info', session('message'), 'Please note'] : null,
-			]));
-		@endphp
-		<script type="module">
-			const flashes = @json($authFlashes);
-			const notify = () => {
-				if (!window.YuktioneToast) {
-					return false;
-				}
-				flashes.forEach(([type, message, title]) => {
-					if (window.YuktioneToast[type]) {
-						window.YuktioneToast[type](message, { title });
-					}
-				});
-				return true;
-			};
-			if (!notify()) {
-				window.addEventListener('load', notify, { once: true });
-			}
-		</script>
-	@endif
-	@if (request()->routeIs('tools.pfm.money-planner.results') && session('status'))
-		<script type="module">
-			const saveStatus = @json(session('status'));
-			const saveTitle = saveStatus === 'Calculation already saved.'
-				? 'Already saved'
-				: 'Calculation saved';
-			const notifySave = () => {
-				if (!window.YuktioneToast?.success) {
-					return false;
-				}
-				window.YuktioneToast.success(saveStatus, { title: saveTitle });
-				return true;
-			};
-			if (!notifySave()) {
-				window.addEventListener('load', notifySave, { once: true });
-			}
-		</script>
-	@endif
 	<script src="{{ asset('frontend/assets/js/yuktione-auth-gate.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-auth-gate.js')) }}" defer></script>
 </body>
 </html>

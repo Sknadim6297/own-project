@@ -40,12 +40,43 @@ class IntendedUrl
             return;
         }
 
-        $full = $request->fullUrl();
+        self::put($request->fullUrl(), $guard);
+    }
+
+    /**
+     * Capture a safe return destination from login/register query or body params.
+     * Accepts return_to, intended, or redirect — all sanitized against open redirects.
+     */
+    public static function captureFromRequest(Request $request, string $guard = 'user'): void
+    {
+        foreach (['return_to', 'intended', 'redirect'] as $key) {
+            $candidate = $request->query($key) ?? $request->input($key);
+            if (! is_string($candidate) || trim($candidate) === '') {
+                continue;
+            }
+
+            if (self::put($candidate, $guard)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Store a validated internal destination for the guard. Returns false if rejected.
+     */
+    public static function put(?string $url, string $guard = 'user'): bool
+    {
+        $safe = self::sanitize($url, $guard);
+        if ($safe === null) {
+            return false;
+        }
+
         session([
-            self::sessionKey($guard) => $full,
-            // Keep Laravel's default key in sync for this guard only.
-            'url.intended' => $full,
+            self::sessionKey($guard) => $safe,
+            'url.intended' => $safe,
         ]);
+
+        return true;
     }
 
     /**

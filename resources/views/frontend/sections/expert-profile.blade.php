@@ -501,7 +501,7 @@
                         <textarea class="yk-profile-modal__textarea" name="review_text" id="review_text" rows="4"></textarea>
                     </form>
                 @else
-                    <p>Please <a href="{{ route('login') }}?redirect={{ url()->current() }}">sign in</a> to leave a review.</p>
+                    <p>Please <a href="{{ route('login', ['return_to' => url()->current()]) }}">sign in</a> to leave a review.</p>
                 @endif
             </div>
             <div class="modal-footer yk-profile-modal__footer">

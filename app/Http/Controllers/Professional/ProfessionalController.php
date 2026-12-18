@@ -51,6 +51,7 @@ class ProfessionalController extends Controller
         }
 
         AuthIntent::remember(AuthIntent::PROFESSIONAL);
+        IntendedUrl::captureFromRequest(request(), 'professional');
 
         return view('frontend.login.login', [
             'authRole' => AuthIntent::PROFESSIONAL,

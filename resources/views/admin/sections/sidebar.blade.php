@@ -573,6 +573,11 @@
         <li class="slide">
             <a href="{{ route('admin.admin_menus.index') }}" class="side-menu__item">Menu Permissions</a>
         </li>
+        @if($isMenuAccessible('app.versions'))
+        <li class="slide">
+            <a href="{{ route('admin.app-versions.edit') }}" class="side-menu__item">App Version Management</a>
+        </li>
+        @endif
     </ul>
 </li>
 @endif
