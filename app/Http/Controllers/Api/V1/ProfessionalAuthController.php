@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Professional;
 use App\Services\AccountRecovery;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 use Throwable;
 
@@ -21,6 +25,9 @@ class ProfessionalAuthController extends Controller
             'password' => 'required|min:6',
             'force_login' => 'sometimes|boolean',
             'device_name' => 'sometimes|string|max:120',
+            'terms_accepted' => 'accepted',
+        ], [
+            'terms_accepted.accepted' => 'You must read and accept the Terms and Conditions to continue.',
         ]);
 
         try {
@@ -161,6 +168,54 @@ class ProfessionalAuthController extends Controller
             'status' => 'success',
             'message' => AccountRecovery::PROFESSIONAL_SENT_MESSAGE,
         ]);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string',
+            'email' => 'required|email',
+            'password' => 'required|min:8|confirmed',
+        ]);
+
+        $email = AccountRecovery::normalizeEmail($validated['email']);
+        $professional = Professional::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
+
+        $status = Password::broker('professionals')->reset(
+            [
+                'email' => $professional?->email ?? $email,
+                'password' => $validated['password'],
+                'password_confirmation' => (string) $request->input('password_confirmation'),
+                'token' => $validated['token'],
+            ],
+            function (Professional $account, string $password) {
+                $account->forceFill([
+                    'password' => Hash::make($password),
+                    'remember_token' => Str::random(60),
+                ])->save();
+
+                $account->tokens()->delete();
+
+                event(new PasswordReset($account));
+            }
+        );
+
+        if ($status === Password::PASSWORD_RESET) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Your password has been reset successfully. Please sign in with your new password.',
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => __($status),
+            'errors' => [
+                'email' => [__($status)],
+            ],
+        ], 422);
     }
 
     /**

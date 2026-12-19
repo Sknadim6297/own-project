@@ -100,6 +100,11 @@ class BillingController extends Controller
      */
     public function show(string $id)
     {
+        $booking = Booking::query()
+            ->where('professional_id', Auth::guard('professional')->id())
+            ->findOrFail($id);
+
+        return redirect()->route('professional.billing.download-invoice', ['booking' => $booking->id]);
     }
 
     /**

@@ -111,12 +111,16 @@ class Profile extends Model
      */
     private function imageExists($imagePath)
     {
+        if (str_starts_with($imagePath, 'private/')) {
+            return Storage::disk('local')->exists($imagePath);
+        }
+
         if (str_starts_with($imagePath, 'gallery/')) {
             // New format: stored in storage/app/public/gallery/
             return Storage::disk('public')->exists($imagePath);
         } elseif (str_starts_with($imagePath, 'uploads/')) {
-            // Old format: stored in public/uploads/
-            return file_exists(public_path($imagePath));
+            // Stored on the public disk or in public/uploads/
+            return Storage::disk('public')->exists($imagePath) || file_exists(public_path($imagePath));
         } elseif (str_starts_with($imagePath, 'storage/')) {
             // Storage path format
             return file_exists(public_path($imagePath));

@@ -809,7 +809,7 @@
                                     <div class="document-name">Qualification Certificate</div>
                                     <div class="document-status">
                                         @if($profile->qualification_document)
-                                            <a href="{{ asset('storage/'.$profile->qualification_document) }}" target="_blank" class="document-action">
+                                            <a href="{{ route('admin.manage-professional.document', [$professional->id, 'qualification']) }}" target="_blank" class="document-action">
                                                 <i class="fas fa-eye"></i>
                                                 View Document
                                             </a>
@@ -826,7 +826,7 @@
                                     <div class="document-name">ID Proof Document (Aadhaar / PAN Card)</div>
                                     <div class="document-status">
                                         @if($profile->id_proof_document)
-                                            <a href="{{ asset('storage/'.$profile->id_proof_document) }}" target="_blank" class="document-action">
+                                            <a href="{{ route('admin.manage-professional.document', [$professional->id, 'id_proof']) }}" target="_blank" class="document-action">
                                                 <i class="fas fa-eye"></i>
                                                 View Document
                                             </a>
@@ -844,7 +844,7 @@
                                     <div class="document-name">GST Certificate</div>
                                     <div class="document-status">
                                         @if($profile->gst_certificate)
-                                            <a href="{{ asset('storage/'.$profile->gst_certificate) }}" target="_blank" class="document-action">
+                                            <a href="{{ route('admin.manage-professional.document', [$professional->id, 'gst_certificate']) }}" target="_blank" class="document-action">
                                                 <i class="fas fa-eye"></i>
                                                 View Document
                                             </a>
@@ -923,7 +923,7 @@
                                     </div>
                                     <div class="document-name">Bank Account Proof</div>
                                     <div class="document-status">
-                                        <a href="{{ asset('storage/'.$profile->bank_document) }}" target="_blank" class="document-action">
+                                        <a href="{{ route('admin.manage-professional.document', [$professional->id, 'bank_document']) }}" target="_blank" class="document-action">
                                             <i class="fas fa-eye"></i>
                                             View Document
                                         </a>

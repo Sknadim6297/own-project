@@ -48,4 +48,15 @@ class ReviewController extends Controller
             'ratingCounts'
         ));
     }
+
+    public function show(Review $review)
+    {
+        if ((int) $review->professional_id !== (int) Auth::guard('professional')->id()) {
+            abort(403, 'Unauthorized');
+        }
+
+        $review->load('user');
+
+        return view('professional.reviews.show', compact('review'));
+    }
 }

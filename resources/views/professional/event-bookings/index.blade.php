@@ -127,14 +127,6 @@
                                 <td class="px-4 py-3">
                                     <div class="flex flex-wrap gap-2">
                                         <a href="{{ route('professional.event-bookings.show', $booking->id) }}" class="inline-flex min-h-8 items-center rounded-control bg-brand-50 px-2.5 text-xs font-semibold text-brand-800 hover:bg-brand-100">View</a>
-                                        @if(in_array($booking->payment_status, ['pending', 'failed']))
-                                            <form action="{{ route('professional.event-bookings.update-status', $booking->id) }}" method="POST" data-confirm-submit data-confirm-title="Mark payment as paid?" data-confirm-message="Confirm that payment for this reservation has been received.">
-                                                @csrf
-                                                @method('PUT')
-                                                <input type="hidden" name="payment_status" value="paid">
-                                                <button type="submit" class="inline-flex min-h-8 items-center rounded-control bg-success-surface px-2.5 text-xs font-semibold text-success hover:bg-green-100">Mark paid</button>
-                                            </form>
-                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -169,14 +161,6 @@
                         </div>
                         <div class="mt-3 flex flex-wrap gap-2 border-t border-divider pt-3">
                             <a href="{{ route('professional.event-bookings.show', $booking->id) }}" class="inline-flex min-h-9 items-center rounded-control bg-brand-50 px-3 text-xs font-semibold text-brand-800">View booking</a>
-                            @if(in_array($booking->payment_status, ['pending', 'failed']))
-                                <form action="{{ route('professional.event-bookings.update-status', $booking->id) }}" method="POST" data-confirm-submit data-confirm-title="Mark payment as paid?" data-confirm-message="Confirm that payment for this reservation has been received.">
-                                    @csrf
-                                    @method('PUT')
-                                    <input type="hidden" name="payment_status" value="paid">
-                                    <button type="submit" class="inline-flex min-h-9 items-center rounded-control bg-success-surface px-3 text-xs font-semibold text-success">Mark paid</button>
-                                </form>
-                            @endif
                         </div>
                     </article>
                 @endforeach

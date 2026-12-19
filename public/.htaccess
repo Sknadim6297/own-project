@@ -5,6 +5,10 @@
 
     RewriteEngine On
 
+    # Sensitive professional documents are served only through authenticated routes.
+    RewriteRule ^storage/(?:uploads/professionals/(?:identity|documents)|professional_documents)/ - [F,L]
+    RewriteRule ^uploads/professionals/(?:identity|documents)/ - [F,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

@@ -25,6 +25,13 @@ Route::middleware(['auth:professional'])->group(function () {
     Route::get('rejected', [ProfessionalController::class, 'rejectedPage'])->name('rejected.view');
     Route::post('/re-submit', [ProfessionalController::class, 'reSubmit'])->name('register.re-submit');
     Route::get('/pending', [ProfessionalController::class, 'pendingPage'])->name('pending.view');
+    Route::get('/documents/{kind}', [ProfessionalController::class, 'downloadDocument'])
+        ->where('kind', 'id_proof|qualification|gst_certificate|photo|bank_document')
+        ->name('documents.show');
+    Route::get('/documents/gallery/{index}', [ProfessionalController::class, 'downloadDocument'])
+        ->whereNumber('index')
+        ->defaults('kind', 'gallery')
+        ->name('documents.gallery');
 
 });
 
@@ -32,14 +39,12 @@ Route::middleware(['auth:professional'])->group(function () {
 Route::middleware(['auth:professional', 'professional.status'])->group(function () {
     Route::get('dashboard', function () {
         $professional = Auth::guard('professional')->user();
-        // Clean up notifications older than 30 days
-        $thirtyDaysAgo = \Carbon\Carbon::now()->subDays(30);
-        DB::table('notifications')
-            ->where('notifiable_type', 'App\Models\Professional')
-            ->where('notifiable_id', $professional->id)
-            ->where('created_at', '<', $thirtyDaysAgo)
-            ->delete();
-        return view('professional.index');
+        $stats = app(\App\Services\Dashboard\ProfessionalDashboardStats::class);
+        $stats->pruneExpiredNotifications($professional);
+
+        return view('professional.index', [
+            'dashboardStats' => $stats->for($professional),
+        ]);
     })->name('dashboard');
 
     Route::resource('profile', ProfileController::class);
@@ -71,6 +76,7 @@ Route::middleware(['auth:professional', 'professional.status'])->group(function 
         Route::get('/create', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'create'])->name('create');
         Route::post('/store', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'store'])->name('store');
         Route::get('/{id}', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'show'])->name('show');
+        Route::post('/{id}/start-consultation', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'startConsultation'])->name('start-consultation');
         Route::post('/{id}/mark-completed', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'markConsultationCompleted'])->name('mark-completed');
         Route::post('/{id}/set-delivery-date', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'setDeliveryDate'])->name('set-delivery-date');
         Route::post('/{id}/update-delivery-date', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'updateDeliveryDate'])->name('update-delivery-date');

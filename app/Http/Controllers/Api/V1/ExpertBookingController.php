@@ -206,7 +206,7 @@ class ExpertBookingController extends Controller
                 ], 409);
             }
 
-            $bookingBlock = app(\App\Services\ExpertCategoryRegistry::class)->bookingBlockReason($professional);
+            $bookingBlock = app(\App\Support\Experts\ExpertEligibility::class)->bookingBlockReason($professional);
             if ($bookingBlock !== null) {
                 Log::error('Mobile booking: consultation unavailable after payment', [
                     'order' => $data['razorpay_order_id'],
@@ -564,15 +564,13 @@ class ExpertBookingController extends Controller
         ]);
 
         $professional = Professional::with(['profile', 'professionalServices.service'])
-            ->where('status', 'accepted')
-            ->where('active', true)
-            ->whereHas('profile')
             ->find($data['professional_id']);
-        if (! $professional) {
+        $eligibility = app(\App\Support\Experts\ExpertEligibility::class);
+        if (! $professional || ! $eligibility->isPubliclyVisible($professional)) {
             $this->fail(404, 'This expert is not taking bookings right now.');
         }
 
-        $bookingBlock = app(\App\Services\ExpertCategoryRegistry::class)->bookingBlockReason($professional);
+        $bookingBlock = $eligibility->bookingBlockReason($professional);
         if ($bookingBlock !== null) {
             $this->fail(422, $bookingBlock);
         }

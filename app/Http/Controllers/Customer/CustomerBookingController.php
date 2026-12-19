@@ -74,7 +74,7 @@ class CustomerBookingController extends Controller
                     'message' => 'This expert is no longer available. Please choose another expert.',
                 ], 422);
             }
-            $orderBlock = app(\App\Services\ExpertCategoryRegistry::class)->bookingBlockReason($professionalForOrder);
+            $orderBlock = app(\App\Support\Experts\ExpertEligibility::class)->bookingBlockReason($professionalForOrder);
             if ($orderBlock !== null) {
                 return response()->json([
                     'status' => 'error',
@@ -419,7 +419,7 @@ class CustomerBookingController extends Controller
                 ], 409);
             }
 
-            $bookingBlock = app(\App\Services\ExpertCategoryRegistry::class)->bookingBlockReason($professional);
+            $bookingBlock = app(\App\Support\Experts\ExpertEligibility::class)->bookingBlockReason($professional);
             if ($bookingBlock !== null) {
                 return response()->json([
                     'status' => 'error',

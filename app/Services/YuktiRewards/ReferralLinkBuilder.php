@@ -74,7 +74,7 @@ class ReferralLinkBuilder
 
     public function assertPublicExpert(Professional $professional): void
     {
-        if ($professional->status !== 'accepted' || ! (bool) $professional->active) {
+        if (! app(\App\Support\Experts\ExpertEligibility::class)->isPubliclyVisible($professional)) {
             throw new InvalidArgumentException('Expert is not available for referral.');
         }
     }

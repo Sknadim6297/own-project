@@ -218,7 +218,7 @@
                                         <div class="document-row__content min-w-0 space-y-1">
                                             <span class="document-row__title block text-sm font-medium text-text-primary">Qualification Document</span>
                                             @if($profile->qualification_document)
-                                                <a href="{{ asset('storage/'.$profile->qualification_document) }}" target="_blank" rel="noopener noreferrer" class="document-link inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:text-brand-800">
+                                                <a href="{{ route('professional.documents.show', 'qualification') }}" target="_blank" rel="noopener noreferrer" class="document-link inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:text-brand-800">
                                                     <i class="ri-external-link-line" aria-hidden="true"></i>View document
                                                 </a>
                                             @else
@@ -231,7 +231,7 @@
                                         <div class="document-row__content min-w-0 space-y-1">
                                             <span class="document-row__title block text-sm font-medium text-text-primary">ID Proof (Aadhaar / PAN)</span>
                                             @if($profile->id_proof_document)
-                                                <a href="{{ asset('storage/'.$profile->id_proof_document) }}" target="_blank" rel="noopener noreferrer" class="document-link inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:text-brand-800">
+                                                <a href="{{ route('professional.documents.show', 'id_proof') }}" target="_blank" rel="noopener noreferrer" class="document-link inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:text-brand-800">
                                                     <i class="ri-external-link-line" aria-hidden="true"></i>View document
                                                 </a>
                                             @else
@@ -245,7 +245,7 @@
                                             <div class="document-row__content min-w-0 space-y-1">
                                                 <span class="document-row__title block text-sm font-medium text-text-primary">GST Certificate</span>
                                                 @if($profile->gst_certificate)
-                                                    <a href="{{ asset('storage/'.$profile->gst_certificate) }}" target="_blank" rel="noopener noreferrer" class="document-link inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:text-brand-800">
+                                                    <a href="{{ route('professional.documents.show', 'gst_certificate') }}" target="_blank" rel="noopener noreferrer" class="document-link inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:text-brand-800">
                                                         <i class="ri-external-link-line" aria-hidden="true"></i>View document
                                                     </a>
                                                 @else
@@ -313,7 +313,7 @@
                                         <div class="document-row__content min-w-0 space-y-1">
                                             <span class="document-row__title block text-sm font-medium text-text-primary">Bank Account Proof</span>
                                             @if($profile->bank_document)
-                                                <a href="{{ asset('storage/'.$profile->bank_document) }}" target="_blank" rel="noopener noreferrer" class="document-link inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:text-brand-800">
+                                                <a href="{{ route('professional.documents.show', 'bank_document') }}" target="_blank" rel="noopener noreferrer" class="document-link inline-flex items-center gap-1 text-sm font-semibold text-brand-primary hover:text-brand-800">
                                                     <i class="ri-external-link-line" aria-hidden="true"></i>View document
                                                 </a>
                                             @else

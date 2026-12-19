@@ -181,14 +181,14 @@ class ExpertsDiscovery
                 return false;
             }
 
-            return Professional::query()
-                ->where('status', 'accepted')
-                ->where('active', true)
+            $query = Professional::query()
                 ->whereHas(
                     'professionalServices',
                     fn ($query) => $query->where('service_id', $service->id)
-                )
-                ->exists();
+                );
+            app(\App\Support\Experts\ExpertEligibility::class)->constrainPublic($query);
+
+            return $query->exists();
         } catch (QueryException) {
             return false;
         }

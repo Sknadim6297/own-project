@@ -8,6 +8,8 @@ use App\Models\Professional;
 use App\Models\ProfessionalRejection;
 use App\Models\Profile;
 use App\Models\Service;
+use App\Services\Professional\ProfessionalDocumentAccess;
+use App\Services\Professional\ProfessionalRegistrationService;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use App\Support\Auth\AuthIntent;
 use App\Support\Auth\IntendedUrl;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ProfessionalController extends Controller
@@ -199,7 +202,7 @@ class ProfessionalController extends Controller
         }
     }
 
-public function register(Request $request)
+public function register(Request $request, ProfessionalRegistrationService $registration)
     {
         // Check if email was verified through OTP
         if (!Session::get('email_verified')) {
@@ -229,118 +232,9 @@ public function register(Request $request)
                 'message' => 'This email address is already registered. Please login instead.',
             ], 422);
         }
-        
-        $validationRules = [
-            'first_name'            => 'required|string|max:255',
-            'last_name'             => 'required|string|max:255',
-            'email'                 => 'required|email', // Removed unique check since we already verified it above
-            'password'              => 'required|min:6|confirmed',
-            'phone'                 => 'required|string|max:20',
-            'expert_category_id'    => 'required|integer|exists:expert_categories,id',
-            'consultation_service_id' => 'required|integer|exists:services,id',
-            'display_title'         => 'nullable|string|max:255',
-            'experience'            => 'required|string|in:0-2,2-4,4-6,6-8,8-10,10+',
-            'address'               => 'required|string|max:500',
-            'education'             => 'required|string|max:255',
-            'education2'            => 'nullable|string|max:255',
-            'comments'              => 'nullable|string',
-            'id_proof_document'     => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx,txt,bmp,gif,tiff,webp|max:10240',
-            'qualification_document' => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx,txt,bmp,gif,tiff,webp|max:10240',
-            'profile_photo'         => 'nullable|file|mimes:jpg,jpeg,png,bmp,gif,tiff,webp|max:5120',
-            'gallery.*'             => 'nullable|file|mimes:jpg,jpeg,png,bmp,gif,tiff,webp|max:5120',
-        ];
-        $customMessages = [
-            'id_proof_document.required' => 'ID proof document (Aadhaar Card or PAN Card) is required.',
-            'id_proof_document.max' => 'ID proof document file size should not exceed 10MB.',
-            'profile_photo.mimes' => 'Profile photo must be an image file (JPG, PNG, GIF, WebP).',
-            'qualification_document.required' => 'Qualification document is required.',
-            'qualification_document.max' => 'Qualification document file size should not exceed 10MB.',
-        ];
-        if ($request->filled('gst_number')) {
-            $validationRules['gst_number'] = 'required|string|max:15';
-            $validationRules['gst_address'] = 'required|string|max:1000';
-            $validationRules['state_code'] = 'required|string|max:10';
-            $validationRules['state_name'] = 'required|string|max:100';
-            $validationRules['gst_certificate'] = 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx,txt,bmp,gif,tiff,webp|max:10240';
-        } else {
-            $validationRules['gst_number'] = 'nullable|string|max:15';
-            $validationRules['gst_address'] = 'nullable|string|max:1000';
-            $validationRules['state_code'] = 'nullable|string|max:10';
-            $validationRules['state_name'] = 'nullable|string|max:100';
-            $validationRules['gst_certificate'] = 'nullable|file|mimes:pdf,jpg,jpeg,png';
-        }
-
-        $request->validate($validationRules, $customMessages);
-
-        $consultationService = Service::query()
-            ->bookableActive()
-            ->whereKey((int) $request->consultation_service_id)
-            ->where('expert_category_id', (int) $request->expert_category_id)
-            ->first();
-        if (! $consultationService
-            || app(ExpertConsultationCatalogue::class)->classifyService($consultationService)['role'] !== 'consultation_offering') {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Selected professional type is not valid for the chosen category.',
-                'errors' => [
-                    'consultation_service_id' => ['Select a consultation type that belongs to the selected category.'],
-                ],
-            ], 422);
-        }
-
-        $displayTitle = trim((string) $request->input('display_title', ''));
-        if ($displayTitle === '') {
-            $displayTitle = $consultationService->name;
-        }
 
         try {
-            $professional = Professional::create([
-                'name'     => $request->first_name . ' ' . $request->last_name,
-                'email'    => $verifiedEmail,
-                'phone'    => $request->phone,
-                'password' => Hash::make($request->password),
-                'status'   => 'pending',
-            ]);
-
-        $qualificationPath = $this->uploadImage($request, 'qualification_document', 'uploads/professionals/documents');
-        $idProofPath = $request->hasFile('id_proof_document') 
-            ? $this->uploadImage($request, 'id_proof_document', 'uploads/professionals/identity')
-            : null;            // Profile photo is optional
-            $photoPath = $request->hasFile('profile_photo') 
-                ? $this->uploadImage($request, 'profile_photo', 'uploads/professionals/photo')
-                : null;
-            $galleryPath = $request->hasFile('gallery') 
-                ? $this->uploadMultipleImage($request, 'gallery', 'uploads/professionals/gallery')
-                : null;
-            $gstCertificatePath = $request->hasFile('gst_certificate') 
-                ? $this->uploadImage($request, 'gst_certificate', 'uploads/professionals/documents')
-                : null;
-
-            Profile::create([
-                'professional_id'       => $professional->id,
-                'name'                  => $request->first_name . ' ' . $request->last_name,
-                'phone'                 => $request->phone,
-                'email'                 => $verifiedEmail,
-                'specialization'        => $displayTitle,
-                'expert_category_id'    => $consultationService->expert_category_id,
-                'consultation_service_id' => $consultationService->id,
-                'experience'            => $request->experience,
-                // Pricing is set later via professional rates/profile — not collected during onboarding.
-                'starting_price'        => null,
-                'address'               => $request->address,
-                'education'             => $request->education,
-                'education2'            => $request->education2,
-                'comments'              => $request->comments,
-                'gst_number'            => $request->gst_number ?? null,
-                'gst_address'           => $request->gst_address ?? null,
-                'state_code'            => $request->state_code ?? null,
-                'state_name'            => $request->state_name ?? null,
-                'gst_certificate'       => $gstCertificatePath,
-                'qualification_document' => $qualificationPath,
-                'id_proof_document'     => $idProofPath,
-                'photo'                 => $photoPath,
-                'gallery'               => $galleryPath ? json_encode($galleryPath) : null,
-            ]);
+            $professional = $registration->registerFromRequest($request, $verifiedEmail);
             Session::forget(['registration_otp', 'otp_expiry', 'email_verified', 'registration_email']);
 
             Auth::guard('professional')->login($professional);
@@ -350,7 +244,13 @@ public function register(Request $request)
                 'message' => 'Registration successful! Your application is now under admin review. You will be notified once approved.',
                 'redirect_url' => route('professional.pending.view'),
             ]);
-} catch (\Exception $e) {
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => collect($e->errors())->flatten()->first() ?: 'Please fix the validation errors.',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
             Log::error('Professional registration error: ' . $e->getMessage(), [
                 'email' => $request->email,
                 'trace' => $e->getTraceAsString()
@@ -390,127 +290,31 @@ public function rejectedPage()
 
         return redirect()->route('home');
     }
-    public function reSubmit(Request $request)
+    public function reSubmit(Request $request, ProfessionalRegistrationService $registration)
     {
-        $validationRules = [
-            'name'                   => 'nullable|string|max:255',
-            'phone'                  => 'nullable|string|min:6|max:15|regex:/^\d+$/',
-            'specialization'         => 'nullable|string|max:255',
-            'experience'             => 'nullable|string|max:255',
-            'address'                => 'nullable|string|max:500',
-            'education'              => 'nullable|string|max:255',
-            'education2'             => 'nullable|string|max:255',
-            'qualification_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx,txt,bmp,gif,tiff,webp|max:10240',
-            'id_proof_document'      => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx,txt,bmp,gif,tiff,webp|max:10240',
-            'profile_photo'          => 'nullable|file|mimes:jpg,jpeg,png,bmp,gif,tiff,webp|max:5120',
-            'gallery.*'              => 'nullable|file|mimes:jpg,jpeg,png,bmp,gif,tiff,webp|max:5120',
-        ];
+        $professional = Professional::findOrFail(Auth::guard('professional')->id());
 
-        $customMessages = [
-            'phone.min' => 'Phone number must be at least 6 digits.',
-            'phone.max' => 'Phone number cannot exceed 15 digits.',
-            'phone.regex' => 'Phone number can only contain digits.',
-            'qualification_document.max' => 'Qualification document file size should not exceed 10MB.',
-            'id_proof_document.max' => 'ID proof document file size should not exceed 10MB.',
-            'profile_photo.max' => 'Profile photo file size should not exceed 5MB.',
-            'gallery.*.max' => 'Gallery images should not exceed 5MB each.',
-        ];
-        if ($request->filled('gst_number')) {
-            $validationRules['gst_number'] = 'required|string|min:10|max:15';
-            $validationRules['gst_address'] = 'required|string|max:1000';
-            $validationRules['state_code'] = 'required|string|max:10';
-            $validationRules['state_name'] = 'required|string|max:100';
-            $validationRules['gst_certificate'] = 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx,txt,bmp,gif,tiff,webp|max:10240';
-            
-            $customMessages['gst_number.required'] = 'GST number is required when providing GST details.';
-            $customMessages['gst_number.min'] = 'GST number must be at least 10 characters.';
-            $customMessages['gst_number.max'] = 'GST number cannot exceed 15 characters.';
-            $customMessages['gst_address.required'] = 'GST address is required when providing GST details.';
-            $customMessages['state_code.required'] = 'GST state code is required when providing GST details.';
-            $customMessages['state_name.required'] = 'GST state name is required when providing GST details.';
-            $customMessages['gst_certificate.max'] = 'GST certificate file size should not exceed 10MB.';
-        } else {
-            $validationRules['gst_number'] = 'nullable|string|min:10|max:15';
-            $validationRules['gst_address'] = 'nullable|string|max:1000';
-            $validationRules['state_code'] = 'nullable|string|max:10';
-            $validationRules['state_name'] = 'nullable|string|max:100';
-            $validationRules['gst_certificate'] = 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx,txt,bmp,gif,tiff,webp|max:10240';
-            
-            $customMessages['gst_number.min'] = 'GST number must be at least 10 characters.';
-            $customMessages['gst_number.max'] = 'GST number cannot exceed 15 characters.';
-            $customMessages['gst_certificate.max'] = 'GST certificate file size should not exceed 5MB.';
-        }
+        try {
+            $registration->resubmitFromRequest($request, $professional);
 
-        $validator = Validator::make($request->all(), $validationRules, $customMessages);
-
-        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Profile updated successfully. It is now under admin review.',
+            ]);
+        } catch (ValidationException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Please fix the validation errors.',
-                'errors' => $validator->errors()
+                'message' => collect($e->errors())->flatten()->first() ?: 'Please fix the validation errors.',
+                'errors' => $e->errors(),
             ], 422);
         }
+    }
 
+    public function downloadDocument(Request $request, string $kind, ProfessionalDocumentAccess $documents, ?int $index = null)
+    {
         $professional = Professional::findOrFail(Auth::guard('professional')->id());
-        $profile = Profile::where('professional_id', $professional->id)->first();
-        if (!$profile) {
-            $profile = new Profile();
-            $profile->professional_id = $professional->id;
-            $profile->name = $professional->name;
-            $profile->email = $professional->email;
-            $profile->phone = $professional->phone;
-            $profile->save();
-        }
-        $professionalUpdates = [];
-        if ($request->filled('name')) {
-            $professionalUpdates['name'] = $request->name;
-        }
-        if ($request->filled('phone')) {
-            $professionalUpdates['phone'] = $request->phone;
-        }
-        $professionalUpdates['status'] = 'pending';
-        
-        $professional->update($professionalUpdates);
-        $qualificationPath = $request->hasFile('qualification_document')
-            ? $this->uploadImage($request, 'qualification_document', 'uploads/professionals/documents')
-            : ($profile->qualification_document ?? null);
 
-        $idProofPath = $request->hasFile('id_proof_document')
-            ? $this->uploadImage($request, 'id_proof_document', 'uploads/professionals/identity')
-            : ($profile->id_proof_document ?? null);
-
-        $photoPath = $request->hasFile('profile_photo')
-            ? $this->uploadImage($request, 'profile_photo', 'uploads/professionals/photo')
-            : ($profile->photo ?? null);
-
-        $galleryPath = $request->hasFile('gallery')
-            ? json_encode($this->uploadMultipleImage($request, 'gallery', 'uploads/professionals/gallery'))
-            : ($profile->gallery ?? null);
-        $gstCertificatePath = $request->hasFile('gst_certificate')
-            ? $this->uploadImage($request, 'gst_certificate', 'uploads/professionals/documents')
-            : ($profile->gst_certificate ?? null);
-        $profileUpdates = [
-            'qualification_document' => $qualificationPath,
-            'id_proof_document'      => $idProofPath,
-            'photo'                  => $photoPath,
-            'gallery'                => $galleryPath,
-            'gst_certificate'        => $gstCertificatePath,
-        ];
-        // starting_price intentionally omitted — resubmit must not clear existing pricing.
-        $textFields = ['name', 'specialization', 'experience', 'address', 'education', 'education2', 'gst_number', 'gst_address', 'state_code', 'state_name'];
-        
-        foreach ($textFields as $field) {
-            if ($request->filled($field)) {
-                $profileUpdates[$field] = $request->$field;
-            }
-        }
-
-        $profile->update($profileUpdates);
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Profile updated successfully. It is now under admin review.',
-        ]);
+        return $documents->downloadForOwner($professional, $kind, $index);
     }
 
     /**

@@ -7,6 +7,16 @@
 @endsection
 
 @section('content')
+    @if (!empty($previewBanner))
+        <div class="yk-profile">
+            <div class="yk-profile__wrap">
+                <div class="yk-profile__preview" role="status">
+                    <strong>{{ $previewBanner['label'] }}</strong>
+                    <p>{{ $previewBanner['detail'] }}</p>
+                </div>
+            </div>
+        </div>
+    @endif
     @if (!$profile)
         <div class="yk-profile"><p class="yk-profile__empty">This expert profile is not available.</p></div>
     @else

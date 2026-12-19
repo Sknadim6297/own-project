@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\ProfessionalDeactivated;
 use Illuminate\Support\Facades\DB;
+use App\Services\Professional\ProfessionalDocumentAccess;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -572,6 +573,7 @@ class ManageProfessionalController extends Controller
             $profile->gallery = json_encode(array_values($currentGallery));
 
             $profile->save();
+            app(ProfessionalDocumentAccess::class)->privatizeProfile($profile->fresh());
 
             DB::commit();
 
@@ -600,6 +602,13 @@ class ManageProfessionalController extends Controller
     public function destroy(string $id)
     {
         //
+    }
+
+    public function downloadDocument(string $id, string $kind, ProfessionalDocumentAccess $documents, ?int $index = null)
+    {
+        $professional = Professional::query()->findOrFail($id);
+
+        return $documents->downloadForAdmin($professional, $kind, $index);
     }
 
     public function updateMargin(Request $request, $id)

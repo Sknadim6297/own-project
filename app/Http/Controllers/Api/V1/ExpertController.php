@@ -11,6 +11,7 @@ use App\Services\CategoryHub;
 use App\Services\ExploreCatalog;
 use App\Services\Mobile\ExpertBookingCatalog;
 use App\Support\Experts\ExpertConsultationAccess;
+use App\Support\Experts\ExpertEligibility;
 use App\Support\Explore\CategoryImages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,10 +39,8 @@ class ExpertController extends Controller
             ->with(['profile', 'professionalServices.service'])
             ->withAvg(['reviews as average_rating' => fn ($builder) => $builder->where('is_approved', 1)], 'rating')
             ->withCount(['reviews as review_count' => fn ($builder) => $builder->where('is_approved', 1)])
-            ->withMin('rates as min_rate', 'final_rate')
-            ->where('status', 'accepted')
-            ->where('active', true)
-            ->whereHas('profile');
+            ->withMin('rates as min_rate', 'final_rate');
+        app(ExpertEligibility::class)->constrainPublic($query);
 
         if ($q !== '') {
             $like = '%'.addcslashes($q, '%_\\').'%';
@@ -123,11 +122,9 @@ class ExpertController extends Controller
             ->withAvg(['reviews as average_rating' => fn ($builder) => $builder->where('is_approved', 1)], 'rating')
             ->withCount(['reviews as review_count' => fn ($builder) => $builder->where('is_approved', 1)])
             ->withMin('rates as min_rate', 'final_rate')
-            ->where('status', 'accepted')
-            ->where('active', true)
             ->find($id);
 
-        if (! $expert || ! $expert->profile) {
+        if (! $expert || ! app(ExpertEligibility::class)->isPubliclyVisible($expert)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Expert not found.',
@@ -147,12 +144,10 @@ class ExpertController extends Controller
     public function availability(int $id, ExpertBookingCatalog $catalog): JsonResponse
     {
         $expert = Professional::query()
-            ->where('status', 'accepted')
-            ->where('active', true)
-            ->whereHas('profile')
+            ->with(['profile', 'professionalServices.service'])
             ->find($id);
 
-        if (! $expert) {
+        if (! $expert || ! app(ExpertEligibility::class)->isPubliclyVisible($expert)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Expert not found.',
@@ -163,6 +158,14 @@ class ExpertController extends Controller
             'status' => 'success',
             'timezone' => ExpertBookingCatalog::SLOT_TIMEZONE,
         ] + $catalog->schedule($expert->id));
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function presentExpert(Professional $expert, bool $detailed = false): ?array
+    {
+        return $this->present($expert, $detailed);
     }
 
     /**
@@ -207,7 +210,7 @@ class ExpertController extends Controller
             'review_count' => (int) $expert->review_count,
             'photo_url' => $this->photoUrl($profile->photo),
             'services' => $services,
-            'verified' => $expert->status === 'accepted' && (bool) $expert->active,
+            'verified' => app(ExpertEligibility::class)->isPubliclyVisible($expert),
             'status' => $expert->status,
             'active' => (bool) $expert->active,
         ];

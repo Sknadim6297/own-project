@@ -391,10 +391,7 @@
                     <p class="font-semibold text-info">Heads up</p>
                     <p class="mt-1">This will mark the consultation as “In Progress” and notify the customer.</p>
                 </div>
-                <div class="space-y-1.5">
-                    <label for="consultation_notes" class="block text-xs font-medium text-text-primary">Consultation notes <span class="font-normal text-text-muted">(optional)</span></label>
-                    <textarea class="form-control w-full resize-y rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20" id="consultation_notes" name="consultation_notes" rows="4" placeholder="Add any initial notes or instructions..."></textarea>
-                </div>
+                <p class="text-xs text-text-muted">Consultation notes are not stored on this record. Starting marks the service as in progress and notifies the customer.</p>
             </div>
             <div class="modal-footer flex flex-col-reverse gap-2 border-t border-divider px-5 py-4 sm:flex-row sm:justify-end">
                 <button type="button" class="action-btn outline inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-border px-4 text-sm font-semibold text-text-secondary transition hover:bg-surface-muted" onclick="closeModal('startConsultationModal')">
@@ -425,10 +422,7 @@
                     <p class="font-semibold text-success">Confirmation</p>
                     <p class="mt-1">This action notifies the customer to confirm the consultation completion.</p>
                 </div>
-                <div class="space-y-1.5">
-                    <label for="completion_notes" class="block text-xs font-medium text-text-primary">Completion summary <span class="text-error">*</span></label>
-                    <textarea class="form-control w-full resize-y rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20" id="completion_notes" name="completion_notes" rows="4" placeholder="Provide a summary of the work completed..." required></textarea>
-                </div>
+                <p class="text-xs text-text-muted">A completion summary is not stored on this record. Marking completed notifies the customer to confirm.</p>
             </div>
             <div class="modal-footer flex flex-col-reverse gap-2 border-t border-divider px-5 py-4 sm:flex-row sm:justify-end">
                 <button type="button" class="action-btn outline inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-border px-4 text-sm font-semibold text-text-secondary transition hover:bg-surface-muted" onclick="closeModal('markCompletedModal')">
@@ -575,8 +569,7 @@ $(document).ready(function() {
             url: `/professional/additional-services/${currentServiceId}/start-consultation`,
             type: 'POST',
             data: {
-                _token: '{{ csrf_token() }}',
-                consultation_notes: $('#consultation_notes').val()
+                _token: '{{ csrf_token() }}'
             },
             success: function(response) {
                 if (response.success) {
@@ -611,8 +604,7 @@ $(document).ready(function() {
             url: `/professional/additional-services/${currentServiceId}/mark-completed`,
             type: 'POST',
             data: {
-                _token: '{{ csrf_token() }}',
-                completion_notes: $('#completion_notes').val()
+                _token: '{{ csrf_token() }}'
             },
             success: function(response) {
                 if (response.success) {

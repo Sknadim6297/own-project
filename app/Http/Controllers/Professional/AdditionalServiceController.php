@@ -302,6 +302,62 @@ class AdditionalServiceController extends Controller
     }
 
     /**
+     * Start a paid, admin-approved consultation that is still pending.
+     */
+    public function startConsultation(Request $request, $id)
+    {
+        $additionalService = AdditionalService::where('id', $id)
+            ->where('professional_id', Auth::guard('professional')->id())
+            ->firstOrFail();
+
+        if (! $additionalService->canStartConsultation()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Consultation can only be started after admin approval and customer payment, while status is pending.',
+            ], 400);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $additionalService->update([
+                'consulting_status' => 'in_progress',
+            ]);
+
+            $admins = Admin::all();
+            $user = $additionalService->user;
+
+            foreach ($admins as $admin) {
+                $admin->notify(new AdditionalServiceNotification(
+                    $additionalService,
+                    'consultation_started'
+                ));
+            }
+
+            if ($user) {
+                $user->notify(new AdditionalServiceNotification(
+                    $additionalService,
+                    'consultation_started'
+                ));
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Consultation started successfully!',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'An error occurred: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Mark consultation as completed
      */
     public function markConsultationCompleted(Request $request, $id)

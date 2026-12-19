@@ -153,6 +153,13 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
     Route::post('expert-categories/reviews/{review}', [\App\Http\Controllers\Admin\ExpertCategoryController::class, 'resolveReview'])->name('expert-categories.reviews.resolve');
     Route::resource('expert-categories', \App\Http\Controllers\Admin\ExpertCategoryController::class);
     Route::resource('manage-professional', ManageProfessionalController::class);
+    Route::get('manage-professional/{id}/documents/{kind}', [ManageProfessionalController::class, 'downloadDocument'])
+        ->where('kind', 'id_proof|qualification|gst_certificate|photo|bank_document')
+        ->name('manage-professional.document');
+    Route::get('manage-professional/{id}/documents/gallery/{index}', [ManageProfessionalController::class, 'downloadDocument'])
+        ->whereNumber('index')
+        ->defaults('kind', 'gallery')
+        ->name('manage-professional.document.gallery');
 
     // Additional routes for professional management
     Route::post('manage-professional/{id}/update-commission', [ManageProfessionalController::class, 'updateCommission'])->name('manage-professional.update-commission');

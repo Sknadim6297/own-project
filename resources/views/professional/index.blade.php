@@ -4,46 +4,24 @@
 
 @section('content')
     @php
-        $professionalId = Auth::guard('professional')->id();
         $professional = Auth::guard('professional')->user();
-        $today = \Carbon\Carbon::today();
-        $yesterday = \Carbon\Carbon::now()->subDay();
-
-        $bookingsQuery = \App\Models\Booking::where('professional_id', $professionalId);
-        $totalBookings = (clone $bookingsQuery)->count();
-        $newBookings = (clone $bookingsQuery)->where('created_at', '>=', $yesterday)->count();
-        $activeClients = (clone $bookingsQuery)->distinct('user_id')->count('user_id');
-
-        $dashboard = app(\App\Services\Dashboard\OperationalDashboard::class);
-        $marginRate = $professional->margin ?? 20;
-        $actualEarnings = $dashboard->capturedAmount($professionalId) * ((100 - $marginRate) / 100);
-        $earningsChange = $dashboard->earningsChangePercent($professionalId, $marginRate);
-        $previousEarnings = $earningsChange['previous'];
-        $percentChange = $earningsChange['change'];
-
-        $pendingAppointments = \App\Models\Booking::where('professional_id', $professionalId)
-            ->whereHas('timedates', fn ($query) => $query->where('status', 'pending'))
-            ->with(['timedates' => fn ($query) => $query->where('status', 'pending')->orderBy('date')])
-            ->get();
-        $pendingCount = $pendingAppointments->sum(fn ($booking) => $booking->timedates->count());
-        $todayPendingAppointments = \App\Models\Booking::where('professional_id', $professionalId)
-            ->whereHas('timedates', fn ($query) => $query->where('status', 'pending')->where('date', $today->format('Y-m-d')))
-            ->with(['timedates' => fn ($query) => $query->where('status', 'pending')->where('date', $today->format('Y-m-d'))])
-            ->get();
-        $todayPendingCount = $todayPendingAppointments->sum(fn ($booking) => $booking->timedates->count());
-        $futurePendingAppointments = \App\Models\Booking::where('professional_id', $professionalId)
-            ->whereHas('timedates', fn ($query) => $query->where('status', 'pending')->where('date', '>', $today->format('Y-m-d')))
-            ->with(['timedates' => fn ($query) => $query->where('status', 'pending')->where('date', '>', $today->format('Y-m-d'))])
-            ->get();
-        $futurePendingCount = $futurePendingAppointments->sum(fn ($booking) => $booking->timedates->count());
-
-        $hasServices = \App\Models\ProfessionalService::where('professional_id', $professionalId)->exists();
-        $hasRates = \App\Models\Rate::where('professional_id', $professionalId)->exists();
-        $hasAvailability = \App\Models\Availability::where('professional_id', $professionalId)->exists();
-        $hasRequestedServices = \App\Models\ProfessionalOtherInformation::where('professional_id', $professionalId)->exists();
-
-        $serviceRequestMargin = $professional->service_request_margin ?? 10;
-        $negotiationOffset = $professional->service_request_offset ?? 20;
+        $dashboardStats = $dashboardStats ?? app(\App\Services\Dashboard\ProfessionalDashboardStats::class)->for($professional);
+        $totalBookings = $dashboardStats['counts']['total_bookings'];
+        $newBookings = $dashboardStats['counts']['new_bookings_24h'];
+        $activeClients = $dashboardStats['counts']['active_clients'];
+        $actualEarnings = $dashboardStats['earnings']['amount'];
+        $previousEarnings = $dashboardStats['earnings']['previous_month'];
+        $percentChange = $dashboardStats['earnings']['change_percent'];
+        $pendingCount = $dashboardStats['counts']['pending_sessions'];
+        $todayPendingCount = $dashboardStats['counts']['pending_sessions_today'];
+        $futurePendingCount = $dashboardStats['counts']['pending_sessions_upcoming'];
+        $hasServices = $dashboardStats['setup']['has_services'];
+        $hasRates = $dashboardStats['setup']['has_rates'];
+        $hasAvailability = $dashboardStats['setup']['has_availability'];
+        $hasRequestedServices = $dashboardStats['setup']['has_requested_services'];
+        $marginRate = $dashboardStats['margins']['main'];
+        $serviceRequestMargin = $dashboardStats['margins']['service_request'];
+        $negotiationOffset = $dashboardStats['margins']['negotiation_offset'];
     @endphp
 
     <div class="space-y-6">
@@ -64,6 +42,12 @@
                         class="inline-flex min-h-11 items-center justify-center rounded-control bg-white px-4 text-sm font-semibold text-brand-primary transition hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     >
                         Manage profile
+                    </a>
+                    <a
+                        href="{{ route('professionals.details', ['id' => $professional->id, 'professional_name' => \Illuminate\Support\Str::slug($professional->name)]) }}"
+                        class="inline-flex min-h-11 items-center justify-center rounded-control border border-white/40 px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    >
+                        Preview public profile
                     </a>
                     <a
                         href="{{ route('professional.booking.index') }}"

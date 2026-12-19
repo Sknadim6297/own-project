@@ -7,6 +7,7 @@ use App\Models\Professional;
 use App\Models\User;
 use App\Services\TarotDraft;
 use App\Support\BrandHeading;
+use App\Support\Experts\ExpertEligibility;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
         // One TarotDraft per request so Cache-backed API mode and nested draw/interpretation
         // services share the same instance (website session mode unchanged).
         $this->app->singleton(TarotDraft::class);
+        $this->app->singleton(ExpertEligibility::class);
     }
 
     /**

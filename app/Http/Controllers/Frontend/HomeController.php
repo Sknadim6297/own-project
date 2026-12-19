@@ -38,8 +38,8 @@ use App\Models\Review;
 use App\Models\CategoryBox;
 use App\Services\ExploreCatalog;
 use App\Support\Experts\ExpertConsultationAccess;
+use App\Support\Experts\ExpertEligibility;
 use App\Services\Mobile\ExpertBookingCatalog;
-use App\Services\ExpertCategoryRegistry;
 use App\Services\PsychologyHome;
 use App\Services\ToolsCatalog;
 use App\Models\Help;
@@ -198,10 +198,9 @@ class HomeController extends Controller
                 'professionalServices.subServices',
                 'rates',
                 'availabilities.slots',
-            ])
-            ->where('status', 'accepted')
-            ->where('active', true)
-            ->whereHas('profile')
+            ]);
+        app(ExpertEligibility::class)->constrainPublic($acceptedExpertsQuery);
+        $acceptedExpertsQuery
             ->whereHas('professionalServices')
             ->latest();
         $talkExperts = (clone $acceptedExpertsQuery)->get();
@@ -364,11 +363,6 @@ class HomeController extends Controller
         return view('frontend.sections.experts', $data);
     }
 
-    public function explore(Request $request, ExploreCatalog $catalog)
-    {
-        return view('frontend.sections.explore', $catalog->browse($request));
-    }
-
     public function tools(Request $request, ToolsCatalog $catalog)
     {
         return view('frontend.sections.tools', $catalog->browse($request));
@@ -424,10 +418,20 @@ class HomeController extends Controller
             }])->orderBy('created_at', 'desc');
         }])->where('professional_id', $id)->first();
 
-        $professionalForProfile = Professional::with(['professionalServices.service', 'professionalServices.subServices'])->find($id);
-        $bookingBlockReason = $professionalForProfile
-            ? app(ExpertCategoryRegistry::class)->bookingBlockReason($professionalForProfile)
-            : 'This expert is no longer available for booking.';
+        $professionalForProfile = Professional::with(['profile', 'professionalServices.service', 'professionalServices.subServices'])->find($id);
+        $eligibility = app(ExpertEligibility::class);
+        if (! $professionalForProfile || ! $profile) {
+            abort(404);
+        }
+        $isPubliclyEligible = $eligibility->isPubliclyVisible($professionalForProfile);
+        if (! $isPubliclyEligible && ! $eligibility->canPreview($professionalForProfile)) {
+            abort(404);
+        }
+        $previewBanner = $isPubliclyEligible ? null : $eligibility->previewBanner($professionalForProfile);
+        $bookingBlockReason = $eligibility->bookingBlockReason($professionalForProfile);
+        if (! $isPubliclyEligible) {
+            $bookingBlockReason ??= 'This profile is not available for public booking.';
+        }
         $services = $professionalForProfile
             ? app(ExpertConsultationAccess::class)->canonicalProfessionalService($professionalForProfile)
             : ProfessionalService::where('professional_id', $id)->with('professional', 'subServices')->first();
@@ -589,7 +593,9 @@ class HomeController extends Controller
             'enabledDates',
             'requestedService',
             'existingBookings',
-            'requestedSubServiceId'
+            'requestedSubServiceId',
+            'previewBanner',
+            'isPubliclyEligible'
         ), ['showFooter' => false]);
     }
 
@@ -618,6 +624,11 @@ class HomeController extends Controller
         $professionalId = $request->input('professional_id');
         $professionalServiceId = $request->input('professional_service_id');
         $subServiceId = $request->input('sub_service_id');
+        $professional = Professional::with(['profile', 'professionalServices.service'])->find((int) $professionalId);
+        $eligibility = app(ExpertEligibility::class);
+        if (! $professional || (! $eligibility->isPubliclyVisible($professional) && ! $eligibility->canPreview($professional))) {
+            return response()->json(['success' => false, 'message' => 'Expert not found.'], 404);
+        }
 
         // Get rates - show service-level rates when no sub-service, sub-service rates when specified
         $access = app(ExpertConsultationAccess::class);
@@ -787,11 +798,9 @@ class HomeController extends Controller
 
     private function consultationBlockReason(int $professionalId): ?string
     {
-        $professional = Professional::with('professionalServices.service')->find($professionalId);
+        $professional = Professional::with(['profile', 'professionalServices.service'])->find($professionalId);
 
-        return $professional
-            ? app(ExpertCategoryRegistry::class)->bookingBlockReason($professional)
-            : 'This expert is no longer available for booking.';
+        return app(ExpertEligibility::class)->bookingBlockReason($professional);
     }
 
     public function storeInSession(Request $request)

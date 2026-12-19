@@ -93,8 +93,8 @@ Route::get('categories/{category}', [\App\Http\Controllers\Frontend\CategoryCont
     ->name('categories.show');
 // Preserve Explore bookmarks: redirect to All Categories / category detail.
 Route::get('gridlisting', [\App\Http\Controllers\Frontend\CategoryController::class, 'legacyExploreRedirect'])->name('gridlisting');
-// Mixed experts/articles explore surface (legacy gridlisting UI).
-Route::get('explore', [HomeController::class, 'explore'])->name('explore');
+// Retired search/discovery page: send old /explore bookmarks to All Categories.
+Route::get('explore', fn () => redirect()->route('categories.index', [], 301))->name('explore');
 Route::get('tools/psychology/mood/history', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'history'])->name('tools.psychology.mood.history');
 Route::get('tools/psychology/mood/finish', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'finish'])->name('tools.psychology.mood.finish');
 Route::get('tools/psychology/mood/complete/{checkin}', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'saved'])
@@ -366,10 +366,9 @@ Route::get('about', function () {
         ->where('slug', '!=', 'business-consulting')
         ->orderBy('name')
         ->get();
-    $listedProfessionals = Professional::query()
-        ->where('status', 'accepted')
-        ->where('active', true)
-        ->count();
+    $listedProfessionalsQuery = Professional::query();
+    app(\App\Support\Experts\ExpertEligibility::class)->constrainPublic($listedProfessionalsQuery);
+    $listedProfessionals = $listedProfessionalsQuery->count();
 
     return view('frontend.sections.about', compact(
         'aboutImage',

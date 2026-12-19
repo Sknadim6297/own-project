@@ -104,25 +104,14 @@ class EventBookingController extends Controller
         $booking = EventBooking::whereIn('event_id', $professionalEvents)
             ->findOrFail($id);
 
-        // Validate both status and payment_status
-        $request->validate([
-            'status' => 'sometimes|in:pending,confirmed,cancelled,completed',
-            'payment_status' => 'sometimes|in:pending,paid,failed,refunded'
-        ]);
-
-        $updateData = [];
-        
-        if ($request->has('status')) {
-            $updateData['status'] = $request->status;
-        }
-        
-        if ($request->has('payment_status')) {
-            $updateData['payment_status'] = $request->payment_status;
+        if ($request->filled('payment_status')) {
+            return redirect()->back()->with('error', 'Professionals cannot mark event payments as paid or change payment status.');
         }
 
-        $booking->update($updateData);
+        if ($request->filled('status')) {
+            return redirect()->back()->with('error', 'Event booking status cannot be updated because the booking record does not store a status field.');
+        }
 
-        $statusMessage = $request->has('status') ? 'Booking status' : 'Payment status';
-        return redirect()->back()->with('success', $statusMessage . ' updated successfully.');
+        return redirect()->back()->with('error', 'No supported event booking update was requested.');
     }
 }

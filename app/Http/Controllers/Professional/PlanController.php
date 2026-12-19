@@ -8,6 +8,8 @@ use App\Models\ProfessionalPlanPurchase;
 use App\Models\Admin;
 use App\Notifications\PlanPurchaseNotification;
 use App\Services\Payments\RazorpayPaymentGuard;
+use App\Services\Professional\ProfessionalModuleException;
+use App\Services\Professional\ProfessionalPlanManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -15,8 +17,10 @@ use Carbon\Carbon;
 
     class PlanController extends Controller
     {
-        public function __construct(private readonly RazorpayPaymentGuard $payments)
-        {
+        public function __construct(
+            private readonly RazorpayPaymentGuard $payments,
+            private readonly ProfessionalPlanManager $plans,
+        ) {
         }
 
         public function index()
@@ -95,8 +99,13 @@ use Carbon\Carbon;
          */
         public function purchase($id)
         {
-            $plan = Plan::active()->findOrFail($id);
-            $professional = Auth::user();
+            $professional = Auth::guard('professional')->user();
+
+            try {
+                $plan = $this->plans->findEligiblePlan($professional, (int) $id);
+            } catch (ProfessionalModuleException $exception) {
+                return redirect()->route('professional.plans.index')->with('error', $exception->getMessage());
+            }
 
             return view('professional.plans.purchase', compact('plan', 'professional'));
         }
@@ -107,8 +116,8 @@ use Carbon\Carbon;
         public function processPurchase(Request $request, $id)
         {
             try {
-                $plan = Plan::active()->findOrFail($id);
-                $professional = Auth::user();
+                $professional = Auth::guard('professional')->user();
+                $plan = $this->plans->findEligiblePlan($professional, (int) $id);
 
                 $validator = \Validator::make($request->all(), [
                     'payment_method' => 'required|in:razorpay,stripe,manual',
@@ -183,6 +192,14 @@ use Carbon\Carbon;
                 return redirect()->route('professional.plans.success', $purchase->id)
                     ->with('info', 'Your purchase request has been submitted. Please wait for admin approval.');
             }
+            } catch (ProfessionalModuleException $exception) {
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $exception->getMessage(),
+                    ], $exception->status);
+                }
+                return redirect()->route('professional.plans.index')->with('error', $exception->getMessage());
             } catch (\Exception $e) {
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json([

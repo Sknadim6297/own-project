@@ -49,9 +49,13 @@ class ExpertCategory extends Model
         Cache::forget('yuktione.expert-categories.definitions');
         Cache::forget('yuktione.expert-categories.customer');
         Cache::forget('yuktione.expert-category-cards');
+        Cache::forget('yuktione.expert-category-cards.eligible');
         Cache::forget('yuktione.expert-specializations');
+        Cache::forget('yuktione.expert-specializations.eligible');
         Cache::forget('yuktione.expert-specialization-cards');
+        Cache::forget('yuktione.expert-specialization-cards.eligible');
         Cache::forget('yuktione.directory-stats');
+        Cache::forget('yuktione.directory-stats.eligible');
         Service::clearCatalogCaches();
     }
 

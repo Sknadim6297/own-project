@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +38,10 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception): Response
     {
+        if ($exception instanceof AuthenticationException && $request->is('api/*')) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
+
         // Handle HTTP exceptions (404, 403, 500, etc.)
         if ($exception instanceof HttpException) {
             $statusCode = $exception->getStatusCode();

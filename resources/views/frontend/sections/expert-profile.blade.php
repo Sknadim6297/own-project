@@ -17,7 +17,7 @@
     $approvedReviews = collect($profile->professional?->reviews ?? [])->filter(fn ($review) => (int) ($review->is_approved ?? 0) === 1)->values();
     $reviewCount = $approvedReviews->count();
     $averageRating = $reviewCount > 0 ? number_format((float) $approvedReviews->avg('rating'), 1) : null;
-    $isVerified = ($profile->professional?->status ?? null) === 'accepted';
+    $isVerified = (bool) ($isPubliclyEligible ?? false);
     $hasAvailability = collect($enabledDates ?? [])->isNotEmpty();
 
     $formatMoney = function ($amount) {

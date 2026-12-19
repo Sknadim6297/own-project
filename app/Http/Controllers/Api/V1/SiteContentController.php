@@ -70,6 +70,19 @@ class SiteContentController extends Controller
         ]);
     }
 
+    public function professionalTerms(): JsonResponse
+    {
+        $html = view('professional.terms_agreement')->render();
+
+        return response()->json([
+            'status' => 'success',
+            'slug' => 'professional-terms',
+            'title' => 'Professional Terms and Conditions',
+            'lead' => 'Please scroll to the end of the agreement before accepting.',
+            'sections' => $this->sectionsFromHtml($html),
+        ]);
+    }
+
     public function contact(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -121,14 +134,24 @@ class SiteContentController extends Controller
         $raw = preg_replace('/\{\{.*?\}\}/s', '', $raw) ?? $raw;
         $raw = preg_replace('/\{!!.*?!!\}/s', '', $raw) ?? $raw;
 
-        $parts = preg_split('/<(h[23]|p)\b[^>]*>/i', $raw, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+        return $this->sectionsFromHtml($raw, ['h2', 'h3']);
+    }
+
+    /**
+     * @param  list<string>  $headingTags
+     * @return list<array{heading: ?string, paragraphs: list<string>}>
+     */
+    private function sectionsFromHtml(string $raw, array $headingTags = ['h4', 'h5']): array
+    {
+        $headingPattern = implode('|', $headingTags);
+        $parts = preg_split('/<('.$headingPattern.'|p|li)\b[^>]*>/i', $raw, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
         $sections = [];
         $current = ['heading' => null, 'paragraphs' => []];
 
         for ($i = 0; $i < count($parts); $i++) {
             $token = strtolower(trim($parts[$i]));
-            if ($token === 'h2' || $token === 'h3') {
-                $text = $this->plain(preg_replace('/<\/h[23]>.*$/is', '', $parts[++$i] ?? '') ?? '');
+            if (in_array($token, $headingTags, true)) {
+                $text = $this->plain(preg_replace('/<\/(?:'.$headingPattern.')>.*$/is', '', $parts[++$i] ?? '') ?? '');
                 if ($text === '') {
                     continue;
                 }
@@ -138,10 +161,10 @@ class SiteContentController extends Controller
                 $current = ['heading' => $text, 'paragraphs' => []];
                 continue;
             }
-            if ($token === 'p') {
-                $text = $this->plain(preg_replace('/<\/p>.*$/is', '', $parts[++$i] ?? '') ?? '');
+            if ($token === 'p' || $token === 'li') {
+                $text = $this->plain(preg_replace('/<\/(?:p|li)>.*$/is', '', $parts[++$i] ?? '') ?? '');
                 if ($text !== '') {
-                    $current['paragraphs'][] = $text;
+                    $current['paragraphs'][] = $token === 'li' ? '• '.$text : $text;
                 }
             }
         }

@@ -261,7 +261,7 @@
                                 <input type="file" id="gst_certificate" name="gst_certificate" accept=".pdf,.jpg,.jpeg,.png" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
                                 <div class="file-input-wrapper">
                                     @if($profile->gst_certificate)
-                                        <a href="{{ asset('storage/'.$profile->gst_certificate) }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View GST Certificate</a>
+                                        <a href="{{ route('professional.documents.show', 'gst_certificate') }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View GST Certificate</a>
                                     @endif
                                 </div>
                             </div>
@@ -375,7 +375,7 @@
                             <input type="file" id="bank_document" name="bank_document" accept=".pdf,.jpg,.jpeg,.png" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
                             <div class="file-input-wrapper">
                                 @if($profile->bank_document)
-                                    <a href="{{ asset('storage/'.$profile->bank_document) }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View Bank Document</a>
+                                    <a href="{{ route('professional.documents.show', 'bank_document') }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View Bank Document</a>
                                 @endif
                             </div>
                             <small class="text-muted text-text-muted">Upload cancelled cheque or passbook first page for verification</small>
@@ -389,7 +389,7 @@
                             <input type="file" id="qualificationDocument" name="qualificationDocument" accept=".pdf,.doc,.docx,image/*" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
                             <div class="file-input-wrapper">
                                 @if($profile->qualification_document)
-                                    <a href="{{ asset('storage/'.$profile->qualification_document) }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View Document</a>
+                                    <a href="{{ route('professional.documents.show', 'qualification') }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View Document</a>
                                 @endif
                             </div>
                         </div>
@@ -399,7 +399,7 @@
                                 <input type="file" id="idProofDocument" name="idProofDocument" accept=".pdf,.jpg,.jpeg,.png" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
                                 <div class="file-input-wrapper">
                                     @if($profile->id_proof_document)
-                                        <a href="{{ asset('storage/'.$profile->id_proof_document) }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View ID Proof</a>
+                                        <a href="{{ route('professional.documents.show', 'id_proof') }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View ID Proof</a>
                                     @endif
                                 </div>
                             </div>

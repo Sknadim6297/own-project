@@ -13,6 +13,27 @@ body.yk-profile-page {
     font-family: "DM Sans", sans-serif;
 }
 
+.yk-profile__preview {
+    margin: 0 0 1rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid #e0b15a;
+    border-radius: 12px;
+    background: #fff7e8;
+    color: #6b4a12;
+}
+
+.yk-profile__preview strong {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.98rem;
+}
+
+.yk-profile__preview p {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+
 .yk-profile *,
 .yk-profile *::before,
 .yk-profile *::after {

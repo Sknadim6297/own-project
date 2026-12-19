@@ -11,6 +11,7 @@ use App\Models\Profile;
 use App\Models\Review;
 use App\Models\Service;
 use App\Models\SubService;
+use App\Support\Experts\ExpertEligibility;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -130,11 +131,10 @@ class ExploreCatalog
      */
     public function directoryStats(): array
     {
-        return Cache::remember('yuktione.directory-stats', 300, function () {
-            $experts = Professional::query()
-                ->where('status', 'accepted')
-                ->where('active', true)
-                ->count();
+        return Cache::remember('yuktione.directory-stats.eligible', 300, function () {
+            $experts = Professional::query();
+            app(ExpertEligibility::class)->constrainPublic($experts);
+            $experts = $experts->count();
 
             $average = Review::query()->where('is_approved', 1)->avg('rating');
 
@@ -371,7 +371,7 @@ class ExploreCatalog
         return [
             'id' => $expert->id,
             'kind' => 'expert',
-            'booking_block_reason' => app(ExpertCategoryRegistry::class)->bookingBlockReason($expert),
+            'booking_block_reason' => app(ExpertEligibility::class)->bookingBlockReason($expert),
             'kicker' => 'Expert',
             'title' => $expert->name,
             'subtitle' => $role !== '' ? $role : $specialization,
@@ -464,9 +464,8 @@ class ExploreCatalog
 
     private function expertIdQuery(array $filters): Builder
     {
-        $query = Professional::query()
-            ->where('status', 'accepted')
-            ->where('active', true);
+        $query = Professional::query();
+        app(ExpertEligibility::class)->constrainPublic($query);
 
         if ($filters['q'] !== '') {
             // Professionals directory search is name-prefix only (case-insensitive).
@@ -657,15 +656,15 @@ class ExploreCatalog
      */
     public function specializationDefinitions(): array
     {
-        return Cache::remember('yuktione.expert-specializations', 300, function () {
+        return Cache::remember('yuktione.expert-specializations.eligible', 300, function () {
             $values = Profile::query()
                 ->whereNotNull('specialization')
                 ->where('specialization', '!=', '')
                 ->whereHas(
                     'professional',
-                    fn (Builder $professional) => $professional
-                        ->where('status', 'accepted')
-                        ->where('active', true)
+                    function (Builder $professional) {
+                        app(ExpertEligibility::class)->constrainPublic($professional);
+                    }
                 )
                 ->pluck('specialization');
 
@@ -717,7 +716,7 @@ class ExploreCatalog
      */
     public function specializationFilterCards(): array
     {
-        return Cache::remember('yuktione.expert-specialization-cards', 300, function () {
+        return Cache::remember('yuktione.expert-specialization-cards.eligible', 300, function () {
             $definitions = $this->specializationDefinitions();
             if ($definitions === []) {
                 return [];
@@ -738,9 +737,9 @@ class ExploreCatalog
                 ->where('specialization', '!=', '')
                 ->whereHas(
                     'professional',
-                    fn (Builder $professional) => $professional
-                        ->where('status', 'accepted')
-                        ->where('active', true)
+                    function (Builder $professional) {
+                        app(ExpertEligibility::class)->constrainPublic($professional);
+                    }
                 )
                 ->get();
 
@@ -776,7 +775,7 @@ class ExploreCatalog
      */
     public function expertCategoryFilterCards(): array
     {
-        return Cache::remember('yuktione.expert-category-cards', 300, function () {
+        return Cache::remember('yuktione.expert-category-cards.eligible', 300, function () {
             $definitions = $this->categoryDefinitions();
             $cards = [];
             foreach ($definitions as $slug => $meta) {
@@ -1372,14 +1371,14 @@ class ExploreCatalog
 
     private function serviceHasAcceptedExperts(Service $service): bool
     {
-        return Professional::query()
-            ->where('status', 'accepted')
-            ->where('active', true)
+        $query = Professional::query()
             ->whereHas(
                 'professionalServices',
                 fn (Builder $query) => $query->where('service_id', $service->id)
-            )
-            ->exists();
+            );
+        app(ExpertEligibility::class)->constrainPublic($query);
+
+        return $query->exists();
     }
 
     /**

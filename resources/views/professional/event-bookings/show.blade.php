@@ -108,39 +108,9 @@
         <aside class="space-y-4">
             <section class="rounded-panel border border-divider bg-white p-4 shadow-card sm:p-5">
                 <h2 class="text-sm font-semibold text-brand-950">Manage booking</h2>
-                <p class="mt-1 text-xs text-text-muted">Update the reservation status.</p>
+                <p class="mt-1 text-xs text-text-muted">Booking status is shown from payment state. This record does not store a separate status field, and professionals cannot change payment status.</p>
                 <div class="mt-4 grid gap-2">
-                    @if($bookingStatus === 'pending')
-                        <form action="{{ route('professional.event-bookings.update-status', $booking->id) }}" method="POST" data-confirm-submit data-confirm-title="Confirm this booking?" data-confirm-message="The customer will be notified of the booking update.">
-                            @csrf
-                            @method('PUT')
-                            <input type="hidden" name="status" value="confirmed">
-                            <button type="submit" class="w-full min-h-10 rounded-control bg-success px-4 text-sm font-semibold text-white hover:bg-green-700">Confirm booking</button>
-                        </form>
-                        <form action="{{ route('professional.event-bookings.update-status', $booking->id) }}" method="POST" data-confirm-submit data-confirm-title="Cancel this booking?" data-confirm-message="Confirm that this reservation should be cancelled.">
-                            @csrf
-                            @method('PUT')
-                            <input type="hidden" name="status" value="cancelled">
-                            <button type="submit" class="w-full min-h-10 rounded-control border border-error/20 px-4 text-sm font-semibold text-error hover:bg-error-surface">Cancel booking</button>
-                        </form>
-                    @elseif($bookingStatus === 'confirmed')
-                        <form action="{{ route('professional.event-bookings.update-status', $booking->id) }}" method="POST" data-confirm-submit data-confirm-title="Complete this booking?" data-confirm-message="Confirm the event booking has been completed.">
-                            @csrf
-                            @method('PUT')
-                            <input type="hidden" name="status" value="completed">
-                            <button type="submit" class="w-full min-h-10 rounded-control bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-800">Mark completed</button>
-                        </form>
-                        <form action="{{ route('professional.event-bookings.update-status', $booking->id) }}" method="POST" data-confirm-submit data-confirm-title="Cancel this booking?" data-confirm-message="Confirm that this reservation should be cancelled.">
-                            @csrf
-                            @method('PUT')
-                            <input type="hidden" name="status" value="cancelled">
-                            <button type="submit" class="w-full min-h-10 rounded-control border border-error/20 px-4 text-sm font-semibold text-error hover:bg-error-surface">Cancel booking</button>
-                        </form>
-                    @elseif($bookingStatus === 'completed')
-                        <p class="rounded-control bg-success-surface p-3 text-xs text-success" role="status">This booking is complete.</p>
-                    @elseif($bookingStatus === 'cancelled')
-                        <p class="rounded-control bg-error-surface p-3 text-xs text-error" role="status">This booking has been cancelled.</p>
-                    @endif
+                    <p class="rounded-control bg-surface-muted p-3 text-xs text-text-secondary" role="status">Confirm, cancel, complete and mark-paid actions are unavailable until status storage and payment controls are approved.</p>
                     @if($booking->user?->email)
                         <a href="mailto:{{ $booking->user->email }}" class="inline-flex min-h-10 items-center justify-center rounded-control border border-border px-4 text-sm font-semibold text-text-secondary hover:bg-surface-muted">Contact attendee</a>
                     @endif

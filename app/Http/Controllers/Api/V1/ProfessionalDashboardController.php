@@ -3,99 +3,79 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Availability;
-use App\Models\Booking;
-use App\Models\BookingTimedate;
 use App\Models\Professional;
+use App\Models\ProfessionalRejection;
 use App\Models\ProfessionalService;
-use App\Models\Profile;
-use App\Models\Rate;
-use Carbon\Carbon;
+use App\Services\Dashboard\ProfessionalDashboardStats;
+use App\Services\Professional\ProfessionalAdminChatManager;
+use App\Services\Professional\ProfessionalBookingChatManager;
+use App\Services\Professional\ProfessionalDocumentAccess;
+use App\Services\Professional\ProfessionalPlanManager;
+use App\Services\Professional\ProfessionalProfileService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
 
 class ProfessionalDashboardController extends Controller
 {
-    public function summary(Request $request): JsonResponse
-    {
+    public function summary(
+        Request $request,
+        ProfessionalDashboardStats $stats,
+        ProfessionalBookingChatManager $bookingChats,
+        ProfessionalAdminChatManager $adminChats,
+        ProfessionalPlanManager $plans,
+    ): JsonResponse {
         $professional = $this->professional($request);
-        $professionalId = $professional->id;
-        $yesterday = Carbon::now()->subDay();
-        $today = Carbon::today();
-
-        $bookingsQuery = Booking::query()->where('professional_id', $professionalId);
-
-        $pendingSessionCount = BookingTimedate::query()
-            ->whereHas('booking', fn ($q) => $q->where('professional_id', $professionalId))
-            ->where('status', 'pending')
-            ->count();
-
-        $todayPendingSessionCount = BookingTimedate::query()
-            ->whereHas('booking', fn ($q) => $q->where('professional_id', $professionalId))
-            ->where('status', 'pending')
-            ->whereDate('date', $today)
-            ->count();
+        $stats->pruneExpiredNotifications($professional);
+        $payload = $stats->for($professional, $request->getSchemeAndHttpHost());
+        $bookingUnread = $bookingChats->unreadCount($professional);
+        $adminUnread = $adminChats->unreadCount($professional);
 
         return response()->json([
             'status' => 'success',
-            'counts' => [
-                'total_bookings' => (clone $bookingsQuery)->count(),
-                'new_bookings_24h' => (clone $bookingsQuery)->where('created_at', '>=', $yesterday)->count(),
-                'active_clients' => (clone $bookingsQuery)->distinct('user_id')->count('user_id'),
-                'pending_sessions' => $pendingSessionCount,
-                'pending_sessions_today' => $todayPendingSessionCount,
-            ],
-            'setup' => [
-                'has_services' => ProfessionalService::where('professional_id', $professionalId)->exists(),
-                'has_rates' => Rate::where('professional_id', $professionalId)->exists(),
-                'has_availability' => Availability::where('professional_id', $professionalId)->exists(),
-            ],
+            'professional' => $payload['professional'],
+            'eligibility' => $payload['eligibility'],
+            'counts' => $payload['counts'],
+            'earnings' => $payload['earnings'],
+            'setup' => $payload['setup'],
+            'margins' => $payload['margins'],
+            'subscription' => $plans->dashboardSnapshot($professional),
+            'unread_count' => $professional->unreadNotifications()->count(),
+            'chat_unread_count' => $bookingUnread + $adminUnread,
+            'booking_chat_unread_count' => $bookingUnread,
+            'admin_chat_unread_count' => $adminUnread,
         ]);
     }
 
-    public function showProfile(Request $request): JsonResponse
+    public function showProfile(Request $request, ProfessionalProfileService $profiles): JsonResponse
     {
         $professional = $this->professional($request);
-        $profile = Profile::where('professional_id', $professional->id)->first();
 
         return response()->json([
             'status' => 'success',
-            'professional' => [
-                'id' => $professional->id,
-                'name' => $professional->name,
-                'email' => $professional->email,
-                'phone' => $professional->phone,
-            ],
-            'profile' => $profile ? $this->profilePayload($profile) : null,
+            ...$profiles->ownerPayload($professional, $request->getSchemeAndHttpHost()),
         ]);
     }
 
-    public function updateProfile(Request $request): JsonResponse
+    public function updateProfile(Request $request, ProfessionalProfileService $profiles): JsonResponse
     {
         $professional = $this->professional($request);
-        $profile = Profile::where('professional_id', $professional->id)->firstOrFail();
-
-        $data = $request->validate([
-            'phone' => 'nullable|string|max:30',
-            'specialization' => 'nullable|string|max:255',
-            'experience' => 'nullable|string|in:0-2,2-4,4-6,6-8,8-10,10+',
-            'address' => 'nullable|string|max:1000',
-            'education' => 'nullable|string|max:5000',
-            'education2' => 'nullable|string|max:255',
-            'comments' => 'nullable|string|max:5000',
-        ]);
-
-        $profile->update(array_filter($data, fn ($value) => $value !== null));
-
-        if ($request->filled('phone')) {
-            $professional->update(['phone' => $request->input('phone')]);
-        }
+        $profiles->update($request, $professional);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Profile updated successfully.',
-            'profile' => $this->profilePayload($profile->fresh()),
+            'message' => 'Profile updated successfully!',
+            ...$profiles->ownerPayload($professional->fresh(), $request->getSchemeAndHttpHost()),
+        ]);
+    }
+
+    public function previewProfile(Request $request, ProfessionalProfileService $profiles): JsonResponse
+    {
+        $professional = $this->professional($request);
+
+        return response()->json([
+            'status' => 'success',
+            ...$profiles->previewPayload($professional),
         ]);
     }
 
@@ -113,136 +93,55 @@ class ProfessionalDashboardController extends Controller
         ]);
     }
 
-    public function ratesIndex(Request $request): JsonResponse
+    public function appointmentsIndex(Request $request, \App\Services\Professional\ProfessionalBookingManager $bookings): JsonResponse
     {
-        $professionalId = $this->professional($request)->id;
-
-        $rates = Rate::where('professional_id', $professionalId)
-            ->whereHas('professionalService', fn ($query) => $query->where('professional_id', $professionalId))
-            ->with(['professionalService.service', 'subService'])
-            ->get();
+        $payload = $bookings->listPayload($request, $this->professional($request));
 
         return response()->json([
             'status' => 'success',
-            'rates' => $rates,
+            'appointments' => $payload['bookings'],
+            'meta' => $payload['meta'],
         ]);
     }
 
-    public function availabilityIndex(Request $request): JsonResponse
+    public function appointmentsShow(Request $request, int $booking, \App\Services\Professional\ProfessionalBookingManager $bookings): JsonResponse
     {
-        $professionalId = $this->professional($request)->id;
-
-        $query = Availability::with('slots')->where('professional_id', $professionalId);
-
-        if ($request->filled('search_month')) {
-            $query->where('month', strtolower((string) $request->input('search_month')));
-        }
-
-        return response()->json([
-            'status' => 'success',
-            'availability' => $query->get(),
-        ]);
-    }
-
-    public function appointmentsIndex(Request $request): JsonResponse
-    {
-        $professionalId = $this->professional($request)->id;
-
-        $query = Booking::with('timedates')
-            ->where('professional_id', $professionalId)
-            ->orderByDesc('booking_date');
-
-        $perPage = min(max((int) $request->input('per_page', 15), 1), 50);
-        $page = $query->paginate($perPage)->withQueryString();
-
-        return response()->json([
-            'status' => 'success',
-            'appointments' => $page->items(),
-            'meta' => [
-                'current_page' => $page->currentPage(),
-                'last_page' => $page->lastPage(),
-                'per_page' => $page->perPage(),
-                'total' => $page->total(),
-            ],
-        ]);
-    }
-
-    public function appointmentsShow(Request $request, int $booking): JsonResponse
-    {
-        $professionalId = $this->professional($request)->id;
-
-        $appointment = Booking::with('timedates')
-            ->where('professional_id', $professionalId)
-            ->where('id', $booking)
-            ->first();
-
-        if (! $appointment) {
+        try {
+            return response()->json([
+                'status' => 'success',
+                'appointment' => $bookings->presentDetails($bookings->findOwned($this->professional($request), $booking)),
+            ]);
+        } catch (\App\Services\Professional\ProfessionalModuleException $exception) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Booking not found.',
-            ], 404);
+                'message' => $exception->getMessage(),
+            ], $exception->status);
         }
-
-        return response()->json([
-            'status' => 'success',
-            'appointment' => $appointment,
-        ]);
     }
 
-    public function updateAppointmentStatus(Request $request): JsonResponse
+    public function updateAppointmentStatus(Request $request, \App\Services\Professional\ProfessionalBookingManager $bookings): JsonResponse
+    {
+        try {
+            $result = $bookings->updateStatus($request, $this->professional($request));
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Appointment status updated.',
+                'booking' => $result['booking'],
+                'counts' => $result['counts'],
+            ]);
+        } catch (\App\Services\Professional\ProfessionalModuleException $exception) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $exception->getMessage(),
+            ], $exception->status);
+        }
+    }
+
+    public function notificationsIndex(Request $request, ProfessionalDashboardStats $stats): JsonResponse
     {
         $professional = $this->professional($request);
-
-        $validated = $request->validate([
-            'booking_id' => 'required|integer',
-            'date' => 'required|date',
-            'slot' => 'required|string',
-            'remarks' => 'nullable|string',
-            'status' => 'required|in:completed,pending',
-        ]);
-
-        $booking = Booking::find($validated['booking_id']);
-
-        if (! $booking || (int) $booking->professional_id !== (int) $professional->id) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Booking not found.',
-            ], 404);
-        }
-
-        $timedate = BookingTimedate::where('booking_id', $validated['booking_id'])
-            ->where('date', $validated['date'])
-            ->first();
-
-        if (! $timedate) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Time slot not found.',
-            ], 404);
-        }
-
-        $slots = explode(',', (string) $timedate->time_slot);
-        if (! in_array($validated['slot'], $slots, true)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Slot not found in booking.',
-            ], 422);
-        }
-
-        $timedate->status = $validated['status'];
-        $timedate->remarks = $validated['remarks'] ?? null;
-        $timedate->save();
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Appointment status updated.',
-            'timedate' => $timedate,
-        ]);
-    }
-
-    public function notificationsIndex(Request $request): JsonResponse
-    {
-        $professional = $this->professional($request);
+        $stats->pruneExpiredNotifications($professional);
         $perPage = min(max((int) $request->input('per_page', 20), 1), 50);
 
         $query = $professional->notifications();
@@ -288,14 +187,25 @@ class ProfessionalDashboardController extends Controller
         ]);
     }
 
-    public function applicationStatus(Request $request): JsonResponse
+    public function applicationStatus(Request $request, ProfessionalDocumentAccess $documents): JsonResponse
     {
         $professional = $this->professional($request);
+        $professional->loadMissing('profile');
+        $rejectionReason = null;
+
+        if ($professional->status === 'rejected') {
+            $rejectionReason = ProfessionalRejection::query()
+                ->where('professional_id', $professional->id)
+                ->latest('created_at')
+                ->value('reason');
+        }
 
         return response()->json([
             'status' => 'success',
             'application_status' => $professional->status,
             'active' => (bool) $professional->active,
+            'rejection_reason' => $rejectionReason,
+            'documents' => $documents->metadataFor($professional),
         ]);
     }
 
@@ -313,34 +223,91 @@ class ProfessionalDashboardController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function profilePayload(Profile $profile): array
-    {
-        return [
-            'id' => $profile->id,
-            'name' => $profile->name,
-            'phone' => $profile->phone,
-            'email' => $profile->email,
-            'specialization' => $profile->specialization,
-            'experience' => $profile->experience,
-            'address' => $profile->address,
-            'education' => $profile->education,
-            'education2' => $profile->education2,
-            'comments' => $profile->comments,
-            'photo' => $profile->photo,
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
     private function notificationPayload(DatabaseNotification $notification): array
     {
+        $data = is_array($notification->data) ? $notification->data : [];
+        $text = fn ($value) => is_string($value) && trim($value) !== '' ? trim(strip_tags($value)) : null;
+        $type = (string) $notification->type;
+        $additionalServiceId = isset($data['additional_service_id']) && is_numeric($data['additional_service_id'])
+            ? (int) $data['additional_service_id']
+            : null;
+        $bookingId = isset($data['booking_id']) && is_numeric($data['booking_id']) ? (int) $data['booking_id'] : null;
+        $eventId = isset($data['event_id']) && is_numeric($data['event_id']) ? (int) $data['event_id'] : null;
+        $destination = $this->notificationDestination($type, $additionalServiceId, $bookingId, $eventId, $text($data['type'] ?? null));
+
         return [
             'id' => $notification->id,
-            'type' => $notification->type,
-            'data' => $notification->data,
+            'type' => $type,
+            'title' => $text($data['title'] ?? null) ?? $this->fallbackNotificationTitle($type),
+            'message' => $text($data['message'] ?? null),
+            'kind' => $text($data['type'] ?? null),
+            'service_name' => $text($data['service_name'] ?? null),
+            'additional_service_id' => $additionalServiceId,
+            'booking_id' => $bookingId,
+            'event_id' => $eventId,
+            'destination' => $destination,
+            'data' => $data,
+            'read' => $notification->read_at !== null,
             'read_at' => $notification->read_at?->toIso8601String(),
             'created_at' => $notification->created_at?->toIso8601String(),
         ];
+    }
+
+    private function notificationDestination(string $type, ?int $additionalServiceId, ?int $bookingId, ?int $eventId, ?string $kind): ?string
+    {
+        if ($additionalServiceId !== null || str_contains($type, 'AdditionalServiceNotification')) {
+            return 'additional_services';
+        }
+
+        if (
+            $kind === 'new_chat_message'
+            || str_contains($type, 'NewChatMessage')
+        ) {
+            return 'messages';
+        }
+
+        if (
+            $kind === 'event_booking'
+            || str_contains($type, 'EventBookingNotification')
+        ) {
+            return 'event_bookings';
+        }
+
+        if (
+            $eventId !== null
+            || $kind === 'new_professional_event'
+            || str_contains($type, 'NewProfessionalEvent')
+        ) {
+            return 'events';
+        }
+
+        if (
+            $bookingId !== null
+            || str_contains($type, 'AppointmentRescheduled')
+            || str_contains($type, 'MeetingLinkReadyNotification')
+            || str_contains($type, 'MeetingReminderNotification')
+        ) {
+            return 'bookings';
+        }
+
+        if (str_contains($type, 'NewChatMessage')) {
+            return 'messages';
+        }
+
+        return null;
+    }
+
+    private function fallbackNotificationTitle(string $type): string
+    {
+        return match (true) {
+            str_contains($type, 'AppointmentRescheduled') => 'Appointment Rescheduled',
+            str_contains($type, 'MeetingLinkReadyNotification') => 'Meeting link ready',
+            str_contains($type, 'MeetingReminderNotification') => 'Upcoming meeting',
+            str_contains($type, 'AdditionalServiceNotification') => 'Additional service update',
+            str_contains($type, 'EventBookingNotification') => 'Event booking update',
+            str_contains($type, 'NewProfessionalEvent') => 'Event update',
+            str_contains($type, 'NewChatMessage') => 'New support message',
+            default => 'Update',
+        };
     }
 }

@@ -616,7 +616,7 @@
                         <label for="qualification_document" class="form-label">Qualification Certificate</label>
                         @if(optional($professional->profile)->qualification_document)
                             <div class="mb-2">
-                                <a href="{{ asset('storage/'.optional($professional->profile)->qualification_document) }}" target="_blank" class="btn btn-sm btn-secondary">
+                                <a href="{{ route('admin.manage-professional.document', [$professional->id, 'qualification']) }}" target="_blank" class="btn btn-sm btn-secondary">
                                     <i class="fas fa-eye"></i> View Current
                                 </a>
                             </div>
@@ -629,7 +629,7 @@
                         <label for="id_proof_document" class="form-label">ID Proof Document</label>
                         @if(optional($professional->profile)->id_proof_document)
                             <div class="mb-2">
-                                <a href="{{ asset('storage/'.optional($professional->profile)->id_proof_document) }}" target="_blank" class="btn btn-sm btn-secondary">
+                                <a href="{{ route('admin.manage-professional.document', [$professional->id, 'id_proof']) }}" target="_blank" class="btn btn-sm btn-secondary">
                                     <i class="fas fa-eye"></i> View Current
                                 </a>
                             </div>
@@ -642,7 +642,7 @@
                         <label for="gst_certificate" class="form-label">GST Certificate</label>
                         @if(optional($professional->profile)->gst_certificate)
                             <div class="mb-2">
-                                <a href="{{ asset('storage/'.optional($professional->profile)->gst_certificate) }}" target="_blank" class="btn btn-sm btn-secondary">
+                                <a href="{{ route('admin.manage-professional.document', [$professional->id, 'gst_certificate']) }}" target="_blank" class="btn btn-sm btn-secondary">
                                     <i class="fas fa-eye"></i> View Current
                                 </a>
                             </div>
@@ -655,7 +655,7 @@
                         <label for="bank_document" class="form-label">Bank Account Proof</label>
                         @if(optional($professional->profile)->bank_document)
                             <div class="mb-2">
-                                <a href="{{ asset('storage/'.optional($professional->profile)->bank_document) }}" target="_blank" class="btn btn-sm btn-secondary">
+                                <a href="{{ route('admin.manage-professional.document', [$professional->id, 'bank_document']) }}" target="_blank" class="btn btn-sm btn-secondary">
                                     <i class="fas fa-eye"></i> View Current
                                 </a>
                             </div>

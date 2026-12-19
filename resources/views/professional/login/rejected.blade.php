@@ -261,7 +261,7 @@
                 <div class="space-y-1.5">
                     <label for="qualification_document" class="block text-xs font-medium text-text-primary">Qualification document</label>
                         @if($doc && !empty($doc->qualification_document))
-                        <a href="{{ asset('storage/'.$doc->qualification_document) }}" target="_blank" rel="noopener noreferrer" class="mb-2 inline-flex min-h-9 items-center rounded-control border border-border bg-white px-3 text-xs font-medium text-brand-800 transition hover:bg-brand-50">View current qualification document</a>
+                        <a href="{{ route('professional.documents.show', 'qualification') }}" target="_blank" rel="noopener noreferrer" class="mb-2 inline-flex min-h-9 items-center rounded-control border border-border bg-white px-3 text-xs font-medium text-brand-800 transition hover:bg-brand-50">View current qualification document</a>
                         @else
                         <p class="mb-2 text-[11px] text-text-muted">No qualification document uploaded.</p>
                         @endif
@@ -282,7 +282,7 @@
                             $currentIdProof = $doc->id_proof_document ?? null;
                         @endphp
                         @if($hasIdProof && $currentIdProof)
-                        <a href="{{ asset('storage/'.$currentIdProof) }}" target="_blank" rel="noopener noreferrer" class="mb-2 inline-flex min-h-9 items-center rounded-control border border-border bg-white px-3 text-xs font-medium text-brand-800 transition hover:bg-brand-50">View current ID proof</a>
+                        <a href="{{ route('professional.documents.show', 'id_proof') }}" target="_blank" rel="noopener noreferrer" class="mb-2 inline-flex min-h-9 items-center rounded-control border border-border bg-white px-3 text-xs font-medium text-brand-800 transition hover:bg-brand-50">View current ID proof</a>
                         @else
                         <p class="mb-2 text-[11px] text-text-muted">No ID proof uploaded.</p>
                         @endif
@@ -389,7 +389,7 @@
                     <div class="space-y-1.5">
                         <label for="gst_certificate" class="block text-xs font-medium text-text-primary">GST certificate</label>
                             @if(!empty($existingGstCertificate))
-                            <a href="{{ asset('storage/'.$existingGstCertificate) }}" target="_blank" rel="noopener noreferrer" class="mb-2 inline-flex min-h-9 items-center rounded-control border border-border bg-white px-3 text-xs font-medium text-brand-800 transition hover:bg-brand-50">View current GST certificate</a>
+                            <a href="{{ route('professional.documents.show', 'gst_certificate') }}" target="_blank" rel="noopener noreferrer" class="mb-2 inline-flex min-h-9 items-center rounded-control border border-border bg-white px-3 text-xs font-medium text-brand-800 transition hover:bg-brand-50">View current GST certificate</a>
                             @else
                             <p class="mb-2 text-[11px] text-text-muted">No GST certificate uploaded.</p>
                             @endif

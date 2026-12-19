@@ -208,6 +208,7 @@
                                     <span class="ml-1 text-[11px] font-medium text-text-secondary">{{ $reviewRating }}.0</span>
                                 </div>
                             </header>
+                            <a href="{{ route('professional.reviews.show', $review) }}" class="mt-2 inline-flex text-[11px] font-semibold text-brand-700 underline underline-offset-2">View review</a>
                             @if(filled($review->review_text))
                                 <p class="mt-2 whitespace-pre-line break-words text-xs leading-5 text-text-secondary">{{ $review->review_text }}</p>
                             @endif

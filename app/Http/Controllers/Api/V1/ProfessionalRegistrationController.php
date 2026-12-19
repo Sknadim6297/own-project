@@ -3,30 +3,82 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\ExpertCategory;
 use App\Models\Service;
 use App\Services\AccountRecovery;
 use App\Services\OtpService;
+use App\Services\Professional\ProfessionalRegistrationCatalog;
 use App\Services\Professional\ProfessionalRegistrationService;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ProfessionalRegistrationController extends Controller
 {
-    private const EXPERIENCE_OPTIONS = ['0-2', '2-4', '4-6', '6-8', '8-10', '10+'];
-
     public function options(): JsonResponse
     {
-        $services = Service::query()
+        $categories = ExpertCategory::query()
             ->active()
             ->ordered()
             ->get(['id', 'name', 'slug']);
 
         return response()->json([
             'status' => 'success',
+            'expert_categories' => $categories,
+            'experience_options' => ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS,
+            'cities' => ProfessionalRegistrationCatalog::CITIES,
+            'gst_states' => ProfessionalRegistrationCatalog::gstStateOptions(),
+            'file_rules' => [
+                'documents' => [
+                    'mimes' => ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'txt', 'bmp', 'gif', 'tiff', 'webp'],
+                    'max_kb' => 10240,
+                ],
+                'images' => [
+                    'mimes' => ['jpg', 'jpeg', 'png', 'bmp', 'gif', 'tiff', 'webp'],
+                    'max_kb' => 5120,
+                ],
+            ],
+        ]);
+    }
+
+    public function consultationOfferings(Request $request, ExpertConsultationCatalogue $catalogue): JsonResponse
+    {
+        $categoryId = (int) $request->query('category_id', 0);
+        if ($categoryId <= 0) {
+            return response()->json([
+                'status' => 'success',
+                'services' => [],
+            ]);
+        }
+
+        $category = ExpertCategory::query()->active()->find($categoryId);
+        if (! $category) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Select a valid expert category.',
+                'services' => [],
+            ], 404);
+        }
+
+        $services = Service::query()
+            ->bookableActive()
+            ->where('expert_category_id', $category->id)
+            ->ordered()
+            ->get(['id', 'name', 'slug'])
+            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
+            ->values()
+            ->map(fn (Service $service) => [
+                'id' => $service->id,
+                'name' => $service->name,
+                'slug' => $service->slug,
+            ]);
+
+        return response()->json([
+            'status' => 'success',
             'services' => $services,
-            'experience_options' => self::EXPERIENCE_OPTIONS,
         ]);
     }
 
@@ -117,11 +169,9 @@ class ProfessionalRegistrationController extends Controller
                     'status' => $professional->status,
                 ],
             ], 201);
+        } catch (ValidationException $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
-            if ($exception instanceof \Illuminate\Validation\ValidationException) {
-                throw $exception;
-            }
-
             Log::error('Professional API registration failed.', [
                 'email' => $email,
                 'exception' => $exception->getMessage(),

@@ -31,7 +31,7 @@ class ProfessionalResetPassword extends ResetPassword
                 'actionText' => 'Reset Password',
                 'actionUrl' => $url,
                 'expireText' => 'This password reset link will expire in '.config('auth.passwords.professionals.expire').' minutes.',
-                'outro' => 'If you did not request a password reset, no further action is required.',
+                'outro' => 'If you use the YuktiOne app, open Professional reset password and enter this reset code: '.$this->token.'. If you did not request a password reset, no further action is required.',
             ]);
 
         if (filled($fromAddress)) {

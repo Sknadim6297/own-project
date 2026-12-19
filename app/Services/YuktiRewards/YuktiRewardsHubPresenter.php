@@ -229,11 +229,9 @@ class YuktiRewardsHubPresenter
      */
     private function publicExperts(int $limit): Collection
     {
-        return Professional::query()
-            ->where('status', 'accepted')
-            ->where('active', true)
-            ->orderBy('name')
-            ->limit($limit)
-            ->get();
+        $query = Professional::query()->orderBy('name')->limit($limit);
+        app(\App\Support\Experts\ExpertEligibility::class)->constrainPublic($query);
+
+        return $query->get();
     }
 }
