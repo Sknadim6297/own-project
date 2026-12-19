@@ -110,32 +110,20 @@ class ServiceController extends Controller
 
     public function edit(string $id)
     {
-        $service = ProfessionalService::with('subServices')->where('id', $id)
+        $service = ProfessionalService::with(['service', 'subServices'])->where('id', $id)
             ->where('professional_id', Auth::guard('professional')->id())
             ->firstOrFail();
-        $services = Service::all();
 
         $professional = Auth::guard('professional')->user();
-        $profile = $professional->profile;
-        $specialization = $profile ? $profile->specialization : null;
-
-        $matchingServiceId = null;
-        if ($specialization && ! $service->service_id) {
-            $matchingService = $services->first(function ($s) use ($specialization) {
-                return strtolower($s->name) === strtolower($specialization);
-            });
-
-            if (! $matchingService) {
-                $matchingService = $services->first(function ($s) use ($specialization) {
-                    return stripos($s->name, $specialization) !== false ||
-                           stripos($specialization, $s->name) !== false;
-                });
-            }
-
-            if ($matchingService) {
-                $matchingServiceId = $matchingService->id;
-            }
+        $context = $this->services->createContext($professional);
+        $services = $context['services'];
+        $current = $service->service;
+        if ($current && ! $services->contains(fn (Service $item) => (int) $item->id === (int) $current->id)) {
+            $services = $services->prepend($current)->values();
         }
+
+        $specialization = $context['specialization'];
+        $matchingServiceId = $service->service_id ? null : $context['matchingServiceId'];
 
         return view('professional.service.edit', compact('service', 'services', 'specialization', 'matchingServiceId'));
     }

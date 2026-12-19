@@ -9,6 +9,7 @@ use App\Models\ProfessionalService;
 use App\Models\Profile;
 use App\Models\Rate;
 use App\Models\Service;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -46,6 +47,17 @@ class DemoExpertsSeeder extends Seeder
         $missing = array_diff(array_keys($this->catalogue()), $services->keys()->all());
         if ($missing !== []) {
             $this->command?->error('Missing category services: '.implode(', ', $missing));
+
+            return;
+        }
+
+        $catalogue = app(ExpertConsultationCatalogue::class);
+        $hubLinks = $services
+            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] !== 'consultation_offering')
+            ->keys()
+            ->all();
+        if ($hubLinks !== []) {
+            $this->command?->error('Demo experts cannot be linked to Explore Tools hubs: '.implode(', ', $hubLinks).'. Map each demo expert to a consultation offering before seeding.');
 
             return;
         }

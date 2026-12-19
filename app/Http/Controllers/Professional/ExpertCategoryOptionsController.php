@@ -54,7 +54,8 @@ class ExpertCategoryOptionsController extends Controller
         }
 
         $service = Service::query()->bookable()->find($serviceId);
-        if (! $service) {
+        $catalogue = app(ExpertConsultationCatalogue::class);
+        if (! $service || $catalogue->classifyService($service)['role'] !== 'consultation_offering') {
             return response()->json(['sub_services' => []], 404);
         }
 

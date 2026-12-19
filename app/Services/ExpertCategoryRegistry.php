@@ -216,6 +216,10 @@ class ExpertCategoryRegistry
             ->where('expert_category_id', $categoryId)
             ->first();
 
+        if (! $service || $this->catalogue->classifyService($service)['role'] !== 'consultation_offering') {
+            return null;
+        }
+
         return $service;
     }
 

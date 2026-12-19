@@ -92,7 +92,7 @@ class ProfessionalOwnedServiceManager
      */
     public function createContext(Professional $professional): array
     {
-        $professional->loadMissing('profile');
+        $professional->loadMissing(['profile', 'professionalServices.service']);
         $profile = $professional->profile;
         $specialization = $profile?->specialization;
         $existing = ProfessionalService::where('professional_id', $professional->id)->exists();
@@ -128,6 +128,10 @@ class ProfessionalOwnedServiceManager
                 $matchingServiceId = $exact->id;
                 $services = collect([$exact]);
             }
+        }
+
+        if ($services->isEmpty()) {
+            $services = $this->offeringsForLinkedExploreHub($professional);
         }
 
         if (! $error && ! $profile?->expert_category_id && ! $profile?->consultation_service_id && ! $specialization) {
@@ -402,6 +406,33 @@ class ProfessionalOwnedServiceManager
         $primary = strtolower(trim(explode(',', $specialization)[0]));
 
         return $primary !== '' && strtolower((string) $service->name) === $primary;
+    }
+
+    /**
+     * When a profile has no stored category, list consultation offerings for the
+     * expert category already related to the professional's Explore hub link.
+     * Does not choose or write a mapping.
+     *
+     * @return \Illuminate\Support\Collection<int, Service>
+     */
+    private function offeringsForLinkedExploreHub(Professional $professional): \Illuminate\Support\Collection
+    {
+        $linked = $this->access->canonicalProfessionalService($professional)?->service;
+        if (! $linked) {
+            return collect();
+        }
+
+        $class = $this->catalogue->classifyService($linked);
+        if ($class['role'] !== 'explore_hub' || empty($class['category'])) {
+            return collect();
+        }
+
+        $category = $this->registry->findBySlug((string) $class['category']);
+        if (! $category) {
+            return collect();
+        }
+
+        return $this->registry->bookableServices((int) $category->id);
     }
 
     private function storeImage(Request $request, ProfessionalService $service, int $professionalId): void
