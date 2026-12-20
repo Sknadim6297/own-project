@@ -507,27 +507,21 @@ class CategoryHub
     {
         $all = collect();
         $page = 1;
-        $original = app('request');
+        $current = request();
 
-        try {
-            do {
-                $request = Request::create('/gridlisting', 'GET', array_merge($query, ['page' => $page]));
-                // LengthAwarePaginator resolves the page from the container request.
-                app()->instance('request', $request);
-
-                $browse = $this->explore->browse($request);
-                /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator $items */
-                $items = $browse['items'];
-                $batch = collect($items->items())
-                    ->filter(fn ($card) => ($card['kind'] ?? null) === $kind)
-                    ->values();
-                $all = $all->concat($batch);
-                $hasMore = $items->hasMorePages();
-                $page++;
-            } while ($hasMore && $page <= 12);
-        } finally {
-            app()->instance('request', $original);
-        }
+        do {
+            // Keep the live request host, port and subdirectory for URL generation.
+            $browseRequest = $current->duplicate(array_merge($query, ['page' => $page]));
+            $browse = $this->explore->browse($browseRequest);
+            /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator $items */
+            $items = $browse['items'];
+            $batch = collect($items->items())
+                ->filter(fn ($card) => ($card['kind'] ?? null) === $kind)
+                ->values();
+            $all = $all->concat($batch);
+            $hasMore = $items->hasMorePages();
+            $page++;
+        } while ($hasMore && $page <= 12);
 
         return $all
             ->unique(fn ($card) => (string) ($card['url'] ?? ($card['title'] ?? '').'|'.($card['kind'] ?? '')))

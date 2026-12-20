@@ -77,7 +77,7 @@ class ExploreCatalog
     public function browse(Request $request, bool $withFacets = true): array
     {
         $filters = $this->filters($request);
-        $items = $this->paginate($filters);
+        $items = $this->paginate($filters, $request);
         $cards = $this->cards($items);
         $items->setCollection($cards);
 
@@ -257,12 +257,14 @@ class ExploreCatalog
         ];
     }
 
-    private function paginate(array $filters): LengthAwarePaginator
+    private function paginate(array $filters, Request $request): LengthAwarePaginator
     {
+        $page = max(1, $request->integer('page', 1));
+
         if ($filters['type'] === 'tools' || $this->selectedKinds($filters) === []) {
-            return new Paginator([], 0, self::PER_PAGE, 1, [
-                'path' => request()->url(),
-                'query' => request()->query(),
+            return new Paginator([], 0, self::PER_PAGE, $page, [
+                'path' => $request->url(),
+                'query' => $request->query(),
             ]);
         }
 
@@ -289,8 +291,9 @@ class ExploreCatalog
 
         $sorted->orderBy('kind')->orderBy('item_id');
 
-        return $sorted->paginate(self::PER_PAGE)
-            ->appends(request()->except(['page', 'partial']));
+        return $sorted->paginate(self::PER_PAGE, ['*'], 'page', $page)
+            ->setPath($request->url())
+            ->appends($request->except(['page', 'partial']));
     }
 
     private function cards(LengthAwarePaginator $items)
