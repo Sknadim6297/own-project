@@ -1,0 +1,387 @@
+.yk-help-page {
+    --yk-help-shadow: 0 12px 32px rgba(31, 31, 31, 0.07);
+    --yk-help-shadow-hover: 0 16px 36px rgba(92, 16, 53, 0.1);
+    padding-bottom: 3.5rem;
+}
+
+.yk-help-page .yk-doc__hero {
+    padding: 2rem 0 0.35rem;
+}
+
+.yk-help-page .yk-doc__hero::before {
+    display: none;
+}
+
+.yk-help-page .yk-doc__wrap {
+    width: min(1160px, calc(100% - 2rem));
+}
+
+.yk-help-page .yk-doc h1 {
+    max-width: 12ch;
+}
+
+.yk-help-page .yk-doc__lead {
+    max-width: 38rem;
+    margin-top: 0.85rem;
+    font-size: 1.05rem;
+    line-height: 1.6;
+}
+
+.yk-help-page .yk-doc__body {
+    padding-top: 1.5rem;
+}
+
+.yk-help-page__cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    margin-bottom: 1.15rem;
+}
+
+.yk-help-page__card,
+.yk-help-page__form,
+.yk-help-page__aside {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: var(--yk-help-shadow);
+}
+
+.yk-help-page__card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.95rem;
+    align-items: start;
+    min-height: 100%;
+    padding: 1.25rem;
+    transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.yk-help-page__card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--yk-help-shadow-hover);
+}
+
+.yk-help-page__icon {
+    display: inline-flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: #f3ebe6;
+    color: #8a0f4d;
+    flex: 0 0 auto;
+}
+
+.yk-help-page__icon svg {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.yk-help-page__card h2,
+.yk-help-page__form h2,
+.yk-help-page__aside h2 {
+    margin: 0;
+    color: #1f1f1f;
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.yk-help-page__card p,
+.yk-help-page__form-head p,
+.yk-help-page__aside-head p,
+.yk-help-page__hint {
+    margin: 0.3rem 0 0;
+    color: #6b6b7a;
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+.yk-help-page__cta.yk-doc__button,
+.yk-help-page__cta.yk-doc__button:link,
+.yk-help-page__cta.yk-doc__button:visited,
+.yk-help-page__cta.yk-doc__button:hover,
+.yk-help-page__cta.yk-doc__button-secondary,
+.yk-help-page__cta.yk-doc__button-secondary:link,
+.yk-help-page__cta.yk-doc__button-secondary:visited {
+    margin-top: 0.9rem;
+    text-decoration: none;
+}
+
+.yk-help-page__cta.yk-doc__button,
+.yk-help-page__cta.yk-doc__button:link,
+.yk-help-page__cta.yk-doc__button:visited,
+.yk-help-page__cta.yk-doc__button:hover {
+    color: #fff;
+}
+
+.yk-help-page__cta.yk-doc__button-secondary,
+.yk-help-page__cta.yk-doc__button-secondary:link,
+.yk-help-page__cta.yk-doc__button-secondary:visited {
+    color: #1f1f1f;
+}
+
+.yk-help-page__cta.yk-doc__button-secondary:hover,
+.yk-help-page__cta.yk-doc__button-secondary:focus-visible {
+    color: #8a0f4d;
+}
+
+.yk-help-page__layout {
+    display: grid;
+    gap: 1rem;
+    align-items: stretch;
+}
+
+.yk-help-page__form,
+.yk-help-page__aside {
+    display: grid;
+    gap: 1rem;
+    padding: 1.35rem;
+    align-content: start;
+}
+
+.yk-help-page__form-head h2,
+.yk-help-page__aside-head h2 {
+    font-size: 1.35rem;
+}
+
+.yk-help-page__grid {
+    display: grid;
+    gap: 0.95rem;
+}
+
+.yk-help-page__field {
+    display: grid;
+    gap: 0.4rem;
+}
+
+.yk-help-page__field label {
+    color: #1f1f1f;
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.yk-help-page__field abbr {
+    color: #8a0f4d;
+    text-decoration: none;
+}
+
+.yk-help-page__form input,
+.yk-help-page__form textarea {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.75rem 0.95rem;
+    border: 0;
+    border-radius: 12px;
+    background: #f7f3f0;
+    color: #1f1f1f;
+    font: inherit;
+    font-size: 0.95rem;
+    box-shadow: inset 0 0 0 1px #e8e4de;
+    transition: box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.yk-help-page__form textarea {
+    min-height: 9rem;
+    resize: vertical;
+}
+
+.yk-help-page__form input:hover,
+.yk-help-page__form textarea:hover {
+    background: #f3eee9;
+}
+
+.yk-help-page__form input:focus,
+.yk-help-page__form input:focus-visible,
+.yk-help-page__form textarea:focus,
+.yk-help-page__form textarea:focus-visible {
+    background: #fff;
+    outline: none;
+    box-shadow: inset 0 0 0 1.5px #8a0f4d, 0 0 0 4px rgba(138, 15, 77, 0.12);
+}
+
+.yk-help-page__form input[aria-invalid="true"],
+.yk-help-page__form textarea[aria-invalid="true"] {
+    box-shadow: inset 0 0 0 1.5px #b4534a;
+}
+
+.yk-help-page__error {
+    margin: 0;
+    color: #8d3b34;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.yk-help-page__field--verify {
+    max-width: 16rem;
+}
+
+.yk-help-page__submit.yk-doc__button {
+    width: 100%;
+    min-height: 3rem;
+    gap: 0.55rem;
+    color: #fff;
+    transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.yk-help-page__submit.yk-doc__button:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.yk-help-page__submit.is-loading {
+    cursor: wait;
+}
+
+.yk-help-page__submit.is-loading::before {
+    content: "";
+    width: 0.9rem;
+    height: 0.9rem;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: yk-help-spin 700ms linear infinite;
+}
+
+.yk-help-page__reach {
+    display: grid;
+    gap: 0.7rem;
+}
+
+.yk-help-page__reach-item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.85rem 0.9rem;
+    border-radius: 16px;
+    background: #f7f3f0;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 180ms ease, transform 180ms ease;
+}
+
+a.yk-help-page__reach-item:hover,
+a.yk-help-page__reach-item:focus-visible {
+    background: #f3ebe6;
+    transform: translateY(-1px);
+}
+
+.yk-help-page__reach-item strong,
+.yk-help-page__reach-item em {
+    display: block;
+}
+
+.yk-help-page__reach-item strong {
+    color: #1f1f1f;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-style: normal;
+}
+
+.yk-help-page__reach-item em {
+    margin-top: 0.15rem;
+    color: #8a0f4d;
+    font-size: 0.92rem;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.yk-help-page__reach-item--static em {
+    color: #1f1f1f;
+    font-weight: 500;
+}
+
+.yk-help-page__emergency {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    border-radius: 14px;
+    background: #f3ebe6;
+    color: #5c1035;
+    font-size: 0.86rem;
+    line-height: 1.5;
+}
+
+.yk-js .yk-help-page [data-reveal] {
+    opacity: 0;
+    transform: translateY(10px);
+}
+
+.yk-js .yk-help-page [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+    transition: opacity 280ms ease, transform 280ms ease;
+    transition-delay: var(--reveal-delay, 0ms);
+}
+
+@keyframes yk-help-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (min-width: 640px) {
+    .yk-help-page__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .yk-help-page__submit.yk-doc__button {
+        width: auto;
+        min-width: 11.5rem;
+        justify-self: start;
+    }
+}
+
+@media (min-width: 768px) {
+    .yk-help-page .yk-doc__hero {
+        padding-top: 2.4rem;
+    }
+
+    .yk-help-page__cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .yk-help-page__form,
+    .yk-help-page__aside {
+        padding: 1.6rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .yk-help-page__layout {
+        grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    }
+}
+
+@media (max-width: 767px) {
+    .yk-help-page .yk-doc__wrap {
+        width: min(1160px, calc(100% - 1.5rem));
+    }
+
+    .yk-help-page__field--verify {
+        max-width: none;
+    }
+
+    .yk-help-page__cta.yk-doc__button,
+    .yk-help-page__cta.yk-doc__button-secondary {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-help-page__card,
+    .yk-help-page__submit.yk-doc__button,
+    .yk-help-page__form input,
+    .yk-help-page__form textarea,
+    a.yk-help-page__reach-item,
+    .yk-js .yk-help-page [data-reveal],
+    .yk-js .yk-help-page [data-reveal].is-in {
+        opacity: 1;
+        transform: none;
+        transition: none;
+        animation: none;
+    }
+
+    .yk-help-page__submit.is-loading::before {
+        animation: none;
+    }
+}

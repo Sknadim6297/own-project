@@ -1,6 +1,5 @@
 {{--
     Home Programmes showcase — driven by admin All Events (approved + show on homepage).
-    Shown while the live programmes feature is switched off (config yuktione.programmes_enabled).
 --}}
 @php
     $programmes = collect($showcaseProgrammes ?? []);

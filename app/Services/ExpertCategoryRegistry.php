@@ -35,6 +35,11 @@ class ExpertCategoryRegistry
      */
     public const MANUAL_REVIEW_PROFESSIONAL_IDS = [];
 
+    private ?bool $mappingReviewsTable = null;
+
+    /** @var array<int, true>|null */
+    private ?array $openMappingReviewIds = null;
+
     public function __construct(
         private readonly ExpertConsultationCatalogue $catalogue,
         private readonly ExpertConsultationAccess $access,
@@ -356,14 +361,23 @@ class ExpertCategoryRegistry
 
     public function professionalHasOpenMappingReview(int $professionalId): bool
     {
-        if (! Schema::hasTable('expert_mapping_reviews')) {
+        if ($this->mappingReviewsTable === null) {
+            $this->mappingReviewsTable = Schema::hasTable('expert_mapping_reviews');
+        }
+
+        if (! $this->mappingReviewsTable) {
             return false;
         }
 
-        return ExpertMappingReview::query()
-            ->where('professional_id', $professionalId)
-            ->whereIn('status', ['pending', 'skipped'])
-            ->exists();
+        if ($this->openMappingReviewIds === null) {
+            $this->openMappingReviewIds = ExpertMappingReview::query()
+                ->whereIn('status', ['pending', 'skipped'])
+                ->pluck('professional_id')
+                ->mapWithKeys(fn ($id) => [(int) $id => true])
+                ->all();
+        }
+
+        return isset($this->openMappingReviewIds[$professionalId]);
     }
 
     public function bookingBlockReason(Professional $professional): ?string

@@ -7,10 +7,10 @@
         }, { once: true });
     });
 
-    document.querySelectorAll('[data-programme-list-image]').forEach((image) => {
+    document.querySelectorAll('[data-programme-list-image], [data-programme-card-image]').forEach((image) => {
         image.addEventListener('error', () => {
             image.hidden = true;
-            const fallback = image.parentElement?.parentElement?.querySelector('.programme-list-image-fallback');
+            const fallback = image.parentElement?.querySelector('.programme-list-image-fallback, .yk-prog-card__fallback');
             if (fallback) fallback.hidden = false;
         }, { once: true });
     });

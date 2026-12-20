@@ -111,22 +111,14 @@ class HelpController extends Controller
      */
     public function faq(Request $request)
     {
-        $query = Help::where('status', 'active');
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('question', 'like', "%{$search}%")
-                    ->orWhere('answer', 'like', "%{$search}%");
-            });
-        }
-        if ($request->filled('category')) {
-            $query->where('category', $request->category);
-        }
-
-        $helps = $query->orderBy('category')
+        $helps = Help::where('status', 'active')
+            ->orderBy('category')
             ->orderBy('created_at', 'desc')
             ->get();
 
-        return view('frontend.sections.faq', compact('helps'));
+        $search = trim((string) $request->query('search', ''));
+        $category = trim((string) $request->query('category', ''));
+
+        return view('frontend.sections.faq', compact('helps', 'search', 'category'));
     }
 }

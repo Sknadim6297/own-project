@@ -130,33 +130,48 @@
                 @if (! $programmesEnabled)
                     <x-programmes-unavailable />
                 @elseif ($programmes->isEmpty())
-                    <div class="yk-cat-detail__empty" role="status">
-                        <h2>No programmes yet</h2>
-                        <p>Category-linked programmes will appear here when published.</p>
-                    </div>
+                    <x-programmes-unavailable
+                        title="No programmes in"
+                        :accent="$category['label']"
+                        description="Programmes linked to this category will appear here when they are published."
+                    />
                 @else
-                    <ul class="yk-cat-detail__list">
-                        @foreach ($programmes as $programme)
-                            <li>
-                                <a class="yk-cat-detail__card" href="{{ $programme['url'] }}">
-                                    <span class="yk-cat-detail__media" aria-hidden="true">
-                                        @if (!empty($programme['image']))
-                                            <img src="{{ $programme['image'] }}" alt="" width="64" height="64" loading="lazy">
-                                        @else
-                                            <span>{{ $programme['initials'] ?? 'P' }}</span>
-                                        @endif
-                                    </span>
-                                    <span class="yk-cat-detail__copy">
-                                        <span class="yk-cat-detail__title">{{ $programme['title'] }}</span>
-                                        @if (!empty($programme['excerpt']))
-                                            <span class="yk-cat-detail__text">{{ \Illuminate\Support\Str::limit($programme['excerpt'], 110) }}</span>
-                                        @endif
-                                    </span>
-                                    <span class="yk-cat-detail__cta">{{ $programme['cta'] ?? 'View' }}</span>
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
+                    <div class="yk-cat-programmes" data-category-programmes>
+                        <div class="yk-cat-programmes__toolbar">
+                            <div class="yk-cat-programmes__heading">
+                                <h2>Programmes in {{ $category['label'] }}</h2>
+                                <span class="yk-cat-programmes__count" data-programme-count>{{ $programmes->count() }}</span>
+                            </div>
+                            <div class="yk-cat-programmes__controls">
+                                <label class="yk-cat-programmes__search">
+                                    <span class="visually-hidden">Search programmes</span>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                                    <input type="search" data-programme-search placeholder="Search programmes" autocomplete="off">
+                                </label>
+                                <div class="yk-cat-programmes__filters" role="group" aria-label="Programme format">
+                                    <button type="button" class="yk-cat-programmes__filter is-active" data-programme-mode="all" aria-pressed="true">All</button>
+                                    <button type="button" class="yk-cat-programmes__filter" data-programme-mode="online" aria-pressed="false">Online</button>
+                                    <button type="button" class="yk-cat-programmes__filter" data-programme-mode="offline" aria-pressed="false">Offline</button>
+                                </div>
+                                <label class="yk-cat-programmes__sort">
+                                    <span class="visually-hidden">Sort programmes</span>
+                                    <select data-programme-sort>
+                                        <option value="upcoming">Upcoming date</option>
+                                        <option value="latest">Latest date</option>
+                                        <option value="earliest">Earliest date</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+                        <ul class="yk-prog-grid" data-programme-grid>
+                            @foreach ($programmes as $programme)
+                                <li>
+                                    @include('frontend.sections.partials.programme-card', ['card' => $programme])
+                                </li>
+                            @endforeach
+                        </ul>
+                        <p class="yk-cat-programmes__filter-empty" data-programme-filter-empty role="status" hidden>No programmes match these filters.</p>
+                    </div>
                 @endif
             </div>
         </div>

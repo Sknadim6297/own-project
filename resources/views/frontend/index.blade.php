@@ -766,11 +766,7 @@
 
 		<!-- /bg_gray -->
 
-		@if (config('yuktione.programmes_enabled'))
-		@include('frontend.home.partials.events')
-		@else
-			@include('frontend.home.partials.programmes-showcase', ['showcaseProgrammes' => $showcaseProgrammes ?? collect()])
-		@endif
+		@include('frontend.home.partials.programmes-showcase', ['showcaseProgrammes' => $showcaseProgrammes ?? collect()])
 		@include('frontend.home.partials.section-divider', ['compact' => true])
 		@include('frontend.home.partials.professional-showcase')
 		@include('frontend.home.partials.section-divider', ['compact' => true])

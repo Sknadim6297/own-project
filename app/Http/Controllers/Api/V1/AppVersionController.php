@@ -7,6 +7,7 @@ use App\Models\AppPlatformVersion;
 use App\Services\AppVersionPolicyEvaluator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class AppVersionController extends Controller
@@ -22,7 +23,9 @@ class AppVersionController extends Controller
             'build' => ['required', 'integer', 'min:0', 'max:999999999'],
         ]);
 
-        $config = AppPlatformVersion::query()->where('platform', $data['platform'])->first();
+        $config = Schema::hasTable('app_platform_versions')
+            ? AppPlatformVersion::query()->where('platform', $data['platform'])->first()
+            : null;
 
         if (! $config) {
             // Safe default: never lock clients when config is missing.

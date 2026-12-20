@@ -2,8 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\AllEvent;
+use App\Models\Service;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 // CategoryCatalog provides DB-backed discovery maps.
 
@@ -217,6 +221,23 @@ class CategoryHub
         }
 
         return $rows;
+    }
+
+    /**
+     * Same public image used by All Categories listing cards.
+     */
+    public function listingImageUrl(Service $category): ?string
+    {
+        $slug = (string) $category->slug;
+        $label = (string) $category->name;
+        $icon = (string) (CategoryCatalog::DEFAULT_PRESENTATION[$slug]['icon'] ?? 'leaf');
+
+        return $this->cardImageUrl(
+            $slug,
+            $label,
+            $icon,
+            $this->configuredImageUrl($category->image, $category->icon_path)
+        );
     }
 
     /**
@@ -492,12 +513,65 @@ class CategoryHub
             return collect();
         }
 
-        return $this->collectBrowseCards([
-            'type' => 'programmes',
-            'types' => ['programmes'],
-            'category' => $slug,
-            'sort' => 'newest',
-        ], 'programme');
+        $needles = $this->programmeNeedles($slug);
+        if ($needles === []) {
+            return collect();
+        }
+
+        try {
+            return AllEvent::query()
+                ->with('eventDetails')
+                ->where('status', 'approved')
+                ->get()
+                ->filter(fn (AllEvent $programme) => $this->programmeMatchesNeedles($programme, $needles))
+                ->map(fn (AllEvent $programme) => $this->presentProgramme($programme))
+                ->sortBy(fn (array $card) => $this->programmeUpcomingSortKey($card))
+                ->values();
+        } catch (\Throwable) {
+            return collect();
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function presentProgramme(AllEvent $programme): array
+    {
+        $detail = $programme->eventDetails->first();
+        $date = $this->programmeDate($programme->date ?: $detail?->starting_date);
+        $timeSource = $programme->time ?: $detail?->time;
+        $time = $this->programmeTime($timeSource);
+        $fee = $programme->starting_fees ?? $detail?->starting_fees;
+        $mode = strtolower(trim((string) ($detail?->event_mode ?? '')));
+        $mode = in_array($mode, ['online', 'offline'], true) ? $mode : '';
+        $venue = trim((string) ($detail?->city ?? ''));
+        $isPast = $date && $date->copy()->startOfDay()->lt(Carbon::today());
+        $excerpt = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $programme->short_description)) ?? '');
+
+        return [
+            'id' => (int) $programme->id,
+            'title' => (string) $programme->heading,
+            'excerpt' => $excerpt,
+            'image' => $this->programmeImageUrl($programme->card_image ?: $detail?->banner_image),
+            'date_label' => $date?->format('j M Y'),
+            'date_iso' => $date?->toDateString(),
+            'date_sort' => $date?->timestamp,
+            'time_label' => $time,
+            'mode' => $mode,
+            'mode_label' => $mode !== '' ? ucfirst($mode) : '',
+            'venue' => $venue,
+            'price_label' => is_numeric($fee) && (float) $fee == 0.0 ? 'Free' : formatPrice($fee),
+            'status' => $date ? ($isPast ? 'past' : 'upcoming') : '',
+            'status_label' => $date ? ($isPast ? 'Past' : 'Upcoming') : '',
+            'url' => route('programmes.show', $programme->id),
+            'search' => Str::lower(trim(implode(' ', array_filter([
+                $programme->heading,
+                $programme->mini_heading,
+                $excerpt,
+                $venue,
+                $mode,
+            ])))),
+        ];
     }
 
     /**
@@ -568,20 +642,209 @@ class CategoryHub
         }
 
         try {
-            $request = Request::create('/gridlisting', 'GET', [
-                'type' => 'programmes',
-                'types' => ['programmes'],
-            ]);
-            $browse = $this->explore->browse($request);
-            $counts = $browse['counts']['categories'] ?? [];
+            $programmes = AllEvent::query()
+                ->with('eventDetails')
+                ->where('status', 'approved')
+                ->get();
 
             foreach ($out as $slug => $_) {
-                $out[$slug] = (int) ($counts[$slug] ?? 0);
+                $needles = $this->programmeNeedles($slug);
+                $out[$slug] = $needles === []
+                    ? 0
+                    : $programmes->filter(fn (AllEvent $programme) => $this->programmeMatchesNeedles($programme, $needles))->count();
             }
         } catch (\Throwable) {
             // Missing programme tables in isolated tests — keep zero counts.
         }
 
         return $out;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function programmeNeedles(string $slug): array
+    {
+        $catalog = app(CategoryCatalog::class);
+        $family = $this->programmeFamily($slug);
+        $map = $catalog->discoveryCategoryMap();
+        $label = (string) ($map[$slug]['label'] ?? $map[$family]['label'] ?? $slug);
+
+        $needles = array_merge(
+            $map[$slug]['needles'] ?? [],
+            $map[$family]['needles'] ?? [],
+            CategoryCatalog::DEFAULT_NEEDLES[$family] ?? [],
+            $this->programmeTopicNeedles($family),
+            $this->programmeLabelNeedles($label.' '.$slug)
+        );
+
+        $stop = $this->programmeStopNeedles();
+
+        return array_values(array_unique(array_filter(array_map(
+            fn ($needle) => Str::lower(trim((string) $needle)),
+            $needles
+        ), fn ($needle) => strlen($needle) >= 3 && ! in_array($needle, $stop, true))));
+    }
+
+    private function programmeFamily(string $slug): string
+    {
+        return match ($slug) {
+            'best-dieticians-nutritionists-online-india' => 'nutrition',
+            'best-physical-trainers-online-india' => 'fitness',
+            'top-online-astrologers-india' => 'astrology',
+            'best-career-counsellor-online-india' => 'career-counselling',
+            'best-online-business-counsellor-india' => 'business-consulting',
+            'estate-and-will-planners' => 'investments',
+            'top-accounting-tax-filing-consultant-online-services-india' => 'tax-matters',
+            default => $slug,
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function programmeStopNeedles(): array
+    {
+        return [
+            'best', 'online', 'india', 'top', 'and', 'the', 'for', 'with', 'will', 'from', 'your',
+            'professional', 'consultant', 'consultants', 'matters', 'planners', 'designer', 'designers',
+            'trainer', 'trainers', 'influencer', 'influencers', 'marketing', 'platform', 'platfrom',
+            'image', 'interior', 'physical', 'counsellor', 'counselor', 'counselling', 'counseling',
+        ];
+    }
+
+    /**
+     * Topic words that identify the existing category programmes.
+     *
+     * @return list<string>
+     */
+    private function programmeTopicNeedles(string $canonical): array
+    {
+        return match ($canonical) {
+            'mental-wellness' => ['anxiety', 'calm', 'stress', 'wellness', 'wellbeing'],
+            'career-counselling' => ['career'],
+            'nutrition' => ['nutrition', 'healthy'],
+            'fitness' => ['fitness', 'healthy'],
+            'astrology' => ['astrology', 'astrologer'],
+            'tarot' => ['tarot'],
+            'investments' => ['invest', 'estate', 'finance'],
+            'tax-matters' => ['tax'],
+            default => [],
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function programmeLabelNeedles(string $text): array
+    {
+        $stop = $this->programmeStopNeedles();
+        $parts = preg_split('/[^a-z0-9]+/i', Str::lower($text)) ?: [];
+
+        return array_values(array_filter($parts, function (string $part) use ($stop) {
+            return strlen($part) >= 4 && ! in_array($part, $stop, true);
+        }));
+    }
+
+    /**
+     * @param  list<string>  $needles
+     */
+    private function programmeMatchesNeedles(AllEvent $programme, array $needles): bool
+    {
+        $detail = $programme->eventDetails->first();
+        $haystack = Str::lower(implode(' ', array_filter([
+            $programme->heading,
+            $programme->mini_heading,
+            $programme->short_description,
+            $detail?->event_type,
+            $detail?->city,
+        ])));
+
+        foreach ($needles as $needle) {
+            if ($needle !== '' && str_contains($haystack, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $card
+     * @return array{0: int, 1: int}
+     */
+    private function programmeUpcomingSortKey(array $card): array
+    {
+        $timestamp = (int) ($card['date_sort'] ?? 0);
+        if (($card['status'] ?? '') === 'upcoming') {
+            return [0, $timestamp];
+        }
+        if (($card['status'] ?? '') === 'past') {
+            return [1, -$timestamp];
+        }
+
+        return [2, 0];
+    }
+
+    private function programmeDate(mixed $value): ?Carbon
+    {
+        if (! filled($value)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function programmeTime(mixed $value): ?string
+    {
+        if (! filled($value)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value)->format('g:i A');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function programmeImageUrl(mixed $path): ?string
+    {
+        if (is_string($path)) {
+            $decoded = json_decode($path, true);
+            if (is_string($decoded)) {
+                $decoded = json_decode($decoded, true);
+            }
+            if (is_array($decoded)) {
+                $path = $decoded;
+            }
+        }
+
+        if (is_array($path)) {
+            $path = $path[0] ?? null;
+        }
+
+        $path = trim(str_replace('\\/', '/', (string) $path));
+        if ($path === '') {
+            return null;
+        }
+        if (Str::startsWith($path, ['http://', 'https://'])) {
+            return $path;
+        }
+
+        $path = ltrim($path, '/');
+        if (Str::startsWith($path, 'storage/')) {
+            $path = substr($path, strlen('storage/'));
+        }
+
+        if (! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        return asset('storage/'.$path);
     }
 }

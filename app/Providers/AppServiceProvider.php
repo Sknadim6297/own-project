@@ -3,8 +3,16 @@
 namespace App\Providers;
 
 use App\Models\Admin;
+use App\Models\AllEvent;
+use App\Models\Blog;
+use App\Models\BlogPost;
+use App\Models\EventDetail;
+use App\Models\ExpertMappingReview;
 use App\Models\Professional;
+use App\Models\ProfessionalService;
+use App\Models\Profile;
 use App\Models\User;
+use App\Services\GlobalSearchService;
 use App\Services\TarotDraft;
 use App\Support\BrandHeading;
 use App\Support\Experts\ExpertEligibility;
@@ -49,5 +57,20 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('ykTwoTone', function ($expression) {
             return "<?php echo \\App\\Support\\BrandHeading::twoTone({$expression}); ?>";
         });
+
+        $forgetSearchIndex = static fn () => GlobalSearchService::forgetIndex();
+        foreach ([
+            Professional::class,
+            Profile::class,
+            ProfessionalService::class,
+            AllEvent::class,
+            EventDetail::class,
+            Blog::class,
+            BlogPost::class,
+            ExpertMappingReview::class,
+        ] as $model) {
+            $model::saved($forgetSearchIndex);
+            $model::deleted($forgetSearchIndex);
+        }
     }
 }

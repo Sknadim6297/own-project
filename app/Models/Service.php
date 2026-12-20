@@ -78,6 +78,7 @@ class Service extends Model
         Cache::forget('yuktione.expert-categories.definitions');
         Cache::forget('yuktione.expert-specializations');
         Cache::forget('yuktione.expert-specializations.eligible');
+        \App\Services\GlobalSearchService::forgetIndex();
         Cache::forget('yuktione.expert-specialization-cards');
         Cache::forget('yuktione.expert-specialization-cards.eligible');
     }

@@ -1,0 +1,424 @@
+.yk-faq-page {
+    --yk-faq-shadow: 0 12px 32px rgba(31, 31, 31, 0.07);
+    --yk-faq-shadow-hover: 0 16px 36px rgba(92, 16, 53, 0.1);
+    padding-bottom: 3.5rem;
+}
+
+.yk-faq-page .yk-doc__hero {
+    padding: 2rem 0 0.2rem;
+}
+
+.yk-faq-page .yk-doc__hero::before {
+    display: none;
+}
+
+.yk-faq-page .yk-doc__wrap {
+    width: min(1160px, calc(100% - 2rem));
+}
+
+.yk-faq-page .yk-doc h1 {
+    max-width: 14ch;
+}
+
+.yk-faq-page .yk-doc__lead {
+    max-width: 38rem;
+    margin-top: 0.85rem;
+    font-size: 1.05rem;
+    line-height: 1.6;
+}
+
+.yk-faq-page .yk-doc__actions {
+    margin-top: 1.35rem;
+}
+
+.yk-faq-page .yk-doc__body {
+    padding-top: 1.35rem;
+}
+
+.yk-faq-page__search {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.55rem;
+    align-items: center;
+    max-width: 42rem;
+    padding: 0.4rem 0.4rem 0.4rem 0.95rem;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: var(--yk-faq-shadow);
+}
+
+.yk-faq-page__search-icon {
+    display: inline-flex;
+    color: #8a0f4d;
+}
+
+.yk-faq-page__search-icon svg {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.yk-faq-page__search input[type="search"] {
+    width: 100%;
+    min-height: 2.7rem;
+    padding: 0.4rem 0.2rem;
+    border: 0;
+    background: transparent;
+    color: #1f1f1f;
+    font: inherit;
+    font-size: 0.98rem;
+}
+
+.yk-faq-page__search input[type="search"]:focus,
+.yk-faq-page__search input[type="search"]:focus-visible {
+    outline: none;
+}
+
+.yk-faq-page__search:focus-within {
+    box-shadow: var(--yk-faq-shadow), 0 0 0 4px rgba(138, 15, 77, 0.12);
+}
+
+.yk-faq-page__search input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+}
+
+.yk-faq-page__clear {
+    border: 0;
+    background: transparent;
+    color: #8a0f4d;
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.yk-faq-page__search-submit.yk-doc__button {
+    min-height: 2.7rem;
+    padding-inline: 1.15rem;
+}
+
+.yk-faq-page__topics,
+.yk-faq-page__list-wrap {
+    margin-top: 0.35rem;
+}
+
+.yk-faq-page__list-wrap {
+    margin-top: 1.35rem;
+}
+
+.yk-faq-page__section-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+}
+
+.yk-faq-page__section-head h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+}
+
+.yk-faq-page__section-head p {
+    margin: 0;
+    color: #6b6b7a;
+    font-size: 0.9rem;
+}
+
+.yk-faq-page__cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+}
+
+.yk-faq-page__card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.8rem;
+    align-items: center;
+    width: 100%;
+    padding: 0.95rem 1rem;
+    border: 0;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: var(--yk-faq-shadow);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.yk-faq-page__card:hover,
+.yk-faq-page__card:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: var(--yk-faq-shadow-hover);
+}
+
+.yk-faq-page__card:focus-visible,
+.yk-faq-page__toggle:focus-visible,
+.yk-faq-page__clear:focus-visible,
+.yk-faq-page__empty .yk-doc__button:focus-visible {
+    outline: 3px solid rgba(138, 15, 77, 0.35);
+    outline-offset: 2px;
+}
+
+.yk-faq-page__card.is-active {
+    background: #8a0f4d;
+    color: #fff;
+    box-shadow: 0 14px 30px rgba(92, 16, 53, 0.2);
+}
+
+.yk-faq-page__icon {
+    display: inline-flex;
+    width: 2.55rem;
+    height: 2.55rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: #f3ebe6;
+    color: #8a0f4d;
+}
+
+.yk-faq-page__card.is-active .yk-faq-page__icon {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+}
+
+.yk-faq-page__icon svg {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.yk-faq-page__card strong,
+.yk-faq-page__card em {
+    display: block;
+}
+
+.yk-faq-page__card strong {
+    font-size: 0.98rem;
+    font-weight: 650;
+}
+
+.yk-faq-page__card em {
+    margin-top: 0.15rem;
+    color: #6b6b7a;
+    font-size: 0.82rem;
+    font-style: normal;
+}
+
+.yk-faq-page__card.is-active em {
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.yk-faq-page__list {
+    display: grid;
+    gap: 0.7rem;
+}
+
+.yk-faq-page__item {
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: var(--yk-faq-shadow);
+    overflow: hidden;
+}
+
+.yk-faq-page__item h3 {
+    margin: 0;
+}
+
+.yk-faq-page__toggle {
+    display: flex;
+    width: 100%;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.05rem 1.15rem;
+    border: 0;
+    background: transparent;
+    color: #1f1f1f;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 650;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+}
+
+.yk-faq-page__chevron {
+    position: relative;
+    flex: 0 0 auto;
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 999px;
+    background: #f3ebe6;
+}
+
+.yk-faq-page__chevron::before,
+.yk-faq-page__chevron::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.62rem;
+    height: 1.5px;
+    background: #8a0f4d;
+    transform: translate(-50%, -50%);
+}
+
+.yk-faq-page__chevron::after {
+    transform: translate(-50%, -50%) rotate(90deg);
+    transition: transform 180ms ease, opacity 180ms ease;
+}
+
+.yk-faq-page__item.is-open .yk-faq-page__chevron {
+    background: #8a0f4d;
+}
+
+.yk-faq-page__item.is-open .yk-faq-page__chevron::before,
+.yk-faq-page__item.is-open .yk-faq-page__chevron::after {
+    background: #fff;
+}
+
+.yk-faq-page__item.is-open .yk-faq-page__chevron::after {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(90deg) scaleX(0.4);
+}
+
+.yk-faq-page__panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 240ms ease;
+}
+
+.yk-faq-page__item.is-open .yk-faq-page__panel {
+    grid-template-rows: 1fr;
+}
+
+.yk-faq-page__answer {
+    overflow: hidden;
+    padding: 0 1.15rem;
+    color: #5d5d68;
+    font-size: 0.95rem;
+    line-height: 1.65;
+}
+
+.yk-faq-page__item.is-open .yk-faq-page__answer {
+    padding-bottom: 1.1rem;
+}
+
+.yk-faq-page__empty {
+    padding: 1.4rem 1.2rem;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: var(--yk-faq-shadow);
+}
+
+.yk-faq-page__empty h3 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.yk-faq-page__empty p {
+    margin: 0.4rem 0 0.95rem;
+    color: #6b6b7a;
+    line-height: 1.55;
+}
+
+.yk-faq-page__support {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.4rem;
+    padding: 1.3rem 1.25rem;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: var(--yk-faq-shadow);
+}
+
+.yk-faq-page__support h2 {
+    margin: 0;
+    font-size: 1.3rem;
+}
+
+.yk-faq-page__support p {
+    margin: 0.4rem 0 0;
+    max-width: 38rem;
+    color: #6b6b7a;
+    line-height: 1.55;
+}
+
+.yk-faq-page__support-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.yk-js .yk-faq-page [data-reveal] {
+    opacity: 0;
+    transform: translateY(10px);
+}
+
+.yk-js .yk-faq-page [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+    transition: opacity 280ms ease, transform 280ms ease;
+}
+
+@media (min-width: 640px) {
+    .yk-faq-page__cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 768px) {
+    .yk-faq-page .yk-doc__hero {
+        padding-top: 2.4rem;
+    }
+
+    .yk-faq-page__support {
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        padding: 1.45rem 1.5rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .yk-faq-page__cards {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767px) {
+    .yk-faq-page .yk-doc__wrap {
+        width: min(1160px, calc(100% - 1.5rem));
+    }
+
+    .yk-faq-page__search {
+        grid-template-columns: auto 1fr;
+        border-radius: 22px;
+        padding: 0.7rem 0.8rem 0.8rem;
+    }
+
+    .yk-faq-page__clear,
+    .yk-faq-page__search-submit {
+        grid-column: 1 / -1;
+    }
+
+    .yk-faq-page__search-submit.yk-doc__button,
+    .yk-faq-page__support-actions .yk-doc__button,
+    .yk-faq-page__support-actions .yk-doc__button-secondary {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-faq-page__card,
+    .yk-faq-page__panel,
+    .yk-faq-page__chevron::after,
+    .yk-js .yk-faq-page [data-reveal],
+    .yk-js .yk-faq-page [data-reveal].is-in {
+        transition: none;
+        transform: none;
+    }
+}

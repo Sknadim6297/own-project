@@ -19,6 +19,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class ExpertConsultationAccess
 {
+    private ?bool $catalogueExists = null;
+
+    /** @var Collection<int, Service>|null */
+    private ?Collection $orderedServices = null;
+
     public function __construct(
         private readonly ExpertConsultationCatalogue $catalogue,
     ) {
@@ -26,7 +31,7 @@ class ExpertConsultationAccess
 
     public function consultationCatalogueExists(): bool
     {
-        return Service::query()->where('slug', 'like', 'consult-%')->exists();
+        return $this->catalogueExists ??= Service::query()->where('slug', 'like', 'consult-%')->exists();
     }
 
     public function canonicalProfessionalService(Professional $professional): ?ProfessionalService
@@ -201,7 +206,9 @@ class ExpertConsultationAccess
             return null;
         }
 
-        return $this->catalogue->findConsultationService(Service::query()->orderBy('id')->get(), $key);
+        $this->orderedServices ??= Service::query()->orderBy('id')->get();
+
+        return $this->catalogue->findConsultationService($this->orderedServices, $key);
     }
 
     /**

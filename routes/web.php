@@ -44,9 +44,6 @@ use App\Models\AboutBanner;
 use App\Models\AboutExperience;
 use App\Models\AboutHowWeWork;
 use App\Models\AboutFAQ;
-use App\Models\Event;
-use App\Models\EventDetail;
-use App\Models\EventFAQ;
 use App\Models\Contactbanner;
 use App\Models\ContactDetail;
 use App\Models\BlogBanner;
@@ -361,16 +358,102 @@ Route::get('about', function () {
     $storyImage = is_file(public_path('frontend/assets/img/professionals_photos/about-work-section.jpeg'))
         ? asset('frontend/assets/img/professionals_photos/about-work-section.jpeg')
         : $aboutImage;
-    $services = Service::query()
-        ->where('status', 'active')
-        ->where('slug', '!=', 'business-consulting')
-        ->orderBy('name')
-        ->get();
+
+    $catalog = app(\App\Services\CategoryCatalog::class);
+    $icons = app(\App\Support\CategoryIconResolver::class);
+    $activeServices = Service::query()->active()->ordered()->get();
+    $activeSlugs = $activeServices->pluck('slug')->filter()->all();
+    $normalizeName = static function (?string $name): string {
+        $value = strtolower(trim(preg_replace('/\s+/', ' ', (string) $name) ?? ''));
+
+        return rtrim($value, 's');
+    };
+    $significantTokens = static function (?string $name): array {
+        $stop = ['and', 'the', 'for', 'of', 'online', 'best', 'india', 'top'];
+        $parts = preg_split('/[^a-z0-9]+/', strtolower((string) $name)) ?: [];
+
+        return array_values(array_filter($parts, static function (string $part) use ($stop): bool {
+            return $part !== '' && ! in_array($part, $stop, true) && ! in_array(rtrim($part, 's'), $stop, true);
+        }));
+    };
+    $roleTokens = [
+        'astrology' => ['astrologer', 'astrologers'],
+        'career-counselling' => ['counsellor', 'counselor', 'counselling', 'counseling'],
+        'nutrition' => ['nutritionist', 'nutritionists', 'dietician', 'dieticians', 'dietitian', 'dietitians'],
+        'fitness' => ['trainer', 'trainers', 'physical'],
+        'business-consulting' => ['counsellor', 'counselor', 'consultant', 'consultants'],
+        'tax-matters' => ['tax', 'accounting', 'accountant', 'accountants'],
+        'mental-wellness' => ['psychologist', 'psychologists', 'psychology'],
+    ];
+
+    $candidates = $activeServices
+        ->map(function (Service $service) use ($catalog, $activeSlugs) {
+            $slug = (string) ($service->slug ?? '');
+            if ($slug === '') {
+                return null;
+            }
+
+            $canonical = $catalog->canonicalizeSlug($slug) ?? $slug;
+            if ($canonical !== $slug && in_array($canonical, $activeSlugs, true)) {
+                return null;
+            }
+
+            $service->public_slug = $canonical;
+
+            return $service;
+        })
+        ->filter()
+        ->unique(fn (Service $service) => $normalizeName($service->name))
+        ->unique(fn (Service $service) => (string) $service->public_slug)
+        ->values();
+
+    $homepageByIcon = [];
+    foreach ($candidates as $service) {
+        if (! $service->show_on_homepage) {
+            continue;
+        }
+        $icon = $icons->resolve((string) $service->slug);
+        if ($icon) {
+            $homepageByIcon[$icon] = $service;
+        }
+    }
+
+    $services = $candidates
+        ->reject(function (Service $service) use ($homepageByIcon, $icons, $significantTokens, $roleTokens) {
+            if ($service->show_on_homepage) {
+                return false;
+            }
+
+            $icon = $icons->resolve((string) $service->slug);
+            $home = $icon ? ($homepageByIcon[$icon] ?? null) : null;
+            if (! $home instanceof Service) {
+                return false;
+            }
+
+            $legacyTokens = $significantTokens($service->name);
+            $homeTokens = array_map(static fn (string $token) => rtrim($token, 's'), $significantTokens($home->name));
+            $legacyStems = array_map(static fn (string $token) => rtrim($token, 's'), $legacyTokens);
+            if (array_intersect($legacyStems, $homeTokens) !== []) {
+                return true;
+            }
+
+            $roles = $roleTokens[(string) $home->slug] ?? [];
+
+            return array_intersect($legacyTokens, $roles) !== [];
+        })
+        ->sortBy(fn (Service $service) => [
+            $service->show_on_homepage ? 0 : 1,
+            (int) $service->display_order,
+            strtolower((string) $service->name),
+        ])
+        ->values();
+
     $listedProfessionalsQuery = Professional::query();
     app(\App\Support\Experts\ExpertEligibility::class)->constrainPublic($listedProfessionalsQuery);
     $listedProfessionals = $listedProfessionalsQuery->count();
 
     return view('frontend.sections.about', compact(
+        'about',
         'aboutImage',
         'storyImage',
         'services',
@@ -382,226 +465,35 @@ Route::get('/eventlist', function (Request $request) {
         return redirect()->route('gridlisting');
     }
 
-    $filter = $request->query('filter');
-    $category = $request->query('category');
-    $price_range = $request->query('price_range');
-    $city = $request->query('city');
-    $event_mode = $request->query('event_mode');
-
-    // Get admin events - ONLY approved admin created event details (no homepage toggle requirement for event list)
-    $adminEvents = EventDetail::with('event')
-        ->where('creator_type', 'admin')
-        ->whereHas('event', function ($query) use ($filter, $category, $price_range) {
-        // Only show approved events (homepage toggle not required for event list page)
-        $query->where('status', 'approved');
-        if ($filter == 'today') {
-            $query->whereDate('date', Carbon::today()->toDateString());
-        } elseif ($filter == 'tomorrow') {
-            $query->whereDate('date', Carbon::tomorrow()->toDateString());
-        } elseif ($filter == 'weekend') {
-            $startOfWeekend = Carbon::now()->next(Carbon::SATURDAY)->startOfDay();
-            $endOfWeekend = Carbon::now()->next(Carbon::SUNDAY)->endOfDay();
-            $query->whereBetween('date', [$startOfWeekend, $endOfWeekend]);
-        }
-
-        if ($category) {
-            $query->where('mini_heading', $category);
-        }
-
-        if ($price_range) {
-            switch ($price_range) {
-                case '100-200':
-                    $query->whereBetween('starting_fees', [100, 200]);
-                    break;
-                case '200-300':
-                    $query->whereBetween('starting_fees', [200, 300]);
-                    break;
-                case '300-400':
-                    $query->whereBetween('starting_fees', [300, 400]);
-                    break;
-                case '400-500':
-                    $query->whereBetween('starting_fees', [400, 500]);
-                    break;
-                case '500-1000':
-                    $query->whereBetween('starting_fees', [500, 1000]);
-                    break;
-            }
-        }
-    });
-
-    // Add city filter for admin events
-    if ($city) {
-        $adminEvents = $adminEvents->where('city', $city);
-    }
-
-    // Add event mode filter for admin events
-    if ($event_mode) {
-        $adminEvents = $adminEvents->where('event_mode', $event_mode);
-    }
-
-    $adminEvents = $adminEvents->latest()->get();
-
-    // Get approved professional events from AllEvent model (no homepage toggle requirement for event list)
-    $professionalEvents = AllEvent::with('professional')
-        ->where('created_by_type', 'professional')
-        ->where('status', 'approved');
-
-    // Apply filters to professional events
-    if ($filter == 'today') {
-        $professionalEvents = $professionalEvents->whereDate('date', Carbon::today()->toDateString());
-    } elseif ($filter == 'tomorrow') {
-        $professionalEvents = $professionalEvents->whereDate('date', Carbon::tomorrow()->toDateString());
-    } elseif ($filter == 'weekend') {
-        $startOfWeekend = Carbon::now()->next(Carbon::SATURDAY)->startOfDay();
-        $endOfWeekend = Carbon::now()->next(Carbon::SUNDAY)->endOfDay();
-        $professionalEvents = $professionalEvents->whereBetween('date', [$startOfWeekend, $endOfWeekend]);
-    }
-
-    if ($category) {
-        $professionalEvents = $professionalEvents->where('mini_heading', $category);
-    }
-
-    if ($price_range) {
-        switch ($price_range) {
-            case '100-200':
-                $professionalEvents = $professionalEvents->whereBetween('starting_fees', [100, 200]);
-                break;
-            case '200-300':
-                $professionalEvents = $professionalEvents->whereBetween('starting_fees', [200, 300]);
-                break;
-            case '300-400':
-                $professionalEvents = $professionalEvents->whereBetween('starting_fees', [300, 400]);
-                break;
-            case '400-500':
-                $professionalEvents = $professionalEvents->whereBetween('starting_fees', [400, 500]);
-                break;
-            case '500-1000':
-                $professionalEvents = $professionalEvents->whereBetween('starting_fees', [500, 1000]);
-                break;
-        }
-    }
-
-    $professionalEvents = $professionalEvents->latest()->get();
-
-    Route::get('/get-sub-services', [HomeController::class, 'getSubServices'])->name('get.sub.services');
-
-    // Transform professional events to match admin event structure
-    $professionalEvents = $professionalEvents->map(function ($event) {
-        // Create a pseudo EventDetail structure for consistency with admin events
-        $pseudoEventDetail = new stdClass();
-        $pseudoEventDetail->id = $event->id;
-        $pseudoEventDetail->event = $event;
-        return $pseudoEventDetail;
-    });
-
-    // Combine both types of events
-    $events = collect($adminEvents)->merge($professionalEvents)->sortByDesc('created_at');
-
-    $services = Service::latest()->get();
-
-    // Get unique categories for the filter (from both admin and professional events that are approved)
-    $adminCategories = AllEvent::where('created_by_type', 'admin')
-        ->where('status', 'approved')
-        ->distinct()
-        ->pluck('mini_heading');
-    $professionalCategories = AllEvent::where('created_by_type', 'professional')
-        ->where('status', 'approved')
-        ->distinct()
-        ->pluck('mini_heading');
-    $categories = $adminCategories->merge($professionalCategories)->unique();
-
-    // Get unique cities for the filter
-    $cities = EventDetail::distinct()->pluck('city')->filter();
-
-    // Get unique event modes for the filter
-    $event_modes = ['online', 'offline'];
-
-    return view('frontend.sections.eventlist', compact('events', 'services', 'filter', 'categories', 'category', 'price_range', 'cities', 'city', 'event_modes', 'event_mode'));
+    return redirect()->route('programmes.index', $request->query(), 301);
 })->name('event.list');
 Route::get('/programmes', function (Request $request) {
     if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
-    return redirect()->route('event.list', $request->query(), 302);
+    return app(EventController::class)->index($request);
 })->name('programmes.index');
 Route::get('/allevent/{id}', function ($id) {
     if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
-    // Try to find in AllEvent (this table has status column)
-    $allEvent = AllEvent::where('id', $id)
-        ->where('status', 'approved')
-        ->first();
-
-    if ($allEvent && $allEvent->created_by_type === 'professional') {
-        // Professional event found
-        $services = Service::all();
-        $eventfaqs = EventFAQ::latest()->get();
-        
-        // Get event details if available (EventDetail does NOT have status column)
-        $eventDetail = EventDetail::where('event_id', $id)
-                                  ->where('creator_type', 'professional')
-                                  ->first();
-
-        return view('frontend.sections.allevent', compact('allEvent', 'services', 'eventfaqs', 'eventDetail'));
-    } elseif ($allEvent && $allEvent->created_by_type === 'admin') {
-        // Admin event found in all_events table
-        $event = $allEvent;
-        $services = Service::all();
-        $eventfaqs = EventFAQ::latest()->get();
-        
-        // Get event details if available
-        $eventDetail = EventDetail::where('event_id', $allEvent->id)
-            ->where('creator_type', 'admin')
-            ->first();
-            
-        return view('frontend.sections.allevent', compact('event', 'services', 'eventfaqs', 'eventDetail'));
-    }
-    
-    // Not found in all_events, maybe the ID is an EventDetail ID
-    $eventDetail = EventDetail::where('id', $id)
-        ->where('creator_type', 'admin')
-        ->first();
-
-    if (!$eventDetail || !$eventDetail->event_id) {
-        abort(404, 'Event not found');
-    }
-
-    // Get the associated event from all_events and check if approved
-    $allEvent = AllEvent::where('id', $eventDetail->event_id)
-        ->where('status', 'approved')
-        ->first();
-
-    if (!$allEvent) {
-        abort(404, 'Event not found or not approved');
-    }
-
-    $event = $allEvent;
-    $services = Service::all();
-    $eventfaqs = EventFAQ::latest()->get();
-
-    return view('frontend.sections.allevent', compact('event', 'services', 'eventfaqs', 'eventDetail'));
+    return app(EventController::class)->show($id);
 })->name('event.details');
 Route::get('/programmes/{id}', function ($id) {
     if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
-    return redirect()->to(url('/allevent/' . $id), 302);
+    return app(EventController::class)->show($id);
 })->whereNumber('id')->name('programmes.show');
-Route::get('allevent', function ($id) {
+Route::get('allevent', function () {
     if (! config('yuktione.programmes_enabled')) {
         return redirect()->route('gridlisting');
     }
 
-    $eventdetails = Eventdetail::with('event')->latest()->get();
-    // dd($eventdetails);
-    $eventfaqs = EventFAQ::latest()->get();
-    $event = Event::findOrFail($id);
-
-    return view('frontend.sections.allevent', compact('eventdetails', 'eventfaqs', 'event'));
+    return redirect()->route('programmes.index', [], 301);
 });
 
 Route::get('/allevents', function () {
@@ -609,7 +501,7 @@ Route::get('/allevents', function () {
         return redirect()->route('gridlisting');
     }
 
-    return app(EventController::class)->index();
+    return redirect()->route('programmes.index', [], 301);
 })->name('allevents');
 Route::get('/service/{service:slug}', [ServiceController::class, 'show'])->name('service.show');
 Route::get('/service/{service:slug}/questions', [HomeController::class, 'getServiceQuestions'])->name('service.questions');
@@ -688,7 +580,7 @@ Route::get('/blog-post/{identifier}', function ($identifier) {
     return view('frontend.sections.blog-post', compact('blogPost', 'services', 'relatedBlog', 'latestBlogs', 'categoryCounts', 'comments'));
 })->name('blog.show');
 Route::get('eventdetails', function () {
-    return redirect()->route('event.list', [], 302);
+    return redirect()->route('programmes.index', [], 302);
 });
 Route::get('interiordesign', function () {
     return view('frontend.sections.interiordesign');
@@ -965,7 +857,38 @@ Route::prefix('professional')->middleware(['auth:professional'])->name('professi
     Route::get('/reviews', [App\Http\Controllers\Professional\ReviewController::class, 'index'])
         ->name('reviews.index');
 });
-Route::get('/search-services', [HomeController::class, 'searchServices'])->name('search.services');
+Route::get('/search-services', [HomeController::class, 'searchServices'])
+    ->middleware('throttle:60,1')
+    ->name('search.services');
+Route::get('/search/catalog', [\App\Http\Controllers\Frontend\GlobalSearchController::class, 'catalog'])
+    ->withoutMiddleware([
+        \App\Http\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \App\Http\Middleware\VerifyCsrfToken::class,
+        \App\Http\Middleware\CheckActiveSession::class,
+        \App\Http\Middleware\TrackUserSession::class,
+        \App\Http\Middleware\DetectCurrency::class,
+    ])
+    ->middleware('throttle:120,1')
+    ->name('search.catalog');
+Route::get('/search/suggest', [\App\Http\Controllers\Frontend\GlobalSearchController::class, 'suggest'])
+    ->withoutMiddleware([
+        \App\Http\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \App\Http\Middleware\VerifyCsrfToken::class,
+        \App\Http\Middleware\CheckActiveSession::class,
+        \App\Http\Middleware\TrackUserSession::class,
+        \App\Http\Middleware\DetectCurrency::class,
+    ])
+    ->middleware('throttle:60,1')
+    ->name('search.suggest');
+Route::get('/search', [\App\Http\Controllers\Frontend\GlobalSearchController::class, 'index'])
+    ->middleware('throttle:60,1')
+    ->name('search.index');
 Route::middleware(['auth:user', 'terms.accepted'])->group(function () {
     // Legacy compatibility URI; mirrors user.event.booking.success ownership checks.
     Route::get('event-booking/success', [\App\Http\Controllers\Customer\EventController::class, 'bookingSuccess'])

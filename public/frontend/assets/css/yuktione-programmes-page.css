@@ -1,0 +1,449 @@
+.yk-programmes-page {
+    --yk-prog-shadow: 0 12px 32px rgba(31, 31, 31, 0.07);
+    --yk-prog-shadow-hover: 0 16px 36px rgba(92, 16, 53, 0.1);
+    padding-bottom: 3.5rem;
+}
+
+.yk-programmes-page .yk-doc__wrap {
+    width: min(1160px, calc(100% - 2rem));
+}
+
+.yk-programmes-page__hero {
+    padding: 2rem 0 0.4rem;
+}
+
+.yk-programmes-page h1 {
+    max-width: 16ch;
+}
+
+.yk-programmes-page .yk-doc__lead {
+    max-width: 40rem;
+    margin-top: 0.85rem;
+    font-size: 1.05rem;
+    line-height: 1.6;
+}
+
+.yk-programmes-page__discover {
+    padding: 1.4rem 0 0;
+}
+
+.yk-programmes-page__toolbar,
+.yk-programmes-page__card,
+.yk-programmes-page__empty,
+.yk-programme-detail__panel,
+.yk-programme-detail__summary,
+.yk-programme-detail__media {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: var(--yk-prog-shadow);
+}
+
+.yk-programmes-page__toolbar {
+    display: grid;
+    gap: 1rem;
+    padding: 1.2rem;
+}
+
+.yk-programmes-page__toolbar h2,
+.yk-programmes-page__empty h2,
+.yk-programme-detail__panel h2 {
+    margin: 0;
+    font-size: 1.35rem;
+}
+
+.yk-programmes-page__toolbar p,
+.yk-programmes-page__empty p,
+.yk-programme-detail__panel p,
+.yk-programme-detail__closed {
+    margin: 0.4rem 0 0;
+    color: #6b6b7a;
+    line-height: 1.55;
+}
+
+.yk-programmes-page__search {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.55rem;
+}
+
+.yk-programmes-page__search input {
+    min-height: 2.75rem;
+    padding: 0.55rem 0.9rem;
+    border: 0;
+    border-radius: 999px;
+    background: #f8f4f2;
+    font: inherit;
+}
+
+.yk-programmes-page__search input:focus {
+    outline: 3px solid rgba(138, 15, 77, 0.18);
+}
+
+.yk-programmes-page__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin: 1rem 0 0.85rem;
+}
+
+.yk-programmes-page__filter {
+    display: inline-flex;
+    min-height: 2.4rem;
+    align-items: center;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: var(--yk-prog-shadow);
+    color: #1f1f1f;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.yk-programmes-page__filter.is-active,
+.yk-programmes-page__filter:hover {
+    background: #8a0f4d;
+    color: #fff;
+}
+
+.yk-programmes-page__status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+    color: #6b6b7a;
+}
+
+.yk-programmes-page__status p {
+    margin: 0;
+}
+
+.yk-programmes-page__status a {
+    color: #8a0f4d;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.yk-programmes-page__grid {
+    display: grid;
+    gap: 1rem;
+}
+
+.yk-programmes-page__card {
+    overflow: hidden;
+    transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.yk-programmes-page__card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--yk-prog-shadow-hover);
+}
+
+.yk-programmes-page__media {
+    display: block;
+    position: relative;
+    min-height: 190px;
+    background: #f3ebe6;
+}
+
+.yk-programmes-page__media img,
+.yk-programme-detail__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.yk-programmes-page__media img {
+    aspect-ratio: 16 / 10;
+}
+
+.yk-programmes-page__fallback,
+.yk-programme-detail__media .programme-detail__image-fallback {
+    display: grid;
+    min-height: 190px;
+    place-items: center;
+    padding: 1rem;
+    color: #8a0f4d;
+    font-weight: 700;
+    text-align: center;
+}
+
+.yk-programmes-page__fallback[hidden],
+.yk-programme-detail__media .programme-detail__image-fallback[hidden] {
+    display: none;
+}
+
+.yk-programmes-page__body {
+    display: grid;
+    gap: 0.7rem;
+    padding: 1rem 1.05rem 1.15rem;
+}
+
+.yk-programmes-page__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.yk-programmes-page__badges span {
+    padding: 0.22rem 0.55rem;
+    border-radius: 999px;
+    background: #f3ebe6;
+    color: #8a0f4d;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.yk-programmes-page__badges .is-past {
+    background: #f4f4f6;
+    color: #6b6b7a;
+}
+
+.yk-programmes-page__body h3 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.yk-programmes-page__body h3 a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.yk-programmes-page__body p {
+    margin: 0;
+    color: #6b6b7a;
+    line-height: 1.55;
+}
+
+.yk-programmes-page__meta,
+.yk-programme-detail__facts {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0;
+}
+
+.yk-programmes-page__meta div,
+.yk-programme-detail__facts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.8rem;
+}
+
+.yk-programmes-page__meta dt,
+.yk-programme-detail__facts dt {
+    color: #6b6b7a;
+    font-weight: 600;
+}
+
+.yk-programmes-page__meta dd,
+.yk-programme-detail__facts dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 700;
+}
+
+.yk-programmes-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.yk-programmes-page__empty {
+    padding: 1.5rem 1.2rem;
+}
+
+.yk-programmes-page__empty .yk-doc__button {
+    margin-top: 1rem;
+}
+
+.yk-programme-detail {
+    padding-top: 1.5rem;
+}
+
+.yk-programme-detail__hero {
+    display: grid;
+    gap: 1.1rem;
+    margin-top: 0.8rem;
+}
+
+.yk-programme-detail__media {
+    margin: 0;
+    overflow: hidden;
+    min-height: 240px;
+    background: #f3ebe6;
+}
+
+.yk-programme-detail__media img {
+    min-height: 240px;
+    max-height: 460px;
+}
+
+.yk-programme-detail__summary {
+    padding: 1.25rem;
+}
+
+.yk-programme-detail h1 {
+    max-width: none;
+    margin-top: 0.7rem;
+}
+
+.yk-programme-detail__facts {
+    margin-top: 1rem;
+}
+
+.yk-programme-detail__summary .yk-programmes-page__actions {
+    margin-top: 1.15rem;
+}
+
+.yk-programme-detail__content {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.yk-programme-detail__panel {
+    padding: 1.2rem;
+}
+
+.yk-programme-detail__gallery {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.8rem;
+}
+
+.yk-programme-detail__gallery img {
+    width: 100%;
+    border-radius: 16px;
+}
+
+.yk-programme-detail__faqs {
+    display: grid;
+    gap: 0.6rem;
+    margin-top: 0.8rem;
+}
+
+.yk-programme-detail__faqs details {
+    padding: 0.8rem 0.9rem;
+    border-radius: 14px;
+    background: #f8f4f2;
+}
+
+.yk-programme-detail__faqs summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.yk-programme-detail__modal {
+    border: 0;
+    border-radius: 20px;
+}
+
+.yk-programme-detail__label {
+    display: block;
+    margin: 0.9rem 0 0.35rem;
+    font-weight: 700;
+}
+
+.yk-programme-detail__input {
+    width: 100%;
+    min-height: 2.7rem;
+    padding: 0.55rem 0.8rem;
+    border: 0;
+    border-radius: 14px;
+    background: #f8f4f2;
+    font: inherit;
+}
+
+.yk-programme-detail__stepper {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.45rem;
+}
+
+.yk-programme-detail__stepper button {
+    width: 2.7rem;
+    border: 0;
+    border-radius: 14px;
+    background: #f3ebe6;
+    color: #8a0f4d;
+    font-size: 1.2rem;
+}
+
+.yk-programme-detail__breakdown {
+    margin-top: 0.9rem;
+    padding: 0.85rem;
+    border-radius: 14px;
+    background: #f8f4f2;
+}
+
+.yk-programme-detail__breakdown p {
+    display: flex;
+    justify-content: space-between;
+    margin: 0.25rem 0;
+}
+
+.yk-js .yk-programmes-page [data-reveal] {
+    opacity: 0;
+    transform: translateY(10px);
+}
+
+.yk-js .yk-programmes-page [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+    transition: opacity 280ms ease, transform 280ms ease;
+    transition-delay: var(--reveal-delay, 0ms);
+}
+
+@media (min-width: 768px) {
+    .yk-programmes-page__toolbar {
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        align-items: center;
+        padding: 1.35rem 1.4rem;
+    }
+
+    .yk-programmes-page__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .yk-programme-detail__hero {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        align-items: stretch;
+    }
+}
+
+@media (min-width: 1024px) {
+    .yk-programmes-page__grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767px) {
+    .yk-programmes-page .yk-doc__wrap {
+        width: min(1160px, calc(100% - 1.5rem));
+    }
+
+    .yk-programmes-page h1 {
+        max-width: none;
+    }
+
+    .yk-programmes-page__search,
+    .yk-programmes-page__actions {
+        grid-template-columns: 1fr;
+    }
+
+    .yk-programmes-page__actions .yk-doc__button,
+    .yk-programmes-page__actions .yk-doc__button-secondary,
+    .yk-programmes-page__search .yk-doc__button {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-programmes-page__card,
+    .yk-js .yk-programmes-page [data-reveal],
+    .yk-js .yk-programmes-page [data-reveal].is-in {
+        transition: none;
+        transform: none;
+    }
+}

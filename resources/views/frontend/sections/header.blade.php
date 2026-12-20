@@ -137,6 +137,19 @@
 
         {{-- Phone/tablet quick actions (hidden from 1024px up, where the full nav shows) --}}
         <div class="yk-navbar__quick">
+            <button
+                class="yk-navbar__quick-btn yk-search-mobile-toggle"
+                type="button"
+                aria-label="Open search"
+                aria-expanded="false"
+                aria-controls="yk-search-panel"
+                data-mobile-search
+            >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="11" cy="11" r="6.25"></circle>
+                    <path d="m16 16 4 4"></path>
+                </svg>
+            </button>
             @if ($user || $professional)
                 <div class="yk-navbar__quick-account" data-quick-account>
                     <button
@@ -315,12 +328,15 @@
                     <form
                         class="yk-navbar__search"
                         id="yk-navbar-search"
-                        action="{{ route('search.services') }}"
+                        action="{{ route('search.index') }}"
                         method="get"
                         role="search"
                         data-header-search
-                        data-search-endpoint="{{ route('search.services') }}"
-                        data-service-url="{{ url('/service') }}"
+                        data-smart-search
+                        data-suggest-url="{{ route('search.suggest') }}"
+                        data-catalog-url="{{ route('search.catalog') }}"
+                        data-results-url="{{ route('search.index') }}"
+                        data-search-scope="{{ $user ? 'user-'.$user->id : ($professional ? 'professional-'.$professional->id : 'guest') }}"
                     >
                         <label class="visually-hidden" for="tazen-header-search">Search tools, experts, and topics</label>
                         <button type="submit" aria-label="Search">
@@ -329,9 +345,18 @@
                                 <path d="m16 16 4 4"></path>
                             </svg>
                         </button>
-                        <input id="tazen-header-search" type="search" name="query" placeholder="Search tools, experts, topics..." autocomplete="off" enterkeyhint="search" required>
+                        <input id="tazen-header-search" type="search" name="q" placeholder="Search tools, experts, topics..." autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-controls="yk-search-panel" aria-expanded="false">
+                        <button class="yk-search-clear" type="button" aria-label="Clear search" data-search-clear hidden>×</button>
                         <span class="yk-navbar__search-status" role="status" aria-live="polite" data-search-status></span>
                     </form>
+                    <div class="yk-search-panel" id="yk-search-panel" hidden data-search-panel>
+                        <div class="yk-search-panel__bar">
+                            <button type="button" data-search-back>Back</button>
+                            <strong>Search</strong>
+                            <button type="button" data-search-close>Close</button>
+                        </div>
+                        <div data-search-body></div>
+                    </div>
                 </div>
 
                 <div class="yk-navbar__auth">
@@ -423,3 +448,4 @@
 </header>
 
 <script src="{{ asset('frontend/assets/js/public-chrome.js') }}?v={{ filemtime(public_path('frontend/assets/js/public-chrome.js')) }}" defer></script>
+<script src="{{ asset('frontend/assets/js/yuktione-global-search.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-global-search.js')) }}" defer></script>

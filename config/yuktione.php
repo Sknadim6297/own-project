@@ -21,7 +21,7 @@ return [
     | Public programmes listing and programme cards. Keep the code in place;
     | flip this to true when programmes should appear again.
     */
-    'programmes_enabled' => false,
+    'programmes_enabled' => true,
 
     /*
     |--------------------------------------------------------------------------

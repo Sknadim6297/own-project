@@ -83,9 +83,13 @@ class CategoryCatalog
         'investments' => ['tone' => 'cream', 'icon' => 'finance'],
     ];
 
+    private static ?bool $categoriesAvailable = null;
+
+    private static ?bool $categoryToolTable = null;
+
     public function categoriesAvailable(): bool
     {
-        return Schema::hasTable('services')
+        return self::$categoriesAvailable ??= Schema::hasTable('services')
             && Schema::hasColumn('services', 'show_on_homepage');
     }
 
@@ -266,7 +270,7 @@ class CategoryCatalog
      */
     public function toolCategoryPlacement(): array
     {
-        if (! Schema::hasTable('category_tool')) {
+        if (! (self::$categoryToolTable ??= Schema::hasTable('category_tool'))) {
             return $this->legacyToolPlacement();
         }
 

@@ -176,7 +176,7 @@ class HomeController extends Controller
             ->take(6)
             ->values();
 
-        // Home Programmes showcase band (used while programmes_enabled is false).
+        // Home Programmes showcase band.
         $showcaseProgrammes = AllEvent::query()
             ->where('status', 'approved')
             ->where('show_on_homepage', true)
@@ -1195,9 +1195,9 @@ class HomeController extends Controller
     /**
      * Homepage / header autocomplete: launchable tools only.
      */
-    public function searchServices(Request $request)
+    public function searchServices(Request $request, \App\Services\GlobalSearchService $search)
     {
-        $query = trim((string) $request->input('query', ''));
+        $query = $search->normalize($request->input('query', $request->input('q', '')));
 
         if ($query === '') {
             return response()->json([
@@ -1206,58 +1206,24 @@ class HomeController extends Controller
             ]);
         }
 
-        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $query) . '%';
-
-        $tools = Tool::query()
-            ->publiclyAvailable()
-            ->where(function ($builder) use ($like) {
-                $builder->where('name', 'LIKE', $like)
-                    ->orWhere('slug', 'LIKE', $like)
-                    ->orWhere('description', 'LIKE', $like);
-            })
-            ->orderBy('display_order')
-            ->orderBy('name')
-            ->limit(20)
-            ->get();
-
-        $results = $tools
-            ->filter(fn (Tool $tool) => $tool->canLaunch())
-            ->map(function (Tool $tool) {
-                try {
-                    $url = route($tool->route_name);
-                } catch (\Throwable) {
-                    return null;
-                }
-
-                return [
-                    'type' => 'tool',
-                    'type_label' => 'Tool',
-                    'id' => $tool->id,
-                    'name' => $tool->name,
-                    'slug' => $tool->slug,
-                    'url' => $url,
-                    'meta' => null,
-                ];
-            })
-            ->filter()
-            ->sortBy(function (array $item) use ($query) {
-                $name = Str::lower($item['name']);
-                $needle = Str::lower($query);
-
-                $rank = match (true) {
-                    $name === $needle => 0,
-                    Str::startsWith($name, $needle) => 1,
-                    default => 2,
-                };
-
-                return sprintf('%d-%s', $rank, $name);
-            })
-            ->values()
-            ->take(12);
+        $payload = $search->suggest($query);
+        $results = collect($payload['groups'] ?? [])
+            ->flatMap(fn (array $group) => $group['items'] ?? [])
+            ->map(fn (array $item) => [
+                'type' => $item['type'],
+                'type_label' => $item['type_label'],
+                'id' => $item['id'],
+                'name' => $item['title'],
+                'slug' => $item['slug'] ?? null,
+                'url' => $item['url'],
+                'meta' => $item['meta'] ?? null,
+            ])
+            ->values();
 
         return response()->json([
             'results' => $results,
             'services' => [],
+            'groups' => $payload['groups'] ?? [],
         ]);
     }
 }

@@ -8,6 +8,7 @@ document.querySelectorAll('[data-public-header]').forEach((header) => {
     const accountMenu = header.querySelector('[data-account-panel]') || accountMenuRoot?.querySelector('.yk-navbar__account-menu');
     const searchToggle = header.querySelector('[data-home-search-toggle]');
     const searchForm = header.querySelector('[data-header-search]');
+    const smartSearch = Boolean(searchForm?.hasAttribute('data-smart-search'));
     const navItems = [...header.querySelectorAll('[data-nav-item]')];
     const desktopBreakpoint = window.matchMedia('(min-width: 64rem)');
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -123,18 +124,22 @@ document.querySelectorAll('[data-public-header]').forEach((header) => {
         setMobileNavigation(mobileToggle.getAttribute('aria-expanded') !== 'true');
     });
     header.querySelector('[data-mobile-search]')?.addEventListener('click', () => {
+        if (smartSearch) {
+            return;
+        }
+
         if (mobileToggle?.getAttribute('aria-expanded') !== 'true') {
             setMobileNavigation(true);
         }
 
-        const searchInput = searchForm?.querySelector('input[name="query"]');
+        const searchInput = searchForm?.querySelector('input[name="query"], input[name="q"]');
         window.requestAnimationFrame(() => searchInput?.focus());
     });
     mobileClose?.addEventListener('click', () => setMobileNavigation(false));
     mobileBackdrop?.addEventListener('click', () => setMobileNavigation(false));
 
     searchToggle?.addEventListener('click', () => {
-        if (!searchForm) {
+        if (!searchForm || smartSearch) {
             return;
         }
 
@@ -230,6 +235,10 @@ document.querySelectorAll('[data-public-header]').forEach((header) => {
     });
 
     searchForm?.addEventListener('submit', async (event) => {
+        if (smartSearch) {
+            return;
+        }
+
         event.preventDefault();
 
         const input = searchForm.querySelector('input[name="query"]');
@@ -314,7 +323,7 @@ document.querySelectorAll('[data-public-header]').forEach((header) => {
 
     header.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
-            if (searchForm?.classList.contains('is-open')) {
+            if (!smartSearch && searchForm?.classList.contains('is-open')) {
                 searchForm.classList.remove('is-open');
                 searchToggle?.setAttribute('aria-expanded', 'false');
                 searchToggle?.setAttribute('aria-label', 'Open search');
@@ -346,7 +355,7 @@ document.querySelectorAll('[data-public-header]').forEach((header) => {
     });
 
     document.addEventListener('click', (event) => {
-        if (searchForm?.classList.contains('is-open') && !header.contains(event.target)) {
+        if (!smartSearch && searchForm?.classList.contains('is-open') && !header.contains(event.target)) {
             searchForm.classList.remove('is-open');
             searchToggle?.setAttribute('aria-expanded', 'false');
             searchToggle?.setAttribute('aria-label', 'Open search');

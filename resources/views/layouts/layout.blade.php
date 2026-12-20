@@ -205,12 +205,9 @@
 		<link href="{{ asset('frontend/assets/css/yuktione-programmes-showcase.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programmes-showcase.css')) }}" rel="stylesheet">
 		<link href="{{ asset('frontend/assets/css/yuktione-join-professional.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-join-professional.css')) }}" rel="stylesheet">
 		<link href="{{ asset('frontend/assets/css/yuktione-join-testimonials.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-join-testimonials.css')) }}" rel="stylesheet">
-		@if (config('yuktione.programmes_enabled'))
-			<link href="{{ asset('frontend/assets/css/yuktione-programmes.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programmes.css')) }}" rel="stylesheet">
-		@endif
 		<link href="{{ asset('admin/assets/css/icons.css') }}" rel="stylesheet">
 	@endif
-	@if (config('yuktione.programmes_enabled') && request()->routeIs('event.list', 'event.details'))
+	@if (config('yuktione.programmes_enabled') && request()->routeIs('event.list', 'event.details', 'programmes.*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-programmes.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programmes.css')) }}" rel="stylesheet">
 	@endif
 	@if (request()->routeIs('categories.*') || request()->routeIs('tools.index') || request()->routeIs('professionals') || request()->routeIs('event.list', 'programmes.*'))
@@ -221,6 +218,9 @@
 	@endif
 	@if (request()->routeIs('categories.*') || request()->routeIs('tools.index') || request()->routeIs('professionals') || request()->routeIs('event.list', 'programmes.*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-categories-hub.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-categories-hub.css')) }}" rel="stylesheet">
+	@endif
+	@if (request()->routeIs('categories.*') || request()->routeIs('programmes.index', 'event.list'))
+		<link href="{{ asset('frontend/assets/css/yuktione-programme-card.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programme-card.css')) }}" rel="stylesheet">
 	@endif
 	@if (request()->routeIs('categories.*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-categories.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-categories.css')) }}" rel="stylesheet">
@@ -292,6 +292,7 @@
 		<script src="{{ asset('frontend/assets/js/yuktione-rewards.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-rewards.js')) }}" defer></script>
 	@endif
 	<link href="{{ asset('frontend/assets/css/yuktione-navbar.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-navbar.css')) }}" rel="stylesheet">
+	<link href="{{ asset('frontend/assets/css/yuktione-global-search.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-global-search.css')) }}" rel="stylesheet">
 	@if (request()->routeIs('tools.*'))
 		<link href="{{ asset('frontend/assets/css/yuktione-tools-ds.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-tools-ds.css')) }}" rel="stylesheet">
 		<link href="{{ asset('frontend/assets/css/yuktione-tool-chrome.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-tool-chrome.css')) }}" rel="stylesheet">
@@ -729,14 +730,14 @@ $(document).ready(function () {
 		<script src="{{ asset('frontend/assets/js/yuktione-home.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-home.js')) }}"></script>
 		<script src="{{ asset('frontend/assets/js/yuktione-talk.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-talk.js')) }}"></script>
 		<script src="{{ asset('frontend/assets/js/home-category-slider.js') }}?v={{ filemtime(public_path('frontend/assets/js/home-category-slider.js')) }}"></script>
-		@if (config('yuktione.programmes_enabled'))
-			<script src="{{ asset('frontend/assets/js/yuktione-programmes.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-programmes.js')) }}"></script>
-		@endif
 	@endif
-	@if (config('yuktione.programmes_enabled') && request()->routeIs('event.list'))
+	@if (config('yuktione.programmes_enabled') && request()->routeIs('event.list', 'programmes.index'))
 		<script src="{{ asset('frontend/assets/js/yuktione-programmes.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-programmes.js')) }}"></script>
 	@endif
-	@if (config('yuktione.programmes_enabled') && request()->routeIs('event.details'))
+	@if (config('yuktione.programmes_enabled') && request()->routeIs('categories.show'))
+		<script src="{{ asset('frontend/assets/js/yuktione-category-programmes.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-category-programmes.js')) }}" defer></script>
+	@endif
+	@if (config('yuktione.programmes_enabled') && request()->routeIs('event.details', 'programmes.show'))
 		<script src="{{ asset('frontend/assets/js/yuktione-programmes.js') }}?v={{ filemtime(public_path('frontend/assets/js/yuktione-programmes.js')) }}"></script>
 	@endif
 	@endif

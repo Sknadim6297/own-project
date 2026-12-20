@@ -26,18 +26,11 @@ use App\Http\Controllers\Api\V1\MySupportChatController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ReferralInviteApiController;
 use App\Http\Controllers\Api\V1\SiteContentController;
-use App\Http\Controllers\Api\V1\ProfessionalApplicationController;
 use App\Http\Controllers\Api\V1\ProfessionalAuthController;
+use App\Http\Controllers\Api\V1\ProfessionalCatalogApiController;
+use App\Http\Controllers\Api\V1\ProfessionalChatApiController;
 use App\Http\Controllers\Api\V1\ProfessionalDashboardController;
-use App\Http\Controllers\Api\V1\ProfessionalAdditionalServicesController;
-use App\Http\Controllers\Api\V1\ProfessionalEventsController;
-use App\Http\Controllers\Api\V1\ProfessionalReviewsController;
-use App\Http\Controllers\Api\V1\ProfessionalBillingController;
-use App\Http\Controllers\Api\V1\ProfessionalPlansController;
-use App\Http\Controllers\Api\V1\ProfessionalBookingsController;
-use App\Http\Controllers\Api\V1\ProfessionalChatsController;
-use App\Http\Controllers\Api\V1\ProfessionalRatesController;
-use App\Http\Controllers\Api\V1\ProfessionalServicesController;
+use App\Http\Controllers\Api\V1\ProfessionalWorkspaceApiController;
 use App\Http\Controllers\Api\V1\ProfessionalRegistrationController;
 use App\Http\Controllers\Api\V1\RegistrationController;
 use App\Http\Controllers\Api\V1\DebtEmiController;
@@ -352,14 +345,12 @@ Route::prefix('v1')->group(function () {
         Route::prefix('auth')->middleware('throttle:30,1')->group(function () {
             Route::post('/login', [ProfessionalAuthController::class, 'login']);
             Route::post('/forgot-password', [ProfessionalAuthController::class, 'forgotPassword']);
-            Route::post('/reset-password', [ProfessionalAuthController::class, 'resetPassword']);
 
             Route::prefix('register')->group(function () {
                 Route::get('/options', [ProfessionalRegistrationController::class, 'options']);
-                Route::get('/consultation-offerings', [ProfessionalRegistrationController::class, 'consultationOfferings']);
                 Route::post('/send-otp', [ProfessionalRegistrationController::class, 'sendOtp']);
                 Route::post('/verify-otp', [ProfessionalRegistrationController::class, 'verifyOtp']);
-                Route::post('/', [ProfessionalRegistrationController::class, 'register'])->middleware('throttle:10,1');
+                Route::post('/', [ProfessionalRegistrationController::class, 'register']);
             });
 
             Route::middleware(['auth:sanctum', 'api.token.professional', 'api.active.session'])->group(function () {
@@ -370,201 +361,102 @@ Route::prefix('v1')->group(function () {
         Route::middleware(['auth:sanctum', 'api.token.professional', 'api.active.session'])->group(function () {
             Route::get('/me', [ProfessionalAuthController::class, 'me']);
             Route::get('/application-status', [ProfessionalDashboardController::class, 'applicationStatus']);
-            Route::get('/application', [ProfessionalApplicationController::class, 'show']);
-            Route::post('/application/resubmit', [ProfessionalApplicationController::class, 'resubmit'])
-                ->middleware('throttle:10,1');
-            Route::get('/documents/{kind}', [ProfessionalApplicationController::class, 'download'])
-                ->where('kind', 'id_proof|qualification|gst_certificate|photo|bank_document');
-            Route::get('/documents/gallery/{index}', [ProfessionalApplicationController::class, 'download'])
-                ->whereNumber('index')
-                ->defaults('kind', 'gallery');
         });
 
         Route::middleware(['auth:sanctum', 'api.token.professional', 'api.active.session', 'api.professional.accepted'])->group(function () {
             Route::get('/dashboard/summary', [ProfessionalDashboardController::class, 'summary']);
+            Route::get('/chats/unread', [ProfessionalChatApiController::class, 'unread']);
+            Route::get('/chats/bookings', [ProfessionalChatApiController::class, 'bookings']);
+            Route::get('/chats/bookings/{booking}/attachments/{message}', [ProfessionalChatApiController::class, 'downloadBookingAttachment'])
+                ->whereNumber('booking')
+                ->whereNumber('message');
+            Route::get('/chats/bookings/{booking}', [ProfessionalChatApiController::class, 'bookingThread'])->whereNumber('booking');
+            Route::post('/chats/bookings/{booking}', [ProfessionalChatApiController::class, 'sendBookingMessage'])->whereNumber('booking');
+            Route::get('/chats/admin', [ProfessionalChatApiController::class, 'adminThread']);
+            Route::post('/chats/admin', [ProfessionalChatApiController::class, 'sendAdminMessage']);
+            Route::get('/chats/admin/attachments/{attachment}', [ProfessionalChatApiController::class, 'downloadAdminAttachment'])->whereNumber('attachment');
+            Route::get('/bookings', [ProfessionalWorkspaceApiController::class, 'bookings']);
+            Route::post('/bookings/update-status', [ProfessionalWorkspaceApiController::class, 'updateBookingStatus']);
+            Route::get('/bookings/{booking}', [ProfessionalWorkspaceApiController::class, 'bookingShow'])->whereNumber('booking');
+            Route::get('/bookings/{booking}/questionnaire', [ProfessionalWorkspaceApiController::class, 'questionnaire'])->whereNumber('booking');
+            Route::post('/bookings/{booking}/documents', [ProfessionalWorkspaceApiController::class, 'uploadDocument'])->whereNumber('booking');
+            Route::get('/bookings/{booking}/documents/professional', [ProfessionalWorkspaceApiController::class, 'downloadProfessionalDocument'])->whereNumber('booking');
+            Route::get('/bookings/{booking}/documents/customer/{index}', [ProfessionalWorkspaceApiController::class, 'downloadCustomerDocument'])
+                ->whereNumber('booking')
+                ->whereNumber('index');
+            Route::get('/earnings', [ProfessionalWorkspaceApiController::class, 'earnings']);
+            Route::get('/billing', [ProfessionalWorkspaceApiController::class, 'billing']);
+            Route::get('/billing/{booking}', [ProfessionalWorkspaceApiController::class, 'invoiceShow'])->whereNumber('booking');
+            Route::get('/billing/{booking}/invoice', [ProfessionalCatalogApiController::class, 'consultationInvoicePdf'])->whereNumber('booking');
+            Route::get('/billing/{booking}/customer-invoice', [ProfessionalCatalogApiController::class, 'customerInvoicePdf'])->whereNumber('booking');
+            Route::get('/additional-services', [ProfessionalCatalogApiController::class, 'additionalServicesIndex']);
+            Route::get('/additional-services/create-options', [ProfessionalCatalogApiController::class, 'additionalServiceCreateOptions']);
+            Route::get('/additional-services/quote', [ProfessionalCatalogApiController::class, 'additionalServiceQuote']);
+            Route::post('/additional-services', [ProfessionalCatalogApiController::class, 'additionalServiceStore']);
+            Route::get('/additional-services/{id}', [ProfessionalCatalogApiController::class, 'additionalServiceShow'])->whereNumber('id');
+            Route::post('/additional-services/{id}/respond-negotiation', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'respond-negotiation');
+            Route::post('/additional-services/{id}/update-price', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'update-price');
+            Route::post('/additional-services/{id}/set-delivery-date', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'set-delivery-date');
+            Route::post('/additional-services/{id}/update-delivery-date', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'update-delivery-date');
+            Route::post('/additional-services/{id}/start-consultation', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'start-consultation');
+            Route::post('/additional-services/{id}/mark-completed', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'mark-completed');
+            Route::post('/additional-services/{id}/complete-consultation', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'complete-consultation');
+            Route::get('/additional-services/{id}/invoice/pdf', [ProfessionalCatalogApiController::class, 'additionalServiceInvoicePdf'])->whereNumber('id');
+            Route::get('/reviews', [ProfessionalCatalogApiController::class, 'reviewsIndex']);
+            Route::get('/reviews/{id}', [ProfessionalCatalogApiController::class, 'reviewShow'])->whereNumber('id');
+            Route::get('/events', [ProfessionalCatalogApiController::class, 'eventsIndex']);
+            Route::post('/events', [ProfessionalCatalogApiController::class, 'eventStore']);
+            Route::get('/events/details', [ProfessionalCatalogApiController::class, 'eventDetailsIndex']);
+            Route::post('/events/details', [ProfessionalCatalogApiController::class, 'eventDetailStore']);
+            Route::get('/events/details/options', [ProfessionalCatalogApiController::class, 'eventDetailOptions']);
+            Route::get('/events/details/{id}', [ProfessionalCatalogApiController::class, 'eventDetailShow'])->whereNumber('id');
+            Route::post('/events/details/{id}', [ProfessionalCatalogApiController::class, 'eventDetailUpdate'])->whereNumber('id');
+            Route::delete('/events/details/{id}', [ProfessionalCatalogApiController::class, 'eventDetailDestroy'])->whereNumber('id');
+            Route::get('/events/{id}', [ProfessionalCatalogApiController::class, 'eventShow'])->whereNumber('id');
+            Route::post('/events/{id}', [ProfessionalCatalogApiController::class, 'eventUpdate'])->whereNumber('id');
+            Route::delete('/events/{id}', [ProfessionalCatalogApiController::class, 'eventDestroy'])->whereNumber('id');
+            Route::get('/event-bookings', [ProfessionalCatalogApiController::class, 'eventBookingsIndex']);
+            Route::get('/event-bookings/{id}', [ProfessionalCatalogApiController::class, 'eventBookingShow'])->whereNumber('id');
+            Route::get('/plans', [ProfessionalCatalogApiController::class, 'plansIndex']);
+            Route::get('/plans/current', [ProfessionalCatalogApiController::class, 'plansCurrent']);
+            Route::post('/plans/verify', [ProfessionalCatalogApiController::class, 'planVerify']);
+            Route::get('/plans/purchases/{id}', [ProfessionalCatalogApiController::class, 'planPurchaseShow'])->whereNumber('id');
+            Route::post('/plans/purchases/{id}/failed', [ProfessionalCatalogApiController::class, 'planPurchaseFailed'])->whereNumber('id');
+            Route::get('/plans/{id}', [ProfessionalCatalogApiController::class, 'planShow'])->whereNumber('id');
+            Route::post('/plans/{id}/orders', [ProfessionalCatalogApiController::class, 'planOrder'])->whereNumber('id');
+            Route::post('/plans/{id}/manual', [ProfessionalCatalogApiController::class, 'planManual'])->whereNumber('id');
             Route::get('/profile', [ProfessionalDashboardController::class, 'showProfile']);
-            Route::get('/profile/preview', [ProfessionalDashboardController::class, 'previewProfile']);
-            Route::post('/profile', [ProfessionalDashboardController::class, 'updateProfile'])
-                ->middleware('throttle:20,1');
+            Route::get('/profile/preview', [ProfessionalDashboardController::class, 'profilePreview']);
             Route::put('/profile', [ProfessionalDashboardController::class, 'updateProfile']);
             Route::patch('/profile', [ProfessionalDashboardController::class, 'updateProfile']);
-            Route::get('/services', [ProfessionalServicesController::class, 'index']);
-            Route::get('/services/options', [ProfessionalServicesController::class, 'options']);
-            Route::get('/services/offerings/{serviceId}/sub-services', [ProfessionalServicesController::class, 'subServices'])
-                ->whereNumber('serviceId');
-            Route::post('/services', [ProfessionalServicesController::class, 'store'])
-                ->middleware('throttle:20,1');
-            Route::get('/services/{service}', [ProfessionalServicesController::class, 'show'])
-                ->whereNumber('service');
-            Route::put('/services/{service}', [ProfessionalServicesController::class, 'update'])
-                ->whereNumber('service');
-            Route::patch('/services/{service}', [ProfessionalServicesController::class, 'update'])
-                ->whereNumber('service');
-            Route::delete('/services/{service}', [ProfessionalServicesController::class, 'destroy'])
-                ->whereNumber('service');
-            Route::get('/other-information', [ProfessionalServicesController::class, 'otherIndex']);
-            Route::post('/other-information', [ProfessionalServicesController::class, 'otherStore'])
-                ->middleware('throttle:20,1');
-            Route::get('/other-information/{informationId}', [ProfessionalServicesController::class, 'otherShow'])
-                ->whereNumber('informationId');
-            Route::put('/other-information/{informationId}', [ProfessionalServicesController::class, 'otherUpdate'])
-                ->whereNumber('informationId');
-            Route::patch('/other-information/{informationId}', [ProfessionalServicesController::class, 'otherUpdate'])
-                ->whereNumber('informationId');
-            Route::delete('/other-information/{informationId}', [ProfessionalServicesController::class, 'otherDestroy'])
-                ->whereNumber('informationId');
-            Route::get('/rates', [ProfessionalRatesController::class, 'index']);
-            Route::get('/rates/session-types', [ProfessionalRatesController::class, 'sessionTypes']);
-            Route::post('/rates', [ProfessionalRatesController::class, 'store'])
-                ->middleware('throttle:20,1');
-            Route::get('/rates/{rate}', [ProfessionalRatesController::class, 'show'])
-                ->whereNumber('rate');
-            Route::put('/rates/{rate}', [ProfessionalRatesController::class, 'update'])
-                ->whereNumber('rate');
-            Route::patch('/rates/{rate}', [ProfessionalRatesController::class, 'update'])
-                ->whereNumber('rate');
-            Route::delete('/rates/{rate}', [ProfessionalRatesController::class, 'destroy'])
-                ->whereNumber('rate');
-            Route::get('/availability', [ProfessionalRatesController::class, 'availabilityIndex']);
-            Route::post('/availability', [ProfessionalRatesController::class, 'availabilityStore'])
-                ->middleware('throttle:20,1');
-            Route::get('/availability/{availabilityId}', [ProfessionalRatesController::class, 'availabilityShow'])
-                ->whereNumber('availabilityId');
-            Route::put('/availability/{availabilityId}', [ProfessionalRatesController::class, 'availabilityUpdate'])
-                ->whereNumber('availabilityId');
-            Route::patch('/availability/{availabilityId}', [ProfessionalRatesController::class, 'availabilityUpdate'])
-                ->whereNumber('availabilityId');
-            Route::delete('/availability/{availabilityId}', [ProfessionalRatesController::class, 'availabilityDestroy'])
-                ->whereNumber('availabilityId');
+            Route::get('/services', [ProfessionalDashboardController::class, 'servicesIndex']);
+            Route::get('/services/options', [ProfessionalCatalogApiController::class, 'serviceOptions']);
+            Route::get('/services/offerings/{serviceId}/sub-services', [ProfessionalCatalogApiController::class, 'serviceSubServices'])->whereNumber('serviceId');
+            Route::post('/services', [ProfessionalCatalogApiController::class, 'serviceStore']);
+            Route::get('/services/{id}', [ProfessionalDashboardController::class, 'serviceShow'])->whereNumber('id');
+            Route::put('/services/{id}', [ProfessionalCatalogApiController::class, 'serviceUpdate'])->whereNumber('id');
+            Route::delete('/services/{id}', [ProfessionalCatalogApiController::class, 'serviceDestroy'])->whereNumber('id');
+            Route::get('/rates', [ProfessionalDashboardController::class, 'ratesIndex']);
+            Route::get('/rates/session-types', [ProfessionalCatalogApiController::class, 'rateSessionTypes']);
+            Route::post('/rates', [ProfessionalCatalogApiController::class, 'rateStore']);
+            Route::get('/rates/{id}', [ProfessionalDashboardController::class, 'rateShow'])->whereNumber('id');
+            Route::put('/rates/{id}', [ProfessionalCatalogApiController::class, 'rateUpdate'])->whereNumber('id');
+            Route::delete('/rates/{id}', [ProfessionalCatalogApiController::class, 'rateDestroy'])->whereNumber('id');
+            Route::get('/availability', [ProfessionalDashboardController::class, 'availabilityIndex']);
+            Route::post('/availability', [ProfessionalCatalogApiController::class, 'availabilityStore']);
+            Route::get('/availability/{id}', [ProfessionalDashboardController::class, 'availabilityShow'])->whereNumber('id');
+            Route::put('/availability/{id}', [ProfessionalCatalogApiController::class, 'availabilityUpdate'])->whereNumber('id');
+            Route::delete('/availability/{id}', [ProfessionalCatalogApiController::class, 'availabilityDestroy'])->whereNumber('id');
+            Route::get('/other-information', [ProfessionalDashboardController::class, 'otherInformationIndex']);
+            Route::post('/other-information', [ProfessionalDashboardController::class, 'otherInformationStore']);
+            Route::get('/other-information/{id}', [ProfessionalDashboardController::class, 'otherInformationShow'])->whereNumber('id');
+            Route::put('/other-information/{id}', [ProfessionalDashboardController::class, 'otherInformationUpdate'])->whereNumber('id');
+            Route::delete('/other-information/{id}', [ProfessionalDashboardController::class, 'otherInformationDestroy'])->whereNumber('id');
             Route::get('/appointments', [ProfessionalDashboardController::class, 'appointmentsIndex']);
             Route::get('/appointments/{booking}', [ProfessionalDashboardController::class, 'appointmentsShow'])
                 ->whereNumber('booking');
             Route::post('/appointments/update-status', [ProfessionalDashboardController::class, 'updateAppointmentStatus'])
                 ->middleware('throttle:30,1');
-            Route::get('/bookings', [ProfessionalBookingsController::class, 'index']);
-            Route::post('/bookings/update-status', [ProfessionalBookingsController::class, 'updateStatus'])
-                ->middleware('throttle:30,1');
-            Route::get('/bookings/{booking}', [ProfessionalBookingsController::class, 'show'])
-                ->whereNumber('booking');
-            Route::get('/bookings/{booking}/questionnaire', [ProfessionalBookingsController::class, 'questionnaire'])
-                ->whereNumber('booking');
-            Route::post('/bookings/{booking}/documents', [ProfessionalBookingsController::class, 'uploadDocument'])
-                ->whereNumber('booking')
-                ->middleware('throttle:20,1');
-            Route::get('/bookings/{booking}/documents/professional', [ProfessionalBookingsController::class, 'downloadProfessionalDocument'])
-                ->whereNumber('booking');
-            Route::get('/bookings/{booking}/documents/customer/{index}', [ProfessionalBookingsController::class, 'downloadCustomerDocument'])
-                ->whereNumber('booking')
-                ->whereNumber('index');
-            Route::get('/additional-services', [ProfessionalAdditionalServicesController::class, 'index']);
-            Route::get('/additional-services/create-options', [ProfessionalAdditionalServicesController::class, 'createOptions']);
-            Route::get('/additional-services/quote', [ProfessionalAdditionalServicesController::class, 'quote']);
-            Route::get('/additional-services/bookings', [ProfessionalAdditionalServicesController::class, 'bookings']);
-            Route::post('/additional-services', [ProfessionalAdditionalServicesController::class, 'store'])
-                ->middleware('throttle:20,1');
-            Route::get('/additional-services/{service}', [ProfessionalAdditionalServicesController::class, 'show'])
-                ->whereNumber('service');
-            Route::post('/additional-services/{service}/respond-negotiation', [ProfessionalAdditionalServicesController::class, 'respondNegotiation'])
-                ->whereNumber('service')
-                ->middleware('throttle:20,1');
-            Route::post('/additional-services/{service}/update-price', [ProfessionalAdditionalServicesController::class, 'updatePrice'])
-                ->whereNumber('service')
-                ->middleware('throttle:20,1');
-            Route::post('/additional-services/{service}/set-delivery-date', [ProfessionalAdditionalServicesController::class, 'setDeliveryDate'])
-                ->whereNumber('service')
-                ->middleware('throttle:20,1');
-            Route::post('/additional-services/{service}/update-delivery-date', [ProfessionalAdditionalServicesController::class, 'updateDeliveryDate'])
-                ->whereNumber('service')
-                ->middleware('throttle:20,1');
-            Route::post('/additional-services/{service}/start-consultation', [ProfessionalAdditionalServicesController::class, 'startConsultation'])
-                ->whereNumber('service')
-                ->middleware('throttle:20,1');
-            Route::post('/additional-services/{service}/mark-completed', [ProfessionalAdditionalServicesController::class, 'markCompleted'])
-                ->whereNumber('service')
-                ->middleware('throttle:20,1');
-            Route::post('/additional-services/{service}/complete-consultation', [ProfessionalAdditionalServicesController::class, 'completeConsultation'])
-                ->whereNumber('service')
-                ->middleware('throttle:20,1');
-            Route::get('/additional-services/{service}/invoice/pdf', [ProfessionalAdditionalServicesController::class, 'invoicePdf'])
-                ->whereNumber('service');
-            Route::get('/events', [ProfessionalEventsController::class, 'index']);
-            Route::post('/events', [ProfessionalEventsController::class, 'store'])
-                ->middleware('throttle:20,1');
-            Route::get('/events/details', [ProfessionalEventsController::class, 'detailsIndex']);
-            Route::get('/events/details/options', [ProfessionalEventsController::class, 'detailsOptions']);
-            Route::post('/events/details', [ProfessionalEventsController::class, 'detailsStore'])
-                ->middleware('throttle:20,1');
-            Route::get('/events/details/{detail}', [ProfessionalEventsController::class, 'detailsShow'])
-                ->whereNumber('detail');
-            Route::post('/events/details/{detail}', [ProfessionalEventsController::class, 'detailsUpdate'])
-                ->whereNumber('detail')
-                ->middleware('throttle:20,1');
-            Route::put('/events/details/{detail}', [ProfessionalEventsController::class, 'detailsUpdate'])
-                ->whereNumber('detail')
-                ->middleware('throttle:20,1');
-            Route::delete('/events/details/{detail}', [ProfessionalEventsController::class, 'detailsDestroy'])
-                ->whereNumber('detail');
-            Route::get('/event-bookings', [ProfessionalEventsController::class, 'bookingsIndex']);
-            Route::get('/event-bookings/{booking}', [ProfessionalEventsController::class, 'bookingsShow'])
-                ->whereNumber('booking');
-            Route::post('/event-bookings/{booking}/status', [ProfessionalEventsController::class, 'bookingsUpdate'])
-                ->whereNumber('booking')
-                ->middleware('throttle:20,1');
-            Route::get('/events/{event}', [ProfessionalEventsController::class, 'show'])
-                ->whereNumber('event');
-            Route::post('/events/{event}', [ProfessionalEventsController::class, 'update'])
-                ->whereNumber('event')
-                ->middleware('throttle:20,1');
-            Route::put('/events/{event}', [ProfessionalEventsController::class, 'update'])
-                ->whereNumber('event')
-                ->middleware('throttle:20,1');
-            Route::delete('/events/{event}', [ProfessionalEventsController::class, 'destroy'])
-                ->whereNumber('event');
-            Route::get('/reviews', [ProfessionalReviewsController::class, 'index']);
-            Route::get('/reviews/{review}', [ProfessionalReviewsController::class, 'show'])
-                ->whereNumber('review');
-            Route::get('/earnings', [ProfessionalBillingController::class, 'earnings']);
-            Route::get('/billing', [ProfessionalBillingController::class, 'index']);
-            Route::get('/billing/{booking}', [ProfessionalBillingController::class, 'show'])
-                ->whereNumber('booking');
-            Route::get('/billing/{booking}/invoice', [ProfessionalBillingController::class, 'invoicePdf'])
-                ->whereNumber('booking')
-                ->middleware('throttle:20,1');
-            Route::get('/billing/{booking}/customer-invoice', [ProfessionalBillingController::class, 'customerInvoicePdf'])
-                ->whereNumber('booking')
-                ->middleware('throttle:20,1');
-            Route::get('/plans', [ProfessionalPlansController::class, 'index']);
-            Route::get('/plans/current', [ProfessionalPlansController::class, 'current']);
-            Route::post('/plans/verify', [ProfessionalPlansController::class, 'verify'])
-                ->middleware('throttle:20,1');
-            Route::get('/plans/purchases/{purchase}', [ProfessionalPlansController::class, 'purchase'])
-                ->whereNumber('purchase');
-            Route::post('/plans/purchases/{purchase}/failed', [ProfessionalPlansController::class, 'fail'])
-                ->whereNumber('purchase')
-                ->middleware('throttle:20,1');
-            Route::get('/plans/{plan}', [ProfessionalPlansController::class, 'show'])
-                ->whereNumber('plan');
-            Route::post('/plans/{plan}/orders', [ProfessionalPlansController::class, 'createOrder'])
-                ->whereNumber('plan')
-                ->middleware('throttle:10,1');
-            Route::post('/plans/{plan}/manual', [ProfessionalPlansController::class, 'manual'])
-                ->whereNumber('plan')
-                ->middleware('throttle:10,1');
-            Route::get('/chats/unread', [ProfessionalChatsController::class, 'unread']);
-            Route::get('/chats/bookings', [ProfessionalChatsController::class, 'bookingIndex']);
-            Route::get('/chats/bookings/{booking}', [ProfessionalChatsController::class, 'bookingMessages'])
-                ->whereNumber('booking');
-            Route::post('/chats/bookings/{booking}', [ProfessionalChatsController::class, 'bookingSend'])
-                ->whereNumber('booking')
-                ->middleware('throttle:30,1');
-            Route::get('/chats/bookings/{booking}/messages/{message}/attachment', [ProfessionalChatsController::class, 'bookingDownload'])
-                ->whereNumber('booking')
-                ->whereNumber('message');
-            Route::get('/chats/admin', [ProfessionalChatsController::class, 'adminShow']);
-            Route::post('/chats/admin', [ProfessionalChatsController::class, 'adminSend'])
-                ->middleware('throttle:30,1');
-            Route::get('/chats/admin/attachments/{attachment}', [ProfessionalChatsController::class, 'adminDownload'])
-                ->whereNumber('attachment');
             Route::get('/notifications', [ProfessionalDashboardController::class, 'notificationsIndex']);
             Route::post('/notifications/{notificationId}/read', [ProfessionalDashboardController::class, 'markNotificationRead'])
                 ->where('notificationId', '[0-9a-fA-F-]{36}');
