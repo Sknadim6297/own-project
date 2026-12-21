@@ -604,16 +604,20 @@
             }
 
             // Handle booking submission for both desktop and mobile
+            let savingSelection = false;
             function initializeBookingHandlers(isMobile = false) {
                 const buttonId = isMobile ? 'mobile-bookNowBtn' : 'bookNowBtn';
                 const bookingButton = document.getElementById(buttonId) || document.querySelector('.booking');
                 
                 if (bookingButton) {
+                    window.addEventListener('pageshow', event => {
+                        if (event.persisted) unlockSelection(bookingButton);
+                    });
                     bookingButton.addEventListener('click', function (e) {
                         e.preventDefault();
                         
                         // Proceed directly with booking since auth check happened at plan selection
-                        proceedWithBooking();
+                        if (!savingSelection) proceedWithBooking(bookingButton);
                     });
                 } else {
                     console.error('Booking button not found for ' + (isMobile ? 'mobile' : 'desktop') + '!');
@@ -623,8 +627,18 @@
             // Initialize booking handlers for both desktop and mobile
             initializeBookingHandlers(false);
 
+            @if (session('reselect_rate_id') && Auth::guard('user')->check())
+                const previousPlan = document.querySelector('.select-plan[data-rate-id="{{ e(session('reselect_rate_id')) }}"]');
+                if (previousPlan) selectPlan(previousPlan);
+            @endif
+
+            function unlockSelection(button) {
+                savingSelection = false;
+                button.removeAttribute('aria-disabled');
+            }
+
             // Function to proceed with booking (for authenticated users)
-            function proceedWithBooking() {
+            function proceedWithBooking(bookingButton) {
                 const planType = selectedPlanInput.value;
                 const bookingData = selectedBookings;
 
@@ -684,6 +698,9 @@
                 Object.keys(bookingData).forEach(date => {
                     formattedBookings[date] = bookingData[date];
                 });
+                savingSelection = true;
+                bookingButton.setAttribute('aria-disabled', 'true');
+
                 // Send the booking data to the server
                 fetch("{{ route('user.booking.session.store') }}", {
                     method: 'POST',
@@ -733,6 +750,7 @@
                             window.location.href = "{{ route('user.booking') }}";
                         }, 1000);
                     } else {
+                        unlockSelection(bookingButton);
                         const message = data.message || 'Something went wrong.';
                         if (typeof toastr !== 'undefined') {
                             toastr.error(message);
@@ -759,7 +777,8 @@
                         }, 1500);
                         return;
                     }
-                    
+
+                    unlockSelection(bookingButton);
                     if (typeof toastr !== 'undefined') {
                         toastr.error(message);
                     } else {

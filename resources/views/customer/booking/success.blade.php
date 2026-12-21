@@ -11,158 +11,22 @@
 
 @section('title', config('yuktione.name', 'YuktiOne') . ' | Booking Confirmed')
 
-@section('styles')
-<style>
-    .btn-dashboard {
-        align-items: center;
-        background: #8A0F4D;
-        border-radius: 0.75rem;
-        color: #fff;
-        display: inline-flex;
-        font-weight: 600;
-        justify-content: center;
-        min-height: 2.75rem;
-        padding: 0.65rem 1.5rem;
-        text-decoration: none;
-    }
-    .btn-dashboard:hover { background: #6E0B3C; color: #fff; text-decoration: none; }
-</style>
-@endsection
-
 @section('content')
 @php
-    $serviceName = 'N/A';
-    $subServiceName = null;
-
-    if (session('booking_success.service_name')) {
-        $serviceName = session('booking_success.service_name');
-    } elseif (session('booking_success.professional_id')) {
-        $professionalId = session('booking_success.professional_id');
-        $professionalService = \App\Models\ProfessionalService::with('service')
-            ->where('professional_id', $professionalId)
-            ->first();
-
-        if ($professionalService) {
-            if ($professionalService->service && $professionalService->service->name) {
-                $serviceName = $professionalService->service->name;
-            } elseif ($professionalService->service_name) {
-                $serviceName = $professionalService->service_name;
-            }
-        }
-    } elseif (session('selected_service_name')) {
-        $serviceName = session('selected_service_name');
-    }
-
-    if (session('booking_success.sub_service_name')) {
-        $subServiceName = session('booking_success.sub_service_name');
-    } elseif (session('booking_success.sub_service_id')) {
-        $subService = \App\Models\SubService::find(session('booking_success.sub_service_id'));
-        if ($subService) {
-            $subServiceName = $subService->name;
-        }
-    }
-
+    $successPayload = (array) session('booking_success');
     $successBookings = session('booking_success.bookings');
-    $successBookings = is_array($successBookings) ? $successBookings : [];
-    $bookingRef = session('booking_success.booking_id');
+    $successPayload['bookings'] = is_array($successBookings) ? $successBookings : [];
+    $confirmedBooking = !empty($successPayload['booking_id'])
+        ? \App\Models\Booking::query()
+            ->where('id', $successPayload['booking_id'])
+            ->where('user_id', auth('user')->id())
+            ->first()
+        : null;
 @endphp
 
-<div class="yk-booking-shell mx-auto grid max-w-3xl gap-6">
-    <x-tazen-v2.panel.breadcrumbs :items="[
-        ['label' => 'Dashboard', 'url' => route('user.dashboard')],
-        ['label' => 'Booking Confirmed'],
-    ]" />
-
-    <article class="yk-booking-card success-box text-center">
-        <div class="yk-booking-card__body">
-            <div class="yk-booking-success-icon success-icon mx-auto" aria-hidden="true">
-                <i class="fas fa-check"></i>
-            </div>
-            <h1 class="font-display text-page-title font-semibold text-brand-secondary">Booking Confirmed!</h1>
-            <p class="mt-2 text-sm text-text-secondary">Your appointment has been successfully booked.</p>
-            @if($bookingRef)
-                <p class="mt-3 inline-flex rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-secondary">
-                    Booking #{{ $bookingRef }}
-                </p>
-            @endif
-
-            <div class="booking-details mt-6 rounded-panel border border-border bg-surface-muted/30 p-4 text-left sm:p-5">
-                <h2 class="mb-3 border-b border-brand-primary/40 pb-2 text-base font-semibold text-brand-secondary">Professional details</h2>
-                <dl class="yk-booking-dl">
-                    <div>
-                        <dt>Professional</dt>
-                        <dd>{{ session('booking_success.professional_name') }}</dd>
-                    </div>
-                    <div>
-                        <dt>Address</dt>
-                        <dd>{{ session('booking_success.professional_address') }}</dd>
-                    </div>
-                    <div>
-                        <dt>Service</dt>
-                        <dd>{{ $serviceName }}</dd>
-                    </div>
-                    @if($subServiceName)
-                        <div>
-                            <dt>Sub-service</dt>
-                            <dd>{{ $subServiceName }}</dd>
-                        </div>
-                    @endif
-                </dl>
-
-                <h2 class="mb-3 mt-6 border-b border-brand-primary/40 pb-2 text-base font-semibold text-brand-secondary">Booking information</h2>
-                <dl class="yk-booking-dl">
-                    <div>
-                        <dt>Plan type</dt>
-                        <dd>{{ ucwords(str_replace('_', ' ', (string) session('booking_success.plan_type'))) }}</dd>
-                    </div>
-                    @if(session('booking_success.base_amount') && session('booking_success.cgst'))
-                        <div>
-                            <dt>Base amount</dt>
-                            <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency(session('booking_success.base_amount')), 2) }}</dd>
-                        </div>
-                        <div>
-                            <dt>CGST (9%)</dt>
-                            <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency(session('booking_success.cgst')), 2) }}</dd>
-                        </div>
-                        <div>
-                            <dt>SGST (9%)</dt>
-                            <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency(session('booking_success.sgst')), 2) }}</dd>
-                        </div>
-                        <div>
-                            <dt>IGST (0%)</dt>
-                            <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency(session('booking_success.igst')), 2) }}</dd>
-                        </div>
-                    @endif
-                    <div>
-                        <dt>Total paid (incl. GST)</dt>
-                        <dd>{{ getCurrencySymbol() }}{{ number_format(convertCurrency(session('booking_success.amount')), 2) }}</dd>
-                    </div>
-                    <div>
-                        <dt>Booking dates</dt>
-                        <dd>
-                            <ul class="m-0 list-none space-y-1 p-0 text-right">
-                                @forelse($successBookings as $booking)
-                                    <li>
-                                        {{ \Carbon\Carbon::parse($booking['date'])->format('d M Y') }}
-                                        · {{ $booking['time_slot'] }}
-                                    </li>
-                                @empty
-                                    <li>N/A</li>
-                                @endforelse
-                            </ul>
-                        </dd>
-                    </div>
-                </dl>
-            </div>
-
-            <div class="yk-booking-actions mt-6">
-                <a href="{{ route('user.upcoming-appointment.index') }}" class="btn_1 btn-dashboard">View My Appointments</a>
-                <a href="{{ route('user.my-bookings') }}" class="btn_1 outline">My Bookings</a>
-                <a href="{{ route('user.dashboard') }}" class="btn_1 outline">Dashboard</a>
-            </div>
-        </div>
-    </article>
-</div>
+@include('customer.booking.partials.booking-confirmed', [
+    'confirmation' => \App\Support\BookingConfirmation::fromSuccessSession($successPayload, $confirmedBooking),
+])
 
 <!-- MCQ Modal -->
 @if(isset($mcqQuestions) && $mcqQuestions->count() > 0)

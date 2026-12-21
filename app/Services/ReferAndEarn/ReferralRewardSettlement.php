@@ -153,7 +153,7 @@ class ReferralRewardSettlement
     {
         $bookingId = (int) str_replace('booking:', '', $claim->purchase_reference);
         $booking = Booking::query()->lockForUpdate()->find($bookingId);
-        if ($booking === null || (string) $booking->payment_status !== 'paid'
+        if ($booking === null || $booking->is_mock_payment || (string) $booking->payment_status !== 'paid'
             || (int) $booking->user_id !== (int) $claim->attribution?->referee_user_id
             || (string) $booking->payment_id !== (string) $claim->payment_reference
             || (string) $booking->razorpay_order_id !== (string) $claim->order_reference

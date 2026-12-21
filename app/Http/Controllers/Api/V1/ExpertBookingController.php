@@ -69,6 +69,14 @@ class ExpertBookingController extends Controller
         if ($blocked = $this->termsBlock($user)) {
             return $blocked;
         }
+        if (config('services.consultation_gateway.driver') !== 'razorpay') {
+            return response()->json([
+                'status' => 'error',
+                'message' => app(\App\Services\Payments\MockConsultationGateway::class)->available()
+                    ? 'Development checkout is available on the local website only.'
+                    : 'Payments are not available right now.',
+            ], 503);
+        }
         $request->validate(['phone' => ['required', 'string', 'regex:/^\d{10}$/']], [
             'phone.regex' => 'Enter a 10-digit mobile number.',
         ]);

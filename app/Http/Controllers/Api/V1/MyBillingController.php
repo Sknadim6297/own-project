@@ -49,7 +49,7 @@ class MyBillingController extends Controller
             $base->where('plan_type', $data['plan_type']);
         }
 
-        $allForSummary = (clone $base)->get(['id', 'amount', 'service_name', 'professional_id']);
+        $allForSummary = (clone $base)->realFinancial()->get(['id', 'amount', 'service_name', 'professional_id']);
         $perPage = (int) ($data['per_page'] ?? 20);
         $page = (clone $base)
             ->with('professional:id,name')
@@ -136,6 +136,7 @@ class MyBillingController extends Controller
             'currency' => 'INR',
             'payment_status' => $booking->payment_status,
             'paid_status' => $booking->paid_status,
+            'is_mock_payment' => (bool) $booking->is_mock_payment,
             'status' => $booking->status,
             'created_at' => optional($booking->created_at)?->timezone('Asia/Kolkata')?->toIso8601String(),
             'created_label' => optional($booking->created_at)?->timezone('Asia/Kolkata')?->format('j M Y'),

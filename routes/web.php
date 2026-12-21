@@ -709,6 +709,20 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/onboarding/reset-professional', [OnboardingController::class, 'resetProfessionalOnboarding'])->name('onboarding.reset.professional');
 });
 
+if (app()->environment('local')) {
+    Route::middleware([\App\Http\Middleware\RequireMockConsultationGateway::class, 'auth:user', 'terms.accepted'])->group(function () {
+        Route::post('/booking/mock/save-draft', [CustomerBookingController::class, 'saveMockBookingDraft'])
+            ->name('user.booking.mock.save-draft');
+        Route::get('/booking/mock/{intent}', [CustomerBookingController::class, 'showMockPayment'])
+            ->whereUuid('intent')->name('user.booking.mock.show');
+        Route::post('/booking/mock/{intent}/{action}', [CustomerBookingController::class, 'resolveMockPayment'])
+            ->whereUuid('intent')->whereIn('action', ['success', 'fail', 'cancel'])
+            ->middleware('throttle:20,1')->name('user.booking.mock.resolve');
+        Route::post('/booking/mock/{intent}/retry', [CustomerBookingController::class, 'retryMockPayment'])
+            ->whereUuid('intent')->middleware('throttle:10,1')->name('user.booking.mock.retry');
+    });
+}
+
 Route::middleware(['auth:user', 'terms.accepted'])->group(function () {
     // Upcoming appointments routes
     Route::get('/upcoming-appointments', [UpcomingAppointmentController::class, 'index'])->name('user.upcoming-appointment.index');

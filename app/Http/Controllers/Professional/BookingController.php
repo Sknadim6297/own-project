@@ -64,6 +64,17 @@ class BookingController extends Controller
         }
     }
 
+    public function show(string $id)
+    {
+        try {
+            $booking = $this->bookings->findOwned($this->professional(), (int) $id);
+        } catch (ProfessionalModuleException $exception) {
+            abort(404);
+        }
+
+        return redirect()->route('professional.booking.index', ['search_name' => $booking->customer_name]);
+    }
+
     public function edit(string $id)
     {
     }

@@ -64,7 +64,7 @@ class BookingSuccessSessionTest extends TestCase
             ->assertSee('Booking Confirmed!')
             ->assertSee('QA Career Guidance')
             ->assertSee('QA Professional')
-            ->assertSee('10:00 AM - 10:30 AM')
+            ->assertSee('10:00 AM – 10:30 AM')
             ->assertSee('YuktiOne | Booking Confirmed', false);
     }
 
@@ -146,7 +146,7 @@ class BookingSuccessSessionTest extends TestCase
         $blade = file_get_contents(resource_path('views/customer/booking/success.blade.php'));
 
         $this->assertStringContainsString('is_array($successBookings)', $blade);
-        $this->assertStringContainsString('@forelse($successBookings as $booking)', $blade);
+        $this->assertStringContainsString("\$successPayload['bookings'] = is_array(\$successBookings) ? \$successBookings : [];", $blade);
     }
 
     private function successPayload(User $user, Booking $booking, string $serviceName = 'QA Career Guidance'): array

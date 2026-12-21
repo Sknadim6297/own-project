@@ -98,7 +98,7 @@ class ReportController extends Controller
      */
     private function getBookingQuery(Request $request)
     {
-        $query = Booking::with(['professional'])
+        $query = Booking::realFinancial()->with(['professional'])
             ->where('payment_status', 'paid')
             ->orderBy('created_at', 'desc');
         if ($request->filled('start_date') && $request->filled('end_date')) {

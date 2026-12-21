@@ -3,11 +3,17 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Booking extends Model
 {
     use HasFactory;
+
+    public function scopeRealFinancial(Builder $query): Builder
+    {
+        return $query->where($this->qualifyColumn('is_mock_payment'), false);
+    }
 
     // Define the fillable fields for mass assignment
     protected $fillable = [

@@ -102,7 +102,11 @@
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <h3 class="text-sm font-semibold text-brand-950">{{ $booking->service_name ?: 'Booking' }}</h3>
-                                    <x-yuktione.status-badge :status="$booking->paid_status ?: 'unpaid'" />
+                                    @if ($booking->is_mock_payment)
+                                        <span class="text-xs font-semibold text-brand-primary">Mock · No payout</span>
+                                    @else
+                                        <x-yuktione.status-badge :status="$booking->paid_status ?: 'unpaid'" />
+                                    @endif
                                     @if($booking->plan_type)
                                         <span class="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-medium text-brand-800">{{ ucwords(str_replace('_', ' ', $booking->plan_type)) }}</span>
                                     @endif
@@ -116,7 +120,7 @@
                                 <span class="text-text-muted">Customer amount</span><span class="text-right font-medium text-text-primary">₹{{ number_format($booking->customer_amount, 2) }}</span>
                                 <span class="text-text-muted">Platform fee</span><span class="text-right text-text-secondary">₹{{ number_format($booking->platform_fee, 2) }}</span>
                                 <span class="text-text-muted">Fee taxes</span><span class="text-right text-text-secondary">₹{{ number_format($booking->platform_cgst + $booking->platform_sgst, 2) }}</span>
-                                <span class="border-t border-divider pt-2 font-semibold text-brand-950">Your earnings</span><span class="border-t border-divider pt-2 text-right font-semibold text-success">₹{{ number_format($booking->professional_earning, 2) }}</span>
+                                <span class="border-t border-divider pt-2 font-semibold text-brand-950">Your earnings</span>@if ($booking->is_mock_payment)<span class="border-t border-divider pt-2 text-right font-semibold text-text-muted">Not payable</span>@else<span class="border-t border-divider pt-2 text-right font-semibold text-success">₹{{ number_format($booking->professional_earning, 2) }}</span>@endif
                             </div>
                         </div>
 

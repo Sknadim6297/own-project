@@ -393,15 +393,14 @@ public function freeHandBooking(Request $request)
      */
     public function exportFreeHandBookingsToPdf(Request $request)
     {
-        $query = Booking::whereIn('plan_type', ['free_hand', 'Free Hand'])
+        $query = Booking::realFinancial()->whereIn('plan_type', ['free_hand', 'Free Hand'])
             ->with(['professional', 'timedates', 'customerProfile']);
         if ($request->filled('search')) {
             $searchTerm = $request->search;
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('customer_name', 'like', '%' . $searchTerm . '%')
-                    ->orWhere('customer_phone', 'like', '%' . $searchTerm . '%');
-            })->orWhereHas('professional', function ($q) use ($searchTerm) {
-                $q->where('name', 'like', '%' . $searchTerm . '%');
+                    ->orWhere('customer_phone', 'like', '%' . $searchTerm . '%')
+                    ->orWhereHas('professional', fn ($professional) => $professional->where('name', 'like', '%' . $searchTerm . '%'));
             });
         }
 
@@ -477,16 +476,15 @@ public function freeHandBooking(Request $request)
      */
     public function exportMonthlyBookingsToPdf(Request $request)
     {
-        $query = Booking::whereIn('plan_type', ['monthly', 'Monthly'])
+        $query = Booking::realFinancial()->whereIn('plan_type', ['monthly', 'Monthly'])
             ->with(['professional', 'timedates', 'customerProfile']);
         if ($request->filled('search')) {
             $searchTerm = $request->search;
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('customer_name', 'like', '%' . $searchTerm . '%')
                     ->orWhere('customer_phone', 'like', '%' . $searchTerm . '%')
-                    ->orWhere('service_name', 'like', '%' . $searchTerm . '%');
-            })->orWhereHas('professional', function ($q) use ($searchTerm) {
-                $q->where('name', 'like', '%' . $searchTerm . '%');
+                    ->orWhere('service_name', 'like', '%' . $searchTerm . '%')
+                    ->orWhereHas('professional', fn ($professional) => $professional->where('name', 'like', '%' . $searchTerm . '%'));
             });
         }
 
@@ -561,15 +559,14 @@ public function freeHandBooking(Request $request)
      */
     public function exportOneTimeBookingsToPdf(Request $request)
     {
-        $query = Booking::whereIn('plan_type', ['one_time', 'One Time'])
+        $query = Booking::realFinancial()->whereIn('plan_type', ['one_time', 'One Time'])
             ->with(['professional', 'timedates', 'customerProfile']);
         if ($request->filled('search')) {
             $searchTerm = $request->search;
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('customer_name', 'like', '%' . $searchTerm . '%')
-                    ->orWhere('customer_phone', 'like', '%' . $searchTerm . '%');
-            })->orWhereHas('professional', function ($q) use ($searchTerm) {
-                $q->where('name', 'like', '%' . $searchTerm . '%');
+                    ->orWhere('customer_phone', 'like', '%' . $searchTerm . '%')
+                    ->orWhereHas('professional', fn ($professional) => $professional->where('name', 'like', '%' . $searchTerm . '%'));
             });
         }
 
@@ -638,16 +635,15 @@ public function freeHandBooking(Request $request)
      */
     public function exportQuarterlyBookingsToPdf(Request $request)
     {
-        $query = Booking::whereIn('plan_type', ['quarterly', 'Quarterly'])
+        $query = Booking::realFinancial()->whereIn('plan_type', ['quarterly', 'Quarterly'])
             ->with(['professional', 'timedates', 'customerProfile']);
         if ($request->filled('search')) {
             $searchTerm = $request->search;
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('customer_name', 'like', '%' . $searchTerm . '%')
                     ->orWhere('customer_phone', 'like', '%' . $searchTerm . '%')
-                    ->orWhere('service_name', 'like', '%' . $searchTerm . '%');
-            })->orWhereHas('professional', function ($q) use ($searchTerm) {
-                $q->where('name', 'like', '%' . $searchTerm . '%');
+                    ->orWhere('service_name', 'like', '%' . $searchTerm . '%')
+                    ->orWhereHas('professional', fn ($professional) => $professional->where('name', 'like', '%' . $searchTerm . '%'));
             });
         }
 
@@ -739,7 +735,7 @@ public function freeHandBooking(Request $request)
                 'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
                 'Expires' => '0',
             ];
-            $query = Booking::with(['professional', 'user', 'timedates'])
+            $query = Booking::realFinancial()->with(['professional', 'user', 'timedates'])
                 ->whereIn('plan_type', ['quarterly', 'Quarterly'])
                 ->when($request->filled('search'), function ($query) use ($request) {
                     $query->where(function ($q) use ($request) {
@@ -885,7 +881,7 @@ public function freeHandBooking(Request $request)
                 'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
                 'Expires' => '0',
             ];
-            $query = Booking::with(['professional', 'user', 'timedates'])
+            $query = Booking::realFinancial()->with(['professional', 'user', 'timedates'])
                 ->whereIn('plan_type', ['free_hand', 'Free Hand'])
                 ->when($request->filled('search'), function ($query) use ($request) {
                     $query->where(function ($q) use ($request) {
@@ -1018,7 +1014,7 @@ public function freeHandBooking(Request $request)
                 'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
                 'Expires' => '0',
             ];
-            $query = Booking::with(['professional', 'user', 'timedates'])
+            $query = Booking::realFinancial()->with(['professional', 'user', 'timedates'])
                 ->whereIn('plan_type', ['one_time', 'One Time'])
                 ->when($request->filled('search'), function ($query) use ($request) {
                     $query->where(function ($q) use ($request) {
@@ -1139,7 +1135,7 @@ public function freeHandBooking(Request $request)
                 'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
                 'Expires' => '0',
             ];
-            $query = Booking::with(['professional', 'user', 'timedates'])
+            $query = Booking::realFinancial()->with(['professional', 'user', 'timedates'])
                 ->whereIn('plan_type', ['monthly', 'Monthly'])
                 ->when($request->filled('search'), function ($query) use ($request) {
                     $query->where(function ($q) use ($request) {

@@ -8,6 +8,8 @@ use App\Models\ReferralAttribution;
 use App\Models\ReferralPurchaseClaim;
 use App\Models\ReferralReward;
 use App\Models\ReferralCreditAccount;
+use App\Services\Payments\MockConsultationGateway;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -16,6 +18,11 @@ class ReferralPurchaseQualification
 {
     public function hasCampaignAttribution(int $customerId): bool
     {
+        return $this->campaignAttributions($customerId)->exists();
+    }
+
+    private function campaignAttributions(int $customerId): Builder
+    {
         return ReferralAttribution::query()
             ->where('referee_user_id', $customerId)
             ->whereIn('status', ['joined', 'activated', 'rewarded'])
@@ -23,8 +30,30 @@ class ReferralPurchaseQualification
             ->whereNotNull('campaign_version_id')
             ->whereIn('referral_type', ['general', 'expert'])
             ->whereColumn('referrer_user_id', '<>', 'referee_user_id')
-            ->whereHas('referee', fn ($query) => $query->where('registration_completed', true))
-            ->exists();
+            ->whereHas('referee', fn ($query) => $query->where('registration_completed', true));
+    }
+
+    private function matchesProfessional(ReferralAttribution $attribution, Booking $booking): bool
+    {
+        return $attribution->referral_type === 'general'
+            || ($attribution->referral_type === 'expert' && $attribution->target_type === 'professional'
+                && (int) $attribution->target_id === (int) $booking->professional_id);
+    }
+
+    /** A local preview of first-purchase eligibility; never creates claims or rewards. */
+    public function previewMockBooking(Booking $booking): bool
+    {
+        app(MockConsultationGateway::class)->requireAvailable();
+        if (! $booking->exists || ! $booking->is_mock_payment || $booking->status !== 'confirmed') {
+            return false;
+        }
+
+        $attribution = $this->campaignAttributions((int) $booking->user_id)->first();
+
+        return $attribution !== null && $attribution->campaignVersion()->exists()
+            && $this->matchesProfessional($attribution, $booking)
+            && ! ReferralPurchaseClaim::where('referral_attribution_id', $attribution->id)->exists()
+            && ! Booking::realFinancial()->where('user_id', $booking->user_id)->where('payment_status', 'paid')->exists();
     }
 
     /**
@@ -33,7 +62,7 @@ class ReferralPurchaseQualification
      */
     public function recordPaidBooking(Booking $booking, CapturedPaymentEvidence $evidence): ?ReferralPurchaseClaim
     {
-        if (! $booking->exists || (int) $booking->user_id <= 0
+        if (! $booking->exists || $booking->is_mock_payment || (int) $booking->user_id <= 0
             || (string) $booking->payment_status !== 'paid'
             || (string) $booking->payment_id !== $evidence->paymentId
             || (string) $booking->razorpay_order_id !== $evidence->orderId
@@ -44,7 +73,7 @@ class ReferralPurchaseQualification
 
         return DB::transaction(function () use ($booking, $evidence) {
             $lockedBooking = Booking::query()->lockForUpdate()->find($booking->id);
-            if ($lockedBooking === null || (int) $lockedBooking->user_id !== (int) $booking->user_id
+            if ($lockedBooking === null || $lockedBooking->is_mock_payment || (int) $lockedBooking->user_id !== (int) $booking->user_id
                 || (string) $lockedBooking->payment_id !== $evidence->paymentId
                 || (string) $lockedBooking->razorpay_order_id !== $evidence->orderId
                 || (string) $lockedBooking->payment_status !== 'paid'
@@ -55,25 +84,12 @@ class ReferralPurchaseQualification
                 return null;
             }
 
-            $attribution = ReferralAttribution::query()
-                ->where('referee_user_id', $lockedBooking->user_id)
-                ->whereIn('status', ['joined', 'activated', 'rewarded'])
-                ->whereNotNull('signed_up_at')
-                ->whereNotNull('campaign_version_id')
-                ->whereIn('referral_type', ['general', 'expert'])
-                ->whereColumn('referrer_user_id', '<>', 'referee_user_id')
-                ->whereHas('referee', fn ($query) => $query->where('registration_completed', true))
-                ->lockForUpdate()->first();
+            $attribution = $this->campaignAttributions((int) $lockedBooking->user_id)->lockForUpdate()->first();
             if ($attribution === null || ! $attribution->campaignVersion()->exists()) {
                 return null;
             }
 
-            if ($attribution->referral_type === 'expert'
-                && ((string) $attribution->target_type !== 'professional'
-                    || (int) $attribution->target_id !== (int) $lockedBooking->professional_id)) {
-                return null;
-            }
-            if (! in_array($attribution->referral_type, ['general', 'expert'], true)) {
+            if (! $this->matchesProfessional($attribution, $lockedBooking)) {
                 return null;
             }
 
@@ -91,7 +107,7 @@ class ReferralPurchaseQualification
             }
 
             // A prior paid session means this is not the customer's first purchase.
-            if (Booking::query()->where('user_id', $lockedBooking->user_id)
+            if (Booking::realFinancial()->where('user_id', $lockedBooking->user_id)
                 ->where('payment_status', 'paid')
                 ->where('id', '<>', $lockedBooking->id)->exists()) {
                 return null;
@@ -128,7 +144,7 @@ class ReferralPurchaseQualification
             $booking = Booking::query()->lockForUpdate()->find($bookingId);
             $slots = $booking === null ? collect() : BookingTimedate::query()
                 ->where('booking_id', $booking->id)->lockForUpdate()->get();
-            if ($booking === null || (string) $booking->payment_status !== 'paid'
+            if ($booking === null || $booking->is_mock_payment || (string) $booking->payment_status !== 'paid'
                 || ! $booking->payment_id || ! $booking->razorpay_order_id
                 || in_array(strtolower((string) $booking->status), ['cancelled', 'canceled', 'refunded', 'failed'], true)
                 || $slots->isEmpty()

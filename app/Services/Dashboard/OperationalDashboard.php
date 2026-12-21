@@ -24,7 +24,7 @@ class OperationalDashboard
 {
     public function capturedBookings(?int $professionalId = null): Builder
     {
-        $query = Booking::query();
+        $query = Booking::query()->realFinancial();
         if ($professionalId !== null) {
             $query->where('professional_id', $professionalId);
         }

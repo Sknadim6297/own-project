@@ -121,6 +121,7 @@ class ProfessionalBillingManager
 
         $bookings = $query->orderBy('created_at', 'desc')->get();
         $items = $bookings->map(fn (Booking $booking) => $this->presentBooking($booking, $professional, $marginPercentage))->values();
+        $financialItems = $items->reject(fn (array $item) => $item['is_mock_payment']);
 
         $subscriptionHistory = ProfessionalPlanPurchase::where('professional_id', $professional->id)
             ->latest('created_at')
@@ -150,9 +151,9 @@ class ProfessionalBillingManager
             'subscription_payments' => $subscriptionHistory,
             'services' => $services,
             'margin_percentage' => $marginPercentage !== null ? (float) $marginPercentage : null,
-            'total_gross_amount' => round((float) $items->sum('customer_amount'), 2),
-            'total_margin_deducted' => round((float) $items->sum('margin_amount'), 2),
-            'total_net_amount' => round((float) $items->sum('net_amount'), 2),
+            'total_gross_amount' => round((float) $financialItems->sum('customer_amount'), 2),
+            'total_margin_deducted' => round((float) $financialItems->sum('margin_amount'), 2),
+            'total_net_amount' => round((float) $financialItems->sum('net_amount'), 2),
             'filters' => [
                 'start_date' => $request->input('start_date'),
                 'end_date' => $request->input('end_date'),
@@ -278,6 +279,7 @@ class ProfessionalBillingManager
             'amount' => round((float) $booking->amount, 2),
             'transaction_number' => $booking->transaction_number,
             'paid_status' => $booking->paid_status,
+            'is_mock_payment' => (bool) $booking->is_mock_payment,
             'payment_status' => $booking->payment_status,
             'captured' => $this->isCaptured($booking),
             'created_at' => optional($booking->created_at)?->toIso8601String(),

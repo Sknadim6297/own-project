@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-    <title>Tax Invoice #{{ $invoice_no }}</title>
+    <title>{{ $booking->is_mock_payment ? 'Mock Invoice' : 'Tax Invoice' }} #{{ $invoice_no }}</title>
     <style>
         /* DomPDF-safe layout: tables only, embedded fonts, no flex/grid */
         body {
@@ -368,7 +368,10 @@
                         @endif
                     </td>
                     <td class="title-cell">
-                        <div class="invoice-title">TAX INVOICE</div>
+                        <div class="invoice-title">{{ $booking->is_mock_payment ? 'MOCK INVOICE' : 'TAX INVOICE' }}</div>
+                        @if ($booking->is_mock_payment)
+                            <strong>Development only — no real payment or payout. Not a tax document.</strong>
+                        @endif
                         <div class="invoice-subtitle">Bill of Supply / Cash Memo (Original for Recipient)</div>
                         <div class="brand-chip">{{ $brandName }} Professional Billing</div>
                     </td>
@@ -430,13 +433,21 @@
             </table>
         </div>
 
+        @php
+            $orderedAt = $booking->created_at->copy()->timezone('Asia/Kolkata');
+            $bookedSlots = json_decode((string) $booking->time_slot, true);
+            $firstSlot = is_array($bookedSlots) ? ($bookedSlots[0] ?? null) : $booking->time_slot;
+            $serviceDate = $booking->booking_date
+                ? \Carbon\Carbon::parse($booking->booking_date)->format('d/m/Y').($firstSlot ? ', '.$firstSlot.' IST' : '')
+                : $orderedAt->format('d/m/Y');
+        @endphp
         <div class="order-section">
             <table class="order-table">
                 <tr>
                     <td>
                         <div class="detail-line"><span class="order-label">Order Number:</span> <span class="order-value">TZ-{{ str_pad($booking->id, 8, '0', STR_PAD_LEFT) }}</span></div>
-                        <div class="detail-line"><span class="order-label">Order Date:</span> <span class="order-value">{{ $booking->created_at->format('d.m.Y') }}</span></div>
-                        <div class="detail-line"><span class="order-label">Service Date:</span> <span class="order-value">{{ \Carbon\Carbon::parse($booking->service_datetime)->format('d/m/Y H:i') }}</span></div>
+                        <div class="detail-line"><span class="order-label">Order Date:</span> <span class="order-value">{{ $orderedAt->format('d.m.Y') }}</span></div>
+                        <div class="detail-line"><span class="order-label">Service Date:</span> <span class="order-value">{{ $serviceDate }}</span></div>
                     </td>
                     <td>
                         <div class="detail-line"><span class="order-label">Invoice Number:</span> <span class="order-value">{{ $invoice_no }}</span></div>
@@ -460,7 +471,7 @@
                         <td class="amount">₹{{ number_format($customerAmount - $baseAmount, 2) }}</td>
                     </tr>
                     <tr class="total-row">
-                        <td>Total Paid by Customer:</td>
+                        <td>{{ $booking->is_mock_payment ? 'Simulated customer total:' : 'Total Paid by Customer:' }}</td>
                         <td class="amount">₹{{ number_format($customerAmount, 2) }}</td>
                     </tr>
                 </table>
@@ -483,7 +494,7 @@
                             <div class="service-name">Platform Service Fee</div>
                             <div class="service-details">
                                 Commission Rate: {{ $marginPercentage }}% on base service amount<br>
-                                Service Date: {{ $booking->service_datetime ? \Carbon\Carbon::parse($booking->service_datetime)->format('d/m/Y H:i') : $booking->created_at->format('d/m/Y H:i') }}<br>
+                                Service Date: {{ $serviceDate }}<br>
                                 Base Amount: ₹{{ number_format($baseAmount, 2) }}
                             </div>
                         </td>
@@ -527,11 +538,11 @@
                     <td>
                         <div class="payment-item">
                             <span class="payment-label">Transaction ID:</span>
-                            <span class="payment-value">{{ $booking->payment_id ?? 'CASH_PAYMENT_' . $booking->id }}</span>
+                            <span class="payment-value">{{ $booking->is_mock_payment ? $booking->transaction_id : ($booking->payment_id ?? 'CASH_PAYMENT_' . $booking->id) }}</span>
                         </div>
                         <div class="payment-item">
                             <span class="payment-label">Service Date:</span>
-                            <span class="payment-value">{{ $booking->service_datetime ? \Carbon\Carbon::parse($booking->service_datetime)->format('d/m/Y H:i') : $booking->created_at->format('d/m/Y H:i') }}</span>
+                            <span class="payment-value">{{ $serviceDate }}</span>
                         </div>
                     </td>
                     <td>

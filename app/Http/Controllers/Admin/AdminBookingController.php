@@ -1426,6 +1426,9 @@ class AdminBookingController extends Controller
 
         try {
             $booking = Booking::findOrFail($id);
+            if ($booking->is_mock_payment) {
+                return response()->json(['success' => false, 'message' => 'Mock bookings cannot be marked as paid.'], 422);
+            }
 
             $booking->update([
                 'payment_status' => 'paid',

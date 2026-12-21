@@ -24,6 +24,13 @@ use App\Notifications\PaymentFailureNotification;
 use App\Services\Mobile\ExpertBookingCatalog;
 use App\Services\Payments\RazorpayPaymentGuard;
 use App\Services\Payments\ConsultationCheckoutIntents;
+use App\Services\Payments\MockConsultationGateway;
+use App\Services\Payments\MockConsultationQuestionnaire;
+use App\Models\ConsultationCheckoutIntent;
+use App\Models\User;
+use App\Support\SavedConsultationDraft;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CustomerBookingController extends Controller
 {
@@ -34,6 +41,16 @@ class CustomerBookingController extends Controller
 
     public function initiatePayment(Request $request)
     {
+        $checkoutIntent = null;
+        $checkoutIntents = app(ConsultationCheckoutIntents::class);
+        $mock = app(MockConsultationGateway::class);
+        $driver = config('services.consultation_gateway.driver');
+
+        if (! in_array($driver, ['razorpay', MockConsultationGateway::NAME], true)
+            || ($mock->selected() && ! $mock->available())) {
+            return response()->json(['status' => 'error', 'message' => 'Payment gateway unavailable.'], 503);
+        }
+
         try {
             // Check if user is authenticated
             if (!Auth::guard('user')->check()) {
@@ -133,6 +150,46 @@ class CustomerBookingController extends Controller
             ]]);
 
             $amount = (int) round($totalWithGst * 100); // Convert to paise for Razorpay
+
+            if ($mock->selected()) {
+                $bookingData['bookings'] = $catalog->validatePicks($professionalId, $rate, $bookingData['bookings'] ?? []);
+                $details = $this->validatedMockBookingDetails($request, $bookingData);
+                session()->put('booking_data.mock_details', $details + ['quoted_total' => $totalWithGst]);
+                if ((SavedConsultationDraft::get((int) $user->id)['draft_id'] ?? null) === $bookingData['draft_id']) {
+                    SavedConsultationDraft::remember((int) $user->id, session('booking_data'));
+                }
+                unset($bookingData['mock_details']);
+                $quote = [
+                    'booking_data' => $bookingData,
+                    'professional_name' => $professionalForOrder->name,
+                    'service_name' => $details['service_name'],
+                    'service_id' => $details['service_id'],
+                    'questionnaire' => $details['answers'],
+                    'gst_details' => $amounts + ['total_with_gst' => $totalWithGst],
+                    'phone' => $details['phone'],
+                ];
+                // Repeated Pay and book for an unchanged selection reopens the same unpaid checkout.
+                $intent = DB::transaction(function () use ($user, $amount, $quote, $checkoutIntents) {
+                    User::query()->whereKey($user->id)->lockForUpdate()->first();
+                    $existing = ConsultationCheckoutIntent::query()
+                        ->where('user_id', $user->id)
+                        ->where('status', 'open')
+                        ->whereNotNull('mock_order_reference')
+                        ->where('quote_snapshot->booking_data->draft_id', $quote['booking_data']['draft_id'])
+                        ->where('created_at', '>=', now()->subMinutes(RazorpayPaymentGuard::ORDER_TTL_MINUTES))
+                        ->latest('id')
+                        ->get()
+                        ->first(fn ($open) => (int) $open->expected_amount_paise === $amount && $open->quote_snapshot == $quote);
+
+                    return $existing ?? $checkoutIntents->beginMock((int) $user->id, $amount, $quote);
+                }, 3);
+
+                return response()->json([
+                    'status' => 'success',
+                    'gateway' => MockConsultationGateway::NAME,
+                    'checkout_url' => route('user.booking.mock.show', $intent->public_id),
+                ]);
+            }
             
             // Check Razorpay credentials
             $razorpayKey = config('services.razorpay.key');
@@ -153,7 +210,6 @@ class CustomerBookingController extends Controller
 
             $api = new Api($razorpayKey, $razorpaySecret);
 
-            $checkoutIntents = app(ConsultationCheckoutIntents::class);
             $checkoutIntent = $checkoutIntents->begin((int) $user->id, $amount, [
                 'professional_id' => $professionalId,
                 'rate_id' => (int) $rate->id,
@@ -210,7 +266,36 @@ class CustomerBookingController extends Controller
                 'email' => $user->email,
                 'phone' => $request->phone
             ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => collect($e->errors())->flatten()->first() ?? 'Check your booking details.',
+            ], 422);
+        } catch (\Razorpay\Api\Errors\BadRequestError $e) {
+            if ($checkoutIntent) {
+                $checkoutIntents->markCreationFailed($checkoutIntent);
+            }
+
+            $authenticationFailed = (int) $e->getCode() === 401
+                || str_contains(strtolower($e->getMessage()), 'authentication failed');
+
+            Log::error('Razorpay order creation rejected', [
+                'user_id' => Auth::guard('user')->id(),
+                'authentication_failed' => $authenticationFailed,
+                'gateway_status' => (int) $e->getCode(),
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => $authenticationFailed
+                    ? 'Payment gateway credentials were rejected. Please contact support.'
+                    : 'The payment gateway could not create this order. Please try again.',
+            ], 503);
         } catch (\Exception $e) {
+            if ($checkoutIntent) {
+                $checkoutIntents->markCreationFailed($checkoutIntent);
+            }
+
             Log::error('Payment initiation failed: ' . $e->getMessage(), [
                 'user_id' => Auth::guard('user')->id(),
                 'stack_trace' => $e->getTraceAsString()
@@ -221,6 +306,224 @@ class CustomerBookingController extends Controller
                 'message' => 'Payment initiation failed. Please try again or contact support.'
             ], 500);
         }
+    }
+
+    public function saveMockBookingDraft(Request $request)
+    {
+        app(MockConsultationGateway::class)->requireAvailable();
+        $details = $this->validatedMockBookingDetails($request, session('booking_data') ?? []);
+        session()->put('booking_data.mock_details', $details + ['quoted_total' => session('booking_gst_details.total_with_gst')]);
+        SavedConsultationDraft::remember((int) Auth::guard('user')->id(), session('booking_data'));
+
+        return redirect()->route('user.my-bookings')
+            ->with('success', 'Booking saved. Your appointment is confirmed only after payment.');
+    }
+
+    private function validatedMockBookingDetails(Request $request, array $draft): array
+    {
+        $data = $request->validate([
+            'draft_id' => ['required', 'uuid'],
+            'phone' => ['required', 'digits:10'],
+            'answers' => ['sometimes', 'array'],
+            'answers.*' => ['nullable', 'string', 'max:255'],
+            'other' => ['sometimes', 'array'],
+            'other.*' => ['nullable', 'string', 'max:255'],
+        ]);
+        if (($draft['draft_id'] ?? null) !== $data['draft_id']
+            || ($draft['draft_owner_id'] ?? null) !== (int) Auth::guard('user')->id()) {
+            throw ValidationException::withMessages(['draft_id' => 'This booking selection has changed. Reopen the current booking and try again.']);
+        }
+
+        $professional = \App\Models\Professional::find($draft['professional_id']);
+        $access = app(\App\Support\Experts\ExpertConsultationAccess::class);
+        $service = $professional ? $access->resolvedConsultationService($professional) : null;
+        if (! $service || app(\App\Support\Experts\ExpertEligibility::class)->bookingBlockReason($professional) !== null) {
+            throw ValidationException::withMessages(['draft_id' => 'This consultation is no longer available.']);
+        }
+
+        $questionnaire = app(MockConsultationQuestionnaire::class);
+
+        return [
+            'phone' => $data['phone'],
+            'service_id' => $service->id,
+            'service_name' => $service->name,
+            'answers' => $questionnaire->validateAnswers($questionnaire->questions($service->id), $data['answers'] ?? [], $data['other'] ?? []),
+        ];
+    }
+
+    public function showMockPayment(string $intent)
+    {
+        $checkout = app(ConsultationCheckoutIntents::class)->ownedMock($intent, (int) Auth::guard('user')->id());
+        if ($checkout->status === 'open' && $checkout->created_at->lt(now()->subMinutes(RazorpayPaymentGuard::ORDER_TTL_MINUTES))) {
+            DB::transaction(function () use ($checkout): void {
+                $locked = ConsultationCheckoutIntent::query()->lockForUpdate()->findOrFail($checkout->id);
+                if ($locked->status === 'open') {
+                    $locked->status = 'expired';
+                    $locked->save();
+                }
+            });
+            $checkout->refresh();
+        }
+        $booking = $checkout->status === 'confirmed'
+            ? Booking::where('consultation_checkout_intent_id', $checkout->id)->where('is_mock_payment', true)->first()
+            : null;
+        $slotProblem = null;
+        if ($checkout->status === 'open') {
+            $bookingData = $checkout->quote_snapshot['booking_data'] ?? [];
+            $catalog = app(ExpertBookingCatalog::class);
+            $rate = $catalog->rates((int) ($bookingData['professional_id'] ?? 0))->firstWhere('id', (int) ($bookingData['rate_id'] ?? 0));
+            try {
+                if ($rate) {
+                    $catalog->validatePicks((int) $bookingData['professional_id'], $rate, $bookingData['bookings'] ?? []);
+                }
+            } catch (ValidationException $e) {
+                $slotProblem = collect($e->errors())->flatten()->first();
+            }
+        }
+
+        return response()->view('customer.booking.mock-checkout', compact('checkout', 'booking', 'slotProblem'))
+            ->header('Cache-Control', 'no-store');
+    }
+
+    public function resolveMockPayment(Request $request, string $intent, string $action)
+    {
+        $intents = app(ConsultationCheckoutIntents::class);
+        $user = Auth::guard('user')->user();
+
+        try {
+            $completedDraft = DB::transaction(function () use ($request, $intent, $action, $intents, $user): ?string {
+                $checkout = $intents->ownedMock($intent, (int) $user->id, true);
+                if ($checkout->status !== 'open') {
+                    return $checkout->status === 'confirmed' ? ($checkout->quote_snapshot['booking_data']['draft_id'] ?? null) : null;
+                }
+
+                if ($action !== 'success') {
+                    $checkout->status = $action === 'fail' ? 'failed' : 'cancelled';
+                    $checkout->save();
+                    return null;
+                }
+
+                if ($checkout->created_at->lt(now()->subMinutes(RazorpayPaymentGuard::ORDER_TTL_MINUTES))) {
+                    $checkout->status = 'expired';
+                    $checkout->save();
+                    return null;
+                }
+
+                $quote = $checkout->quote_snapshot;
+                $bookingData = $quote['booking_data'];
+                $professional = \App\Models\Professional::query()->lockForUpdate()->findOrFail($bookingData['professional_id']);
+                $catalog = app(ExpertBookingCatalog::class);
+                $rate = $catalog->rates($professional->id)->firstWhere('id', (int) $bookingData['rate_id']);
+                $gst = $quote['gst_details'];
+                if (! $rate || $checkout->currency !== 'INR' || $checkout->expected_amount_paise < 100
+                    || (int) round($gst['total_with_gst'] * 100) !== $checkout->expected_amount_paise
+                    || $catalog->amounts($rate) + ['total_with_gst' => $gst['total_with_gst']] != $gst) {
+                    throw ValidationException::withMessages(['checkout' => 'The consultation price changed. Start a new checkout.']);
+                }
+
+                $bookingData['bookings'] = $catalog->validatePicks($professional->id, $rate, $bookingData['bookings']);
+                $checkout->mock_payment_reference = 'mock_pay_'.Str::uuid();
+                $result = $this->completeVerifiedWebBooking($request, $user, $bookingData, $gst, $quote['phone'], null, $checkout);
+                if ($result->getStatusCode() !== 200) {
+                    throw ValidationException::withMessages(['checkout' => $result->getData()->message]);
+                }
+                if (isset($quote['service_id'])) {
+                    $booking = Booking::findOrFail($result->getData()->booking_id);
+                    app(MockConsultationQuestionnaire::class)->attach($booking, $quote['service_id'], $quote['questionnaire'] ?? []);
+                }
+                $checkout->status = 'confirmed';
+                $checkout->booking_confirmed_at = now();
+                $checkout->save();
+
+                return $bookingData['draft_id'] ?? null;
+            }, 3);
+            if ($completedDraft && session('booking_data.draft_id') === $completedDraft) {
+                session()->forget(['booking_data', 'booking_gst_details']);
+            }
+            SavedConsultationDraft::forget((int) $user->id, $completedDraft);
+        } catch (ValidationException $e) {
+            return redirect()->route('user.booking.mock.show', $intent)->withErrors([
+                'checkout' => collect($e->errors())->flatten()->first(),
+            ]);
+        }
+
+        return redirect()->route('user.booking.mock.show', $intent);
+    }
+
+    /**
+     * Opens a fresh checkout for a definitively failed one after re-checking the expert,
+     * plan price and slots. The failed checkout is never reopened and nothing is charged here.
+     */
+    public function retryMockPayment(string $intent)
+    {
+        $intents = app(ConsultationCheckoutIntents::class);
+        $userId = (int) Auth::guard('user')->id();
+        $failedPaise = null;
+
+        try {
+            $next = DB::transaction(function () use ($intent, $intents, $userId, &$failedPaise): ConsultationCheckoutIntent {
+                $failed = $intents->ownedMock($intent, $userId, true);
+                if ($failed->status !== 'failed') {
+                    return $failed;
+                }
+                $failedPaise = (int) $failed->expected_amount_paise;
+                if ($completed = $intents->confirmedReplacement($failed)) {
+                    return $completed;
+                }
+
+                $earlierRetry = ConsultationCheckoutIntent::query()
+                    ->where('user_id', $userId)
+                    ->where('quote_snapshot->retry_of', $failed->public_id)
+                    ->latest('id')
+                    ->first();
+                if ($earlierRetry && ($earlierRetry->status === 'confirmed' || ($earlierRetry->status === 'open'
+                    && $earlierRetry->created_at->gte(now()->subMinutes(RazorpayPaymentGuard::ORDER_TTL_MINUTES))))) {
+                    return $earlierRetry;
+                }
+
+                $quote = $failed->quote_snapshot;
+                $bookingData = $quote['booking_data'];
+                $professional = \App\Models\Professional::find($bookingData['professional_id'] ?? null);
+                $service = $professional ? app(\App\Support\Experts\ExpertConsultationAccess::class)->resolvedConsultationService($professional) : null;
+                if (! $service || (int) $service->id !== (int) ($quote['service_id'] ?? 0)
+                    || app(\App\Support\Experts\ExpertEligibility::class)->bookingBlockReason($professional) !== null) {
+                    throw ValidationException::withMessages(['checkout' => 'This consultation is no longer available. Return to booking to choose another option.']);
+                }
+
+                $catalog = app(ExpertBookingCatalog::class);
+                $rate = $catalog->rates($professional->id)->firstWhere('id', (int) ($bookingData['rate_id'] ?? 0));
+                $amounts = $rate && is_numeric($rate->final_rate) ? $catalog->amounts($rate) : null;
+                if (! $amounts || $amounts['total'] < 1) {
+                    throw ValidationException::withMessages(['checkout' => 'The selected consultation plan is no longer available. Return to booking to choose another plan.']);
+                }
+
+                $bookingData['bookings'] = $catalog->validatePicks($professional->id, $rate, $bookingData['bookings'] ?? []);
+                $bookingData['plan_type'] = $catalog->planType($rate);
+                $bookingData['total_amount'] = $amounts['base_amount'];
+
+                return $intents->beginMock($userId, (int) round($amounts['total'] * 100), [
+                    'booking_data' => $bookingData,
+                    'professional_name' => $professional->name,
+                    'service_name' => $service->name,
+                    'service_id' => $service->id,
+                    'questionnaire' => $quote['questionnaire'] ?? [],
+                    'gst_details' => $amounts + ['total_with_gst' => $amounts['total']],
+                    'phone' => $quote['phone'],
+                    'retry_of' => $failed->public_id,
+                ]);
+            }, 3);
+        } catch (ValidationException $e) {
+            return redirect()->route('user.booking.mock.show', $intent)->withErrors([
+                'checkout' => collect($e->errors())->flatten()->first(),
+            ]);
+        }
+
+        $redirect = redirect()->route('user.booking.mock.show', $next->public_id);
+        if ($next->status === 'open' && $failedPaise !== null && (int) $next->expected_amount_paise !== $failedPaise) {
+            $redirect->with('checkout_notice', 'The consultation price has changed since your last attempt. Please review the updated amount before paying.');
+        }
+
+        return $redirect;
     }
 
     public function verifyPayment(Request $request)
@@ -369,8 +672,15 @@ class CustomerBookingController extends Controller
         }
     }
 
-    private function completeVerifiedWebBooking(Request $request, $user, array $bookingData, $gstDetails, $phone, ?array $intent)
+    private function completeVerifiedWebBooking(Request $request, $user, array $bookingData, $gstDetails, $phone, ?array $intent, ?ConsultationCheckoutIntent $mock = null)
     {
+        if ($mock) {
+            app(MockConsultationGateway::class)->requireAvailable();
+            abort_unless($mock->user_id == $user->id && $mock->status === 'open'
+                && $mock->mock_order_reference && $mock->mock_payment_reference
+                && ! $mock->razorpay_order_id && ! $mock->razorpay_payment_id, 404);
+        }
+
         try {
             if (is_array($intent) && ! empty($intent['amounts']) && is_array($intent['amounts'])) {
                 $gstDetails = [
@@ -384,9 +694,10 @@ class CustomerBookingController extends Controller
             $gstDetails = is_array($gstDetails) ? $gstDetails : [];
 
             // Idempotent retry: return the already authorized booking before current eligibility checks.
-            $existingPaid = Booking::where('payment_id', $request->razorpay_payment_id)
-                ->where('user_id', $user->id)
-                ->first();
+            $existingPaid = $mock
+                ? null
+                : Booking::where('payment_id', $request->razorpay_payment_id)->realFinancial()
+                    ->where('user_id', $user->id)->first();
             if ($existingPaid) {
                 // Idempotent recovery if the first post-booking evidence check was unavailable.
                 $this->recordReferralPurchaseEvidence($existingPaid);
@@ -451,7 +762,7 @@ class CustomerBookingController extends Controller
             }
             
             // Get service name with fallbacks
-            $serviceName = session('selected_service_name');
+            $serviceName = $mock ? ($mock->quote_snapshot['service_name'] ?? null) : session('selected_service_name');
             if (!$serviceName || $serviceName === 'N/A') {
                 $professionalService = ProfessionalService::with('service')
                     ->where('professional_id', $professional->id)
@@ -482,13 +793,13 @@ class CustomerBookingController extends Controller
             // Add sub-service data from booking_data session or request
             if (!empty($bookingData['sub_service_id'])) {
                 $booking->sub_service_id = $bookingData['sub_service_id'];
-            } elseif ($request->has('sub_service_id') && $request->sub_service_id) {
+            } elseif (! $mock && $request->has('sub_service_id') && $request->sub_service_id) {
                 $booking->sub_service_id = $request->sub_service_id;
             }
             
             if (!empty($bookingData['sub_service_name'])) {
                 $booking->sub_service_name = $bookingData['sub_service_name'];
-            } elseif ($request->has('sub_service_name') && $request->sub_service_name) {
+            } elseif (! $mock && $request->has('sub_service_name') && $request->sub_service_name) {
                 $booking->sub_service_name = $request->sub_service_name;
             }
             
@@ -510,9 +821,19 @@ class CustomerBookingController extends Controller
             $booking->cgst_amount = $gstDetails['cgst'] ?? 0;
             $booking->sgst_amount = $gstDetails['sgst'] ?? 0;
             $booking->igst_amount = $gstDetails['igst'] ?? 0;
-            $booking->payment_id = $request->razorpay_payment_id;
-            $booking->payment_status = 'paid';
-            $booking->razorpay_order_id = $request->razorpay_order_id;
+            if ($mock) {
+                $booking->is_mock_payment = true;
+                $booking->service_id = $mock->quote_snapshot['service_id'] ?? null;
+                $booking->payment_method = 'mock';
+                $booking->transaction_id = $mock->mock_payment_reference;
+                $booking->payment_status = 'pending'; // Confirmed appointment, but no real funds.
+                $booking->paid_status = 'unpaid';
+                $booking->status = 'confirmed';
+            } else {
+                $booking->payment_id = $request->razorpay_payment_id;
+                $booking->payment_status = 'paid';
+                $booking->razorpay_order_id = $request->razorpay_order_id;
+            }
 
             $firstBookingDate = Carbon::parse($bookingData['bookings'][0]['date']);
             $booking->month = $firstBookingDate->format('M');
@@ -534,8 +855,8 @@ class CustomerBookingController extends Controller
                 ]
             ]);
             
-            DB::transaction(function () use ($booking, $bookingData, $request): void {
-                $intentId = \App\Models\ConsultationCheckoutIntent::query()
+            DB::transaction(function () use ($booking, $bookingData, $request, $mock): void {
+                $intentId = $mock?->id ?? ConsultationCheckoutIntent::query()
                     ->where('razorpay_order_id', $request->razorpay_order_id)
                     ->where('razorpay_payment_id', $request->razorpay_payment_id)
                     ->value('id');
@@ -550,6 +871,13 @@ class CustomerBookingController extends Controller
                     ]);
                 }
             }, 3);
+
+            if ($mock) {
+                // Mock receipts are local only: no meeting provisioning, mail,
+                // real payment evidence, or attachment of existing questionnaires.
+                return response()->json(['status' => 'success', 'booking_id' => $booking->id]);
+            }
+
             app(ConsultationCheckoutIntents::class)->markConfirmed(
                 (string) $request->razorpay_order_id,
                 (string) $request->razorpay_payment_id
@@ -700,6 +1028,9 @@ class CustomerBookingController extends Controller
 
             return response()->json($response);
         } catch (\Exception $e) {
+            if ($mock) {
+                throw $e;
+            }
             Log::error('BOOKING: Payment verification failed', [
                 'error_message' => $e->getMessage(),
                 'user_id' => $user->id ?? null,
@@ -991,6 +1322,7 @@ class CustomerBookingController extends Controller
     {
         $user = Auth::guard('user')->user();
         $query = Booking::where('user_id', $user->id)
+            ->realFinancial()
             ->with('professional')
             ->orderBy('created_at', 'desc');
         

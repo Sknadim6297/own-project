@@ -14,13 +14,13 @@ class BillingController extends Controller
 {
     public function professionalBilling(Request $request)
     {
-        $serviceOptions = Booking::select('service_name')
+        $serviceOptions = Booking::realFinancial()->select('service_name')
             ->distinct()
             ->whereNotNull('service_name')
             ->orderBy('service_name')
             ->pluck('service_name');
 
-        $billings = Booking::with(['professional', 'user'])
+        $billings = Booking::realFinancial()->with(['professional', 'user'])
             ->when($request->filled('search'), function ($query) use ($request) {
                 $query->where(function ($q) use ($request) {
                     $q->where('customer_name', 'like', "%{$request->search}%")
@@ -54,7 +54,7 @@ class BillingController extends Controller
      */
     public function exportBillingToPdf(Request $request)
     {
-        $query = Booking::with(['professional', 'user'])
+        $query = Booking::realFinancial()->with(['professional', 'user'])
             ->when($request->filled('search'), function ($query) use ($request) {
                 $query->where(function ($q) use ($request) {
                     $q->where('customer_name', 'like', "%{$request->search}%")
@@ -117,14 +117,14 @@ class BillingController extends Controller
      */
     public function customerBilling(Request $request)
     {
-        $serviceOptions = \App\Models\Booking::select('service_name')
+        $serviceOptions = Booking::realFinancial()->select('service_name')
             ->distinct()
             ->whereNotNull('service_name')
             ->where('service_name', '!=', '')
             ->orderBy('service_name')
             ->pluck('service_name');
 
-        $query = \App\Models\Booking::with(['professional', 'user']);
+        $query = Booking::realFinancial()->with(['professional', 'user']);
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -160,7 +160,7 @@ class BillingController extends Controller
      */
     public function exportCustomerBillingToPdf(Request $request)
     {
-        $query = \App\Models\Booking::with(['professional', 'user']);
+        $query = Booking::realFinancial()->with(['professional', 'user']);
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -233,7 +233,7 @@ class BillingController extends Controller
         try {
             DB::beginTransaction();
 
-            $booking = Booking::findOrFail($request->billing_id);
+            $booking = Booking::realFinancial()->findOrFail($request->billing_id);
             $isPaid = $request->status === 'paid';
 
             $booking->transaction_number = $isPaid ? $request->transaction_number : null;
@@ -286,7 +286,7 @@ class BillingController extends Controller
 
         try {
             DB::beginTransaction();
-            $booking = Booking::findOrFail($request->billing_id);
+            $booking = Booking::realFinancial()->findOrFail($request->billing_id);
 
             $booking->paid_status = 'unpaid';
             $booking->payment_status = 'pending';
@@ -334,7 +334,7 @@ class BillingController extends Controller
                 'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
                 'Expires' => '0',
             ];
-            $query = Booking::with(['professional', 'user'])
+            $query = Booking::realFinancial()->with(['professional', 'user'])
                 ->when($request->filled('search'), function ($query) use ($request) {
                     $query->where(function ($q) use ($request) {
                         $q->where('customer_name', 'like', "%{$request->search}%")
@@ -482,7 +482,7 @@ class BillingController extends Controller
                 'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
                 'Expires' => '0',
             ];
-            $query = \App\Models\Booking::with(['professional', 'user']);
+            $query = Booking::realFinancial()->with(['professional', 'user']);
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -603,7 +603,7 @@ class BillingController extends Controller
      */
     public function viewCustomerInvoice($id)
     {
-        $booking = Booking::with(['professional.profile', 'customer.customerProfile', 'timedates'])
+        $booking = Booking::realFinancial()->with(['professional.profile', 'customer.customerProfile', 'timedates'])
             ->findOrFail($id);
         $invoice_no = 'TZCUS-' . str_pad($booking->id, 6, '0', STR_PAD_LEFT);
         $invoice_date = $booking->created_at->format('d M Y');
@@ -620,7 +620,7 @@ class BillingController extends Controller
      */
     public function downloadCustomerInvoice($id)
     {
-        $booking = Booking::with(['professional.profile', 'customer.customerProfile', 'timedates'])
+        $booking = Booking::realFinancial()->with(['professional.profile', 'customer.customerProfile', 'timedates'])
             ->findOrFail($id);
         $invoice_no = 'TZCUS-' . str_pad($booking->id, 6, '0', STR_PAD_LEFT);
         $invoice_date = $booking->created_at->format('d M Y');
@@ -640,7 +640,7 @@ class BillingController extends Controller
      */
     public function viewProfessionalInvoice($id)
     {
-        $booking = Booking::with(['customer', 'timedates', 'professional.profile'])
+        $booking = Booking::realFinancial()->with(['customer', 'timedates', 'professional.profile'])
             ->findOrFail($id);
             
         $professional = $booking->professional;
@@ -677,7 +677,7 @@ class BillingController extends Controller
      */
     public function downloadProfessionalInvoice($id)
     {
-        $booking = Booking::with(['customer', 'timedates', 'professional.profile'])
+        $booking = Booking::realFinancial()->with(['customer', 'timedates', 'professional.profile'])
             ->findOrFail($id);
             
         $professional = $booking->professional;
@@ -717,7 +717,7 @@ class BillingController extends Controller
      */
     public function downloadCustomerInvoiceExcel($id)
     {
-        $booking = Booking::with(['professional.profile', 'customer.customerProfile', 'timedates'])
+        $booking = Booking::realFinancial()->with(['professional.profile', 'customer.customerProfile', 'timedates'])
             ->findOrFail($id);
         $invoice_no = 'TZCUS-' . str_pad($booking->id, 6, '0', STR_PAD_LEFT);
         $invoice_date = $booking->created_at->format('d M Y');
@@ -847,7 +847,7 @@ class BillingController extends Controller
      */
     public function downloadProfessionalInvoiceExcel($id)
     {
-        $booking = Booking::with(['customer', 'timedates', 'professional.profile'])
+        $booking = Booking::realFinancial()->with(['customer', 'timedates', 'professional.profile'])
             ->findOrFail($id);
             
         $professional = $booking->professional;

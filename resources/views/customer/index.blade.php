@@ -609,7 +609,9 @@
                                 </div>
                                 <div class="flex flex-col items-end gap-2">
                                     <x-tazen-v2.panel.status-badge :status="$booking->status ?? $booking->payment_status" />
-                                    @if ($booking->payment_status)
+                                    @if ($booking->is_mock_payment)
+                                        <x-tazen-v2.panel.status-badge status="Mock payment" />
+                                    @elseif ($booking->payment_status)
                                         <x-tazen-v2.panel.status-badge :status="$booking->payment_status" />
                                     @endif
                                 </div>

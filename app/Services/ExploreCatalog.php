@@ -186,12 +186,15 @@ class ExploreCatalog
             }
         }
 
-        if ($category === '' && $this->looksLikeSpecializationSlug($rawCategory)) {
+        // Consultation offering pages (/categories/consult-*) pass the offering's service slug as category.
+        $categoryService = $category === '' ? $this->consultationOfferingForSlug($rawCategory) : null;
+
+        if ($category === '' && ! $categoryService && $this->looksLikeSpecializationSlug($rawCategory)) {
             // Legacy: ?category=psychologists (specialization slug).
             $specialization = $specialization !== '' ? $specialization : $rawCategory;
         }
 
-        $service = (string) $request->query('service', '');
+        $service = $categoryService?->slug ?? (string) $request->query('service', '');
         if (!preg_match('/^[a-z0-9-]{1,160}$/', $service)) {
             $service = '';
         }
@@ -200,7 +203,8 @@ class ExploreCatalog
             $service = '';
         }
         // Only keep service pins that are bookable consultation offerings with experts.
-        if ($serviceModel !== null) {
+        // An offering page keeps its pin so an empty offering never widens to its parent hub.
+        if ($serviceModel !== null && ! $categoryService) {
             $isBookable = Schema::hasColumn('services', 'is_bookable')
                 ? (bool) $serviceModel->is_bookable
                 : true;
@@ -1370,6 +1374,27 @@ class ExploreCatalog
             })
             ->orderBy('id')
             ->first();
+    }
+
+    private function consultationOfferingForSlug(string $slug): ?Service
+    {
+        if (! $this->looksLikeSpecializationSlug($slug)
+            || ! Schema::hasColumn('services', 'is_bookable')
+            || ! Schema::hasColumn('services', 'expert_category_id')) {
+            return null;
+        }
+
+        $service = Service::query()
+            ->bookableActive()
+            ->whereNotNull('expert_category_id')
+            ->where('slug', $slug)
+            ->first();
+
+        $catalogue = app(ExpertCategoryRegistry::class)->catalogue();
+
+        return $service && $catalogue->classifyService($service)['role'] === 'consultation_offering'
+            ? $service
+            : null;
     }
 
     private function serviceHasAcceptedExperts(Service $service): bool

@@ -31,6 +31,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'consultation_gateway' => [
+        'driver' => env('PAYMENT_GATEWAY', 'razorpay'),
+        'mock_enabled' => env('MOCK_PAYMENT_ENABLED', false),
+        'mock_database' => env('MOCK_PAYMENT_DATABASE'),
+    ],
+
     'razorpay' => [
         'key' => env('RAZORPAY_KEY'),
         'secret' => env('RAZORPAY_SECRET'),

@@ -23,6 +23,14 @@ class MyBookingController extends Controller
             ->orderBy('id', 'desc')
             ->paginate(10);
 
-        return view('customer.bookings.index', compact('bookings'));
+        $mockAvailable = app(\App\Services\Payments\MockConsultationGateway::class)->available();
+        if ($mockAvailable) {
+            \App\Support\SavedConsultationDraft::restoreInto((int) $userId);
+        }
+        $hasSavedConsultation = $mockAvailable
+            && session('booking_data.draft_owner_id') === (int) $userId
+            && session()->has('booking_data.mock_details');
+
+        return view('customer.bookings.index', compact('bookings', 'hasSavedConsultation'));
     }
 }

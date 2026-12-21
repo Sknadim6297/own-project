@@ -171,6 +171,7 @@
                                 @endphp
                                 <tr class="align-top transition hover:bg-surface-muted/70">
                                     <td class="max-w-56 px-4 py-4">
+                                        <p class="text-xs font-semibold text-brand-primary">Booking #{{ $booking->id }}</p>
                                         <p class="font-semibold text-text-primary">{{ $booking->customer_name }}</p>
                                         @if($booking->customer_email)
                                             <p class="mt-1 break-all text-xs text-text-muted">{{ $booking->customer_email }}</p>
@@ -205,9 +206,13 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-4">
-                                        <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $allCompleted ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800' }}">
-                                            {{ $allCompleted ? 'Completed' : 'Pending' }}
-                                        </span>
+                                        <div class="flex flex-col items-start gap-1.5">
+                                            <x-tazen-v2.panel.status-badge :status="$booking->status" />
+                                            <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $allCompleted ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800' }}">
+                                                {{ $allCompleted ? 'Sessions completed' : 'Session pending' }}
+                                            </span>
+                                            <x-tazen-v2.panel.status-badge :status="$booking->is_mock_payment ? 'Mock payment' : $booking->payment_status" />
+                                        </div>
                                     </td>
                                     <td class="max-w-48 whitespace-normal px-4 py-4 text-xs leading-5 text-text-secondary">{{ $booking->remarks ?: 'No remarks' }}</td>
                                     <td class="px-4 py-4">
@@ -263,14 +268,19 @@
                     <article class="rounded-panel border border-border bg-white p-4 shadow-card">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
+                                <p class="text-xs font-semibold text-brand-primary">Booking #{{ $booking->id }}</p>
                                 <h3 class="break-words font-semibold text-text-primary">{{ $booking->customer_name }}</h3>
                                 @if($booking->customer_email)
                                     <p class="mt-0.5 break-all text-xs text-text-muted">{{ $booking->customer_email }}</p>
                                 @endif
                             </div>
-                            <span class="inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $allCompleted ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800' }}">
-                                {{ $allCompleted ? 'Completed' : 'Pending' }}
+                            <x-tazen-v2.panel.status-badge class="shrink-0" :status="$booking->status" />
+                        </div>
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                            <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $allCompleted ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800' }}">
+                                {{ $allCompleted ? 'Sessions completed' : 'Session pending' }}
                             </span>
+                            <x-tazen-v2.panel.status-badge :status="$booking->is_mock_payment ? 'Mock payment' : $booking->payment_status" />
                         </div>
 
                         <dl class="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-divider pt-3 text-sm">

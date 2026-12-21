@@ -117,7 +117,7 @@ class ExpertBookingCatalog
                 throw ValidationException::withMessages(['slots' => 'One of the chosen times is no longer available. Please pick again.']);
             }
             if ($slot['booked'] || BookingTimedate::isSlotBooked($professionalId, $date, $slot['value'])) {
-                throw ValidationException::withMessages(['slots' => "{$slot['label']} on ".Carbon::parse($date)->format('j M').' was just booked. Please pick another time.']);
+                throw ValidationException::withMessages(['slots' => "{$slot['label']} on ".Carbon::parse($date)->format('j M').' is no longer available. Please pick another time.']);
             }
             $clean[] = ['date' => $date, 'time_slot' => $slot['value']];
         }

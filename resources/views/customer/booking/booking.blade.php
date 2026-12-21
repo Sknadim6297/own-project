@@ -5,20 +5,37 @@
 @section('styles')
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap');
-        .yre-booking-shell{max-width:960px;margin:0 auto;min-height:calc(100vh - 110px);padding:22px 18px 40px;background:linear-gradient(180deg,#fbfafc,#f1eff3)}
-        .yre-booking-card{font-family:"DM Sans",sans-serif;max-width:520px;margin:20px auto;background:#fff;border:1px solid #e7e3ea;border-radius:20px;padding:20px;box-shadow:0 6px 24px rgba(60,20,50,.05);color:#1f1a24}
-        .yre-booking-card h2{font:600 17px Outfit,sans-serif;margin:0 0 12px}
-        .yre-expert{display:flex;gap:12px;align-items:center;padding-bottom:14px;border-bottom:1px solid #e7e3ea}
-        .yre-avatar{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;background:#7a5af5;color:#fff;font:600 20px Outfit,sans-serif}
-        .yre-expert-details{display:grid;gap:3px;min-width:0}.yre-expert-details strong{font:600 16px Outfit,sans-serif}.yre-expert-details span{font-size:13px;color:#77717a;line-height:1.4}.yre-expert-details .yre-more-sessions{font-size:12px}
-        .yre-credit{display:flex;gap:12px;align-items:center;background:#e7f6ee;border-radius:14px;padding:12px 14px;margin:14px 0}.yre-credit>div{flex:1}.yre-credit strong{display:block;font-weight:700}.yre-credit small{color:#6b6672}
-        .yre-switch{width:46px;height:26px;border:0;border-radius:999px;background:#c9c5cd;position:relative;flex:none;opacity:1!important;cursor:not-allowed}.yre-switch:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
-        .yre-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:15px}.yre-total{border-top:1px solid #e7e3ea;margin-top:6px;padding-top:12px;font-weight:700;font-size:18px;font-family:Outfit,sans-serif}
-        .yre-phone-label{display:block;margin:14px 0 6px;font-size:13px;font-weight:600}.yre-phone{display:block;width:100%;height:44px;border:1px solid #ded7dc;border-radius:12px;padding:0 12px;font:500 15px "DM Sans",sans-serif;color:#241c27}
-        .yre-pay{display:block;width:100%;margin-top:14px;padding:12px 20px;border:0;border-radius:999px;background:#9e1452;color:#fff;font:700 15px "DM Sans",sans-serif;cursor:pointer}.yre-pay:hover{background:#851044}.yre-change{display:block;margin-top:10px;text-align:center;color:#9e1452;font-size:13px;font-weight:600}
-        .yre-fine{text-align:center;color:#77717a;font-size:12px;line-height:1.45;margin:14px 0 0}
-        @media(max-width:720px){.yre-booking-card{padding:20px;margin:12px auto}}
+        .yre-booking-shell{max-width:960px;margin:0 auto;padding:8px 0 48px;font-family:var(--font-sans);color:var(--yk-heading)}
+        .yre-booking-shell *,.yre-booking-shell *::before,.yre-booking-shell *::after{box-sizing:border-box}
+        .yre-booking-card{max-width:560px;margin:16px auto 0;background:var(--yk-surface);border:1px solid #EFE7EC;border-radius:var(--radius-panel);padding:24px;box-shadow:var(--shadow-card);color:var(--yk-heading)}
+        .yre-booking-card h2{margin:0 0 18px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--yk-body)}
+        .yre-expert{display:flex;gap:16px;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--color-divider)}
+        .yre-avatar{width:64px;height:64px;flex:none;border-radius:16px;overflow:hidden;display:grid;place-items:center;background:var(--yk-primary-light);color:var(--yk-primary);font-size:22px;font-weight:700}
+        .yre-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+        .yre-expert-details{display:grid;gap:4px;min-width:0}.yre-expert-details strong{font-size:18px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}.yre-expert-details span{font-size:14px;color:var(--yk-body);line-height:1.45}.yre-expert-details .yre-more-sessions{font-size:13px;font-weight:600;color:var(--yk-primary)}
+        .yre-credit{display:flex;gap:12px;align-items:center;margin:18px 0;padding:12px 14px;border:1px solid #CDEBDD;border-radius:var(--radius-control);background:var(--color-success-surface)}.yre-credit>div{flex:1}.yre-credit strong{display:block;font-size:14px;font-weight:700}.yre-credit small{font-size:13px;color:var(--yk-body)}
+        .yre-switch{width:46px;height:26px;border:0;border-radius:999px;background:#c9c5cd;position:relative;flex:none;opacity:1!important;cursor:not-allowed}.yre-switch:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+        .yre-row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;font-size:15px;color:var(--yk-body)}.yre-row span:last-child{font-weight:600;color:var(--yk-heading);font-variant-numeric:tabular-nums;white-space:nowrap}
+        .yre-total{flex-wrap:wrap;align-items:baseline;margin-top:12px;padding-top:16px;border-top:1px dashed var(--color-brand-200,#F0D4E2);font-size:15px;font-weight:600;color:var(--yk-heading)}.yre-row.yre-total span:last-child{font-size:clamp(1.625rem,1.4rem + 1vw,2rem);font-weight:700;line-height:1;color:var(--yk-primary);letter-spacing:-.01em}
+        .yre-phone-label{display:block;margin:18px 0 6px;font-size:14px;font-weight:600}.yre-phone{display:block;width:100%;height:48px;border:1px solid var(--yk-border,#E8DDE3);border-radius:var(--radius-control);padding:0 14px;font:500 15px var(--font-sans);color:var(--yk-heading);background:#fff}
+        .yre-phone:focus,.yre-question textarea:focus{outline:none;border-color:var(--yk-primary);box-shadow:0 0 0 3px rgb(138 15 77 / .18)}
+        .yre-pay,.yre-save,.yre-change{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:12px 18px;border-radius:999px;font:600 15px/1.2 var(--font-sans);text-decoration:none;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+        .yre-pay{margin-top:18px;border:1px solid var(--yk-primary);background:var(--yk-primary);color:#fff;box-shadow:0 10px 22px -14px rgb(138 15 77 / .8)}.yre-pay:hover:not(:disabled){background:#6E0B3C;border-color:#6E0B3C;color:#fff}
+        .yre-save{margin-top:10px;border:1px solid var(--yk-primary);background:#fff;color:var(--yk-primary)}.yre-save:hover:not(:disabled){background:var(--yk-primary-light);color:var(--yk-primary)}
+        .yre-change{min-height:44px;margin-top:6px;border:1px solid transparent;background:none;color:var(--yk-primary);font-size:14px}.yre-change:hover{background:var(--yk-primary-light);color:var(--yk-primary)}
+        .yre-pay:focus-visible,.yre-save:focus-visible,.yre-change:focus-visible,.yre-notice a:focus-visible{outline:3px solid rgb(138 15 77 / .35);outline-offset:2px}
+        #main-content .yre-pay,#main-content .yre-pay:hover{color:#fff}
+        #main-content .yre-pay,#main-content .yre-save,#main-content .yre-change{text-decoration:none}
+        .yre-question{min-width:0;margin:14px 0;padding:0;border:0}.yre-question legend{font-size:14px;font-weight:600}.yre-question label{display:block;margin:6px 0;font-size:14px}.yre-question textarea{width:100%;min-height:4rem;padding:10px 12px;border:1px solid var(--yk-border,#E8DDE3);border-radius:var(--radius-control);font:500 15px var(--font-sans)}
+        .yre-fine{text-align:center;color:var(--yk-body);font-size:12px;line-height:1.5;margin:14px 0 0}
+        .yre-notice{margin:18px 0 0;padding:12px 14px;border:1px solid #F1E1C4;border-radius:var(--radius-control);background:var(--color-warning-surface,#FBF3E7);color:#5E4116;font-size:14px;line-height:1.45}
+        .yre-notice strong{display:block;margin-bottom:2px}
+        .yre-notice a{display:inline-flex;align-items:center;min-height:44px;color:var(--yk-primary);font-weight:700}
+        .yre-notice--info{border-color:var(--yk-border,#E8DDE3);background:var(--yk-primary-light,#F8EAF1);color:var(--yk-heading)}
+        .yre-pay:disabled,.yre-save:disabled{opacity:.65;cursor:not-allowed}
+        .yre-empty{text-align:center}.yre-empty h2{margin-bottom:8px;font-size:18px;letter-spacing:0;text-transform:none;color:var(--yk-heading)}.yre-empty p{margin:0;color:var(--yk-body);font-size:14px;line-height:1.5}
+        @media(max-width:420px){.yre-booking-card{padding:18px}.yre-avatar{width:56px;height:56px}}
+        @media (prefers-reduced-motion:reduce){.yre-booking-shell *{transition:none!important}}
     </style>
 @endsection
 
@@ -51,7 +68,9 @@
                 }
             }
 
-            if ($serviceName === 'N/A') {
+            if ($mockService ?? null) {
+                $serviceName = $mockService->name;
+            } elseif ($serviceName === 'N/A') {
                 $serviceName = session('selected_service_name') ?? 'N/A';
             }
 
@@ -87,7 +106,17 @@
         <article class="yre-booking-card" aria-labelledby="yre-confirm-title">
             <h2 id="yre-confirm-title">Confirm your booking</h2>
             <div class="yre-expert">
-                <div class="yre-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr((string) ($professional->name ?? 'E'), 0, 1)) }}</div>
+                @php
+                    $avatarUrl = \App\Helpers\ImageHelper::professionalPhotoUrl($professional?->profile?->photo);
+                @endphp
+                <div class="yre-avatar">
+                    @if ($avatarUrl)
+                        <img src="{{ $avatarUrl }}" alt="{{ $professional->name ?? 'Selected expert' }}" width="64" height="64" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                        <span hidden aria-hidden="true">{{ mb_strtoupper(mb_substr((string) ($professional->name ?? 'E'), 0, 1)) }}</span>
+                    @else
+                        <span aria-hidden="true">{{ mb_strtoupper(mb_substr((string) ($professional->name ?? 'E'), 0, 1)) }}</span>
+                    @endif
+                </div>
                 <div class="yre-expert-details">
                     <strong>{{ $professional->name ?? 'Selected expert' }}</strong>
                     <span>{{ $serviceName }} &#183; {{ $planLabel }} &#183; {{ $bookingDateLabel }}{{ $bookingTimeLabel !== '' ? ', '.$bookingTimeLabel : '' }}</span>
@@ -96,6 +125,20 @@
                     @endif
                 </div>
             </div>
+
+            @if($slotProblem ?? null)
+                <div class="yre-notice" role="alert">
+                    <strong>Please choose another time</strong>
+                    {{ $slotProblem }} Your other booking details are kept.
+                    <a href="{{ route('user.reset-booking') }}">Choose another time</a>
+                </div>
+            @endif
+            @if($priceNotice ?? null)
+                <div class="yre-notice yre-notice--info" role="status">
+                    <strong>Updated price</strong>
+                    {{ $priceNotice }}
+                </div>
+            @endif
 
             <div class="yre-credit" aria-describedby="yre-credit-note">
                 <div>
@@ -110,34 +153,75 @@
             <div class="yre-row"><span>SGST (9%)</span><span>&#8377;{{ number_format((float) $sgst, 2) }}</span></div>
             <div class="yre-row yre-total"><span>You pay</span><span>&#8377;{{ number_format((float) $totalWithGst, 2) }}</span></div>
 
+            @if($mockService ?? null)
+            <form id="mock-booking-details" method="POST" action="{{ route('user.booking.mock.save-draft') }}">
+                @csrf
+                <input type="hidden" name="draft_id" value="{{ $bookingData['draft_id'] }}">
+                @if($errors->any())
+                    <p class="mt-3 text-sm text-error" role="alert">{{ $errors->first() }}</p>
+                @endif
+                @if($mockQuestions->isNotEmpty())
+                    <h2 class="mt-4">Service questionnaire</h2>
+                    @foreach($mockQuestions as $question)
+                        @php
+                            $uid = 'question-'.$question->id;
+                            $saved = $bookingData['mock_details']['answers'][$question->id] ?? [];
+                            $selected = old('answers.'.$question->id, $saved['answer'] ?? '');
+                        @endphp
+                        <fieldset class="yre-question">
+                            <legend>{{ $question->question }}</legend>
+                            @if($question->question_type === 'text')
+                                <textarea name="answers[{{ $question->id }}]" aria-label="{{ $question->question }}" maxlength="255" required>{{ $selected }}</textarea>
+                            @else
+                                @foreach($question->formatted_options as $option)
+                                    @if(filled($option))
+                                        <label><input type="radio" name="answers[{{ $question->id }}]" value="{{ $option }}" @checked($selected === (string) $option) required> {{ $option }}</label>
+                                    @endif
+                                @endforeach
+                                @if($question->has_other_option)
+                                    <label><input type="radio" name="answers[{{ $question->id }}]" value="__other__" @checked($selected === '__other__') required> Other</label>
+                                    <label for="{{ $uid }}-other">If Other, please specify</label>
+                                    <input id="{{ $uid }}-other" class="yre-phone" name="other[{{ $question->id }}]" value="{{ old('other.'.$question->id, $saved['other'] ?? '') }}" maxlength="255">
+                                @endif
+                            @endif
+                        </fieldset>
+                    @endforeach
+                @endif
+            @endif
             <label class="yre-phone-label" for="phone">Contact number for this booking</label>
-            <input class="yre-phone" type="tel" id="phone" name="phone" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" autocomplete="tel" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
-            <button type="button" class="yre-pay booking">Pay and book</button>
+            <input class="yre-phone" type="tel" id="phone" name="phone" value="{{ ($mockService ?? null) ? old('phone', $bookingData['mock_details']['phone'] ?? '') : '' }}" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" autocomplete="tel" inputmode="numeric" @required($mockService ?? false) oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
+            <button type="button" class="yre-pay booking" @disabled($slotProblem ?? null)>Pay and book</button>
+            @if($mockService ?? null)
+                <button type="submit" class="yre-save">Save booking</button>
+            </form>
+            @endif
             <a class="yre-change" href="{{ route('user.reset-booking') }}">Change booking</a>
             <p class="yre-fine">Up to &#8377;100 credit can be used per session. Credit use remains unavailable until the payment and reward policies are approved.</p>
         </article>
+        @if (config('services.consultation_gateway.driver') === 'razorpay')
+            @include('customer.booking.partials.payment-processing')
+        @endif
     @else
-        <article class="yk-booking-card">
-            <div class="yk-booking-card__body main text-center">
-                <h2 class="font-display text-lg font-semibold text-brand-secondary">No booking data available</h2>
-                <p class="mt-2 text-sm text-text-secondary">{{ $bookingError ?? 'Select a service and professional before you can proceed with booking.' }}</p>
-                <div class="yk-booking-actions mt-6">
-                    <a href="{{ route('professionals') }}" class="btn_1">View Professionals</a>
-                    <a href="{{ route('user.dashboard') }}" class="btn_1 outline">Back to Dashboard</a>
-                </div>
-            </div>
+        <article class="yre-booking-card yre-empty">
+            <h2>No booking data available</h2>
+            <p>{{ $bookingError ?? 'Select a service and professional before you can proceed with booking.' }}</p>
+            <a href="{{ route('professionals') }}" class="yre-pay">View Professionals</a>
+            <a href="{{ route('user.dashboard') }}" class="yre-save">Back to Dashboard</a>
         </article>
     @endif
 </div>
 @endsection
 
 @section('script')
+@if (config('services.consultation_gateway.driver') === 'razorpay')
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+@endif
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     // Check if booking elements exist before initializing
     const bookingBtn = document.querySelector('.booking');
+    const mockForm = document.getElementById('mock-booking-details');
     const csrfToken = document.querySelector('meta[name="csrf-token"]');
     
     if (!bookingBtn || !csrfToken) {
@@ -147,9 +231,36 @@ document.addEventListener('DOMContentLoaded', function () {
     
     const csrfTokenValue = csrfToken.getAttribute('content');
 
+    if (mockForm) {
+        const label = bookingBtn.innerHTML;
+        const payable = !bookingBtn.disabled;
+        const saveBtn = mockForm.querySelector('.yre-save');
+        const saveLabel = saveBtn ? saveBtn.innerHTML : '';
+        mockForm.addEventListener('submit', event => {
+            if (saveBtn.disabled) {
+                event.preventDefault();
+                return;
+            }
+            saveBtn.disabled = true;
+            saveBtn.setAttribute('aria-busy', 'true');
+            saveBtn.innerHTML = '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Saving…';
+            bookingBtn.disabled = true;
+        });
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) {
+                bookingBtn.innerHTML = label;
+                bookingBtn.disabled = !payable;
+                saveBtn.disabled = false;
+                saveBtn.removeAttribute('aria-busy');
+                saveBtn.innerHTML = saveLabel;
+            }
+        });
+    }
+
     if (bookingBtn) {
         bookingBtn.addEventListener('click', function (e) {
             e.preventDefault();
+            if (bookingBtn.disabled || (mockForm && !mockForm.reportValidity())) return;
 
             const phoneElement = document.getElementById('phone');
             if (!phoneElement) {
@@ -177,15 +288,19 @@ document.addEventListener('DOMContentLoaded', function () {
             fetch("{{ route('user.booking.initiate-payment') }}", {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
+                    ...(!mockForm && { 'Content-Type': 'application/json' }),
                     'X-CSRF-TOKEN': csrfTokenValue,
                     'Accept': 'application/json',
                 },
-                body: JSON.stringify({ phone: phone })
+                body: mockForm ? new URLSearchParams(new FormData(mockForm)) : JSON.stringify({ phone: phone })
             })
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
+                    if (data.gateway === 'mock') {
+                        window.location.assign(data.checkout_url);
+                        return;
+                    }
                     // Reset button before showing Razorpay
                     bookingBtn.innerHTML = originalText;
                     bookingBtn.disabled = false;
@@ -201,20 +316,12 @@ document.addEventListener('DOMContentLoaded', function () {
                         handler: function (response) {
                             console.debug('PAYMENT: Razorpay payment handler called', response);
                             
-                            // Show immediate loader when payment succeeds
-                            Swal.fire({
-                                title: 'Payment Successful!',
-                                text: 'Processing your booking...',
-                                icon: 'success',
-                                allowOutsideClick: false,
-                                allowEscapeKey: false,
-                                showConfirmButton: false,
-                                showClass: {
-                                    popup: 'animate__animated animate__fadeInDown animate__faster'
-                                },
-                                didOpen: () => {
-                                    Swal.showLoading();
-                                }
+                            const processing = window.YkPaymentProcessing;
+                            processing.show({
+                                title: 'Processing Your Payment',
+                                message: 'Please wait while we verify your payment and confirm your booking.',
+                                detail: 'Verifying the transaction signature with our secure server…',
+                                amount: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(data.amount / 100),
                             });
                             
                             console.debug('PAYMENT: Starting payment verification...');
@@ -244,7 +351,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                     console.debug('PAYMENT: Response data:', JSON.stringify(data));
                                     
                                     // Important: Close the payment processing loader first
-                                    Swal.close();
+                                    processing.close();
                                     
                                     // Wait a brief moment before starting MCQ flow to ensure clean state
                                     setTimeout(() => {
@@ -271,7 +378,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                 } else {
                                     console.error('PAYMENT: Verification failed:', data);
                                     // Close the loader before showing error
-                                    Swal.close();
+                                    processing.close();
                                     
                                     // Handle authentication errors in payment verification
                                     if (data.redirect) {
@@ -297,10 +404,8 @@ document.addEventListener('DOMContentLoaded', function () {
                                 console.error('PAYMENT: Payment verification error:', error);
                                 console.error('PAYMENT: Error details:', error.message, error.stack);
                                 
-                                // Close the loader before showing error
-                                Swal.close();
-                                
                                 if (error.response) {
+                                    processing.close();
                                     error.response.json().then(errorData => {
                                         console.error('PAYMENT: Server error response:', errorData);
                                         if (errorData.redirect) {
@@ -330,11 +435,16 @@ document.addEventListener('DOMContentLoaded', function () {
                                         }
                                     });
                                 } else {
-                                    if (typeof toastr !== 'undefined') {
-                                        toastr.error('Payment verification failed');
-                                    } else {
-                                        alert('Payment verification failed');
-                                    }
+                                    processing.show({
+                                        tone: 'pending',
+                                        title: 'Payment Verification Pending',
+                                        message: 'We could not confirm this payment with our server yet. Please do not make another payment. Check My Bookings shortly, or contact support if an amount was deducted.',
+                                        warn: false,
+                                        actions: [
+                                            { label: 'Go to My Bookings', href: @json(route('user.my-bookings')), primary: true },
+                                            { label: 'Contact Support', href: @json('mailto:'.config('yuktione.email', 'info@yuktione.in')) },
+                                        ],
+                                    });
                                 }
                             });
                         },
@@ -446,14 +556,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         toastr.error('Payment initiation failed. Please try again.');
                     });
                 } else {
-                    // Network or other errors
-                    Swal.fire({
-                        title: 'Connection Error',
-                        text: 'Unable to connect to payment server. Please check your internet connection and try again.',
-                        icon: 'error',
-                        confirmButtonText: 'Try Again',
-                        confirmButtonColor: '#dc3545'
-                    });
+                    toastr.error("We couldn't reach our server, so no payment was started. Please check your connection and try again.");
                 }
             });
         });
@@ -471,7 +574,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <p style="margin-bottom: 15px;"><strong>Reason:</strong> ${errorMessage}</p>
                     ${logData?.reference_id ? `<p style="margin-bottom: 15px;"><strong>Reference ID:</strong> ${logData.reference_id}</p>` : ''}
                     <p style="margin-bottom: 15px; color: #666; font-size: 14px;">
-                        <i class="fa fa-shield"></i> No amount has been deducted from your account.
+                        <i class="fa fa-shield"></i> Your consultation has not been confirmed. If your bank shows a debit for this attempt, contact support with the reference ID before paying again.
                     </p>
                     ${logData?.notifications_sent ? 
                         '<p style="margin-bottom: 15px; color: #8A0F4D; font-size: 14px;"><i class="fa fa-check"></i> Your assigned professional and our support team have been notified.</p>' : 

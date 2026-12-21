@@ -42,6 +42,8 @@ use App\Support\Experts\ExpertEligibility;
 use App\Services\Mobile\ExpertBookingCatalog;
 use App\Services\PsychologyHome;
 use App\Services\ToolsCatalog;
+use App\Support\SavedConsultationDraft;
+use Illuminate\Validation\ValidationException;
 use App\Models\Help;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -903,6 +905,23 @@ class HomeController extends Controller
 
             $serverAmount = $amounts['base_amount'];
 
+            $mockDraft = [];
+            $customerId = Auth::guard('user')->id();
+            if ($customerId && app(\App\Services\Payments\MockConsultationGateway::class)->available()) {
+                $mockDraft = [
+                    'draft_id' => (string) \Illuminate\Support\Str::uuid(),
+                    'draft_owner_id' => (int) $customerId,
+                ];
+                // Re-picking times for the same expert keeps the contact number and answers already entered.
+                $previous = session('booking_data') ?: session('booking_details_carry') ?: SavedConsultationDraft::get((int) $customerId);
+                if (is_array($previous) && isset($previous['mock_details'])
+                    && (int) ($previous['professional_id'] ?? 0) === $professionalId
+                    && ($previous['draft_owner_id'] ?? null) === (int) $customerId) {
+                    $mockDraft['mock_details'] = \Illuminate\Support\Arr::except($previous['mock_details'], 'quoted_total');
+                }
+            }
+            session()->forget('booking_details_carry');
+
             session([
                 'booking_data' => [
                     'professional_id' => $professionalId,
@@ -914,7 +933,7 @@ class HomeController extends Controller
                     'service_name' => session('selected_service_name'),
                     'professional_name' => $request->professional_name ?? null,
                     'professional_address' => $request->professional_address ?? null,
-                ],
+                ] + $mockDraft,
                 'booking_gst_details' => [
                     'base_amount' => $amounts['base_amount'],
                     'cgst' => $amounts['cgst'],
@@ -1099,9 +1118,15 @@ class HomeController extends Controller
             ? app(\App\Services\ReferAndEarn\ReferralCreditLedger::class)->balances($customer)['available']
             : 0;
 
+        $mockAvailable = app(\App\Services\Payments\MockConsultationGateway::class)->available();
+        if ($customer && $mockAvailable) {
+            SavedConsultationDraft::restoreInto((int) $customer->id);
+        }
         $bookingData = session('booking_data');
         $bookingQuote = null;
         $bookingError = null;
+        $slotProblem = null;
+        $priceNotice = null;
 
         if (is_array($bookingData)) {
             $professionalId = (int) ($bookingData['professional_id'] ?? 0);
@@ -1148,14 +1173,45 @@ class HomeController extends Controller
 
             if ($bookingQuote === null) {
                 session()->forget(['booking_data', 'booking_gst_details']);
+                if ($customer) {
+                    SavedConsultationDraft::forget((int) $customer->id, $bookingData['draft_id'] ?? null);
+                }
                 $bookingData = null;
+            } else {
+                try {
+                    $catalog->validatePicks($professionalId, $rate, $bookingData['bookings'] ?? []);
+                } catch (ValidationException $e) {
+                    $slotProblem = collect($e->errors())->flatten()->first();
+                }
+                $quoted = $bookingData['mock_details']['quoted_total'] ?? null;
+                if (is_numeric($quoted) && abs((float) $quoted - $bookingQuote['total']) >= 0.01) {
+                    $priceNotice = sprintf(
+                        'The price for this consultation changed from ₹%s to ₹%s since you last reviewed it. Please check the updated amount before paying.',
+                        number_format((float) $quoted, 2),
+                        number_format($bookingQuote['total'], 2),
+                    );
+                }
             }
         } else {
             session()->forget(['booking_data', 'booking_gst_details']);
             $bookingData = null;
         }
 
-        return view('customer.booking.booking', compact('services', 'creditAvailablePaise', 'bookingData', 'bookingQuote', 'bookingError'));
+        $mockQuestions = collect();
+        $mockService = null;
+        if ($bookingData && $mockAvailable) {
+            if (($bookingData['draft_owner_id'] ?? null) !== (int) $customer?->id) {
+                $bookingData = $bookingQuote = null;
+                $bookingError = 'Please select the consultation again to start a local checkout.';
+                session()->forget(['booking_data', 'booking_gst_details']);
+            } else {
+                $professional = Professional::find($bookingData['professional_id']);
+                $mockService = app(\App\Support\Experts\ExpertConsultationAccess::class)->resolvedConsultationService($professional);
+                $mockQuestions = app(\App\Services\Payments\MockConsultationQuestionnaire::class)->questions((int) $mockService?->id);
+            }
+        }
+
+        return view('customer.booking.booking', compact('services', 'creditAvailablePaise', 'bookingData', 'bookingQuote', 'bookingError', 'mockService', 'mockQuestions', 'slotProblem', 'priceNotice'));
     }
 
     public function getServiceQuestions($slug)

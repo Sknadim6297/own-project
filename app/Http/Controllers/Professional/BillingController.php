@@ -34,7 +34,7 @@ class BillingController extends Controller
         if ($request->filled('payment_status')) {
             $query->where('paid_status', $request->payment_status);
         }
-        $bookings = $query->select('id', 'customer_name', 'service_name', 'plan_type', 'month', 'amount', 'base_amount', 'cgst_amount', 'sgst_amount', 'igst_amount', 'transaction_number', 'paid_status', 'created_at')
+        $bookings = $query->select('id', 'customer_name', 'service_name', 'plan_type', 'month', 'amount', 'base_amount', 'cgst_amount', 'sgst_amount', 'igst_amount', 'transaction_number', 'paid_status', 'created_at', 'is_mock_payment')
             ->orderBy('created_at', 'desc')
             ->get();
         $subscriptionHistory = ProfessionalPlanPurchase::where('professional_id', $professional->id)
@@ -66,9 +66,10 @@ class BillingController extends Controller
             $booking->margin_amount = $totalPlatformCut;
             $booking->net_amount = $booking->professional_earning;
         }
-        $totalGrossAmount = $bookings->sum('amount');
-        $totalMarginDeducted = $bookings->sum('margin_amount');
-        $totalNetAmount = $bookings->sum('net_amount');
+        $financialBookings = $bookings->reject(fn (Booking $booking) => $booking->is_mock_payment);
+        $totalGrossAmount = $financialBookings->sum('amount');
+        $totalMarginDeducted = $financialBookings->sum('margin_amount');
+        $totalNetAmount = $financialBookings->sum('net_amount');
 
         return view('professional.billing.index', [
             'bookings' => $bookings,

@@ -82,7 +82,7 @@ class ReferralActivationService
             return $this->outcome('booking_not_found', null, null, 'Booking not found.');
         }
 
-        if ((string) $booking->payment_status !== 'paid') {
+        if ($booking->is_mock_payment || (string) $booking->payment_status !== 'paid') {
             return $this->outcome('payment_not_paid', null, null, 'Booking payment is not verified paid.');
         }
 

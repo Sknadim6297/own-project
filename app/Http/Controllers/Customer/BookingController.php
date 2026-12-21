@@ -611,25 +611,32 @@ public function bookingSummary()
     public function resetBooking()
     {
         $previousUrl = url()->previous();
-        $serviceId = session()->has('booking_data') ? session('booking_data.service_id') : null;
-        $professionalId = session()->has('booking_data') ? session('booking_data.professional_id') : null;
+        $bookingData = session('booking_data');
+        $professionalId = is_array($bookingData) ? ($bookingData['professional_id'] ?? null) : null;
 
+        // The contact number and answers stay available for the next selection with this expert.
+        $keepsDetails = is_array($bookingData) && isset($bookingData['mock_details']);
+        if ($keepsDetails) {
+            session(['booking_details_carry' => \Illuminate\Support\Arr::only($bookingData, ['professional_id', 'draft_owner_id', 'mock_details'])]);
+        }
         session()->forget('booking_data');
+        if (is_array($bookingData) && isset($bookingData['rate_id'])) {
+            session()->flash('reselect_rate_id', (string) $bookingData['rate_id']);
+        }
 
-        session()->flash('success', 'Your booking has been reset. You can start fresh now.');
+        session()->flash('success', $keepsDetails
+            ? 'Choose a new time. Your contact number and answers are kept.'
+            : 'Your booking has been reset. You can start fresh now.');
         if (preg_match('/professionals\/details\/(\d+)/', $previousUrl, $matches)) {
             $professionalId = $matches[1];
-            $professional = \App\Models\Profile::where('professional_id', $professionalId)->first();
-            $professionalName = $professional ? $professional->name : 'Professional';
-            $seoFriendlyName = \Illuminate\Support\Str::slug($professionalName);
-            return redirect()->route('user.professionals.details', ['id' => $professionalId]);
         }
         if ($professionalId) {
             $professional = \App\Models\Profile::where('professional_id', $professionalId)->first();
-            $professionalName = $professional ? $professional->name : 'Professional';
-            $seoFriendlyName = \Illuminate\Support\Str::slug($professionalName);
-            
-            return redirect()->route('professionals.details', ['id' => $professionalId, 'professional_name' => $seoFriendlyName]);
+            $seoFriendlyName = \Illuminate\Support\Str::slug($professional ? $professional->name : 'Professional');
+
+            return redirect()->to(route('professionals.details.simple', ['id' => $professionalId, 'professional_name' => $seoFriendlyName]).'#yk-book');
         }
+
+        return redirect()->route('professionals');
     }
 }

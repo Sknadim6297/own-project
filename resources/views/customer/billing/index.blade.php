@@ -46,7 +46,7 @@
             <div class="min-w-0">
                 <p class="text-sm font-medium text-text-secondary">Total Paid</p>
                 <p class="mt-1 break-words font-display text-xl font-semibold text-brand-secondary">
-                    {{ getCurrencySymbol() }}{{ number_format(convertCurrency($bookings->sum('amount')), 2) }}
+                    {{ getCurrencySymbol() }}{{ number_format(convertCurrency($bookings->reject(fn ($booking) => $booking->is_mock_payment)->sum('amount')), 2) }}
                 </p>
             </div>
         </article>
@@ -145,7 +145,12 @@
                             <tr class="transition-colors hover:bg-surface-muted/70">
                                 <td class="px-5 py-4 text-text-secondary">{{ $index + 1 }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-text-primary">{{ $booking->created_at?->format('d M Y') ?? '—' }}</td>
-                                <td class="px-5 py-4 font-medium text-text-primary">{{ $booking->service_name ?: 'Not provided' }}</td>
+                                <td class="px-5 py-4 font-medium text-text-primary">
+                                    {{ $booking->service_name ?: 'Not provided' }}
+                                    @if ($booking->is_mock_payment)
+                                        <span class="block text-xs text-brand-primary">Mock · No real payment</span>
+                                    @endif
+                                </td>
                                 <td class="px-5 py-4 text-text-primary">{{ $booking->professional->name ?? 'Not provided' }}</td>
                                 <td class="px-5 py-4">
                                     <span class="inline-flex rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-secondary">

@@ -11,6 +11,59 @@ use RuntimeException;
 /** Durable local record for consultation orders and recovery after lost callbacks. */
 class ConsultationCheckoutIntents
 {
+    public function beginMock(int $userId, int $amountPaise, array $quote): ConsultationCheckoutIntent
+    {
+        app(MockConsultationGateway::class)->requireAvailable();
+
+        return DB::transaction(function () use ($userId, $amountPaise, $quote) {
+            $intent = $this->begin($userId, $amountPaise, $quote);
+            $intent->forceFill([
+                'mock_order_reference' => 'mock_order_'.Str::uuid(),
+                'status' => 'open',
+            ])->save();
+
+            return $intent;
+        });
+    }
+
+    public function ownedMock(string $publicId, int $userId, bool $lock = false): ConsultationCheckoutIntent
+    {
+        app(MockConsultationGateway::class)->requireAvailable();
+
+        return ConsultationCheckoutIntent::query()
+            ->where('public_id', $publicId)
+            ->where('user_id', $userId)
+            ->whereNotNull('mock_order_reference')
+            ->whereNull('razorpay_order_id')
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->firstOrFail();
+    }
+
+    /**
+     * The confirmed checkout that completed the same booking attempt as an unpaid one: either a
+     * recorded retry of it or a checkout opened from the same server-issued draft.
+     */
+    public function confirmedReplacement(ConsultationCheckoutIntent $checkout): ?ConsultationCheckoutIntent
+    {
+        if ($checkout->status === 'confirmed') {
+            return null;
+        }
+        $draftId = $checkout->quote_snapshot['booking_data']['draft_id'] ?? null;
+
+        return ConsultationCheckoutIntent::query()
+            ->where('user_id', $checkout->user_id)
+            ->whereKeyNot($checkout->id)
+            ->where('status', 'confirmed')
+            ->whereNotNull('mock_order_reference')
+            ->where(fn ($query) => $query->where('quote_snapshot->retry_of', $checkout->public_id)
+                ->when(filled($draftId), fn ($query) => $query->orWhere('quote_snapshot->booking_data->draft_id', $draftId)))
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('bookings')
+                ->whereColumn('bookings.consultation_checkout_intent_id', 'consultation_checkout_intents.id')
+                ->where('bookings.is_mock_payment', true))
+            ->latest('id')
+            ->first();
+    }
+
     public function begin(int $userId, int $amountPaise, array $quote): ConsultationCheckoutIntent
     {
         if ($amountPaise < 1) {
@@ -88,6 +141,15 @@ class ConsultationCheckoutIntents
     {
         ConsultationCheckoutIntent::query()->where('razorpay_order_id', $orderId)
             ->whereIn('status', ['creating', 'open'])
+            ->update(['status' => 'failed', 'updated_at' => now()]);
+    }
+
+    public function markCreationFailed(ConsultationCheckoutIntent $intent): void
+    {
+        ConsultationCheckoutIntent::query()
+            ->whereKey($intent->id)
+            ->whereNull('razorpay_order_id')
+            ->where('status', 'creating')
             ->update(['status' => 'failed', 'updated_at' => now()]);
     }
 

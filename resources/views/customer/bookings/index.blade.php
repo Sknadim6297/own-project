@@ -23,6 +23,13 @@
         </span>
     </header>
 
+    @if($hasSavedConsultation ?? false)
+        <aside class="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface p-4">
+            <p>Consultation draft saved. No appointment has been booked yet.</p>
+            <x-tazen-v2.ui.button href="{{ route('user.booking') }}" variant="outline" size="sm">Reopen saved booking</x-tazen-v2.ui.button>
+        </aside>
+    @endif
+
     @if($bookings && $bookings->count() > 0)
         <div class="grid gap-4">
             @foreach($bookings as $booking)
@@ -68,9 +75,19 @@
                         <div>
                             <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Payment</dt>
                             <dd class="mt-1 text-sm font-medium text-text-primary">
-                                {{ ucfirst((string) ($booking->payment_status ?? 'N/A')) }}
+                                {{ $booking->is_mock_payment ? 'Mock payment successful — no funds charged' : ucfirst((string) ($booking->payment_status ?? 'N/A')) }}
                             </dd>
                         </div>
+                        @if($booking->is_mock_payment)
+                            <div>
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Scheduled sessions (IST)</dt>
+                                <dd class="mt-1 text-sm font-medium text-text-primary">
+                                    @foreach($booking->timedates->sortBy('date') as $timedate)
+                                        <span class="block">{{ \Carbon\Carbon::parse($timedate->date)->format('d M Y') }} · {{ $timedate->time_slot }}</span>
+                                    @endforeach
+                                </dd>
+                            </div>
+                        @endif
                     </dl>
 
                     <div class="mt-5 flex flex-wrap gap-2 border-t border-divider pt-4">
