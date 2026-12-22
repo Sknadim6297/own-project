@@ -105,17 +105,15 @@ class PfmToolController extends Controller
 
         $result = $draft->result($toolKey);
         if ($result === null) {
-            if ($toolKey === 'monthly-money-planner') {
-                $savedResult = $draft->savedResult($toolKey);
-                $result = is_array($savedResult) ? ($savedResult['result'] ?? null) : null;
-            }
+            $savedResult = $draft->savedResult($toolKey);
+            $result = is_array($savedResult) ? ($savedResult['result'] ?? null) : null;
             if (! is_array($result)) {
                 return redirect()->route($meta['route']);
             }
         }
 
         $inputs = $draft->normalized($toolKey);
-        if (! is_array($inputs) && $toolKey === 'monthly-money-planner') {
+        if (! is_array($inputs)) {
             $savedResult = $draft->savedResult($toolKey);
             $inputs = is_array($savedResult) ? ($savedResult['normalized'] ?? []) : [];
         }
@@ -176,7 +174,7 @@ class PfmToolController extends Controller
             abort(403);
         }
         if ($draft->result($toolKey) === null) {
-            if ($toolKey === 'monthly-money-planner' && $draft->savedResult($toolKey) !== null) {
+            if ($draft->savedResult($toolKey) !== null) {
                 if ($request->expectsJson()) {
                     return response()->json([
                         'status' => 'Calculation already saved.',
@@ -199,6 +197,10 @@ class PfmToolController extends Controller
                 IntendedUrl::put(route($meta['route'].'.results'), 'user');
                 session(['pfm.pending_tool' => $toolKey]);
 
+                if ($request->expectsJson()) {
+                    return response()->json(['login_url' => route('login')], 401);
+                }
+
                 return redirect()->route('login');
             }
             $draft->markAwaitingLogin($toolKey);
@@ -207,6 +209,10 @@ class PfmToolController extends Controller
                 'user'
             );
             session(['pfm.pending_tool' => $toolKey]);
+
+            if ($request->expectsJson()) {
+                return response()->json(['login_url' => route('login')], 401);
+            }
 
             return redirect()->route('login');
         }
@@ -219,6 +225,13 @@ class PfmToolController extends Controller
                 $status = $toolKey === 'emergency-fund-calculator'
                     ? 'Emergency fund calculation updated successfully.'
                     : 'Changes saved.';
+
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'status' => $status,
+                        'already_saved' => false,
+                    ]);
+                }
 
                 return redirect()->route($meta['route'].'.history.show', $record)
                     ->with('status', $status);
@@ -243,11 +256,6 @@ class PfmToolController extends Controller
 
             return redirect()->route($meta['route'].'.history.show', $record)
                 ->with('status', 'Draft saved.');
-        }
-
-        if ($toolKey !== 'monthly-money-planner') {
-            return redirect()->route($meta['route'].'.history.show', $record)
-                ->with('status', 'Calculation saved.');
         }
 
         $result = $draft->result($toolKey);
@@ -282,26 +290,62 @@ class PfmToolController extends Controller
         if (! Auth::guard('user')->check()) {
             IntendedUrl::put(route($meta['route']), 'user');
 
+            if ($request->expectsJson()) {
+                return response()->json(['login_url' => route('login')], 401);
+            }
+
             return redirect()->route('login');
         }
 
         try {
             $payload = $calculator->calculate($toolKey, $request->all());
+            $savedResult = $draft->savedResult($toolKey);
+            if (
+                is_array($savedResult)
+                && ($savedResult['normalized'] ?? null) === $payload['normalized']
+            ) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'status' => 'Calculation already saved.',
+                        'already_saved' => true,
+                    ]);
+                }
+
+                return redirect()->route($meta['route'].'.results')
+                    ->with('status', 'Calculation already saved.');
+            }
+
             $draft->store($toolKey, $payload['result'], $payload['normalized']);
-            $record = $recorder->store($toolKey, $draft, false);
+            $recorder->store($toolKey, $draft, false);
         } catch (InvalidArgumentException|RuntimeException|QueryException $exception) {
             $message = $exception instanceof RuntimeException
                 ? $exception->getMessage()
                 : 'Your result could not be saved. Please try again.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
 
             return redirect()->route($meta['route'])
                 ->withInput()
                 ->withErrors(['save' => $message]);
         }
 
+        $result = $draft->result($toolKey);
+        $normalized = $draft->normalized($toolKey);
         $draft->forget($toolKey);
+        if (is_array($result) && is_array($normalized)) {
+            $draft->storeSavedResult($toolKey, $result, $normalized);
+        }
 
-        return redirect()->route($meta['route'].'.history.show', $record)
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'Calculation saved.',
+                'already_saved' => false,
+            ]);
+        }
+
+        return redirect()->route($meta['route'].'.results')
             ->with('status', 'Calculation saved.');
     }
 

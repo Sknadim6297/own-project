@@ -137,6 +137,70 @@
         initial = false;
     }
 
+    function initSaveForm(form) {
+        if (!form || form.hasAttribute('data-mmp-save') || form.getAttribute('data-yk-pfm-save-ready') === '1') {
+            return;
+        }
+
+        form.setAttribute('data-yk-pfm-save-ready', '1');
+
+        form.addEventListener('submit', function (event) {
+            var action = (form.getAttribute('action') || '').replace(/[?#].*$/, '');
+            if (!/(?:\/save|\/save-result)$/.test(action)) {
+                return;
+            }
+
+            event.preventDefault();
+
+            var button = form.querySelector('button[type="submit"]');
+            if (button) {
+                button.disabled = true;
+            }
+
+            fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) {
+                        if (data.login_url) {
+                            window.location.assign(data.login_url);
+                            return { redirected: true };
+                        }
+                        throw new Error(data.message || 'Unable to save your calculation.');
+                    }
+                    return data;
+                });
+            }).then(function (data) {
+                if (data.redirected) {
+                    return;
+                }
+                var toast = window.YuktioneToast && window.YuktioneToast.success;
+                if (typeof toast === 'function') {
+                    toast(data.status, {
+                        title: data.already_saved ? 'Already saved' : 'Calculation saved'
+                    });
+                }
+            }).catch(function (error) {
+                var toast = window.YuktioneToast && window.YuktioneToast.error;
+                if (typeof toast === 'function') {
+                    toast(error.message || 'Unable to save your calculation.', {
+                        title: 'Unable to save'
+                    });
+                }
+            }).then(function () {
+                if (button) {
+                    button.disabled = false;
+                }
+            });
+        });
+    }
+
     function formatInrWhole(value) {
         var n = String(Math.round(Math.abs(Number(value) || 0)));
         if (n.length > 3) {
@@ -180,11 +244,14 @@
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('form[data-pfm-form]').forEach(function (form) {
             initWizard(form);
+            initSaveForm(form);
             if (document.body.querySelector('[data-yk-pfm-editing], form[data-pfm-form][action*="money-planner"]')
                 || (form.getAttribute('action') || '').indexOf('money-planner') !== -1) {
                 initDirtyTracking(form);
             }
         });
+
+        document.querySelectorAll('form[action$="/save"], form[action$="/save-result"]').forEach(initSaveForm);
 
         document.querySelectorAll('[data-yk-debt-down-payment]').forEach(initDebtFinancedPreview);
         document.querySelectorAll('[data-yk-si-amount]').forEach(initSavingsInvestmentAmount);
