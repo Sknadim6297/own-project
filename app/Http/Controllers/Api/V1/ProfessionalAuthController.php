@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Professional;
 use App\Services\AccountRecovery;
+use App\Services\Terms\ProfessionalTermsAcceptanceService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,16 +19,14 @@ use Throwable;
 
 class ProfessionalAuthController extends Controller
 {
-    public function login(Request $request): JsonResponse
+    public function login(Request $request, ProfessionalTermsAcceptanceService $terms): JsonResponse
     {
         $validated = $request->validate([
             'email' => 'required|email',
             'password' => 'required|min:6',
             'force_login' => 'sometimes|boolean',
             'device_name' => 'sometimes|string|max:120',
-            'terms_accepted' => 'accepted',
-        ], [
-            'terms_accepted.accepted' => 'You must read and accept the Terms and Conditions to continue.',
+            'terms_accepted' => 'sometimes|boolean',
         ]);
 
         try {
@@ -58,6 +57,24 @@ class ProfessionalAuthController extends Controller
                 ], 403);
             }
 
+            $termsRequired = ! $terms->hasAcceptedCurrent($professional);
+            $termsAccepted = $request->boolean('terms_accepted');
+            if ($termsRequired && ! $termsAccepted) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'You must read and accept the Professional Terms and Conditions to continue.',
+                    'errors' => [
+                        'terms_accepted' => ['You must read and accept the Terms and Conditions to continue.'],
+                    ],
+                    'terms' => $terms->statusPayload($professional),
+                ], 422);
+            }
+
+            if ($termsRequired && $termsAccepted) {
+                $terms->accept($professional);
+                $professional->refresh();
+            }
+
             $forceLogin = (bool) ($validated['force_login'] ?? false);
             if ($this->hasLiveTokens($professional) && ! $forceLogin) {
                 return response()->json([
@@ -82,6 +99,7 @@ class ProfessionalAuthController extends Controller
                 'token_type' => 'Bearer',
                 'application_status' => $applicationStatus,
                 'professional' => $this->professionalPayload($professional->fresh('profile')),
+                'terms' => $terms->statusPayload($professional->fresh()),
             ];
 
             if ($professional->status === 'rejected') {
@@ -108,7 +126,7 @@ class ProfessionalAuthController extends Controller
         }
     }
 
-    public function me(Request $request): JsonResponse
+    public function me(Request $request, ProfessionalTermsAcceptanceService $terms): JsonResponse
     {
         /** @var Professional $professional */
         $professional = $request->user();
@@ -117,6 +135,35 @@ class ProfessionalAuthController extends Controller
         return response()->json([
             'status' => 'success',
             'professional' => $this->professionalPayload($professional),
+            'terms' => $terms->statusPayload($professional),
+        ]);
+    }
+
+    public function termsStatus(Request $request, ProfessionalTermsAcceptanceService $terms): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $email = AccountRecovery::normalizeEmail($validated['email']);
+        $professional = Professional::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
+
+        if (! $professional) {
+            return response()->json([
+                'status' => 'success',
+                'terms_required' => true,
+                'current_version' => $terms->currentVersion(),
+                'accepted' => false,
+                'accepted_version' => null,
+                'accepted_at' => null,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            ...$terms->statusPayload($professional),
         ]);
     }
 

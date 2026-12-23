@@ -7,6 +7,7 @@ use App\Models\ContactForm;
 use App\Models\Help;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -75,9 +76,14 @@ class SiteContentController extends Controller
         return response()->json([
             'status' => 'success',
             'slug' => 'professional-terms',
+            'version' => (string) config('terms.professional_current_version', '1.0'),
             'title' => 'Professional Terms and Conditions',
             'lead' => 'Please scroll to the end of the agreement before accepting.',
-            'sections' => $this->sectionsFromHtml(view('professional.terms_agreement')->render()),
+            'sections' => Cache::remember(
+                'content.professional-terms.sections.v'.config('terms.professional_current_version', '1.0'),
+                now()->addDay(),
+                fn () => $this->sectionsFromHtml(view('professional.terms_agreement')->render()),
+            ),
         ]);
     }
 

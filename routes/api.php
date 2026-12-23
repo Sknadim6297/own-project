@@ -344,6 +344,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('professional')->group(function () {
         Route::prefix('auth')->middleware('throttle:30,1')->group(function () {
             Route::post('/login', [ProfessionalAuthController::class, 'login']);
+            Route::post('/terms-status', [ProfessionalAuthController::class, 'termsStatus']);
             Route::post('/forgot-password', [ProfessionalAuthController::class, 'forgotPassword']);
 
             Route::prefix('register')->group(function () {

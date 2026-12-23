@@ -21,6 +21,12 @@ class Professional extends Authenticatable
         'margin', 
         'service_request_margin',
         'service_request_offset',
+        'professional_terms_accepted_at',
+        'professional_terms_version',
+    ];
+
+    protected $casts = [
+        'professional_terms_accepted_at' => 'datetime',
     ];
 
     protected $hidden = [

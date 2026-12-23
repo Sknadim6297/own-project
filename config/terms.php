@@ -36,4 +36,13 @@ return [
     */
     'enforce_after_login' => env('TERMS_ENFORCE_AFTER_LOGIN', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Professional consultant agreement (mobile + professional login)
+    |--------------------------------------------------------------------------
+    */
+    'professional_current_version' => env('PROFESSIONAL_TERMS_CURRENT_VERSION', '1.0'),
+
+    'professional_require_reacceptance_on_version_change' => env('PROFESSIONAL_TERMS_REQUIRE_REACCEPTANCE', true),
+
 ];
