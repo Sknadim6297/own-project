@@ -31,9 +31,15 @@
     $existingGstCertificate = $profile->gst_certificate ?? $professional->gst_certificate ?? '';
     $hasGst = !empty($existingGstNumber) || !empty($existingGstCertificate);
     $selectedStateCode = old('state_code', $profile->state_code ?? $professional->state_code ?? '');
-    $selectedSpecialization = old('specialization', $profile->specialization ?? '');
+    $selectedExpertCategoryId = old('expert_category_id', $profile->expert_category_id ?? '');
+    $selectedConsultationServiceId = old('consultation_service_id', $profile->consultation_service_id ?? '');
+    $selectedDisplayTitle = old('display_title', $profile->specialization ?? '');
     $selectedExperience = old('experience', $profile->experience ?? '');
     $selectedAddress = old('address', $profile->address ?? '');
+    $cityOtherLabel = $cityOther ?? \App\Services\Professional\ProfessionalRegistrationCatalog::CITY_OTHER;
+    $selectedAddressIsCustom = $selectedAddress !== '' && ! in_array($selectedAddress, $cities ?? [], true);
+    $citySelection = old('address', $selectedAddressIsCustom ? $cityOtherLabel : $selectedAddress);
+    $customCityValue = old('custom_city', $selectedAddressIsCustom ? $selectedAddress : '');
     $rejectionReason = filled($reason ?? null) ? $reason : 'No rejection reason was provided. Please review your details and documents, then resubmit.';
 @endphp
 
@@ -148,20 +154,45 @@
                     </div>
 
                 <div class="space-y-1.5">
-                    <label for="specialization" class="block text-xs font-medium text-text-primary">Service you offer</label>
+                    <label for="expert_category_id" class="block text-xs font-medium text-text-primary">Main category</label>
                     <select
-                        id="specialization"
+                        id="expert_category_id"
                         class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
-                        name="specialization"
-                        aria-describedby="specialization-error"
+                        name="expert_category_id"
+                        aria-describedby="expert_category_id-error"
                     >
-                        <option value="">Select service</option>
-                            @foreach($services as $service)
-                                <option value="{{ $service->name }}" {{ $selectedSpecialization == $service->name ? 'selected' : '' }}>{{ $service->name }}</option>
-                            @endforeach
-                        </select>
-                    <p id="specialization-error" class="hidden text-xs text-error" data-error-for="specialization"></p>
-                    </div>
+                        <option value="">Select a category</option>
+                        @foreach(($expertCategories ?? []) as $category)
+                            <option value="{{ $category->id }}" @selected((string) $selectedExpertCategoryId === (string) $category->id)>{{ $category->name }}</option>
+                        @endforeach
+                    </select>
+                    <p id="expert_category_id-error" class="hidden text-xs text-error" data-error-for="expert_category_id"></p>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="consultation_service_id" class="block text-xs font-medium text-text-primary">Professional type</label>
+                    <select
+                        id="consultation_service_id"
+                        class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
+                        name="consultation_service_id"
+                        aria-describedby="consultation_service_id-error"
+                    >
+                        <option value="">Select category first</option>
+                    </select>
+                    <p id="consultation_service_id-error" class="hidden text-xs text-error" data-error-for="consultation_service_id"></p>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="display_title" class="block text-xs font-medium text-text-primary">Display title <span class="font-normal text-text-muted">(optional)</span></label>
+                    <input
+                        id="display_title"
+                        class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
+                        type="text"
+                        name="display_title"
+                        placeholder="Defaults to professional type"
+                        value="{{ $selectedDisplayTitle }}"
+                    >
+                </div>
 
                 <div class="space-y-1.5">
                     <label for="experience" class="block text-xs font-medium text-text-primary">Professional experience</label>
@@ -188,11 +219,25 @@
                         aria-describedby="address-error"
                     >
                         <option value="">Select location</option>
-                        @foreach(($cities ?? ['Mumbai', 'Kolkata', 'Delhi', 'Bangalore', 'Chennai', 'Hyderabad', 'Pune', 'Ahmedabad', 'Surat', 'Jaipur']) as $city)
-                                <option value="{{ $city }}" {{ $selectedAddress == $city ? 'selected' : '' }}>{{ $city }}</option>
-                            @endforeach
+                        @foreach(($cities ?? []) as $city)
+                            <option value="{{ $city }}" @selected($citySelection === $city)>{{ $city }}</option>
+                        @endforeach
                         </select>
+                    <div id="custom-city-wrap" class="@if($citySelection !== $cityOtherLabel) hidden @endif space-y-1.5">
+                        <label for="custom_city" class="block text-xs font-medium text-text-primary">City name</label>
+                        <input
+                            id="custom_city"
+                            class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
+                            type="text"
+                            name="custom_city"
+                            maxlength="100"
+                            placeholder="Enter your city"
+                            value="{{ $customCityValue }}"
+                            aria-describedby="custom_city-error"
+                        >
+                    </div>
                     <p id="address-error" class="hidden text-xs text-error" data-error-for="address"></p>
+                    <p id="custom_city-error" class="hidden text-xs text-error" data-error-for="custom_city"></p>
                     </div>
 
                 <div class="space-y-1.5">
@@ -543,6 +588,15 @@
                     showFieldError('phone', 'Please enter a valid phone number (6-15 digits)');
                     isValid = false;
                 }
+            } else if (step === 2) {
+                const address = $('#address').val();
+                if (address === cityOtherValue) {
+                    const customCity = String($('#custom_city').val() || '').trim();
+                    if (customCity.length < 2) {
+                        showFieldError('custom_city', 'Please enter your city name (2–100 characters).');
+                        isValid = false;
+                    }
+                }
             } else if (step === 3) {
                 if ($('#has_gst').is(':checked')) {
                     const gstNumber = $('[name="gst_number"]').val().trim();
@@ -676,6 +730,44 @@
         if (modal) {
             modal.classList.remove('is-open');
             modal.style.display = 'none';
+        }
+    }
+
+    const cityOtherValue = @json($cityOtherLabel ?? 'Other');
+    const initialCategoryId = @json((string) $selectedExpertCategoryId);
+    const initialServiceId = @json((string) $selectedConsultationServiceId);
+    const servicesUrl = '/professional/expert-category-services';
+
+    async function loadConsultationServices(categoryId, selectedServiceId = '') {
+        const $serviceSelect = $('#consultation_service_id');
+        $serviceSelect.prop('disabled', true).html('<option value="">Loading…</option>');
+        if (!categoryId) {
+            $serviceSelect.html('<option value="">Select category first</option>');
+            return;
+        }
+        try {
+            const response = await fetch(`${servicesUrl}?category_id=${encodeURIComponent(categoryId)}`, {
+                headers: { Accept: 'application/json' },
+            });
+            const data = await response.json();
+            const services = Array.isArray(data.services) ? data.services : [];
+            $serviceSelect.html('<option value="">Select professional type</option>');
+            services.forEach((service) => {
+                const selected = String(service.id) === String(selectedServiceId) ? ' selected' : '';
+                $serviceSelect.append(`<option value="${service.id}"${selected}>${service.name}</option>`);
+            });
+            $serviceSelect.prop('disabled', services.length === 0);
+        } catch (error) {
+            console.error('Failed to load consultation services.', error);
+            $serviceSelect.html('<option value="">Unable to load types</option>');
+        }
+    }
+
+    function syncCustomCityVisibility() {
+        const isOther = $('#address').val() === cityOtherValue;
+        $('#custom-city-wrap').toggleClass('hidden', !isOther);
+        if (!isOther) {
+            $('#custom_city').val('');
         }
     }
 
@@ -842,6 +934,15 @@
         @if (session('warning'))
             toastr.warning(@json(session('warning')));
         @endif
+
+        $('#expert_category_id').on('change', function () {
+            loadConsultationServices($(this).val());
+        });
+        $('#address').on('change', syncCustomCityVisibility);
+        syncCustomCityVisibility();
+        if (initialCategoryId) {
+            void loadConsultationServices(initialCategoryId, initialServiceId);
+        }
             });
         </script>
 </body>

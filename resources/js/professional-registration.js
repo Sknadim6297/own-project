@@ -18,9 +18,14 @@ if (form) {
     const gstFields = document.querySelector('#gst-fields-container');
     const loadingOverlay = document.querySelector('#loading-overlay');
     const submitButton = document.querySelector('#register-submit');
+    const cityOther = form.dataset.cityOther || 'Other';
+    const saveDraftUrl = form.dataset.saveDraftUrl || '';
     let currentStep = 1;
     let requestedEmail = '';
     let verifiedEmail = '';
+    const customCityWrap = document.querySelector('#custom-city-wrap');
+    const customCityInput = document.querySelector('#custom_city');
+    const addressSelect = document.querySelector('#address');
 
     function setVisible(element, visible) {
         element.hidden = !visible;
@@ -321,6 +326,9 @@ if (form) {
             }
 
             verifiedEmail = requestedEmail;
+            if (data.form_data || data.registration_step) {
+                applyRegistrationDraft(data);
+            }
             emailInput.disabled = true;
             sendCodeButton.disabled = true;
             setVisible(otpSection, false);
@@ -370,9 +378,142 @@ if (form) {
         return valid;
     }
 
+    function syncCustomCityField() {
+        const isOther = addressSelect?.value === cityOther;
+        if (customCityWrap) {
+            setVisible(customCityWrap, isOther);
+        }
+        if (!isOther && customCityInput) {
+            customCityInput.value = '';
+            clearError('custom_city');
+        }
+    }
+
+    function validateCitySelection() {
+        if (!addressSelect || !String(addressSelect.value || '').trim()) {
+            setError('address', 'Please select your city.');
+            return false;
+        }
+        if (addressSelect.value === cityOther) {
+            const custom = String(customCityInput?.value || '').trim();
+            if (custom.length < 2) {
+                setError('custom_city', 'Please enter your city name (2–100 characters).');
+                return false;
+            }
+            clearError('custom_city');
+        }
+        clearError('address');
+        return true;
+    }
+
+    function collectDraftFormData() {
+        const data = {};
+        [
+            'first_name',
+            'last_name',
+            'phone',
+            'expert_category_id',
+            'consultation_service_id',
+            'display_title',
+            'experience',
+            'address',
+            'custom_city',
+            'education',
+            'education2',
+            'comments',
+            'gst_number',
+            'gst_address',
+            'state_code',
+            'state_name',
+        ].forEach((name) => {
+            const field = document.getElementById(name);
+            if (field && field.value) {
+                data[name] = field.value;
+            }
+        });
+        const gstCheckboxField = document.querySelector('#has_gst');
+        if (gstCheckboxField) {
+            data.has_gst = gstCheckboxField.checked;
+        }
+        return data;
+    }
+
+    async function saveRegistrationDraft(step) {
+        if (!saveDraftUrl || !verifiedEmail) {
+            return;
+        }
+        const values = {
+            email: verifiedEmail,
+            registration_step: String(step),
+            phone: document.querySelector('#phone')?.value || '',
+        };
+        const draftData = collectDraftFormData();
+        const bodyEntries = { ...values };
+        Object.entries(draftData).forEach(([key, value]) => {
+            bodyEntries[`form_data[${key}]`] = value;
+        });
+        try {
+            await postForm(saveDraftUrl, bodyEntries);
+        } catch (error) {
+            console.warn('Could not save registration progress.', error);
+        }
+    }
+
+    function applyRegistrationDraft(payload) {
+        if (!payload || !payload.form_data) {
+            return;
+        }
+        const data = payload.form_data;
+        const cityOptions = addressSelect
+            ? [...addressSelect.options].map((option) => option.value).filter(Boolean)
+            : [];
+        Object.entries(data).forEach(([key, value]) => {
+            if (key === 'has_gst') {
+                const gstCheckboxField = document.querySelector('#has_gst');
+                if (gstCheckboxField) {
+                    gstCheckboxField.checked = Boolean(value);
+                    gstCheckboxField.dispatchEvent(new Event('change'));
+                }
+                return;
+            }
+            const field = document.getElementById(key);
+            if (field && value != null) {
+                field.value = String(value);
+            }
+        });
+        if (
+            data.address
+            && data.address !== cityOther
+            && cityOptions.length
+            && !cityOptions.includes(String(data.address))
+        ) {
+            if (customCityInput) {
+                customCityInput.value = String(data.address);
+            }
+            if (addressSelect) {
+                addressSelect.value = cityOther;
+            }
+        }
+        syncCustomCityField();
+        const categorySelect = document.querySelector('#expert_category_id');
+        if (categorySelect?.value) {
+            loadConsultationServices(categorySelect.value).then(() => {
+                const serviceSelect = document.querySelector('#consultation_service_id');
+                if (serviceSelect && data.consultation_service_id) {
+                    serviceSelect.value = String(data.consultation_service_id);
+                }
+            });
+        }
+        const resumeStep = Number(payload.registration_step || 1);
+        if (resumeStep > 1 && verifiedEmail) {
+            updateProgress(Math.min(resumeStep, registrationSteps.length));
+        }
+    }
+
     function validateProfessionalDetails() {
         clearErrors();
-        const valid = validateRequired(['expert_category_id', 'consultation_service_id', 'experience', 'address', 'education']);
+        let valid = validateRequired(['expert_category_id', 'consultation_service_id', 'experience', 'education']);
+        valid = validateCitySelection() && valid;
         if (!valid) {
             focusFirstError();
             notify('warning', 'Complete this step', 'Please fill in the required professional details.');
@@ -398,6 +539,7 @@ if (form) {
     nextStepButton.addEventListener('click', () => {
         if (verifiedEmail && validatePersonalDetails()) {
             updateProgress(2);
+            void saveRegistrationDraft(2);
         }
     });
 
@@ -405,12 +547,17 @@ if (form) {
         button.addEventListener('click', () => {
             if (currentStep === 2 && validateProfessionalDetails()) {
                 updateProgress(3);
+                void saveRegistrationDraft(3);
             }
         });
     });
 
     form.querySelectorAll('.prev-btn').forEach((button) => {
-        button.addEventListener('click', () => updateProgress(Math.max(1, currentStep - 1)));
+        button.addEventListener('click', () => {
+            const step = Math.max(1, currentStep - 1);
+            updateProgress(step);
+            void saveRegistrationDraft(step);
+        });
     });
 
     form.addEventListener('input', (event) => {
@@ -644,6 +791,9 @@ if (form) {
         clearError('consultation_service_id');
         loadConsultationServices(categorySelect.value);
     });
+
+    addressSelect?.addEventListener('change', syncCustomCityField);
+    syncCustomCityField();
 
     updateProgress(1);
 }

@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Professional;
 
 use App\Http\Controllers\Controller;
 use App\Mail\OtpVerificationMail;
+use App\Services\AccountRecovery;
 use App\Models\Professional;
 use App\Models\ProfessionalRejection;
 use App\Models\Profile;
 use App\Models\Service;
 use App\Services\Professional\ProfessionalDocumentAccess;
+use App\Services\Professional\ProfessionalRegistrationCatalog;
+use App\Services\Professional\ProfessionalRegistrationDraftService;
 use App\Services\Professional\ProfessionalRegistrationService;
+use App\Services\OtpService;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use App\Support\Auth\AuthIntent;
 use App\Support\Auth\IntendedUrl;
@@ -67,15 +71,15 @@ class ProfessionalController extends Controller
         if (Auth::guard('professional')->check()) {
             $professional = Auth::guard('professional')->user();
 
-            if ($professional->status === 'accepted' && $professional->active) {
+            if ($professional->status === 'incomplete') {
+                Auth::guard('professional')->logout();
+            } elseif ($professional->status === 'accepted' && $professional->active) {
                 return redirect(IntendedUrl::resolve('professional'));
-            }
-
-            if ($professional->status === 'rejected') {
+            } elseif ($professional->status === 'rejected') {
                 return redirect()->route('professional.rejected.view');
+            } else {
+                return redirect()->route('professional.pending.view');
             }
-
-            return redirect()->route('professional.pending.view');
         }
 
         AuthIntent::remember(AuthIntent::PROFESSIONAL);
@@ -93,7 +97,10 @@ class ProfessionalController extends Controller
             ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
             ->values();
 
-        return view('professional.login.register', compact('expertCategories', 'bookableServices'));
+        $cities = ProfessionalRegistrationCatalog::cities();
+        $cityOther = ProfessionalRegistrationCatalog::CITY_OTHER;
+
+        return view('professional.login.register', compact('expertCategories', 'bookableServices', 'cities', 'cityOther'));
     }
 
     public function store(Request $request)
@@ -141,6 +148,14 @@ class ProfessionalController extends Controller
                         'status'  => 'deactivated',
                         'message' => 'Your account has been deactivated. Please contact support for assistance.',
                     ], 403);
+                }
+
+                if ($professional->status === 'incomplete') {
+                    return response()->json([
+                        'status' => 'incomplete',
+                        'redirect_url' => route('professional.register'),
+                        'message' => 'Please complete your professional registration to continue.',
+                    ]);
                 }
 
                 if ($professional->status === 'accepted') {
@@ -270,11 +285,22 @@ public function rejectedPage()
             ->latest('created_at')
             ->first();
         $reason = $RejectedUser ? $RejectedUser->reason : null;
-        $services = Service::where('status', 'active')->get();
-        $experiences = ['0-2', '2-4', '4-6', '6-8', '8-10', '10+'];
-        $cities = ['Mumbai', 'Kolkata', 'Delhi', 'Bangalore', 'Chennai', 'Hyderabad', 'Pune', 'Ahmedabad', 'Surat', 'Jaipur'];
-        
-        return view('professional.login.rejected', compact('RejectedUser', 'reason', 'services', 'experiences', 'cities'));
+        $expertCategories = \App\Models\ExpertCategory::query()
+            ->active()
+            ->ordered()
+            ->get(['id', 'name', 'slug']);
+        $experiences = ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS;
+        $cities = ProfessionalRegistrationCatalog::cities();
+        $cityOther = ProfessionalRegistrationCatalog::CITY_OTHER;
+
+        return view('professional.login.rejected', compact(
+            'RejectedUser',
+            'reason',
+            'expertCategories',
+            'experiences',
+            'cities',
+            'cityOther',
+        ));
     }
     public function pendingPage()
     {
@@ -337,7 +363,7 @@ public function rejectedPage()
         $email = \App\Services\AccountRecovery::normalizeEmail($request->email);
 
         // Case-insensitive uniqueness within professionals only (cross-role sharing allowed)
-        if (app(\App\Services\AccountRecovery::class)->professionalEmailTaken($email)) {
+        if (! app(ProfessionalRegistrationDraftService::class)->canStartRegistration($email)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'This email address is already registered. Please login instead.'
@@ -371,14 +397,16 @@ public function rejectedPage()
     /**
      * Verify OTP entered by user
      */
-    public function verifyOTP(Request $request)
+    public function verifyOTP(Request $request, ProfessionalRegistrationDraftService $drafts)
     {
         $request->validate([
             'otp' => 'required|string|size:6',
+            'phone' => 'nullable|string|max:20',
         ]);
 
         $storedOTP = Session::get('registration_otp');
         $otpExpiry = Session::get('otp_expiry');
+        $email = AccountRecovery::normalizeEmail((string) Session::get('registration_email'));
         
         if (!$storedOTP || !$otpExpiry) {
             return response()->json([
@@ -398,10 +426,13 @@ public function rejectedPage()
 
         if ($request->otp === $storedOTP) {
             Session::put('email_verified', true);
+
+            $draft = $email !== '' ? $drafts->findForResume($email, $request->input('phone')) : null;
             
             return response()->json([
                 'status' => 'success',
-                'message' => 'Email verified successfully!'
+                'message' => 'Email verified successfully!',
+                ...$drafts->payloadForClient($draft),
             ]);
         }
 
@@ -409,5 +440,43 @@ public function rejectedPage()
             'status' => 'error',
             'message' => 'Invalid verification code. Please try again.'
         ], 400);
+    }
+
+    public function saveRegistrationDraft(Request $request, OtpService $otpService, ProfessionalRegistrationDraftService $drafts)
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+            'registration_step' => 'required|integer|min:1|max:3',
+            'phone' => 'nullable|string|max:20',
+            'form_data' => 'nullable|array',
+        ]);
+
+        $email = AccountRecovery::normalizeEmail($validated['email']);
+        if (! Session::get('email_verified') || Session::get('registration_email') !== $email) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Please verify your email address before saving progress.',
+            ], 403);
+        }
+
+        if (! $drafts->canStartRegistration($email)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This email address is already registered. Please login instead.',
+            ], 422);
+        }
+
+        $draft = $drafts->save(
+            $email,
+            (int) $validated['registration_step'],
+            $validated['form_data'] ?? [],
+            $validated['phone'] ?? null,
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Registration progress saved.',
+            ...$drafts->payloadForClient($draft),
+        ]);
     }
 }

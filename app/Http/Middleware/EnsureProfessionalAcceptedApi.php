@@ -38,6 +38,13 @@ class EnsureProfessionalAcceptedApi
             ], 403);
         }
 
+        if ($professional->status === 'incomplete') {
+            return response()->json([
+                'status' => 'incomplete',
+                'message' => 'Please complete your professional registration before accessing the dashboard.',
+            ], 403);
+        }
+
         if ($professional->status === 'pending') {
             return response()->json([
                 'status' => 'pending',

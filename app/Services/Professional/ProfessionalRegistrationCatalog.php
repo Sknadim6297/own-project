@@ -2,22 +2,17 @@
 
 namespace App\Services\Professional;
 
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
 class ProfessionalRegistrationCatalog
 {
+    public const CITY_OTHER = 'Other';
+
     public const EXPERIENCE_OPTIONS = ['0-2', '2-4', '4-6', '6-8', '8-10', '10+'];
 
-    public const CITIES = [
-        'Mumbai',
-        'Kolkata',
-        'Delhi',
-        'Bangalore',
-        'Chennai',
-        'Hyderabad',
-        'Pune',
-        'Ahmedabad',
-        'Surat',
-        'Jaipur',
-    ];
+    /** @deprecated Use cities() */
+    public const CITIES = [];
 
     /** @var array<string, string> */
     public const GST_STATES = [
@@ -62,6 +57,28 @@ class ProfessionalRegistrationCatalog
     ];
 
     /**
+     * @return list<string>
+     */
+    public static function cities(): array
+    {
+        $configured = config('indian_cities', []);
+        $cities = is_array($configured) ? $configured : [];
+        $cities = array_values(array_unique(array_map('strval', $cities)));
+        sort($cities, SORT_NATURAL | SORT_FLAG_CASE);
+
+        if (! in_array(self::CITY_OTHER, $cities, true)) {
+            $cities[] = self::CITY_OTHER;
+        }
+
+        return $cities;
+    }
+
+    public static function citySelectOptions(): array
+    {
+        return self::cities();
+    }
+
+    /**
      * @return list<array{code: string, name: string}>
      */
     public static function gstStateOptions(): array
@@ -72,5 +89,36 @@ class ProfessionalRegistrationCatalog
         }
 
         return $options;
+    }
+
+    public static function resolveCityFromRequest(Request $request): string
+    {
+        $selection = trim((string) $request->input('address', ''));
+        if ($selection === self::CITY_OTHER) {
+            $custom = trim((string) $request->input('custom_city', ''));
+            if ($custom === '' || mb_strlen($custom) < 2 || mb_strlen($custom) > 100) {
+                throw ValidationException::withMessages([
+                    'custom_city' => ['Please enter your city name (2–100 characters).'],
+                ]);
+            }
+
+            return $custom;
+        }
+
+        if ($selection === '' || ! in_array($selection, self::cities(), true)) {
+            throw ValidationException::withMessages([
+                'address' => ['Please select a valid city from the list.'],
+            ]);
+        }
+
+        return $selection;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function cityValidationRules(): array
+    {
+        return ['required', 'string', 'max:500'];
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Service;
 use App\Services\AccountRecovery;
 use App\Services\OtpService;
 use App\Services\Professional\ProfessionalRegistrationCatalog;
+use App\Services\Professional\ProfessionalRegistrationDraftService;
 use App\Services\Professional\ProfessionalRegistrationService;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\JsonResponse;
@@ -29,7 +30,8 @@ class ProfessionalRegistrationController extends Controller
             'status' => 'success',
             'expert_categories' => $categories,
             'experience_options' => ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS,
-            'cities' => ProfessionalRegistrationCatalog::CITIES,
+            'cities' => ProfessionalRegistrationCatalog::cities(),
+            'city_other' => ProfessionalRegistrationCatalog::CITY_OTHER,
             'gst_states' => ProfessionalRegistrationCatalog::gstStateOptions(),
             'file_rules' => [
                 'documents' => [
@@ -82,15 +84,18 @@ class ProfessionalRegistrationController extends Controller
         ]);
     }
 
-    public function sendOtp(Request $request, OtpService $otpService, AccountRecovery $recovery): JsonResponse
-    {
+    public function sendOtp(
+        Request $request,
+        OtpService $otpService,
+        ProfessionalRegistrationDraftService $drafts,
+    ): JsonResponse {
         $request->validate([
             'email' => 'required|email',
         ]);
 
         $email = AccountRecovery::normalizeEmail($request->input('email'));
 
-        if ($recovery->professionalEmailTaken($email)) {
+        if (! $drafts->canStartRegistration($email)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'This email address is already registered. Please login instead.',
@@ -117,11 +122,15 @@ class ProfessionalRegistrationController extends Controller
         }
     }
 
-    public function verifyOtp(Request $request, OtpService $otpService): JsonResponse
-    {
+    public function verifyOtp(
+        Request $request,
+        OtpService $otpService,
+        ProfessionalRegistrationDraftService $drafts,
+    ): JsonResponse {
         $request->validate([
             'email' => 'required|email',
             'otp' => 'required|string|size:6',
+            'phone' => 'nullable|string|max:20',
         ]);
 
         $email = AccountRecovery::normalizeEmail($request->input('email'));
@@ -135,9 +144,76 @@ class ProfessionalRegistrationController extends Controller
             ], 422);
         }
 
+        $draft = $drafts->findForResume($email, $request->input('phone'));
+
         return response()->json([
             'status' => 'success',
             'message' => $result['message'],
+            ...$drafts->payloadForClient($draft),
+        ]);
+    }
+
+    public function saveDraft(
+        Request $request,
+        OtpService $otpService,
+        ProfessionalRegistrationDraftService $drafts,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'email' => 'required|email',
+            'registration_step' => 'required|integer|min:1|max:4',
+            'phone' => 'nullable|string|max:20',
+            'form_data' => 'nullable|array',
+        ]);
+
+        $email = AccountRecovery::normalizeEmail($validated['email']);
+        if (! $otpService->isVerified($email)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Please verify your email address before saving progress.',
+            ], 403);
+        }
+
+        if (! $drafts->canStartRegistration($email)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This email address is already registered. Please login instead.',
+            ], 422);
+        }
+
+        $draft = $drafts->save(
+            $email,
+            (int) $validated['registration_step'],
+            $validated['form_data'] ?? [],
+            $validated['phone'] ?? null,
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Registration progress saved.',
+            ...$drafts->payloadForClient($draft),
+        ]);
+    }
+
+    public function draft(
+        Request $request,
+        OtpService $otpService,
+        ProfessionalRegistrationDraftService $drafts,
+    ): JsonResponse {
+        $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $email = AccountRecovery::normalizeEmail($request->input('email'));
+        if (! $otpService->isVerified($email)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Please verify your email address first.',
+            ], 403);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            ...$drafts->payloadForClient($drafts->findByEmail($email)),
         ]);
     }
 

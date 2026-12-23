@@ -55,6 +55,16 @@
         $chipSource = $chipSource->merge($requestedService->specializations);
     }
     $chips = $chipSource->map(fn ($chip) => trim((string) $chip))->filter()->unique()->values();
+    if ($specialization !== '') {
+        $specializationParts = collect(preg_split('/\s*,\s*/', $specialization))
+            ->map(fn ($part) => trim((string) $part))
+            ->filter()
+            ->map(fn ($part) => mb_strtolower($part));
+        $chips = $chips->reject(function ($chip) use ($specialization, $specializationParts) {
+            $normalized = mb_strtolower(trim((string) $chip));
+            return $normalized === mb_strtolower($specialization) || $specializationParts->contains($normalized);
+        })->values();
+    }
 
     $bio = trim(strip_tags((string) ($profile->bio ?? '')));
     $quote = trim(strip_tags((string) ($profile->comments ?? '')));
@@ -150,16 +160,6 @@
                             </a>
                             @endif
                         </div>
-                        @if ($chips->isNotEmpty())
-                            <ul class="yk-profile__chips">
-                                @foreach ($chips->take(8) as $chip)
-                                    <li>{{ $chip }}</li>
-                                @endforeach
-                            </ul>
-                        @endif
-                        @if ($bio !== '')
-                            <p class="yk-profile__intro">{{ $bio }}</p>
-                        @endif
                         <p id="professional_address" class="yk-profile__sr">{{ $address !== '' ? $address : 'Address not available' }}</p>
                     </div>
                     <div class="yk-profile__decor" aria-hidden="true">
@@ -218,14 +218,9 @@
                         <section class="yk-profile__block">
                             <h3>About Me</h3>
                             <p class="yk-profile__bio">{{ $bio !== '' ? $bio : 'This expert has not added a biography yet.' }}</p>
-                            @if ($experience !== '' || $specialization !== '')
+                            @if ($experience !== '')
                                 <div class="yk-profile__stats">
-                                    @if ($experience !== '')
-                                        <div class="yk-profile__stat"><strong>{{ $experience }}</strong><span>Experience</span></div>
-                                    @endif
-                                    @if ($specialization !== '')
-                                        <div class="yk-profile__stat"><strong>{{ $specialization }}</strong><span>Specialisation</span></div>
-                                    @endif
+                                    <div class="yk-profile__stat"><strong>{{ $experience }}</strong><span>Experience</span></div>
                                 </div>
                             @endif
                         </section>
@@ -347,9 +342,6 @@
                                 </li>
                             @endforeach
                         </ul>
-                    @endif
-                    @if ($experience !== '')
-                        <p class="yk-profile__bio">Experience: {{ $experience }}</p>
                     @endif
                 </div>
             </div>

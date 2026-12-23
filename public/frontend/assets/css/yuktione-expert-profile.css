@@ -4,6 +4,9 @@ body.yk-profile-page {
     animation: none !important;
     color: #1f1f1f;
     font-family: "DM Sans", sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
 }
 
 .yk-profile {
@@ -11,6 +14,8 @@ body.yk-profile-page {
     padding: 1.15rem 1rem 2.5rem;
     color: #1f1f1f;
     font-family: "DM Sans", sans-serif;
+    font-size: 0.9375rem;
+    line-height: 1.55;
 }
 
 .yk-profile__preview {
@@ -184,22 +189,25 @@ body.yk-profile-page {
 }
 
 .yk-profile__meta {
-    margin: 0.35rem 0 0;
-    color: #4b5b78;
-    font-size: 0.92rem;
+    margin: 0.4rem 0 0;
+    color: #3d4a63;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.45;
 }
 
 .yk-profile__facts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem 0.85rem;
+    gap: 0.4rem 0.9rem;
     align-items: center;
-    margin: 0.7rem 0 0;
+    margin: 0.75rem 0 0;
     padding: 0;
     list-style: none;
-    color: #1f1f1f;
-    font-size: 0.9rem;
-    font-weight: 600;
+    color: #2a3548;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.45;
 }
 
 .yk-profile__facts li {
@@ -215,15 +223,17 @@ body.yk-profile-page {
 }
 
 .yk-profile__price {
-    margin: 0.75rem 0 0;
-    font-size: 1.35rem;
+    margin: 0.8rem 0 0;
+    color: #1a1f2c;
+    font-size: 1.25rem;
     font-weight: 700;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
 }
 
 .yk-profile__price span {
     color: #5c6b84;
-    font-size: 0.92rem;
+    font-size: 0.875rem;
     font-weight: 500;
 }
 
@@ -276,23 +286,13 @@ body.yk-profile-page {
 
 .yk-profile__chips li,
 .yk-profile__pills li {
-    padding: 0.28rem 0.65rem;
+    padding: 0.32rem 0.7rem;
     border-radius: 999px;
     background: #f6eef9;
     color: #6e0b3c;
     font-size: 0.78rem;
-    font-weight: 600;
-}
-
-.yk-profile__intro {
-    display: -webkit-box;
-    margin: 0.75rem 0 0;
-    overflow: hidden;
-    color: #3c4c68;
-    font-size: 0.92rem;
-    line-height: 1.55;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
+    font-weight: 500;
+    line-height: 1.35;
 }
 
 .yk-profile__decor {
@@ -335,14 +335,18 @@ body.yk-profile-page {
 
 .yk-profile__trust h2 {
     margin: 0;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
 }
 
 .yk-profile__trust p {
-    margin: 0.1rem 0 0;
-    color: #66758d;
-    font-size: 0.78rem;
+    margin: 0.2rem 0 0;
+    color: #5f6d82;
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.45;
 }
 
 .yk-profile__tabs {
@@ -366,8 +370,9 @@ body.yk-profile-page {
     border-bottom: 2px solid transparent;
     background: transparent;
     color: #52627c;
-    font-size: 0.92rem;
-    font-weight: 600;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.3;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -379,7 +384,8 @@ body.yk-profile-page {
 
 .yk-profile__tab.is-active {
     border-bottom-color: #8a0f4d;
-    color: #1f1f1f;
+    color: #1a1f2c;
+    font-weight: 600;
 }
 
 .yk-profile__tab:focus-visible,
@@ -391,8 +397,8 @@ body.yk-profile-page {
 }
 
 .yk-profile__panel {
-    margin-top: 0.85rem;
-    padding: 1rem;
+    margin-top: 0.9rem;
+    padding: 1.05rem 1.1rem;
 }
 
 .yk-profile__split {
@@ -402,7 +408,7 @@ body.yk-profile-page {
 }
 
 .yk-profile__block {
-    padding: 0.95rem;
+    padding: 1rem 1.05rem;
     border: 1px solid #e3e8ee;
     border-radius: 16px;
     background: #fff;
@@ -414,8 +420,11 @@ body.yk-profile-page {
     align-items: center;
     gap: 0.45rem;
     margin: 0;
-    font-size: 1rem;
+    color: #1a1f2c;
+    font-size: 1.02rem;
     font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
 }
 
 .yk-profile__block h3 svg,
@@ -426,10 +435,11 @@ body.yk-profile-page {
 }
 
 .yk-profile__bio {
-    margin: 0.65rem 0 0;
-    color: #3c4c68;
-    font-size: 0.9rem;
-    line-height: 1.6;
+    margin: 0.7rem 0 0;
+    color: #2f3d52;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: 1.65;
 }
 
 .yk-profile__stats {
@@ -448,14 +458,20 @@ body.yk-profile-page {
 
 .yk-profile__stat strong {
     display: block;
-    font-size: 0.95rem;
+    color: #1a1f2c;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.35;
 }
 
 .yk-profile__stat span {
     display: block;
-    margin-top: 0.15rem;
-    color: #66758d;
+    margin-top: 0.2rem;
+    color: #5f6d82;
     font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-transform: none;
 }
 
 .yk-profile__offers,
@@ -496,16 +512,27 @@ body.yk-profile-page {
 .yk-profile__offer h4,
 .yk-profile__qual h4 {
     margin: 0;
+    color: #1a1f2c;
     font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
 .yk-profile__offer p,
-.yk-profile__qual p,
+.yk-profile__qual p {
+    margin: 0.2rem 0 0;
+    color: #5f6d82;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.5;
+}
+
 .yk-profile__empty {
-    margin: 0.15rem 0 0;
-    color: #66758d;
-    font-size: 0.8rem;
-    line-height: 1.45;
+    margin: 0.2rem 0 0;
+    color: #5f6d82;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.5;
 }
 
 .yk-profile__lower {
@@ -537,18 +564,21 @@ body.yk-profile-page {
     color: #8a0f4d;
 }
 
-.yk-profile__book-head p,
-.yk-profile__label {
-    margin: 0.15rem 0 0;
-    color: #66758d;
-    font-size: 0.8rem;
+.yk-profile__book-head p {
+    margin: 0.2rem 0 0;
+    color: #5f6d82;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.5;
 }
 
 .yk-profile__label {
-    margin: 0.95rem 0 0.45rem;
-    color: #1f1f1f;
-    font-size: 0.86rem;
-    font-weight: 700;
+    margin: 1rem 0 0.5rem;
+    color: #2a3548;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
 }
 
 .yk-profile__types,
@@ -580,17 +610,21 @@ body.yk-profile-page {
 .yk-profile__type strong,
 .yk-profile__duration strong {
     display: block;
-    margin-top: 0.25rem;
+    margin-top: 0.28rem;
+    color: #1a1f2c;
     font-size: 0.78rem;
-    line-height: 1.25;
+    font-weight: 700;
+    line-height: 1.3;
 }
 
 .yk-profile__type small,
 .yk-profile__duration small {
     display: block;
-    margin-top: 0.12rem;
-    color: #66758d;
-    font-size: 0.68rem;
+    margin-top: 0.15rem;
+    color: #2a3548;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
 .yk-profile__type svg,
@@ -715,8 +749,15 @@ body.yk-profile-page {
 }
 
 .yk-profile__review {
-    padding: 0.75rem 0;
+    padding: 0.85rem 0;
     border-bottom: 1px solid #eef2f6;
+}
+
+.yk-profile__review strong {
+    color: #1a1f2c;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.35;
 }
 
 .yk-profile__review:last-child {
@@ -763,9 +804,10 @@ body.yk-profile-page {
 .yk-profile-modal__label {
     display: block;
     margin: 0.75rem 0 0.35rem;
-    color: #1f1f1f;
-    font-size: 0.88rem;
-    font-weight: 650;
+    color: #2a3548;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
 }
 
 .yk-profile-modal__textarea {

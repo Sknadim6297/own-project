@@ -348,8 +348,10 @@ Route::prefix('v1')->group(function () {
 
             Route::prefix('register')->group(function () {
                 Route::get('/options', [ProfessionalRegistrationController::class, 'options']);
+                Route::get('/draft', [ProfessionalRegistrationController::class, 'draft']);
                 Route::post('/send-otp', [ProfessionalRegistrationController::class, 'sendOtp']);
                 Route::post('/verify-otp', [ProfessionalRegistrationController::class, 'verifyOtp']);
+                Route::post('/save-draft', [ProfessionalRegistrationController::class, 'saveDraft']);
                 Route::post('/', [ProfessionalRegistrationController::class, 'register']);
             });
 

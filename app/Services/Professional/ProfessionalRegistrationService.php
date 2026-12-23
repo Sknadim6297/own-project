@@ -113,6 +113,9 @@ class ProfessionalRegistrationService
                 $displayTitle = $consultationService->name;
             }
 
+            $resolvedCity = ProfessionalRegistrationCatalog::resolveCityFromRequest($request);
+            $request->merge(['address' => $resolvedCity]);
+
             $professional = Professional::create([
                 'name' => $request->first_name.' '.$request->last_name,
                 'email' => $verifiedEmail,
@@ -161,6 +164,8 @@ class ProfessionalRegistrationService
             ]);
 
             $this->documents->privatizeProfile($profile);
+
+            app(ProfessionalRegistrationDraftService::class)->deleteForEmail($verifiedEmail);
 
             return $professional->fresh('profile');
         } finally {
@@ -311,7 +316,11 @@ class ProfessionalRegistrationService
                 $profileUpdates['specialization'] = $displayTitle;
             }
 
-            foreach (['name', 'experience', 'address', 'education', 'education2', 'comments', 'gst_number', 'gst_address', 'state_code', 'state_name'] as $field) {
+            if ($request->filled('address') || $request->filled('custom_city')) {
+                $profileUpdates['address'] = ProfessionalRegistrationCatalog::resolveCityFromRequest($request);
+            }
+
+            foreach (['name', 'experience', 'education', 'education2', 'comments', 'gst_number', 'gst_address', 'state_code', 'state_name'] as $field) {
                 if ($request->filled($field)) {
                     $profileUpdates[$field] = $request->$field;
                 }

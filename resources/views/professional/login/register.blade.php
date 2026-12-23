@@ -85,6 +85,8 @@
                 novalidate
                 data-send-otp-url="{{ route('professional.send.otp') }}"
                 data-verify-otp-url="{{ route('professional.verify.otp') }}"
+                data-save-draft-url="{{ route('professional.register.save-draft') }}"
+                data-city-other="{{ $cityOther ?? 'Other' }}"
             >
                 @csrf
 
@@ -229,20 +231,18 @@
 
                     <div class="space-y-1.5">
                         <label for="address" class="block text-xs font-medium">Location</label>
-                        <select id="address" name="address" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="address-error">
+                        <select id="address" name="address" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="address-error custom_city-error">
                             <option value="">Select your city</option>
-                            <option value="Mumbai">Mumbai</option>
-                            <option value="Kolkata">Kolkata</option>
-                            <option value="Delhi">Delhi</option>
-                            <option value="Bangalore">Bangalore</option>
-                            <option value="Chennai">Chennai</option>
-                            <option value="Hyderabad">Hyderabad</option>
-                            <option value="Pune">Pune</option>
-                            <option value="Ahmedabad">Ahmedabad</option>
-                            <option value="Surat">Surat</option>
-                            <option value="Jaipur">Jaipur</option>
+                            @foreach(($cities ?? []) as $city)
+                                <option value="{{ $city }}">{{ $city }}</option>
+                            @endforeach
                         </select>
+                        <div id="custom-city-wrap" class="hidden space-y-1.5">
+                            <label for="custom_city" class="block text-xs font-medium">City name</label>
+                            <input id="custom_city" name="custom_city" type="text" maxlength="100" placeholder="Enter your city" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="custom_city-error">
+                        </div>
                         <p id="address-error" class="hidden text-xs text-error" data-error-for="address"></p>
+                        <p id="custom_city-error" class="hidden text-xs text-error" data-error-for="custom_city"></p>
                     </div>
 
                     <div class="space-y-1.5">

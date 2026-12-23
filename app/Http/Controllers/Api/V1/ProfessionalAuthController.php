@@ -87,6 +87,9 @@ class ProfessionalAuthController extends Controller
             if ($professional->status === 'rejected') {
                 $payload['status'] = 'rejected';
                 $payload['message'] = 'Your profile has been rejected. Please review and resubmit your details.';
+            } elseif ($professional->status === 'incomplete') {
+                $payload['status'] = 'incomplete';
+                $payload['message'] = 'Please complete your professional registration to continue.';
             } elseif ($professional->status === 'pending') {
                 $payload['message'] = 'Login successful. Your application is under admin review.';
             }
