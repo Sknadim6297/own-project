@@ -79,12 +79,15 @@
         'crumbs' => $isEditing
             ? [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Edit Calculation', null]]
             : [['Money & Finance', route('tools.pfm')], [$tool['name'], null]],
-        'eyebrow' => $isEditing
-            ? 'Edit Calculation'.($editingId ? ' #'.$editingId : '')
-            : ($isDebt
-                ? $debtEyebrow
-                : ($isEmergency ? 'Emergency Fund Calculator' : ($wizard ? 'Calculator · '.count($steps).' quick steps' : 'Calculator'))),
+        'eyebrow' => $toolKey === 'net-worth-calculator'
+            ? null
+            : ($isEditing
+                ? 'Edit Calculation'.($editingId ? ' #'.$editingId : '')
+                : ($isDebt
+                    ? $debtEyebrow
+                    : ($isEmergency ? 'Emergency Fund Calculator' : ($wizard ? 'Calculator · '.count($steps).' quick steps' : 'Calculator')))),
         'heroIcon' => $heroIcon,
+        'showHeroIcon' => $toolKey !== 'net-worth-calculator',
         'title' => ($isEditing && $isEmergency)
             ? 'Edit Emergency Fund Calculation'
             : $tool['name'],
@@ -112,7 +115,7 @@
                     <p class="yk-pfm__note yk-pfm__show-banner" role="status">
                         Editing saved calculation{{ $editingId ? ' #'.$editingId : '' }} · changes are not saved until you Save Changes
                     </p>
-                @elseif (! empty($latestSaved))
+                @elseif (! empty($latestSaved) && ! $isSavings)
                     <div class="yk-pfm__status yk-pfm__status--row">
                         <span>You have a saved calculation.</span>
                         <a href="{{ route($tool['route'].'.history.show', $latestSaved) }}">Show Saved</a>
@@ -170,6 +173,7 @@
 
                     @unless ($isSavings)
                     <div class="yk-pfm__actions {{ $isDebt ? 'yk-debt__actions' : '' }}">
+                        <a class="yk-pfm__btn yk-pfm__btn--ghost" href="{{ route('tools.index') }}">Back</a>
                         @if ($wizard)
                             <button type="button" class="yk-pfm__btn yk-pfm__btn--ghost" data-pfm-prev hidden>
                                 @if ($isDebt)<x-yk-icon name="arrow-left" class="yk-icon--sm" />@endif

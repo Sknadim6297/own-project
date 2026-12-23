@@ -92,56 +92,68 @@ Route::get('categories/{category}', [\App\Http\Controllers\Frontend\CategoryCont
 Route::get('gridlisting', [\App\Http\Controllers\Frontend\CategoryController::class, 'legacyExploreRedirect'])->name('gridlisting');
 // Retired search/discovery page: send old /explore bookmarks to All Categories.
 Route::get('explore', fn () => redirect()->route('categories.index', [], 301))->name('explore');
-Route::get('tools/psychology/mood/history', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'history'])->name('tools.psychology.mood.history');
-Route::get('tools/psychology/mood/finish', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'finish'])->name('tools.psychology.mood.finish');
-Route::get('tools/psychology/mood/complete/{checkin}', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'saved'])
+Route::get('tools/mood/history', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'history'])->name('tools.psychology.mood.history');
+Route::get('tools/mood/finish', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'finish'])->name('tools.psychology.mood.finish');
+Route::get('tools/mood/complete/{checkin}', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'saved'])
     ->whereUuid('checkin')
     ->name('tools.psychology.mood.complete');
-Route::get('tools/psychology/mood/reflection', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'reflection'])->name('tools.psychology.mood.reflection');
-Route::post('tools/psychology/mood/reflection', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'storeReflection'])->name('tools.psychology.mood.reflection.store');
-Route::get('tools/psychology/mood/emotions', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'emotions'])->name('tools.psychology.mood.emotions');
-Route::post('tools/psychology/mood/emotions', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'storeEmotions'])->name('tools.psychology.mood.emotions.store');
-Route::get('tools/psychology/mood', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'create'])->name('tools.psychology.mood');
-Route::post('tools/psychology/mood', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'store'])->name('tools.psychology.mood.store');
-Route::get('tools/psychology/gratitude/finish', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'finish'])->name('tools.psychology.gratitude.finish');
-Route::get('tools/psychology/gratitude/complete/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'saved'])
+Route::get('tools/mood/reflection', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'reflection'])->name('tools.psychology.mood.reflection');
+Route::post('tools/mood/reflection', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'storeReflection'])->name('tools.psychology.mood.reflection.store');
+Route::get('tools/mood/emotions', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'emotions'])->name('tools.psychology.mood.emotions');
+Route::post('tools/mood/emotions', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'storeEmotions'])->name('tools.psychology.mood.emotions.store');
+Route::get('tools/mood', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'create'])->name('tools.psychology.mood');
+Route::post('tools/mood', [\App\Http\Controllers\Frontend\MoodCheckinController::class, 'store'])->name('tools.psychology.mood.store');
+Route::redirect('tools/psychology/mood/history', '/tools/mood/history', 301);
+Route::redirect('tools/psychology/mood/finish', '/tools/mood/finish', 301);
+Route::redirect('tools/psychology/mood/complete/{checkin}', '/tools/mood/complete/{checkin}', 301);
+Route::redirect('tools/psychology/mood/reflection', '/tools/mood/reflection', 301);
+Route::redirect('tools/psychology/mood/emotions', '/tools/mood/emotions', 301);
+Route::redirect('tools/psychology/mood', '/tools/mood', 301)->name('legacy.tools.psychology.mood');
+Route::get('tools/gratitude/finish', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'finish'])->name('tools.psychology.gratitude.finish');
+Route::get('tools/gratitude/complete/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'saved'])
     ->whereUuid('entry')
     ->name('tools.psychology.gratitude.complete');
-Route::get('tools/psychology/gratitude/download', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'download'])
+Route::get('tools/gratitude/download', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'download'])
     ->name('tools.psychology.gratitude.download');
-Route::get('tools/psychology/gratitude/history/all', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'historyAll'])
+Route::get('tools/gratitude/history/all', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'historyAll'])
     ->name('tools.psychology.gratitude.history.all');
-Route::get('tools/psychology/gratitude/history', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'history'])->name('tools.psychology.gratitude.history');
-Route::get('tools/psychology/gratitude/entries/{entry}/edit', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'edit'])
+Route::get('tools/gratitude/history', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'history'])->name('tools.psychology.gratitude.history');
+Route::get('tools/gratitude/entries/{entry}/edit', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'edit'])
     ->whereNumber('entry')
     ->name('tools.psychology.gratitude.edit');
-Route::put('tools/psychology/gratitude/entries/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'update'])
+Route::put('tools/gratitude/entries/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'update'])
     ->whereNumber('entry')
     ->name('tools.psychology.gratitude.update');
-Route::delete('tools/psychology/gratitude/entries/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'destroy'])
+Route::delete('tools/gratitude/entries/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'destroy'])
     ->whereNumber('entry')
     ->name('tools.psychology.gratitude.destroy');
-Route::get('tools/psychology/gratitude/entries/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'show'])
+Route::get('tools/gratitude/entries/{entry}', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'show'])
     ->whereNumber('entry')
     ->name('tools.psychology.gratitude.show');
-Route::get('tools/psychology/gratitude', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'create'])->name('tools.psychology.gratitude');
-Route::post('tools/psychology/gratitude', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'store'])->name('tools.psychology.gratitude.store');
-Route::get('tools/psychology/journal/finish', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'finish'])->name('tools.psychology.journal.finish');
-Route::get('tools/psychology/journal/history', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'history'])->name('tools.psychology.journal.history');
-Route::get('tools/psychology/journal/entries/{entry}/edit', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'edit'])
+Route::get('tools/gratitude', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'create'])->name('tools.psychology.gratitude');
+Route::post('tools/gratitude', [\App\Http\Controllers\Frontend\GratitudeJournalController::class, 'store'])->name('tools.psychology.gratitude.store');
+Route::redirect('tools/psychology/gratitude', '/tools/gratitude', 301)->name('legacy.tools.psychology.gratitude');
+Route::get('tools/journal/finish', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'finish'])->name('tools.psychology.journal.finish');
+Route::get('tools/journal/history', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'history'])->name('tools.psychology.journal.history');
+Route::get('tools/journal/entries/{entry}/edit', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'edit'])
     ->whereNumber('entry')
     ->name('tools.psychology.journal.edit');
-Route::put('tools/psychology/journal/entries/{entry}', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'update'])
+Route::put('tools/journal/entries/{entry}', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'update'])
     ->whereNumber('entry')
     ->name('tools.psychology.journal.update');
-Route::delete('tools/psychology/journal/entries/{entry}', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'destroy'])
+Route::delete('tools/journal/entries/{entry}', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'destroy'])
     ->whereNumber('entry')
     ->name('tools.psychology.journal.destroy');
-Route::get('tools/psychology/journal/entries/{entry}', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'show'])
+Route::get('tools/journal/entries/{entry}', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'show'])
     ->whereNumber('entry')
     ->name('tools.psychology.journal.show');
-Route::get('tools/psychology/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'create'])->name('tools.psychology.journal');
-Route::post('tools/psychology/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'store'])->name('tools.psychology.journal.store');
+Route::get('tools/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'create'])->name('tools.psychology.journal');
+Route::post('tools/journal', [\App\Http\Controllers\Frontend\DigitalJournalController::class, 'store'])->name('tools.psychology.journal.store');
+Route::redirect('tools/psychology/journal/finish', '/tools/journal/finish', 301);
+Route::redirect('tools/psychology/journal/history', '/tools/journal/history', 301);
+Route::redirect('tools/psychology/journal/entries/{entry}/edit', '/tools/journal/entries/{entry}/edit', 301);
+Route::redirect('tools/psychology/journal/entries/{entry}', '/tools/journal/entries/{entry}', 301);
+Route::redirect('tools/psychology/journal', '/tools/journal', 301)->name('legacy.tools.psychology.journal');
 Route::get('tools/psychology', [HomeController::class, 'psychology'])->name('tools.psychology');
 Route::get('tools/guided-meditations', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'create'])->name('tools.guided-meditations');
 Route::post('tools/guided-meditations/sessions', [\App\Http\Controllers\Frontend\GuidedMeditationsController::class, 'store'])
@@ -214,7 +226,8 @@ foreach ([
     'inflation-calculator' => 'inflation',
     'savings-investment-calculator' => 'savings-investment',
 ] as $pfmToolKey => $pfmRouteKey) {
-    $pfmPrefix = 'tools/pfm/'.$pfmRouteKey;
+    $pfmPrefix = 'tools/'.$pfmRouteKey;
+    $legacyPfmPrefix = 'tools/pfm/'.$pfmRouteKey;
     $pfmName = 'tools.pfm.'.$pfmRouteKey;
     Route::get($pfmPrefix.'/history', [\App\Http\Controllers\Frontend\PfmToolController::class, 'history'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.history');
     Route::get($pfmPrefix.'/history/{calculation}', [\App\Http\Controllers\Frontend\PfmToolController::class, 'show'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.history.show');
@@ -229,9 +242,22 @@ foreach ([
     Route::get($pfmPrefix.'/results', [\App\Http\Controllers\Frontend\PfmToolController::class, 'results'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.results');
     Route::post($pfmPrefix.'/calculate', [\App\Http\Controllers\Frontend\PfmToolController::class, 'calculate'])->defaults('toolKey', $pfmToolKey)->name($pfmName.'.calculate');
     Route::get($pfmPrefix, [\App\Http\Controllers\Frontend\PfmToolController::class, 'create'])->defaults('toolKey', $pfmToolKey)->name($pfmName);
+
+    Route::redirect($legacyPfmPrefix.'/history/{calculation}', '/'.$pfmPrefix.'/history/{calculation}', 301);
+    Route::redirect($legacyPfmPrefix.'/continue/{calculation}', '/'.$pfmPrefix.'/continue/{calculation}', 301);
+    Route::redirect($legacyPfmPrefix.'/finish', '/'.$pfmPrefix.'/finish', 301);
+    Route::redirect($legacyPfmPrefix.'/save', '/'.$pfmPrefix.'/save', 301);
+    Route::redirect($legacyPfmPrefix.'/save-result', '/'.$pfmPrefix.'/save-result', 301);
+    Route::redirect($legacyPfmPrefix.'/recalculate', '/'.$pfmPrefix.'/recalculate', 301);
+    Route::redirect($legacyPfmPrefix.'/new-test', '/'.$pfmPrefix.'/new-test', 301);
+    Route::redirect($legacyPfmPrefix.'/cancel-edit', '/'.$pfmPrefix.'/cancel-edit', 301);
+    Route::redirect($legacyPfmPrefix.'/results', '/'.$pfmPrefix.'/results', 301);
+    Route::redirect($legacyPfmPrefix.'/calculate', '/'.$pfmPrefix.'/calculate', 301);
+    Route::redirect($legacyPfmPrefix.'/history', '/'.$pfmPrefix.'/history', 301);
+    Route::redirect($legacyPfmPrefix, '/'.$pfmPrefix, 301);
 }
 
-Route::get('tools/ps', [\App\Http\Controllers\Frontend\PsToolController::class, 'hub'])->name('tools.ps');
+Route::redirect('tools/ps', '/tools', 301)->name('tools.ps');
 
 foreach ([
     'parenting-stress-check' => 'stress-check',
@@ -240,7 +266,8 @@ foreach ([
     'daily-mindfulness-calm' => 'mindfulness',
     'purpose-values-finder' => 'values-finder',
 ] as $psToolKey => $psRouteKey) {
-    $psPrefix = 'tools/ps/'.$psRouteKey;
+    $psPrefix = 'tools/'.$psRouteKey;
+    $legacyPsPrefix = 'tools/ps/'.$psRouteKey;
     $psName = 'tools.ps.'.$psRouteKey;
     if ($psToolKey === 'parenting-stress-check') {
         Route::post($psPrefix.'/save-result', [\App\Http\Controllers\Frontend\PsToolController::class, 'saveResult'])->defaults('toolKey', $psToolKey)->name($psName.'.save-result');
@@ -259,6 +286,23 @@ foreach ([
     Route::get($psPrefix.'/results', [\App\Http\Controllers\Frontend\PsToolController::class, 'results'])->defaults('toolKey', $psToolKey)->name($psName.'.results');
     Route::post($psPrefix.'/calculate', [\App\Http\Controllers\Frontend\PsToolController::class, 'calculate'])->defaults('toolKey', $psToolKey)->name($psName.'.calculate');
     Route::get($psPrefix, [\App\Http\Controllers\Frontend\PsToolController::class, 'create'])->defaults('toolKey', $psToolKey)->name($psName);
+
+    Route::redirect($legacyPsPrefix.'/history/{result}', '/'.$psPrefix.'/history/{result}', 301);
+    if ($psToolKey === 'parenting-stress-check') {
+        Route::redirect($legacyPsPrefix.'/save-result', '/'.$psPrefix.'/save-result', 301);
+    }
+    Route::redirect($legacyPsPrefix.'/continue/{result}', '/'.$psPrefix.'/continue/{result}', 301);
+    Route::redirect($legacyPsPrefix.'/history/{result}/plans', '/'.$psPrefix.'/history/{result}/plans', 301);
+    Route::redirect($legacyPsPrefix.'/finish', '/'.$psPrefix.'/finish', 301);
+    Route::redirect($legacyPsPrefix.'/save', '/'.$psPrefix.'/save', 301);
+    Route::redirect($legacyPsPrefix.'/recalculate', '/'.$psPrefix.'/recalculate', 301);
+    Route::redirect($legacyPsPrefix.'/update-schedule', '/'.$psPrefix.'/update-schedule', 301);
+    Route::redirect($legacyPsPrefix.'/plans', '/'.$psPrefix.'/plans', 301);
+    Route::redirect($legacyPsPrefix.'/session-progress', '/'.$psPrefix.'/session-progress', 301);
+    Route::redirect($legacyPsPrefix.'/results', '/'.$psPrefix.'/results', 301);
+    Route::redirect($legacyPsPrefix.'/calculate', '/'.$psPrefix.'/calculate', 301);
+    Route::redirect($legacyPsPrefix.'/history', '/'.$psPrefix.'/history', 301);
+    Route::redirect($legacyPsPrefix, '/'.$psPrefix, 301);
 }
 
 Route::get('tools/bmi-bmr/history', [\App\Http\Controllers\Frontend\BmiBmrController::class, 'history'])->name('tools.bmi-bmr.history');

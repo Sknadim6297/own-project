@@ -10,19 +10,7 @@
     <div class="yk-mmp__card">
         @if ($editing)
             <p class="yk-mmp__notice" role="status">Editing saved calculation #{{ $editingId }} · changes are not saved until you Save Changes</p>
-        @elseif (! empty($latestSaved))
-            <div class="yk-mmp__quick-links">
-                <span>You have a saved calculation.</span>
-                <a href="{{ route($tool['route'].'.history.show', $latestSaved) }}">Show Saved</a>
-                <a href="{{ route($tool['route'].'.history') }}">View History</a>
-                @include('frontend.sections.pfm.partials.new-calculation-action', [
-                    'tool' => $tool,
-                    'toolKey' => $toolKey,
-                    'confirm' => (bool) ($unsavedWork ?? false),
-                    'buttonClass' => 'yk-mmp__quick-action',
-                ])
-            </div>
-        @elseif ($hasResult)
+        @elseif ($hasResult && empty($latestSaved))
             <div class="yk-mmp__quick-links">
                 <span>You have a recent unsaved result.</span>
                 <a href="{{ route($tool['route'].'.results') }}">View results</a>
@@ -51,6 +39,7 @@
 
             <section class="yk-mmp__screen">
                 <div class="yk-mmp__heading">
+                    <a class="yk-mmp__text-link" href="{{ route('tools.index') }}">← Back</a>
                     <h1>{{ $editing ? 'Edit Calculation · Monthly money planner' : 'Monthly money planner' }}</h1>
                     <a class="yk-mmp__text-link" href="{{ route($tool['route'].'.history') }}" aria-label="View saved plans">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>

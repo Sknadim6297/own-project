@@ -7,6 +7,7 @@
     }
 
     var accountForm = byId('ykg-account-form');
+    var accountRoot = document.querySelector('[data-account-save-url]');
     var isAuthenticated = document.body.dataset.userAuthenticated === '1';
     var year = parseInt(root.getAttribute('data-goal-year'), 10) || new Date().getFullYear();
     var historyKey = 'yk_goal_history';
@@ -625,7 +626,7 @@
         }
         if (target.closest('[data-ykg-history]')) {
             if (isAuthenticated) {
-                window.location.assign(root.getAttribute('data-account-history-url'));
+                window.location.assign(accountRoot.getAttribute('data-account-history-url'));
             } else {
                 showSlide(3);
             }
@@ -639,7 +640,7 @@
         if (target.closest('#ykg-save')) {
             if (isAuthenticated && accountForm) {
                 setFormValues();
-                accountForm.action = root.getAttribute('data-account-save-url');
+                accountForm.action = accountRoot.getAttribute('data-account-save-url');
                 accountForm.requestSubmit();
             } else {
                 persistCurrentPlan();

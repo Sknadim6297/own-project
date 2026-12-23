@@ -15,6 +15,7 @@
     $lead = $lead ?? null;
     $meta = $meta ?? null;
     $heroIcon = $heroIcon ?? 'calculator';
+    $showHeroIcon = $showHeroIcon ?? true;
 @endphp
 <header class="yk-pfm__hero yk-pfm__hero--compact" data-yk-tool-compact-header>
     <div class="yk-pfm__hero-in">
@@ -30,14 +31,18 @@
                     @endif
                 @endforeach
             </nav>
-            <p class="yk-pfm__eyebrow">
-                <x-yk-icon :name="$heroIcon" class="yk-icon--sm" />
-                {{ $eyebrow }}
-            </p>
+            @if (filled($eyebrow))
+                <p class="yk-pfm__eyebrow">
+                    <x-yk-icon :name="$heroIcon" class="yk-icon--sm" />
+                    {{ $eyebrow }}
+                </p>
+            @endif
             <div class="yk-pfm__hero-title-row">
-                <span class="yk-pfm__hero-icon" aria-hidden="true">
-                    <x-yk-icon :name="$heroIcon" class="yk-icon--lg" />
-                </span>
+                @if ($showHeroIcon)
+                    <span class="yk-pfm__hero-icon" aria-hidden="true">
+                        <x-yk-icon :name="$heroIcon" class="yk-icon--lg" />
+                    </span>
+                @endif
                 <div>
                     <h1 id="{{ $titleId }}">{{ $title }}</h1>
                     @if (filled($lead))

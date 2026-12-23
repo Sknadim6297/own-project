@@ -29,7 +29,9 @@
 <main class="yk-ps yk-tools-ds yk-tool-shell yk-ps--compact-header" data-yk-tools-ds data-yk-ps data-yk-tool-shell="1">
     <div class="yk-ps__wrap">
         @include('frontend.sections.partials.tool-back-to-tools')
-        <nav class="yk-ps__crumb" aria-label="Breadcrumb"><a href="{{ route('tools.ps') }}">{{ $tool['category_label'] }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ $tool['name'] }}</span></nav>
+        @if ($toolKey !== 'parent-child-conversation-guide')
+            <nav class="yk-ps__crumb" aria-label="Breadcrumb"><a href="{{ route('tools.ps') }}">{{ $tool['category_label'] }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ $tool['name'] }}</span></nav>
+        @endif
 
         <header class="yk-ps__head yk-ps__head--compact" aria-labelledby="ps-form-heading" data-yk-tool-compact-header>
             <span class="yk-ps__tool-icon yk-ps__tool-icon--{{ $tool['category'] }} yk-ps__tool-icon--lg" aria-hidden="true">

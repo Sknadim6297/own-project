@@ -18,7 +18,6 @@
         'title' => 'Financial Goal Calculator',
         'titleId' => 'goal-heading',
         'lead' => \App\Support\Tools\ToolPageLeads::for('financial-goal-calculator'),
-        'eyebrow' => 'Goal planner · all inputs on one page',
         'tool' => $tool,
     ])
 

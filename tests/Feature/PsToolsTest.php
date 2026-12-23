@@ -23,14 +23,47 @@ class PsToolsTest extends TestCase
         ]);
     }
 
-    public function test_hub_lists_parenting_and_spirituality_tools(): void
+    public function test_ps_hub_redirects_to_tools_index(): void
     {
         $this->storage();
 
         $this->get(route('tools.ps'))
+            ->assertRedirect(route('tools.index'));
+    }
+
+    public function test_conversation_guide_hides_breadcrumb_labels(): void
+    {
+        $this->storage();
+
+        $html = $this->get(route('tools.ps.conversation-guide'))
             ->assertOk()
-            ->assertSee('Parenting Stress Check')
-            ->assertSee('Purpose &amp; Values Finder', false);
+            ->getContent();
+
+        $this->assertStringNotContainsString('yk-ps__crumb', $html);
+    }
+
+    public function test_parenting_tool_urls_drop_ps_segment(): void
+    {
+        $this->storage();
+
+        foreach ([
+            'stress-check',
+            'routine-planner',
+            'conversation-guide',
+            'mindfulness',
+            'values-finder',
+        ] as $routeKey) {
+            $this->assertSame(
+                url('/tools/'.$routeKey),
+                route('tools.ps.'.$routeKey)
+            );
+
+            $this->get('/tools/ps/'.$routeKey)
+                ->assertRedirect('/tools/'.$routeKey);
+
+            $this->get('/tools/ps/'.$routeKey.'/history/26')
+                ->assertRedirect('/tools/'.$routeKey.'/history/26');
+        }
     }
 
     public function test_guest_can_complete_stress_check(): void

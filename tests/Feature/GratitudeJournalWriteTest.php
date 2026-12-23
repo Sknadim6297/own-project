@@ -25,6 +25,14 @@ class GratitudeJournalWriteTest extends TestCase
         ]);
     }
 
+    public function test_gratitude_journal_uses_tools_gratitude_url(): void
+    {
+        $this->assertSame(url('/tools/gratitude'), route('tools.psychology.gratitude'));
+
+        $this->get('/tools/psychology/gratitude')
+            ->assertRedirect('/tools/gratitude');
+    }
+
     public function test_g1_compose_shows_three_inline_cards_and_quick_suggestions(): void
     {
         $response = $this->get(route('tools.psychology.gratitude'));

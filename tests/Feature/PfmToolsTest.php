@@ -327,6 +327,33 @@ class PfmToolsTest extends TestCase
             ->assertRedirect(route('tools.pfm.savings-investment'));
     }
 
+    public function test_savings_investment_saved_notice_is_hidden(): void
+    {
+        $this->storage();
+        $user = $this->member('pfm-savings-saved@example.com');
+
+        $this->actingAs($user, 'user')
+            ->post(route('tools.pfm.savings-investment.calculate'), [
+                'initial_amount' => 10000,
+                'monthly_contribution' => 1000,
+                'expected_return_percent' => 10,
+                'years' => 10,
+            ])
+            ->assertRedirect(route('tools.pfm.savings-investment.results'));
+
+        $this->actingAs($user, 'user')
+            ->post(route('tools.pfm.savings-investment.save'))
+            ->assertRedirect();
+
+        $html = $this->actingAs($user, 'user')
+            ->get(route('tools.pfm.savings-investment'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringNotContainsString('You have a saved calculation.', $html);
+        $this->assertStringNotContainsString('Show Saved', $html);
+    }
+
     public function test_history_page_shows_metrics_and_actions(): void
     {
         $this->storage();
