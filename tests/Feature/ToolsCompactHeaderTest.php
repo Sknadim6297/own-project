@@ -55,12 +55,55 @@ class ToolsCompactHeaderTest extends TestCase
                 ->assertSee($titleNeedle)
                 ->assertSee('data-yk-tool-compact-header', false)
                 ->assertSee('yk-pfm__hero--compact', false)
-                ->assertSee('data-yk-icon="'.$icon.'"', false)
                 ->getContent();
+
+            if ($route === 'tools.pfm.net-worth') {
+                $this->assertStringNotContainsString('data-yk-icon="'.$icon.'"', $html);
+            } else {
+                $this->assertStringContainsString('data-yk-icon="'.$icon.'"', $html);
+            }
 
             $this->assertStringNotContainsString('yk-pfm__hero-art', $html);
             $this->assertStringNotContainsString('id="pfmHeroBar"', $html);
             $this->assertStringNotContainsString('viewBox="0 0 440 260"', $html);
+        }
+    }
+
+    public function test_net_worth_header_does_not_show_quick_steps_badge(): void
+    {
+        $user = $this->member('t37-net-worth@example.com');
+
+        $html = $this->actingAs($user, 'user')
+            ->get(route('tools.pfm.net-worth'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringNotContainsString('2 quick steps', $html);
+        $this->assertStringNotContainsString('yk-pfm__eyebrow', $html);
+        $this->assertStringNotContainsString('data-yk-icon="chart-pie"', $html);
+    }
+
+    public function test_calculator_pages_have_back_links(): void
+    {
+        $user = $this->member('t37-back-links@example.com');
+
+        foreach ([
+            'tools.pfm.money-planner',
+            'tools.pfm.net-worth',
+            'tools.pfm.emergency-fund',
+            'tools.pfm.financial-goal',
+            'tools.pfm.debt-emi',
+            'tools.pfm.inflation',
+            'tools.pfm.savings-investment',
+            'tools.pfm.retirement',
+        ] as $route) {
+            $html = $this->actingAs($user, 'user')
+                ->get(route($route))
+                ->assertOk()
+                ->getContent();
+
+            $this->assertStringContainsString('href="'.route('tools.index').'"', $html);
+            $this->assertStringContainsString('Back', $html);
         }
     }
 

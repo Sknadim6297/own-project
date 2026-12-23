@@ -44,8 +44,11 @@ class MonthlyMoneyPlannerNewCalculationTest extends TestCase
 
         $this->get(route(self::ROUTE))
             ->assertOk()
-            ->assertSee('New Calculation')
-            ->assertSee(route(self::ROUTE.'.new-test'), false)
+            ->assertDontSee('You have a saved calculation.')
+            ->assertDontSee('Show Saved')
+            ->assertDontSee('New Calculation')
+            ->assertSee('← Back', false)
+            ->assertDontSee(route(self::ROUTE.'.new-test'), false)
             ->assertDontSee('>New Test<', false);
 
         $this->get(route(self::ROUTE.'.history.show', $saved))
