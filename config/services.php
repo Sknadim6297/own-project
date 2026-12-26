@@ -42,6 +42,19 @@ return [
         'app_id' => env('CASHFREE_APP_ID'),
         'secret_key' => env('CASHFREE_SECRET_KEY'),
         'api_version' => env('CASHFREE_API_VERSION', '2025-01-01'),
+        // Comma-separated lists — required for new Cashfree checkouts while CASHFREE_ENV=sandbox.
+        'sandbox_checkout_allowed_emails' => array_values(array_filter(array_map(
+            static fn (string $email): string => strtolower(trim($email)),
+            explode(',', (string) env('CASHFREE_SANDBOX_CHECKOUT_ALLOWED_EMAILS', ''))
+        ))),
+        'sandbox_checkout_allowed_user_ids' => array_values(array_filter(array_map(
+            static fn (string $id): int => (int) trim($id),
+            explode(',', (string) env('CASHFREE_SANDBOX_CHECKOUT_ALLOWED_USER_IDS', ''))
+        ), static fn (int $id): bool => $id > 0)),
+        'sandbox_checkout_allowed_professional_ids' => array_values(array_filter(array_map(
+            static fn (string $id): int => (int) trim($id),
+            explode(',', (string) env('CASHFREE_SANDBOX_CHECKOUT_ALLOWED_PROFESSIONAL_IDS', ''))
+        ), static fn (int $id): bool => $id > 0)),
     ],
 
     'razorpay' => [

@@ -13,6 +13,11 @@ use RuntimeException;
  */
 class CashfreePaymentService
 {
+    public function __construct(
+        private readonly CashfreeSandboxCheckoutGuard $sandboxCheckoutGuard,
+    ) {
+    }
+
     public function configured(): bool
     {
         return (string) config('services.cashfree.app_id') !== ''
@@ -41,6 +46,7 @@ class CashfreePaymentService
         ?string $idempotencyKey = null,
     ): array {
         $this->requireConfigured();
+        $this->sandboxCheckoutGuard->assertMayCreateOrder($customerDetails);
 
         if ($merchantOrderId === '' || $amountPaise < 100) {
             throw new RuntimeException('Cashfree order parameters are invalid.');
