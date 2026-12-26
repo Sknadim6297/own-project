@@ -77,6 +77,8 @@
                 </div>
             @endif
 
+            @include('components.yuktione.cashfree-sandbox-notice')
+
             <!-- Payment Form -->
             <form class="space-y-5" action="{{ route('professional.plans.process-purchase', $plan->id) }}" method="POST" enctype="multipart/form-data" id="purchaseForm">
                 @csrf

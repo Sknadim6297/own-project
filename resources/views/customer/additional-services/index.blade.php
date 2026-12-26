@@ -192,6 +192,7 @@
 
                         <div class="mt-5 flex flex-wrap gap-2 border-t border-divider pt-4">
                             @if($service->payment_status === 'pending')
+                                <div class="w-full">@include('components.yuktione.cashfree-sandbox-notice')</div>
                                 <button type="button" class="pay-now-btn inline-flex min-h-10 items-center justify-center rounded-control border border-brand-primary bg-brand-primary px-3 text-sm font-semibold text-white hover:bg-brand-800"
                                     data-id="{{ $service->id }}" data-amount="{{ $service->final_price }}">
                                     Pay {{ getCurrencySymbol() }}{{ number_format(convertCurrency($service->final_price), 2) }}

@@ -57,4 +57,11 @@ final class PaymentGatewaySupport
     {
         return config('services.cashfree.env') !== 'production';
     }
+
+    public static function sandboxCheckoutDisclaimer(): ?string
+    {
+        return self::isSandboxEnvironment() && self::cashfreeSelected()
+            ? 'Test Payment — No Real Money Charged'
+            : null;
+    }
 }

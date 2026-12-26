@@ -55,6 +55,7 @@ return [
             static fn (string $id): int => (int) trim($id),
             explode(',', (string) env('CASHFREE_SANDBOX_CHECKOUT_ALLOWED_PROFESSIONAL_IDS', ''))
         ), static fn (int $id): bool => $id > 0)),
+        'sandbox_allow_all_users' => filter_var(env('CASHFREE_SANDBOX_ALLOW_ALL_USERS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'razorpay' => [

@@ -460,6 +460,7 @@
             <div class="payment-popup-content">
                 <div class="payment-popup-header" style="position: relative;">
                     <h4><i class="ri-secure-payment-line me-2"></i>Payment Details</h4>
+                    @include('components.yuktione.cashfree-sandbox-notice')
                     <button type="button" class="popup-close-btn" id="closePopupBtn">
                         <i class="ri-close-line"></i>
                     </button>

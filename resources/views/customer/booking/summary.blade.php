@@ -23,6 +23,8 @@
         </p>
     </header>
 
+    @include('components.yuktione.cashfree-sandbox-notice')
+
     @if(session('success'))
         <div class="rounded-panel border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-secondary" role="status">
             {{ session('success') }}

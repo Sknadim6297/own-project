@@ -190,6 +190,7 @@
             @endif
             <label class="yre-phone-label" for="phone">Contact number for this booking</label>
             <input class="yre-phone" type="tel" id="phone" name="phone" value="{{ ($mockService ?? null) ? old('phone', $bookingData['mock_details']['phone'] ?? '') : old('phone', session('customer_phone', auth('user')->user()->phone ?? '')) }}" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" autocomplete="tel" inputmode="numeric" @required($mockService ?? false) oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
+            @include('components.yuktione.cashfree-sandbox-notice')
             <button type="button" class="yre-pay booking" @disabled($slotProblem ?? null)>Pay and book</button>
             @if($mockService ?? null)
                 <button type="submit" class="yre-save">Save booking</button>

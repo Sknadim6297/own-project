@@ -39,6 +39,10 @@ final class CashfreeSandboxCheckoutGuard
             return true;
         }
 
+        if ($this->sandboxAllowAllAuthenticated()) {
+            return true;
+        }
+
         $email = $this->normalizeEmail((string) ($customerDetails['customer_email'] ?? ''));
         if ($email !== '' && $this->emailAllowlisted($email)) {
             return true;
@@ -66,6 +70,18 @@ final class CashfreeSandboxCheckoutGuard
         }
 
         return false;
+    }
+
+    private function sandboxAllowAllAuthenticated(): bool
+    {
+        if (! config('services.cashfree.sandbox_allow_all_users', false)) {
+            return false;
+        }
+
+        return Auth::guard('user')->check()
+            || Auth::guard('professional')->check()
+            || Auth::guard('admin')->check()
+            || Auth::check();
     }
 
     private function userAllowlisted(User $user): bool

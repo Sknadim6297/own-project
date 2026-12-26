@@ -212,6 +212,7 @@
                             </button>
                             <p class="text-center text-xs text-text-muted">Payment unlocks after the negotiation response.</p>
                         @else
+                            @include('components.yuktione.cashfree-sandbox-notice')
                             <button class="btn btn-success pay-now-btn" data-id="{{ $additionalService->id }}">
                                 <i class="fas fa-credit-card" aria-hidden="true"></i>
                                 Pay now — ₹{{ number_format($additionalService->final_price, 2) }}

@@ -10,6 +10,7 @@
     @if(session('error'))
         <p class="mt-3 text-sm text-red-600">{{ session('error') }}</p>
     @endif
+    <div class="mt-4">@include('components.yuktione.cashfree-sandbox-notice')</div>
     <button type="button" id="pay-button" class="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-brand-primary px-5 text-sm font-semibold text-white">
         Pay Securely
     </button>
