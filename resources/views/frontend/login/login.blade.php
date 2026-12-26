@@ -511,8 +511,10 @@
         }
 
         const formData = new FormData(form);
-        if (forceLogin && role === 'customer') formData.set('force_login', '1');
-        const url = forceLogin && role === 'customer' ? @json(route('force.login')) : form.action;
+        if (forceLogin && role === 'customer') {
+            formData.set('force_login', '1');
+        }
+        const url = form.action;
 
         loginRequestInProgress = true;
         setLoading(true);
