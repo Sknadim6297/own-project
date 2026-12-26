@@ -739,6 +739,30 @@ class HomeController extends Controller
     //     return response()->json(['slots' => $availability->slots]);
     // }
 
+    /**
+     * A recovered Cashfree order may resume only the checkout that matches the current selection.
+     *
+     * @param  array<string, mixed>|null  $bookingData
+     */
+    private function forgetStaleConsultationCheckout(mixed $bookingData): void
+    {
+        $orderRef = (string) (session('checkout_merchant_order_id') ?? session('razorpay_order_id') ?? '');
+        if ($orderRef === '') {
+            return;
+        }
+        if (! is_array($bookingData)) {
+            session()->forget(['checkout_merchant_order_id', 'razorpay_order_id']);
+
+            return;
+        }
+
+        $intent = app(\App\Services\Payments\ConsultationCheckoutIntents::class)->intentByOrderReference($orderRef);
+        $quote = is_array($intent?->quote_snapshot['booking_data'] ?? null) ? $intent->quote_snapshot['booking_data'] : [];
+        if ($quote === [] || ! app(\App\Services\Mobile\ExpertBookingCatalog::class)->selectionMatches($quote, $bookingData)) {
+            session()->forget(['checkout_merchant_order_id', 'razorpay_order_id']);
+        }
+    }
+
     private function consultationBlockReason(int $professionalId): ?string
     {
         $professional = Professional::with(['profile', 'professionalServices.service'])->find($professionalId);
@@ -835,6 +859,15 @@ class HomeController extends Controller
                 ], 422);
             }
 
+            try {
+                $bookingData = $catalog->validatePicks($professionalId, $rate, $bookingData);
+            } catch (ValidationException $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => collect($e->errors())->flatten()->first() ?: 'Please choose another available time.',
+                ], 422);
+            }
+
             // Never trust client-supplied total_amount for checkout.
             $amounts = $catalog->amounts($rate);
             if ($amounts['total'] < 1) {
@@ -861,7 +894,11 @@ class HomeController extends Controller
                     $mockDraft['mock_details'] = \Illuminate\Support\Arr::except($previous['mock_details'], 'quoted_total');
                 }
             }
-            session()->forget('booking_details_carry');
+            session()->forget([
+                'booking_details_carry',
+                'checkout_merchant_order_id',
+                'razorpay_order_id',
+            ]);
 
             session([
                 'booking_data' => [
@@ -1077,6 +1114,7 @@ class HomeController extends Controller
             SavedConsultationDraft::restoreInto((int) $customer->id);
         }
         $bookingData = session('booking_data');
+        $this->forgetStaleConsultationCheckout($bookingData);
         $bookingQuote = null;
         $bookingError = null;
         $slotProblem = null;

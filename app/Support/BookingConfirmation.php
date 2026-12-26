@@ -137,6 +137,7 @@ class BookingConfirmation
             'professional_name' => $payload['professional_name'] ?? null,
             'service_name' => $payload['service_name'] ?? $booking?->service_name,
             'plan_type' => $payload['plan_type'] ?? $booking?->plan_type,
+            'is_sandbox_payment' => $payload['is_sandbox_payment'] ?? $booking?->is_sandbox_payment,
             'rate_id' => null,
             'bookings' => $payload['bookings'] ?? [],
             'amounts' => [
@@ -216,6 +217,7 @@ class BookingConfirmation
             'taxes' => $taxes,
             'total' => isset($amounts['total_with_gst']) ? (float) $amounts['total_with_gst'] : null,
             'is_mock' => $isMock,
+            'is_sandbox' => (bool) ($source['is_sandbox_payment'] ?? $booking?->is_sandbox_payment),
             'payment_status' => $paymentStatus,
             'invoice_url' => $booking ? route('user.billing.download', $booking->id) : null,
             'transaction' => array_filter(

@@ -64,6 +64,12 @@
                     <span>Payment status<strong>{{ $c['payment_status'] }}</strong></span>
                 </p>
             @endif
+            @if (!empty($c['is_sandbox']))
+                <p class="ykb-status" role="note" style="border:1px solid #F1E1C4;background:#FBF3E7;color:#5E4116">
+                    <i class="fa-solid fa-flask" aria-hidden="true"></i>
+                    <span><strong>Test Payment — No Real Money Charged</strong> This sandbox booking is not live revenue.</span>
+                </p>
+            @endif
         </section>
 
         <section class="ykb-card ykb-next" aria-labelledby="ykb-next-title">

@@ -82,7 +82,7 @@
         <div class="ykpp-amount" hidden><span>Amount payable</span><strong></strong></div>
         <p class="ykpp-detail" hidden></p>
         <p class="ykpp-warn">Please do not refresh or close this page.</p>
-        <p class="ykpp-dev" hidden>Development Mode — No Real Payment</p>
+        <p class="ykpp-dev" hidden>Test Payment — No Real Money Charged</p>
         <div class="ykpp-actions"></div>
         <p class="ykpp-sr" role="status" aria-live="polite"></p>
     </div>

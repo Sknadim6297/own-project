@@ -127,6 +127,38 @@ class ExpertBookingCatalog
         return $clean;
     }
 
+    /**
+     * Same customer, expert, plan, service and session times as the current checkout quote.
+     *
+     * @param  array<string, mixed>  $left
+     * @param  array<string, mixed>  $right
+     */
+    public function selectionMatches(array $left, array $right): bool
+    {
+        if ((int) ($left['professional_id'] ?? 0) !== (int) ($right['professional_id'] ?? 0)) {
+            return false;
+        }
+        if ((int) ($left['rate_id'] ?? 0) !== (int) ($right['rate_id'] ?? 0)) {
+            return false;
+        }
+        if ((int) ($left['service_id'] ?? 0) !== (int) ($right['service_id'] ?? 0)
+            && filled($left['service_id'] ?? null)
+            && filled($right['service_id'] ?? null)) {
+            return false;
+        }
+
+        $normalize = function (array $bookings): array {
+            return collect($bookings)
+                ->filter(fn ($entry) => is_array($entry) && filled($entry['date'] ?? null) && filled($entry['time_slot'] ?? null))
+                ->map(fn ($entry) => Carbon::parse((string) $entry['date'])->toDateString().'|'.BookingTimedate::normalizeTimeSlot($entry['time_slot']))
+                ->sort()
+                ->values()
+                ->all();
+        };
+
+        return $normalize($left['bookings'] ?? []) === $normalize($right['bookings'] ?? []);
+    }
+
     /** Website checkout GST: CGST 9% + SGST 9%, IGST 0. */
     public function amounts(Rate $rate): array
     {
@@ -270,7 +302,10 @@ class ExpertBookingCatalog
                 $slots[$label] = [
                     'value' => $value,
                     'label' => $label,
-                    'booked' => in_array($label, $bookedHere, true),
+                    'booked' => collect($bookedHere)->contains(
+                        fn ($bookedTime) => BookingTimedate::timeSlotsMatch($bookedTime, $label)
+                            || BookingTimedate::timeSlotsMatch($bookedTime, $value)
+                    ),
                     'sort' => $start->format('H:i'),
                 ];
             }

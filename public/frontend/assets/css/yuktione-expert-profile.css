@@ -677,6 +677,48 @@ body.yk-profile-page {
     color: #c5ceda;
 }
 
+.yk-profile .flatpickr-day.yk-day-full,
+.yk-profile .flatpickr-day.yk-day-full.flatpickr-disabled {
+    background: #fdecee;
+    border-color: #f4c7cd;
+    color: #b42318;
+    cursor: not-allowed;
+}
+
+.yk-profile .flatpickr-day.yk-day-partial:not(.selected) {
+    box-shadow: inset 0 -2px 0 #f4c7cd;
+}
+
+.yk-profile__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.75rem;
+    margin: 0.35rem 0 0.2rem;
+    padding: 0;
+    list-style: none;
+    color: #5b6472;
+    font-size: 0.72rem;
+    font-weight: 650;
+}
+
+.yk-profile__legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.yk-legend {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    border: 1px solid #d7dee7;
+    background: #fff;
+}
+
+.yk-legend--selected { background: #8a0f4d; border-color: #8a0f4d; }
+.yk-legend--booked { background: #fdecee; border-color: #f4c7cd; }
+.yk-legend--unavailable { background: #f3f4f6; border-color: #e5e7eb; }
+
 .yk-profile__slots .radio_select {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -713,9 +755,30 @@ body.yk-profile-page {
 }
 
 .yk-profile .slot-box.slot-booked label {
-    color: #98a2b3 !important;
-    text-decoration: line-through;
+    border-color: #f4c7cd !important;
+    background: #fdecee !important;
+    color: #b42318 !important;
+    text-decoration: none;
     cursor: not-allowed;
+    gap: 0.35rem;
+}
+
+.yk-profile .slot-box.slot-unavailable label {
+    background: #f8fafc !important;
+    color: #98a2b3 !important;
+    cursor: not-allowed;
+}
+
+.yk-slot-flag {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.yk-profile__continue[aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
 }
 
 .yk-profile__chosen {

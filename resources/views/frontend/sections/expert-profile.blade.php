@@ -406,6 +406,12 @@
                 @endif
 
                 <p class="yk-profile__label">Pick a date</p>
+                <ul class="yk-profile__legend" aria-label="Calendar legend">
+                    <li><span class="yk-legend yk-legend--available"></span> Available</li>
+                    <li><span class="yk-legend yk-legend--selected"></span> Selected</li>
+                    <li><span class="yk-legend yk-legend--booked"></span> Booked</li>
+                    <li><span class="yk-legend yk-legend--unavailable"></span> Unavailable</li>
+                </ul>
                 <input type="text" id="rangeInput" hidden>
                 <div id="calendarDiv"></div>
 
@@ -466,7 +472,7 @@
                 <p class="yk-profile__empty" id="yk-slots-hint">Choose an available date to see times. A plan with more than one session needs one date per session.</p>
                 <ul id="selected-time-list" class="yk-profile__chosen"></ul>
 
-                <a href="javascript:void(0);" class="yk-profile__continue booking" id="bookNowBtn">Continue Booking <span aria-hidden="true">→</span></a>
+                <a href="javascript:void(0);" class="yk-profile__continue booking" id="bookNowBtn" aria-disabled="true">Continue Booking <span aria-hidden="true">→</span></a>
                 <p class="yk-profile__reassure">
                     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6v12h12V10h-1V7a5 5 0 0 0-5-5zm0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3z"></path></svg>
                     Booking continues through your YuktiOne account.

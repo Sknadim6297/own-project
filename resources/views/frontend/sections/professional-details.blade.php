@@ -60,13 +60,16 @@
                     disable: [
                         function (date) {
                             const dateString = formatLocalDate(date);
-                            return !enabledDates.includes(dateString);
+                            return !enabledDates.includes(dateString) || isDateFullyBooked(dateString);
                         }
                     ],
                     onDayCreate: function (dObj, dStr, fp, dayElem) {
                         const date = dayElem.dateObj;
                         const dateString = formatLocalDate(date);
-                        dayElem.classList.toggle('yk-day-open', enabledDates.includes(dateString));
+                        const enabled = enabledDates.includes(dateString);
+                        dayElem.classList.toggle('yk-day-open', enabled && !isDateFullyBooked(dateString));
+                        dayElem.classList.toggle('yk-day-full', enabled && isDateFullyBooked(dateString));
+                        dayElem.classList.toggle('yk-day-partial', enabled && isDatePartiallyBooked(dateString));
                     },
                     onChange: function (selectedDates, dateStr, instance) {
                         const offset = selectedDates.length ? selectedDates[0].getTimezoneOffset() : 0;
@@ -182,24 +185,25 @@
                                     // Check if this slot is booked for the selected date
                                     console.log('Checking booking for date:', dateString, 'time:', timeValue);
                                     const isBooked = isTimeSlotBooked(dateString, timeValue);
-                                    console.log('Is booked result:', isBooked);
+                                    const isPast = isTimeSlotPast(dateString, timeValue);
                                     
-                                    if (timeInput && isBooked) {
-                                        console.log('MARKING AS BOOKED:', dateString, timeValue);
+                                    if (timeInput && (isBooked || isPast)) {
                                         timeInput.disabled = true;
                                         timeInput.setAttribute('disabled', 'disabled');
-                                        box.classList.add('slot-booked');
+                                        box.classList.add(isBooked ? 'slot-booked' : 'slot-unavailable');
                                         box.style.pointerEvents = 'none';
                                         box.style.cursor = 'not-allowed';
                                         if (label) {
-                                            label.style.opacity = '0.5';
-                                            label.style.textDecoration = 'line-through';
                                             label.style.pointerEvents = 'none';
                                             label.style.cursor = 'not-allowed';
-                                            label.innerHTML = label.innerHTML + ' <span style="color: red; font-size: 10px; font-weight: bold;">(BOOKED)</span>';
+                                            if (isBooked) {
+                                                label.innerHTML = label.getAttribute('data-slot-label') || label.textContent.replace(/Booked/g, '').trim();
+                                                label.innerHTML += ' <span class="yk-slot-flag">Booked</span>';
+                                            }
                                         }
-                                    } else {
-                                        console.log('MARKING AS AVAILABLE:', dateString, timeValue);
+                                    } else if (label && timeInput) {
+                                        label.textContent = timeInput.getAttribute('data-start') + ' - ' + timeInput.getAttribute('data-end');
+                                        label.setAttribute('data-slot-label', label.textContent);
                                     }
                                 }
                             });
@@ -217,6 +221,60 @@
             // Note: Calendar initialization is handled by initializeCalendar function above
 
             // Function to check if a time slot is already booked
+            function slotBoxesForDate(dateString) {
+                const date = new Date(dateString + 'T00:00:00');
+                const weekdayNames = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+                const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+                const weekday = weekdayNames[date.getDay()];
+                const month = monthNames[date.getMonth()];
+                let boxes = Array.from(document.querySelectorAll(`.slot-box[data-weekday="${weekday}"][data-month="${month}"]`));
+                if (boxes.length === 0) {
+                    boxes = Array.from(document.querySelectorAll(`.slot-box[data-weekday=""][data-month="${month}"]`));
+                }
+                return boxes;
+            }
+
+            function isTimeSlotPast(date, timeSlot) {
+                const start = String(timeSlot || '').split(/\s+to\s+|\s+-\s+/)[0].trim();
+                const match = start.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+                if (!date || !match) return false;
+                let hours = parseInt(match[1], 10);
+                const minutes = parseInt(match[2], 10);
+                const meridiem = match[3].toUpperCase();
+                if (meridiem === 'PM' && hours < 12) hours += 12;
+                if (meridiem === 'AM' && hours === 12) hours = 0;
+                const stamp = new Date(`${date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`);
+                return !Number.isNaN(stamp.getTime()) && stamp.getTime() <= Date.now();
+            }
+
+            function isDateFullyBooked(dateString) {
+                if (!enabledDates.includes(dateString)) return false;
+                const boxes = slotBoxesForDate(dateString);
+                if (boxes.length === 0) return false;
+                return boxes.every(box => {
+                    const input = box.querySelector('.time-slot');
+                    const value = input ? input.value : '';
+                    return isTimeSlotBooked(dateString, value) || isTimeSlotPast(dateString, value);
+                });
+            }
+
+            function isDatePartiallyBooked(dateString) {
+                if (!enabledDates.includes(dateString) || isDateFullyBooked(dateString)) return false;
+                return slotBoxesForDate(dateString).some(box => {
+                    const input = box.querySelector('.time-slot');
+                    return input && isTimeSlotBooked(dateString, input.value);
+                });
+            }
+
+            function syncContinueButton() {
+                const button = document.getElementById('bookNowBtn');
+                if (!button) return;
+                const ready = Boolean(selectedPlanInput && selectedPlanInput.value)
+                    && Object.keys(selectedBookings).length === sessionCount
+                    && Object.values(selectedBookings).every(times => Array.isArray(times) && times.length > 0);
+                button.setAttribute('aria-disabled', ready ? 'false' : 'true');
+            }
+
             function isTimeSlotBooked(date, timeSlot) {
                 console.log('=== Checking if booked ===');
                 console.log('Requested Date:', date);
@@ -231,7 +289,7 @@
                 
                 // Normalize both time slot formats for comparison
                 const normalizeTimeSlot = (slot) => {
-                    return slot.replace(' to ', ' - ').trim();
+                    return String(slot || '').replace(/\s+to\s+/i, ' - ').replace(/\s+/g, ' ').trim().toLowerCase();
                 };
                 
                 const normalizedTimeSlot = normalizeTimeSlot(timeSlot);
@@ -239,7 +297,6 @@
                 
                 const isBooked = existingBookings[date].some(bookedTime => {
                     const normalizedBookedTime = normalizeTimeSlot(bookedTime);
-                    console.log('Comparing with booked time:', normalizedBookedTime);
                     return normalizedTimeSlot === normalizedBookedTime;
                 });
                 
@@ -278,6 +335,7 @@
                             list.appendChild(item);
                         });
                     });
+                    syncContinueButton();
 
                     // Add event listeners for remove buttons
                     document.querySelectorAll('.remove-booking-item').forEach(button => {
@@ -414,30 +472,7 @@
             // Add CSS for booked slots
             const style = document.createElement('style');
             style.textContent = `
-                .slot-booked {
-                    opacity: 0.6;
-                    position: relative;
-                    pointer-events: none;
-                    cursor: not-allowed;
-                }
-                .slot-booked input {
-                    pointer-events: none;
-                    cursor: not-allowed;
-                }
-                .slot-booked::after {
-                    content: "BOOKED";
-                    position: absolute;
-                    top: 50%;
-                    left: 50%;
-                    transform: translate(-50%, -50%);
-                    background-color: rgba(255, 0, 0, 0.7);
-                    color: white;
-                    font-size: 10px;
-                    padding: 2px 5px;
-                    border-radius: 3px;
-                    white-space: nowrap;
-                    z-index: 2;
-                }
+                .slot-booked, .slot-unavailable { pointer-events: none; cursor: not-allowed; }
             `;
             document.head.appendChild(style);
 
@@ -470,6 +505,7 @@
                             list.appendChild(item);
                         });
                     });
+                    syncContinueButton();
                     const bookingDataInput = document.getElementById('booking_data_json');
                     if (bookingDataInput) {
                         bookingDataInput.value = JSON.stringify(selectedBookings);
@@ -498,6 +534,7 @@
                                 }
                             }
                             updateSelectedTimeList(); // Re-render the list
+                            syncContinueButton();
                         });
                     });
                 } else {
@@ -603,6 +640,7 @@
                     ? `${displayPlan} selected. Choose 1 date and a time.`
                     : `${displayPlan} selected. Choose ${sessionCount} dates, one for each session.`;
                 selectedPlanDisplay.style.display = 'block';
+                syncContinueButton();
             }
 
             // Handle booking submission for both desktop and mobile
@@ -619,6 +657,7 @@
                         e.preventDefault();
                         
                         // Proceed directly with booking since auth check happened at plan selection
+                        if (bookingButton.getAttribute('aria-disabled') === 'true') return;
                         if (!savingSelection) proceedWithBooking(bookingButton);
                     });
                 } else {
@@ -628,6 +667,7 @@
             
             // Initialize booking handlers for both desktop and mobile
             initializeBookingHandlers(false);
+            syncContinueButton();
 
             @if (session('reselect_rate_id') && Auth::guard('user')->check())
                 const previousPlan = document.querySelector('.select-plan[data-rate-id="{{ e(session('reselect_rate_id')) }}"]');

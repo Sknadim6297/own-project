@@ -332,6 +332,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 message: 'Please wait while we verify your payment and confirm your booking.',
                 detail: 'Verifying with Cashfree…',
                 amount: amountLabel,
+                dev: @json(\App\Services\Payments\PaymentGatewaySupport::isSandboxEnvironment()),
             });
             cashfreeFetch("{{ route('user.booking.verify-payment') }}", { cashfree_order_id: merchantOrderId })
                 .then(verifyData => {
@@ -463,6 +464,7 @@ document.addEventListener('DOMContentLoaded', function () {
             message: 'Cashfree will open in a secure window.',
             detail: 'Complete payment without closing this page.',
             amount: amountLabel,
+            dev: @json(\App\Services\Payments\PaymentGatewaySupport::isSandboxEnvironment()),
         });
 
         const cashfree = Cashfree({ mode: data.cashfree_mode || 'sandbox' });
@@ -494,6 +496,10 @@ document.addEventListener('DOMContentLoaded', function () {
         cashfreeFetch("{{ route('user.booking.cashfree.status') }}", { cashfree_order_id: cashfreeActiveOrderId })
             .then(statusData => {
                 const state = statusData && statusData.payment_state;
+                if (state === 'stale') {
+                    cashfreeActiveOrderId = null;
+                    return;
+                }
                 if (state === 'paid') {
                     startCashfreeCheckout({
                         order_id: cashfreeActiveOrderId,

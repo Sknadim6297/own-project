@@ -139,6 +139,14 @@ class CustomerBookingController extends Controller
             $bookingData['rate_id'] = $rate->id;
             $bookingData['plan_type'] = $catalog->planType($rate);
             $bookingData['total_amount'] = $baseAmount;
+            try {
+                $bookingData['bookings'] = $catalog->validatePicks($professionalId, $rate, $bookingData['bookings'] ?? []);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => collect($e->errors())->flatten()->first() ?: 'Please choose another available time.',
+                ], 422);
+            }
             session(['booking_data' => $bookingData]);
 
             // Store GST details in session for later use
@@ -644,6 +652,18 @@ class CustomerBookingController extends Controller
 
         $existingPaid = $this->findExistingPaidConsultationBooking($user, $orderRef, (string) ($intent->gateway_payment_id ?? ''));
         if ($existingPaid || $intent->status === 'confirmed') {
+            $sessionBooking = session('booking_data');
+            $intentQuote = is_array($intent->quote_snapshot['booking_data'] ?? null) ? $intent->quote_snapshot['booking_data'] : [];
+            if (is_array($sessionBooking) && $intentQuote !== []
+                && ! app(\App\Services\Mobile\ExpertBookingCatalog::class)->selectionMatches($intentQuote, $sessionBooking)) {
+                return response()->json([
+                    'status' => 'ok',
+                    'payment_state' => 'stale',
+                    'order_id' => $orderRef,
+                    'message' => 'This payment belongs to a previous booking.',
+                ]);
+            }
+
             return response()->json([
                 'status' => 'success',
                 'payment_state' => 'paid',
@@ -723,6 +743,18 @@ class CustomerBookingController extends Controller
 
             $checkoutIntents = app(ConsultationCheckoutIntents::class);
             $checkoutIntentForOrder = $checkoutIntents->intentByOrderReference($orderRef);
+            $sessionBooking = session('booking_data');
+            $intentQuote = is_array($checkoutIntentForOrder?->quote_snapshot['booking_data'] ?? null)
+                ? $checkoutIntentForOrder->quote_snapshot['booking_data']
+                : [];
+            if (is_array($sessionBooking) && $intentQuote !== []
+                && ! app(\App\Services\Mobile\ExpertBookingCatalog::class)->selectionMatches($intentQuote, $sessionBooking)
+                && ($checkoutIntentForOrder?->status === 'confirmed' || $this->findExistingPaidConsultationBooking($user, $orderRef, (string) ($checkoutIntentForOrder->gateway_payment_id ?? '')))) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This payment belongs to a different booking. Start a fresh checkout for the new date and time.',
+                ], 409);
+            }
 
             $sessionOrderId = session('checkout_merchant_order_id') ?? session('razorpay_order_id');
             if ($sessionOrderId && $sessionOrderId !== $orderRef) {
@@ -936,12 +968,19 @@ class CustomerBookingController extends Controller
             ->first(function (ConsultationCheckoutIntent $open) use ($bookingData) {
                 $quote = $open->quote_snapshot['booking_data'] ?? [];
 
-                return (int) ($quote['professional_id'] ?? 0) === (int) ($bookingData['professional_id'] ?? 0)
-                    && (int) ($quote['rate_id'] ?? 0) === (int) ($bookingData['rate_id'] ?? 0)
-                    && ($quote['bookings'] ?? null) == ($bookingData['bookings'] ?? null);
+                return app(\App\Services\Mobile\ExpertBookingCatalog::class)->selectionMatches($quote, $bookingData);
             });
 
         if (! $intent) {
+            return null;
+        }
+
+        $owner = \App\Models\User::query()->find($userId);
+        if ($owner && $this->findExistingPaidConsultationBooking(
+            $owner,
+            (string) $intent->gateway_merchant_order_id,
+            (string) ($intent->gateway_payment_id ?? '')
+        )) {
             return null;
         }
 
@@ -1462,6 +1501,7 @@ class CustomerBookingController extends Controller
                     'sub_service_id' => $booking->sub_service_id ?? null,
                     'sub_service_name' => $booking->sub_service_name ?? null,
                     'plan_type' => $bookingData['plan_type'],
+                    'is_sandbox_payment' => (bool) $booking->is_sandbox_payment,
                     'base_amount' => $gstDetails['base_amount'] ?? $bookingData['total_amount'],
                     'cgst' => $gstDetails['cgst'] ?? 0,
                     'sgst' => $gstDetails['sgst'] ?? 0,
@@ -1584,6 +1624,7 @@ class CustomerBookingController extends Controller
                 'sub_service_id' => $booking->sub_service_id,
                 'sub_service_name' => $booking->sub_service_name,
                 'plan_type' => $booking->plan_type,
+                'is_sandbox_payment' => (bool) $booking->is_sandbox_payment,
                 'base_amount' => $booking->base_amount,
                 'cgst' => $booking->cgst_amount,
                 'sgst' => $booking->sgst_amount,
