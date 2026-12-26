@@ -30,6 +30,21 @@
         </aside>
     @endif
 
+    @if(($paymentReviews ?? collect())->isNotEmpty())
+        <section class="grid gap-3">
+            @foreach($paymentReviews as $review)
+                <article class="rounded-panel border border-border bg-surface p-4">
+                    <p class="text-sm font-semibold text-brand-primary">{{ $review['label'] }}</p>
+                    <p class="mt-1 text-sm text-text-secondary">{{ $review['message'] }}</p>
+                    <p class="mt-2 text-sm">₹{{ number_format($review['amount'], 2) }} · {{ $review['order_id'] }}</p>
+                    <a href="{{ $review['review_url'] }}" class="mt-3 inline-flex min-h-10 items-center rounded-control border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-primary">
+                        {{ $review['awaiting_customer'] ? 'Review proposed slot' : 'View payment status' }}
+                    </a>
+                </article>
+            @endforeach
+        </section>
+    @endif
+
     @if($bookings && $bookings->count() > 0)
         <div class="grid gap-4">
             @foreach($bookings as $booking)
@@ -75,7 +90,7 @@
                         <div>
                             <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Payment</dt>
                             <dd class="mt-1 text-sm font-medium text-text-primary">
-                                {{ $booking->is_mock_payment ? 'Mock payment successful — no funds charged' : ucfirst((string) ($booking->payment_status ?? 'N/A')) }}
+                                {{ $booking->is_mock_payment ? 'Mock payment successful — no funds charged' : \App\Services\Payments\CashfreePaymentStatus::present(null, $booking->payment_status)['label'] }}
                             </dd>
                         </div>
                         @if($booking->is_mock_payment)

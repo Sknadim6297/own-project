@@ -121,9 +121,11 @@
                                 }
                             });
 
-                            const relevantSlotBoxes = isMobile ? 
-                                Array.from(document.querySelectorAll(`.slot-box[data-weekday="${weekday}"][data-month="${selectedMonth}"] .mobile-time-slot`)).map(slot => slot.closest('.slot-box')) :
-                                Array.from(document.querySelectorAll(`.slot-box[data-weekday="${weekday}"][data-month="${selectedMonth}"] .time-slot`)).map(slot => slot.closest('.slot-box'));
+                            const slotSelector = isMobile ? '.mobile-time-slot' : '.time-slot';
+                            let relevantSlotBoxes = Array.from(document.querySelectorAll(`.slot-box[data-weekday="${weekday}"][data-month="${selectedMonth}"] ${slotSelector}`)).map(slot => slot.closest('.slot-box'));
+                            if (relevantSlotBoxes.length === 0) {
+                                relevantSlotBoxes = Array.from(document.querySelectorAll(`.slot-box[data-weekday=""][data-month="${selectedMonth}"] ${slotSelector}`)).map(slot => slot.closest('.slot-box'));
+                            }
 
                             console.log('Found', relevantSlotBoxes.length, 'relevant slot boxes for', weekday, selectedMonth);
 

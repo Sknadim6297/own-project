@@ -121,7 +121,7 @@ class ProfessionalBillingManager
 
         $bookings = $query->orderBy('created_at', 'desc')->get();
         $items = $bookings->map(fn (Booking $booking) => $this->presentBooking($booking, $professional, $marginPercentage))->values();
-        $financialItems = $items->reject(fn (array $item) => $item['is_mock_payment']);
+        $financialItems = $items->reject(fn (array $item) => ($item['payment_environment'] ?? null) !== \App\Services\Payments\PaymentEnvironment::LIVE);
 
         $subscriptionHistory = ProfessionalPlanPurchase::where('professional_id', $professional->id)
             ->latest('created_at')
@@ -279,7 +279,9 @@ class ProfessionalBillingManager
             'amount' => round((float) $booking->amount, 2),
             'transaction_number' => $booking->transaction_number,
             'paid_status' => $booking->paid_status,
+            'payment_environment' => $booking->payment_environment,
             'is_mock_payment' => (bool) $booking->is_mock_payment,
+            'is_sandbox_payment' => (bool) $booking->is_sandbox_payment,
             'payment_status' => $booking->payment_status,
             'captured' => $this->isCaptured($booking),
             'created_at' => optional($booking->created_at)?->toIso8601String(),

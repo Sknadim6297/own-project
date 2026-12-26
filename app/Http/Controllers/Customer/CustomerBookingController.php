@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use App\Models\Booking;
 use App\Models\Rate;
 use Razorpay\Api\Api;
+use App\Services\Payments\ConsultationPaymentGateway;
+use App\Services\Payments\PaymentGatewaySupport;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -22,7 +24,6 @@ use App\Models\PaymentFailureLog;
 use App\Models\ProfessionalService;
 use App\Notifications\PaymentFailureNotification;
 use App\Services\Mobile\ExpertBookingCatalog;
-use App\Services\Payments\RazorpayPaymentGuard;
 use App\Services\Payments\ConsultationCheckoutIntents;
 use App\Services\Payments\MockConsultationGateway;
 use App\Services\Payments\MockConsultationQuestionnaire;
@@ -34,7 +35,7 @@ use Illuminate\Validation\ValidationException;
 
 class CustomerBookingController extends Controller
 {
-    public function __construct(private readonly RazorpayPaymentGuard $payments)
+    public function __construct(private readonly ConsultationPaymentGateway $payments)
     {
         $this->middleware('auth:user');
     }
@@ -46,7 +47,7 @@ class CustomerBookingController extends Controller
         $mock = app(MockConsultationGateway::class);
         $driver = config('services.consultation_gateway.driver');
 
-        if (! in_array($driver, ['razorpay', MockConsultationGateway::NAME], true)
+        if (! in_array($driver, [PaymentGatewaySupport::DRIVER_CASHFREE, PaymentGatewaySupport::DRIVER_RAZORPAY, MockConsultationGateway::NAME], true)
             || ($mock->selected() && ! $mock->available())) {
             return response()->json(['status' => 'error', 'message' => 'Payment gateway unavailable.'], 503);
         }
@@ -176,7 +177,7 @@ class CustomerBookingController extends Controller
                         ->where('status', 'open')
                         ->whereNotNull('mock_order_reference')
                         ->where('quote_snapshot->booking_data->draft_id', $quote['booking_data']['draft_id'])
-                        ->where('created_at', '>=', now()->subMinutes(RazorpayPaymentGuard::ORDER_TTL_MINUTES))
+                        ->where('created_at', '>=', now()->subMinutes(PaymentGatewaySupport::ORDER_TTL_MINUTES))
                         ->latest('id')
                         ->get()
                         ->first(fn ($open) => (int) $open->expected_amount_paise === $amount && $open->quote_snapshot == $quote);
@@ -191,24 +192,86 @@ class CustomerBookingController extends Controller
                 ]);
             }
             
-            // Check Razorpay credentials
-            $razorpayKey = config('services.razorpay.key');
-            $razorpaySecret = config('services.razorpay.secret');
-            
-            if (!$razorpayKey || !$razorpaySecret) {
-                Log::error('Razorpay configuration missing', [
-                    'key_present' => !empty($razorpayKey),
-                    'secret_present' => !empty($razorpaySecret),
-                    'user_id' => Auth::guard('user')->id()
-                ]);
-                
+            if ($driver === PaymentGatewaySupport::DRIVER_RAZORPAY) {
+                return $this->initiateLegacyRazorpayPayment(
+                    $checkoutIntents,
+                    $user,
+                    $amount,
+                    $professionalId,
+                    $rate,
+                    $bookingData,
+                    $amounts,
+                    $request->phone
+                );
+            }
+
+            if (! $this->payments->configured()) {
+                Log::error('Cashfree configuration missing', ['user_id' => $user->id]);
+
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Payment gateway configuration error. Please contact support.'
+                    'message' => 'Payment gateway configuration error. Please contact support.',
                 ], 500);
             }
 
-            $api = new Api($razorpayKey, $razorpaySecret);
+            $capturedReview = \App\Models\CashfreePaymentOrder::query()
+                ->where('user_id', $user->id)
+                ->whereIn('source', ['web_consultation', 'mobile_consultation'])
+                ->whereIn('status', ['captured', 'recovery_required', 'refund_review', 'awaiting_customer'])
+                ->latest('id')
+                ->first();
+            if ($capturedReview) {
+                $state = \App\Services\Payments\CashfreePaymentStatus::present($capturedReview->status);
+
+                return response()->json([
+                    'status' => 'review',
+                    'can_pay' => false,
+                    'payment_label' => $state['label'],
+                    'message' => $state['message'],
+                    'redirect' => route('user.booking.payment-review', $capturedReview->merchant_order_id),
+                ], 409);
+            }
+
+            $reusable = $this->reusableCashfreeCheckout((int) $user->id, $amount, $bookingData);
+            if ($reusable) {
+                session([
+                    'checkout_merchant_order_id' => $reusable['order_id'],
+                    'customer_phone' => $request->phone,
+                ]);
+                $this->payments->rememberOrder($reusable['order_id'], [
+                    'source' => 'web_consultation',
+                    'user_id' => $user->id,
+                    'professional_id' => $professionalId,
+                    'rate_id' => $rate->id,
+                    'plan_type' => $bookingData['plan_type'],
+                    'bookings' => $bookingData['bookings'],
+                    'booking_data' => $bookingData,
+                    'gst_details' => [
+                        'base_amount' => $amounts['base_amount'],
+                        'cgst' => $amounts['cgst'],
+                        'sgst' => $amounts['sgst'],
+                        'igst' => $amounts['igst'],
+                        'total_with_gst' => $amounts['total'],
+                    ],
+                    'amounts' => $amounts,
+                    'paise' => $amount,
+                    'phone' => $request->phone,
+                ]);
+
+                return response()->json([
+                    'status' => 'success',
+                    'gateway' => PaymentGatewaySupport::DRIVER_CASHFREE,
+                    'cashfree_mode' => $this->payments->cashfreeCheckoutMode(),
+                    'payment_session_id' => $reusable['payment_session_id'],
+                    'order_id' => $reusable['order_id'],
+                    'amount' => $amount,
+                    'reused' => true,
+                    'checkout_state' => $reusable['checkout_state'],
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $request->phone,
+                ]);
+            }
 
             $checkoutIntent = $checkoutIntents->begin((int) $user->id, $amount, [
                 'professional_id' => $professionalId,
@@ -226,32 +289,69 @@ class CustomerBookingController extends Controller
                 'benefits_applied' => false,
             ]);
 
-            $order = $api->order->create([
-                'amount' => $amount,
-                'currency' => 'INR',
-                'payment_capture' => 1,
-                'notes' => [
+            $merchantOrderId = PaymentGatewaySupport::merchantOrderIdForIntent((string) $checkoutIntent->public_id);
+            $returnUrl = route('user.booking.cashfree.return', ['order_id' => $merchantOrderId]);
+            $notifyUrl = url('/webhooks/cashfree');
+
+            $order = $this->payments->cashfree()->createOrder(
+                $merchantOrderId,
+                $amount,
+                [
+                    'customer_id' => 'user_'.$user->id,
+                    'customer_name' => (string) $user->name,
+                    'customer_email' => (string) $user->email,
+                    'customer_phone' => $request->phone,
+                ],
+                [
+                    'return_url' => $returnUrl,
+                    'notify_url' => $notifyUrl,
+                ],
+                [
                     'source' => 'web_consultation',
                     'user_id' => (string) $user->id,
-                    'professional_id' => (string) $professionalId,
-                    'rate_id' => (string) $rate->id,
                     'consultation_checkout_intent' => (string) $checkoutIntent->public_id,
                 ],
+                'checkout-intent-'.$checkoutIntent->public_id,
+            );
+
+            $paymentSessionId = (string) ($order['payment_session_id'] ?? '');
+            if ($paymentSessionId === '') {
+                $checkoutIntents->markCreationFailed($checkoutIntent);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'The payment gateway could not create this order. Please try again.',
+                ], 503);
+            }
+
+            $checkoutIntents->attachCashfreeOrder(
+                $checkoutIntent,
+                $merchantOrderId,
+                (string) ($order['cf_order_id'] ?? ''),
+                $paymentSessionId,
+                isset($order['order_expiry_time']) ? Carbon::parse($order['order_expiry_time']) : null,
+            );
+
+            session([
+                'checkout_merchant_order_id' => $merchantOrderId,
+                'customer_phone' => $request->phone,
             ]);
 
-            $checkoutIntents->attachOrder($checkoutIntent, (string) $order->id);
-
-            // Store order details in session
-            session(['razorpay_order_id' => $order->id]);
-            session(['customer_phone' => $request->phone]);
-
-            $this->payments->rememberOrder($order->id, [
+            $this->payments->rememberOrder($merchantOrderId, [
                 'source' => 'web_consultation',
                 'user_id' => $user->id,
                 'professional_id' => $professionalId,
                 'rate_id' => $rate->id,
                 'plan_type' => $bookingData['plan_type'],
                 'bookings' => $bookingData['bookings'],
+                'booking_data' => $bookingData,
+                'gst_details' => [
+                    'base_amount' => $amounts['base_amount'],
+                    'cgst' => $amounts['cgst'],
+                    'sgst' => $amounts['sgst'],
+                    'igst' => $amounts['igst'],
+                    'total_with_gst' => $amounts['total'],
+                ],
                 'amounts' => $amounts,
                 'paise' => $amount,
                 'phone' => $request->phone,
@@ -259,12 +359,14 @@ class CustomerBookingController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'order_id' => $order->id,
+                'gateway' => PaymentGatewaySupport::DRIVER_CASHFREE,
+                'cashfree_mode' => $this->payments->cashfreeCheckoutMode(),
+                'payment_session_id' => $paymentSessionId,
+                'order_id' => $merchantOrderId,
                 'amount' => $amount,
-                'key' => $razorpayKey,
                 'name' => $user->name,
                 'email' => $user->email,
-                'phone' => $request->phone
+                'phone' => $request->phone,
             ]);
         } catch (ValidationException $e) {
             return response()->json([
@@ -354,7 +456,7 @@ class CustomerBookingController extends Controller
     public function showMockPayment(string $intent)
     {
         $checkout = app(ConsultationCheckoutIntents::class)->ownedMock($intent, (int) Auth::guard('user')->id());
-        if ($checkout->status === 'open' && $checkout->created_at->lt(now()->subMinutes(RazorpayPaymentGuard::ORDER_TTL_MINUTES))) {
+        if ($checkout->status === 'open' && $checkout->created_at->lt(now()->subMinutes(PaymentGatewaySupport::ORDER_TTL_MINUTES))) {
             DB::transaction(function () use ($checkout): void {
                 $locked = ConsultationCheckoutIntent::query()->lockForUpdate()->findOrFail($checkout->id);
                 if ($locked->status === 'open') {
@@ -403,7 +505,7 @@ class CustomerBookingController extends Controller
                     return null;
                 }
 
-                if ($checkout->created_at->lt(now()->subMinutes(RazorpayPaymentGuard::ORDER_TTL_MINUTES))) {
+                if ($checkout->created_at->lt(now()->subMinutes(PaymentGatewaySupport::ORDER_TTL_MINUTES))) {
                     $checkout->status = 'expired';
                     $checkout->save();
                     return null;
@@ -477,7 +579,7 @@ class CustomerBookingController extends Controller
                     ->latest('id')
                     ->first();
                 if ($earlierRetry && ($earlierRetry->status === 'confirmed' || ($earlierRetry->status === 'open'
-                    && $earlierRetry->created_at->gte(now()->subMinutes(RazorpayPaymentGuard::ORDER_TTL_MINUTES))))) {
+                    && $earlierRetry->created_at->gte(now()->subMinutes(PaymentGatewaySupport::ORDER_TTL_MINUTES))))) {
                     return $earlierRetry;
                 }
 
@@ -526,12 +628,61 @@ class CustomerBookingController extends Controller
         return $redirect;
     }
 
+    public function cashfreeCheckoutStatus(Request $request)
+    {
+        $request->validate(['cashfree_order_id' => 'required|string|max:64']);
+        $user = Auth::guard('user')->user();
+        $orderRef = (string) $request->cashfree_order_id;
+        $intent = app(ConsultationCheckoutIntents::class)->intentByOrderReference($orderRef);
+
+        if (! $user || ! $intent || (int) $intent->user_id !== (int) $user->id) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This checkout could not be verified for your account.',
+            ], 403);
+        }
+
+        $existingPaid = $this->findExistingPaidConsultationBooking($user, $orderRef, (string) ($intent->gateway_payment_id ?? ''));
+        if ($existingPaid || $intent->status === 'confirmed') {
+            return response()->json([
+                'status' => 'success',
+                'payment_state' => 'paid',
+                'order_id' => $orderRef,
+                'booking_id' => $existingPaid?->id,
+                'message' => 'Payment already confirmed',
+            ]);
+        }
+
+        $snapshot = $this->cashfreeCheckoutSnapshot($orderRef, (int) $intent->expected_amount_paise);
+
+        return response()->json([
+            'status' => $snapshot['payment_state'] === 'paid' ? 'success' : 'ok',
+            'payment_state' => $snapshot['payment_state'],
+            'order_id' => $orderRef,
+            'order_status' => $snapshot['order_status'],
+            'message' => $snapshot['message'],
+        ]);
+    }
+
+    public function cashfreeReturn(Request $request)
+    {
+        $merchantOrderId = (string) $request->query('order_id', '');
+        if ($merchantOrderId === '') {
+            return redirect()->route('user.booking')->with('error', 'Payment return reference missing. Check My Bookings or contact support.');
+        }
+
+        return view('customer.booking.cashfree-return', [
+            'merchantOrderId' => $merchantOrderId,
+            'verifyUrl' => route('user.booking.verify-payment'),
+            'csrfToken' => csrf_token(),
+        ]);
+    }
+
     public function verifyPayment(Request $request)
     {
         try {
             Log::info('BOOKING: Payment verification started', [
-                'order_id' => $request->razorpay_order_id,
-                'payment_id' => $request->razorpay_payment_id,
+                'order_id' => $request->cashfree_order_id ?? $request->razorpay_order_id,
                 'user_id' => Auth::guard('user')->id(),
             ]);
 
@@ -555,39 +706,59 @@ class CustomerBookingController extends Controller
                 ], 401);
             }
 
-            $request->validate([
-                'razorpay_order_id' => 'required|string|max:64',
-                'razorpay_payment_id' => 'required|string|max:64',
-                'razorpay_signature' => 'required|string|max:256',
-            ]);
-
-            $sessionOrderId = session('razorpay_order_id');
-            if ($sessionOrderId && $sessionOrderId !== $request->razorpay_order_id) {
-                $this->payments->logRejected('web consultation order mismatch', [
-                    'user_id' => $user->id,
-                    'session_order' => $sessionOrderId,
-                    'request_order' => $request->razorpay_order_id,
+            $isCashfree = $request->filled('cashfree_order_id');
+            if ($isCashfree) {
+                $request->validate(['cashfree_order_id' => 'required|string|max:64']);
+            } else {
+                $request->validate([
+                    'razorpay_order_id' => 'required|string|max:64',
+                    'razorpay_payment_id' => 'required|string|max:64',
+                    'razorpay_signature' => 'required|string|max:256',
                 ]);
-
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Payment order mismatch. Please restart checkout.',
-                ], 422);
             }
 
-            $attributes = [
-                'razorpay_order_id' => $request->razorpay_order_id,
-                'razorpay_payment_id' => $request->razorpay_payment_id,
-                'razorpay_signature' => $request->razorpay_signature
-            ];
+            $orderRef = $isCashfree
+                ? (string) $request->cashfree_order_id
+                : (string) $request->razorpay_order_id;
 
-            $this->payments->verifyCheckoutSignature($attributes);
+            $checkoutIntents = app(ConsultationCheckoutIntents::class);
+            $checkoutIntentForOrder = $checkoutIntents->intentByOrderReference($orderRef);
 
-            $intent = $this->payments->recallOrder($request->razorpay_order_id);
+            $sessionOrderId = session('checkout_merchant_order_id') ?? session('razorpay_order_id');
+            if ($sessionOrderId && $sessionOrderId !== $orderRef) {
+                $recoverableReturn = $checkoutIntentForOrder
+                    && (int) $checkoutIntentForOrder->user_id === (int) $user->id
+                    && (
+                        in_array($checkoutIntentForOrder->status, ['confirmed', 'captured_unconfirmed'], true)
+                        || is_array($checkoutIntentForOrder->quote_snapshot)
+                    );
+                if (! $recoverableReturn) {
+                    $this->payments->logRejected('web consultation order mismatch', [
+                        'user_id' => $user->id,
+                        'session_order' => $sessionOrderId,
+                        'request_order' => $orderRef,
+                    ]);
+
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Payment order mismatch. Please restart checkout.',
+                    ], 422);
+                }
+            }
+
+            if (! $isCashfree) {
+                $this->payments->verifyRazorpayCheckoutSignature([
+                    'razorpay_order_id' => (string) $request->razorpay_order_id,
+                    'razorpay_payment_id' => (string) $request->razorpay_payment_id,
+                    'razorpay_signature' => (string) $request->razorpay_signature,
+                ]);
+            }
+
+            $intent = $this->payments->recallOrder($orderRef);
             if (is_array($intent) && (int) ($intent['user_id'] ?? 0) !== (int) $user->id) {
                 $this->payments->logRejected('web consultation ownership mismatch', [
                     'user_id' => $user->id,
-                    'order' => $request->razorpay_order_id,
+                    'order' => $orderRef,
                 ]);
 
                 return response()->json([
@@ -596,16 +767,28 @@ class CustomerBookingController extends Controller
                 ], 403);
             }
 
-            // Get booking data from session
-            $checkoutIntent = \App\Models\ConsultationCheckoutIntent::query()
-                ->where('razorpay_order_id', $request->razorpay_order_id)
-                ->where('user_id', $user->id)
-                ->first();
+            $checkoutIntent = $checkoutIntentForOrder;
+            if ($checkoutIntent && (int) $checkoutIntent->user_id !== (int) $user->id) {
+                $checkoutIntent = null;
+            }
+            if ($isCashfree && $checkoutIntent && $checkoutIntent->status === 'confirmed') {
+                $existingPaid = $this->findExistingPaidConsultationBooking(
+                    $user,
+                    $orderRef,
+                    (string) ($checkoutIntent->gateway_payment_id ?? '')
+                );
+                if ($existingPaid) {
+                    return $this->idempotentVerifySuccessResponse(
+                        $existingPaid,
+                        $orderRef,
+                        (string) ($checkoutIntent->gateway_payment_id ?? $existingPaid->payment_id)
+                    );
+                }
+            }
             if (! $checkoutIntent && ! is_array($intent)) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'This checkout could not be verified for your account. Please contact support if payment was captured.',
-                    'payment_id' => $request->razorpay_payment_id,
                     'reconciliation' => 'checkout_intent_missing',
                 ], 409);
             }
@@ -625,18 +808,77 @@ class CustomerBookingController extends Controller
             if ($expectedPaise < 1) {
                 throw new \RuntimeException('Payment intent amount is invalid.');
             }
-            $this->payments->assertCapturedOrderPayment(
-                $request->razorpay_payment_id,
-                $request->razorpay_order_id,
-                $expectedPaise
-            );
-            app(ConsultationCheckoutIntents::class)->markCaptured(
-                $request->razorpay_order_id,
-                $request->razorpay_payment_id,
-                $expectedPaise
-            );
 
-            $lock = Cache::lock('web-booking-verify:'.$request->razorpay_order_id, 30);
+            if ($isCashfree) {
+                $result = app(\App\Services\Payments\CashfreePaymentReconciler::class)->reconcile($orderRef, [
+                    'user_id' => (int) $user->id,
+                ]);
+                if (($result['status'] ?? '') === 'unpaid') {
+                    return $this->cashfreeUnpaidVerifyResponse($orderRef, (string) ($result['message'] ?? 'Payment is not confirmed yet.'));
+                }
+                if (($result['status'] ?? '') === 'busy') {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => $result['message'] ?? 'This payment is already being confirmed. Please wait a moment.',
+                    ], 409);
+                }
+                if (($result['status'] ?? '') === 'recovery_required') {
+                    $state = \App\Services\Payments\CashfreePaymentStatus::present('recovery_required');
+
+                    return response()->json([
+                        'status' => 'review',
+                        'payment_state' => 'review',
+                        'payment_label' => $state['label'],
+                        'can_pay' => false,
+                        'message' => $state['message'],
+                        'payment_id' => $result['payment_id'] ?? null,
+                        'reconciliation' => $result['reason'] ?? 'recovery_required',
+                        'redirect' => route('user.booking.payment-review', $orderRef),
+                        'redirect_url' => route('user.booking.payment-review', $orderRef),
+                    ]);
+                }
+                if (($result['status'] ?? '') !== 'finalized' || empty($result['record_id'])) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => $result['message'] ?? 'This checkout could not be verified for your account.',
+                    ], 409);
+                }
+
+                $booking = Booking::query()->whereKey($result['record_id'])->where('user_id', $user->id)->first();
+                if (! $booking) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'This payment does not belong to your account.',
+                    ], 403);
+                }
+
+                $this->storeBookingSuccessSessionFromBooking($booking);
+                session()->forget(['booking_data', 'booking_gst_details', 'razorpay_order_id', 'checkout_merchant_order_id', 'customer_phone']);
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => ! empty($result['already_confirmed'])
+                        ? 'Payment already confirmed'
+                        : 'Payment successful and booking confirmed',
+                    'redirect_url' => route('user.booking.success'),
+                    'redirect' => route('user.booking.success'),
+                    'professional_id' => $booking->professional_id,
+                    'booking_id' => $booking->id,
+                ]);
+            } else {
+                $this->payments->assertRazorpayCapturedOrderPayment(
+                    (string) $request->razorpay_payment_id,
+                    $orderRef,
+                    $expectedPaise
+                );
+                $verifiedPaymentId = (string) $request->razorpay_payment_id;
+            }
+
+            $checkoutIntents->markCaptured($orderRef, $verifiedPaymentId, $expectedPaise);
+            $request->attributes->set('verified_payment_id', $verifiedPaymentId);
+            $request->attributes->set('verified_order_ref', $orderRef);
+
+            $lock = Cache::lock('web-booking-verify:'.$orderRef, 30);
             if (! $lock->get()) {
                 return response()->json([
                     'status' => 'error',
@@ -672,8 +914,222 @@ class CustomerBookingController extends Controller
         }
     }
 
+    /**
+     * @param  array<string, mixed>  $bookingData
+     * @return array{order_id: string, payment_session_id: string, checkout_state: string}|null
+     */
+    private function reusableCashfreeCheckout(int $userId, int $amountPaise, array $bookingData): ?array
+    {
+        $intent = ConsultationCheckoutIntent::query()
+            ->where('user_id', $userId)
+            ->where('payment_gateway', PaymentGatewaySupport::DRIVER_CASHFREE)
+            ->where('status', 'open')
+            ->where('expected_amount_paise', $amountPaise)
+            ->whereNotNull('gateway_merchant_order_id')
+            ->whereNotNull('payment_session_id')
+            ->where('created_at', '>=', now()->subMinutes(PaymentGatewaySupport::ORDER_TTL_MINUTES))
+            ->where(function ($query) {
+                $query->whereNull('order_expires_at')->orWhere('order_expires_at', '>', now());
+            })
+            ->latest('id')
+            ->get()
+            ->first(function (ConsultationCheckoutIntent $open) use ($bookingData) {
+                $quote = $open->quote_snapshot['booking_data'] ?? [];
+
+                return (int) ($quote['professional_id'] ?? 0) === (int) ($bookingData['professional_id'] ?? 0)
+                    && (int) ($quote['rate_id'] ?? 0) === (int) ($bookingData['rate_id'] ?? 0)
+                    && ($quote['bookings'] ?? null) == ($bookingData['bookings'] ?? null);
+            });
+
+        if (! $intent) {
+            return null;
+        }
+
+        $snapshot = $this->cashfreeCheckoutSnapshot(
+            (string) $intent->gateway_merchant_order_id,
+            (int) $intent->expected_amount_paise
+        );
+
+        if (in_array($snapshot['payment_state'], ['expired'], true)) {
+            return null;
+        }
+
+        return [
+            'order_id' => (string) $intent->gateway_merchant_order_id,
+            'payment_session_id' => (string) $intent->payment_session_id,
+            'checkout_state' => $snapshot['payment_state'],
+        ];
+    }
+
+    /**
+     * @return array{payment_state: string, order_status: string, message: string}
+     */
+    private function cashfreeCheckoutSnapshot(string $orderRef, int $expectedPaise): array
+    {
+        try {
+            $order = $this->payments->cashfree()->fetchOrder($orderRef);
+            $orderStatus = strtoupper((string) ($order['order_status'] ?? ''));
+            $orderAmountPaise = PaymentGatewaySupport::inrDecimalToPaise($order['order_amount'] ?? 0);
+            if ($expectedPaise > 0 && $orderAmountPaise !== $expectedPaise) {
+                return [
+                    'payment_state' => 'failed',
+                    'order_status' => $orderStatus,
+                    'message' => 'This checkout amount no longer matches the booking.',
+                ];
+            }
+
+            $payments = $this->payments->cashfree()->fetchPaymentsForOrder($orderRef);
+            $hasSuccess = false;
+            $hasPending = false;
+            $hasDropped = false;
+            $hasFailed = false;
+            foreach ($payments as $payment) {
+                if (! is_array($payment)) {
+                    continue;
+                }
+                $status = strtoupper((string) ($payment['payment_status'] ?? ''));
+                if ($status === 'SUCCESS') {
+                    $hasSuccess = true;
+                }
+                if (in_array($status, ['PENDING', 'NOT_ATTEMPTED', 'FLAGGED'], true)) {
+                    $hasPending = true;
+                }
+                if (in_array($status, ['USER_DROPPED', 'CANCELLED'], true)) {
+                    $hasDropped = true;
+                }
+                if (in_array($status, ['FAILED', 'VOID'], true)) {
+                    $hasFailed = true;
+                }
+            }
+
+            if ($orderStatus === 'PAID' && $hasSuccess) {
+                return [
+                    'payment_state' => 'paid',
+                    'order_status' => $orderStatus,
+                    'message' => 'Payment confirmed.',
+                ];
+            }
+            if (in_array($orderStatus, ['EXPIRED', 'TERMINATED'], true)) {
+                return [
+                    'payment_state' => 'expired',
+                    'order_status' => $orderStatus,
+                    'message' => 'This checkout expired before payment was completed.',
+                ];
+            }
+            if ($hasPending) {
+                return [
+                    'payment_state' => 'pending',
+                    'order_status' => $orderStatus,
+                    'message' => 'Payment is still being confirmed with Cashfree.',
+                ];
+            }
+            if ($hasDropped && ! $hasSuccess) {
+                return [
+                    'payment_state' => 'dropped',
+                    'order_status' => $orderStatus,
+                    'message' => 'Payment was not completed. You can continue the same checkout.',
+                ];
+            }
+            if ($hasFailed && ! $hasSuccess) {
+                return [
+                    'payment_state' => 'failed',
+                    'order_status' => $orderStatus,
+                    'message' => 'Payment failed. You can continue the same checkout.',
+                ];
+            }
+
+            return [
+                'payment_state' => 'unpaid',
+                'order_status' => $orderStatus !== '' ? $orderStatus : 'ACTIVE',
+                'message' => 'This checkout is still unpaid. Continue payment to confirm the booking.',
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'payment_state' => 'pending',
+                'order_status' => '',
+                'message' => 'Payment status could not be confirmed yet.',
+            ];
+        }
+    }
+
+    private function cashfreeUnpaidVerifyResponse(string $orderRef, string $reason): \Illuminate\Http\JsonResponse
+    {
+        $orderStatus = '';
+        $paymentState = 'failed';
+
+        try {
+            $order = $this->payments->cashfree()->fetchOrder($orderRef);
+            $orderStatus = strtoupper((string) ($order['order_status'] ?? ''));
+            $payments = $this->payments->cashfree()->fetchPaymentsForOrder($orderRef);
+            $hasPending = false;
+            $hasFailed = false;
+            foreach ($payments as $payment) {
+                if (! is_array($payment)) {
+                    continue;
+                }
+                $status = strtoupper((string) ($payment['payment_status'] ?? ''));
+                if (in_array($status, ['PENDING', 'NOT_ATTEMPTED', 'FLAGGED'], true)) {
+                    $hasPending = true;
+                }
+                if (in_array($status, ['FAILED', 'USER_DROPPED', 'CANCELLED', 'VOID'], true)) {
+                    $hasFailed = true;
+                }
+            }
+
+            if (in_array($orderStatus, ['EXPIRED', 'TERMINATED'], true)) {
+                $paymentState = 'expired';
+            } elseif ($hasPending || ($orderStatus === 'ACTIVE' && $payments === [])) {
+                $paymentState = $hasPending ? 'pending' : 'cancelled';
+            } elseif ($hasFailed) {
+                $paymentState = 'failed';
+            } elseif ($orderStatus === 'ACTIVE') {
+                $paymentState = 'pending';
+            }
+        } catch (\Throwable $e) {
+            $paymentState = 'pending';
+        }
+
+        $messages = [
+            'pending' => 'Payment is still being confirmed with Cashfree. Please wait or check My Bookings before paying again.',
+            'cancelled' => 'This checkout was cancelled before payment completed. Your consultation has not been confirmed.',
+            'expired' => 'This checkout expired before payment was completed.',
+            'failed' => 'Payment could not be confirmed. Your consultation has not been confirmed.',
+        ];
+
+        Log::info('BOOKING: Cashfree payment not captured yet', [
+            'order' => $orderRef,
+            'order_status' => $orderStatus,
+            'payment_state' => $paymentState,
+            'reason' => $reason,
+        ]);
+
+        return response()->json([
+            'status' => $paymentState === 'pending' ? 'pending' : 'error',
+            'payment_state' => $paymentState,
+            'message' => $messages[$paymentState] ?? $messages['failed'],
+        ], $paymentState === 'pending' ? 409 : 422);
+    }
+
+    private function verifiedOrderRef(Request $request): string
+    {
+        return (string) ($request->attributes->get('verified_order_ref')
+            ?? $request->cashfree_order_id
+            ?? $request->razorpay_order_id
+            ?? '');
+    }
+
+    private function verifiedPaymentId(Request $request): string
+    {
+        return (string) ($request->attributes->get('verified_payment_id')
+            ?? $request->razorpay_payment_id
+            ?? '');
+    }
+
     private function completeVerifiedWebBooking(Request $request, $user, array $bookingData, $gstDetails, $phone, ?array $intent, ?ConsultationCheckoutIntent $mock = null)
     {
+        $verifiedOrderRef = $this->verifiedOrderRef($request);
+        $verifiedPaymentId = $this->verifiedPaymentId($request);
+
         if ($mock) {
             app(MockConsultationGateway::class)->requireAvailable();
             abort_unless($mock->user_id == $user->id && $mock->status === 'open'
@@ -693,25 +1149,11 @@ class CustomerBookingController extends Controller
             }
             $gstDetails = is_array($gstDetails) ? $gstDetails : [];
 
-            // Idempotent retry: return the already authorized booking before current eligibility checks.
-            $existingPaid = $mock
-                ? null
-                : Booking::where('payment_id', $request->razorpay_payment_id)->realFinancial()
-                    ->where('user_id', $user->id)->first();
-            if ($existingPaid) {
-                // Idempotent recovery if the first post-booking evidence check was unavailable.
-                $this->recordReferralPurchaseEvidence($existingPaid);
-                app(ConsultationCheckoutIntents::class)->markConfirmed(
-                    (string) $request->razorpay_order_id,
-                    (string) $request->razorpay_payment_id
-                );
-
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'Payment already confirmed',
-                    'booking_id' => $existingPaid->id,
-                    'redirect' => route('user.booking.success'),
-                ]);
+            if (! $mock) {
+                $existingPaid = $this->findExistingPaidConsultationBooking($user, $verifiedOrderRef, $verifiedPaymentId);
+                if ($existingPaid) {
+                    return $this->idempotentVerifySuccessResponse($existingPaid, $verifiedOrderRef, $verifiedPaymentId);
+                }
             }
 
             // Get professional details
@@ -725,7 +1167,7 @@ class CustomerBookingController extends Controller
                 return response()->json([
                     'status' => 'error',
                     'message' => 'This expert is no longer available. If money was deducted, please contact support with your payment ID.',
-                    'payment_id' => $request->razorpay_payment_id,
+                    'payment_id' => $verifiedPaymentId,
                     'reconciliation' => 'expert_unavailable',
                 ], 409);
             }
@@ -735,7 +1177,7 @@ class CustomerBookingController extends Controller
                 return response()->json([
                     'status' => 'error',
                     'message' => $bookingBlock.' If money was deducted, please contact support with your payment ID.',
-                    'payment_id' => $request->razorpay_payment_id,
+                    'payment_id' => $verifiedPaymentId,
                     'reconciliation' => 'consultation_unavailable',
                 ], 409);
             }
@@ -747,8 +1189,13 @@ class CustomerBookingController extends Controller
                 }
             }
             if ($conflicts !== []) {
+                $existingPaid = $this->findExistingPaidConsultationBooking($user, $verifiedOrderRef, $verifiedPaymentId);
+                if ($existingPaid) {
+                    return $this->idempotentVerifySuccessResponse($existingPaid, $verifiedOrderRef, $verifiedPaymentId);
+                }
+
                 Log::error('Website booking: slot taken between order and payment — booking not created', [
-                    'payment_id' => $request->razorpay_payment_id,
+                    'payment_id' => $verifiedPaymentId,
                     'conflicts' => $conflicts,
                     'user_id' => $user->id,
                 ]);
@@ -756,7 +1203,7 @@ class CustomerBookingController extends Controller
                 return response()->json([
                     'status' => 'error',
                     'message' => 'That time was booked by someone else while you were paying. Your payment needs support review — a duplicate booking was not created.',
-                    'payment_id' => $request->razorpay_payment_id,
+                    'payment_id' => $verifiedPaymentId,
                     'reconciliation' => 'slot_conflict',
                 ], 409);
             }
@@ -830,9 +1277,18 @@ class CustomerBookingController extends Controller
                 $booking->paid_status = 'unpaid';
                 $booking->status = 'confirmed';
             } else {
-                $booking->payment_id = $request->razorpay_payment_id;
+                $checkoutIntent = app(ConsultationCheckoutIntents::class)->intentByOrderReference($verifiedOrderRef);
+                $isCashfree = ($checkoutIntent?->payment_gateway ?? PaymentGatewaySupport::driver()) === PaymentGatewaySupport::DRIVER_CASHFREE;
+                $booking->payment_id = $verifiedPaymentId;
                 $booking->payment_status = 'paid';
-                $booking->razorpay_order_id = $request->razorpay_order_id;
+                $booking->payment_gateway = $isCashfree ? PaymentGatewaySupport::DRIVER_CASHFREE : PaymentGatewaySupport::DRIVER_RAZORPAY;
+                $booking->is_sandbox_payment = $isCashfree && PaymentGatewaySupport::isSandboxEnvironment();
+                if ($isCashfree) {
+                    $booking->gateway_merchant_order_id = $verifiedOrderRef;
+                    $booking->cashfree_cf_order_id = $checkoutIntent?->cashfree_cf_order_id;
+                } else {
+                    $booking->razorpay_order_id = $verifiedOrderRef;
+                }
             }
 
             $firstBookingDate = Carbon::parse($bookingData['bookings'][0]['date']);
@@ -855,10 +1311,16 @@ class CustomerBookingController extends Controller
                 ]
             ]);
             
-            DB::transaction(function () use ($booking, $bookingData, $request, $mock): void {
+            DB::transaction(function () use ($booking, $bookingData, $mock, $verifiedOrderRef, $verifiedPaymentId): void {
                 $intentId = $mock?->id ?? ConsultationCheckoutIntent::query()
-                    ->where('razorpay_order_id', $request->razorpay_order_id)
-                    ->where('razorpay_payment_id', $request->razorpay_payment_id)
+                    ->where(function ($query) use ($verifiedOrderRef) {
+                        $query->where('gateway_merchant_order_id', $verifiedOrderRef)
+                            ->orWhere('razorpay_order_id', $verifiedOrderRef);
+                    })
+                    ->where(function ($query) use ($verifiedPaymentId) {
+                        $query->where('gateway_payment_id', $verifiedPaymentId)
+                            ->orWhere('razorpay_payment_id', $verifiedPaymentId);
+                    })
                     ->value('id');
                 $booking->consultation_checkout_intent_id = $intentId;
                 $booking->save();
@@ -879,8 +1341,8 @@ class CustomerBookingController extends Controller
             }
 
             app(ConsultationCheckoutIntents::class)->markConfirmed(
-                (string) $request->razorpay_order_id,
-                (string) $request->razorpay_payment_id
+                $verifiedOrderRef,
+                $verifiedPaymentId
             );
             Log::info('BOOKING DEBUG: Booking saved successfully', ['booking_id' => $booking->id]);
 
@@ -1023,8 +1485,8 @@ class CustomerBookingController extends Controller
             ]);
 
             // Clear booking session data including GST details
-            session()->forget(['booking_data', 'booking_gst_details', 'razorpay_order_id', 'customer_phone']);
-            $this->payments->forgetOrder((string) $request->razorpay_order_id);
+            session()->forget(['booking_data', 'booking_gst_details', 'razorpay_order_id', 'checkout_merchant_order_id', 'customer_phone']);
+            $this->payments->forgetOrder($this->verifiedOrderRef($request));
 
             return response()->json($response);
         } catch (\Exception $e) {
@@ -1043,8 +1505,101 @@ class CustomerBookingController extends Controller
         }
     }
 
+    private function findExistingPaidConsultationBooking($user, string $orderRef, string $paymentId): ?Booking
+    {
+        $checkoutIntents = app(ConsultationCheckoutIntents::class);
+        $intent = $checkoutIntents->intentByOrderReference($orderRef);
+        if ($intent && (int) $intent->user_id !== (int) $user->id) {
+            return null;
+        }
+
+        if ($intent?->id) {
+            $byIntent = Booking::query()
+                ->where('consultation_checkout_intent_id', $intent->id)
+                ->where('user_id', $user->id)
+                ->where('payment_status', 'paid')
+                ->first();
+            if ($byIntent) {
+                return $byIntent;
+            }
+        }
+
+        if ($orderRef !== '') {
+            $byOrder = Booking::query()
+                ->where('user_id', $user->id)
+                ->where('gateway_merchant_order_id', $orderRef)
+                ->where('payment_status', 'paid')
+                ->first();
+            if ($byOrder) {
+                return $byOrder;
+            }
+        }
+
+        if ($paymentId !== '') {
+            return Booking::query()
+                ->where('user_id', $user->id)
+                ->where('payment_id', $paymentId)
+                ->where('payment_status', 'paid')
+                ->first();
+        }
+
+        return null;
+    }
+
+    private function idempotentVerifySuccessResponse(Booking $booking, string $orderRef, string $paymentId): \Illuminate\Http\JsonResponse
+    {
+        if (! $booking->is_sandbox_payment && ! $booking->is_mock_payment) {
+            $this->recordReferralPurchaseEvidence($booking);
+        }
+        app(ConsultationCheckoutIntents::class)->markConfirmed($orderRef, $paymentId);
+        $this->storeBookingSuccessSessionFromBooking($booking);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Payment already confirmed',
+            'booking_id' => $booking->id,
+            'redirect_url' => route('user.booking.success'),
+            'redirect' => route('user.booking.success'),
+            'professional_id' => $booking->professional_id,
+        ]);
+    }
+
+    private function storeBookingSuccessSessionFromBooking(Booking $booking): void
+    {
+        $booking->loadMissing(['timedates', 'professional.profile']);
+        $bookings = $booking->timedates->map(fn ($timedate) => [
+            'date' => $timedate->date,
+            'time_slot' => $timedate->time_slot,
+        ])->values()->all();
+
+        session([
+            'booking_success' => [
+                'booking_id' => $booking->id,
+                'user_id' => $booking->user_id,
+                'professional_id' => $booking->professional_id,
+                'professional_name' => $booking->professional?->name,
+                'professional_address' => $booking->professional?->profile?->address ?? 'Address not available',
+                'service_name' => $booking->service_name,
+                'service_id' => $booking->service_id,
+                'sub_service_id' => $booking->sub_service_id,
+                'sub_service_name' => $booking->sub_service_name,
+                'plan_type' => $booking->plan_type,
+                'base_amount' => $booking->base_amount,
+                'cgst' => $booking->cgst_amount,
+                'sgst' => $booking->sgst_amount,
+                'igst' => $booking->igst_amount,
+                'amount' => $booking->amount,
+                'bookings' => $bookings,
+            ],
+        ]);
+    }
+
     private function recordReferralPurchaseEvidence(Booking $booking): void
     {
+        if ($booking->is_mock_payment || $booking->is_sandbox_payment) {
+            return;
+        }
+
         try {
             $qualification = app(\App\Services\ReferAndEarn\ReferralPurchaseQualification::class);
             if (! $qualification->hasCampaignAttribution((int) $booking->user_id)) {
@@ -1077,7 +1632,19 @@ class CustomerBookingController extends Controller
                 ->with('error', 'No booking information found. Your confirmation session may have expired.');
         }
 
-        return view('customer.booking.success');
+        $serviceId = (int) ($payload['service_id'] ?? 0);
+        if ($serviceId < 1 && ! empty($payload['professional_id'])) {
+            $professionalService = \App\Models\ProfessionalService::query()
+                ->where('professional_id', (int) $payload['professional_id'])
+                ->first();
+            $serviceId = (int) ($professionalService?->service_id ?? 0);
+        }
+        $bookingId = (int) ($payload['booking_id'] ?? 0);
+        $mcqQuestions = $serviceId > 0
+            ? \App\Models\ServiceMCQ::pendingForBooking($serviceId, $bookingId, (int) Auth::guard('user')->id())
+            : collect();
+
+        return view('customer.booking.success', compact('mcqQuestions', 'serviceId', 'bookingId'));
     }
 
     /**
@@ -1240,42 +1807,13 @@ class CustomerBookingController extends Controller
      */
     public function billing(Request $request)
     {
-        $query = Booking::where('user_id', Auth::guard('user')->id())
-            ->with('professional')
-            ->orderBy('created_at', 'desc');
-        
-        // Apply date range filter
-        if ($request->filled('start_date') && $request->filled('end_date')) {
-            $query->whereBetween('created_at', [
-                Carbon::parse($request->start_date)->startOfDay(),
-                Carbon::parse($request->end_date)->endOfDay()
-            ]);
-        } elseif ($request->filled('start_date')) {
-            $query->where('created_at', '>=', Carbon::parse($request->start_date)->startOfDay());
-        } elseif ($request->filled('end_date')) {
-            $query->where('created_at', '<=', Carbon::parse($request->end_date)->endOfDay());
-        }
-        
-        // Apply service filter
-        if ($request->filled('service')) {
-            $query->where('service_name', $request->service);
-        }
-        
-        // Apply plan type filter
-        if ($request->filled('plan_type')) {
-            $query->where('plan_type', $request->plan_type);
-        }
-        
-        $bookings = $query->get();
-        
-        // Get all unique services for dropdown
-        $services = Booking::where('user_id', Auth::guard('user')->id())
-            ->distinct()
-            ->pluck('service_name')
-            ->filter()
-            ->values();
-        
-        return view('customer.billing.index', compact('bookings', 'services'));
+        $user = Auth::guard('user')->user();
+        $ledger = app(\App\Services\Billing\CustomerBillingLedger::class);
+        $filters = $request->only(['start_date', 'end_date', 'service', 'plan_type']);
+        $billingItems = collect($ledger->allRowsForUser((int) $user->id, $filters));
+        $services = $billingItems->pluck('service_name')->filter()->unique()->values();
+
+        return view('customer.billing.index', compact('billingItems', 'services'));
     }
 
     public function downloadInvoice($id)
@@ -1564,5 +2102,84 @@ class CustomerBookingController extends Controller
                 'message' => 'An error occurred while processing payment failure: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * @return \Illuminate\Http\JsonResponse
+     */
+    private function initiateLegacyRazorpayPayment(
+        ConsultationCheckoutIntents $checkoutIntents,
+        $user,
+        int $amount,
+        int $professionalId,
+        Rate $rate,
+        array $bookingData,
+        array $amounts,
+        string $phone,
+    ) {
+        $razorpayKey = config('services.razorpay.key');
+        $razorpaySecret = config('services.razorpay.secret');
+        if (! $razorpayKey || ! $razorpaySecret) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Payment gateway configuration error. Please contact support.',
+            ], 500);
+        }
+
+        $api = new Api($razorpayKey, $razorpaySecret);
+        $checkoutIntent = $checkoutIntents->begin((int) $user->id, $amount, [
+            'professional_id' => $professionalId,
+            'rate_id' => (int) $rate->id,
+            'plan_type' => $bookingData['plan_type'],
+            'booking_data' => $bookingData,
+            'gst_details' => [
+                'base_amount' => $amounts['base_amount'],
+                'cgst' => $amounts['cgst'],
+                'sgst' => $amounts['sgst'],
+                'igst' => $amounts['igst'],
+                'total_with_gst' => $amounts['total'],
+            ],
+            'phone' => $phone,
+            'benefits_applied' => false,
+        ]);
+
+        $order = $api->order->create([
+            'amount' => $amount,
+            'currency' => 'INR',
+            'payment_capture' => 1,
+            'notes' => [
+                'source' => 'web_consultation',
+                'user_id' => (string) $user->id,
+                'professional_id' => (string) $professionalId,
+                'rate_id' => (string) $rate->id,
+                'consultation_checkout_intent' => (string) $checkoutIntent->public_id,
+            ],
+        ]);
+
+        $checkoutIntents->attachOrder($checkoutIntent, (string) $order->id);
+        session(['razorpay_order_id' => $order->id, 'customer_phone' => $phone]);
+
+        $this->payments->rememberOrder($order->id, [
+            'source' => 'web_consultation',
+            'user_id' => $user->id,
+            'professional_id' => $professionalId,
+            'rate_id' => $rate->id,
+            'plan_type' => $bookingData['plan_type'],
+            'bookings' => $bookingData['bookings'],
+            'amounts' => $amounts,
+            'paise' => $amount,
+            'phone' => $phone,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'gateway' => PaymentGatewaySupport::DRIVER_RAZORPAY,
+            'order_id' => $order->id,
+            'amount' => $amount,
+            'key' => $razorpayKey,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $phone,
+        ]);
     }
 }

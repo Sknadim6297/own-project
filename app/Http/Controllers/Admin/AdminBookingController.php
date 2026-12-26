@@ -27,10 +27,16 @@ use Illuminate\Support\Str;
 use App\Mail\OtpVerificationMail;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
-use Razorpay\Api\Api;
+use App\Services\Payments\CashfreeMerchantOrders;
+use App\Services\Payments\ConsultationPaymentGateway;
+use App\Services\Payments\PaymentGatewaySupport;
 
 class AdminBookingController extends Controller
 {
+    public function __construct(private readonly ConsultationPaymentGateway $payments)
+    {
+    }
+
     public function index(Request $request)
     {
         // Start building the query
@@ -1101,44 +1107,56 @@ class AdminBookingController extends Controller
                 'total_with_gst' => $totalWithGst
             ]]);
 
-            $amount = $totalWithGst * 100; // Convert to paise for Razorpay
-            
-            // Check Razorpay credentials
-            $razorpayKey = config('services.razorpay.key');
-            $razorpaySecret = config('services.razorpay.secret');
-            
-            if (!$razorpayKey || !$razorpaySecret) {
-                Log::error('Razorpay configuration missing for admin booking', [
-                    'key_present' => !empty($razorpayKey),
-                    'secret_present' => !empty($razorpaySecret),
-                    'customer_id' => $customer->id
-                ]);
-                
+            $amount = (int) round($totalWithGst * 100);
+
+            if (! $this->payments->configured()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Payment gateway configuration error. Please contact support.'
+                    'message' => 'Payment gateway configuration error. Please contact support.',
                 ], 500);
             }
 
-            $api = new Api($razorpayKey, $razorpaySecret);
+            $merchantOrderId = CashfreeMerchantOrders::adminBooking((int) $customer->id);
+            $order = $this->payments->cashfree()->createOrder(
+                $merchantOrderId,
+                $amount,
+                [
+                    'customer_id' => 'user_'.$customer->id,
+                    'customer_name' => (string) $customer->name,
+                    'customer_email' => (string) $customer->email,
+                    'customer_phone' => (string) ($customer->phone ?? '9999999999'),
+                ],
+                ['notify_url' => url('/webhooks/cashfree')],
+                [
+                    'source' => 'admin_booking',
+                    'customer_id' => (string) $customer->id,
+                    'professional_id' => (string) session('admin_booking_professional_id'),
+                ],
+            );
 
-            $order = $api->order->create([
-                'amount' => $amount,
-                'currency' => 'INR',
-                'payment_capture' => 1
+            session(['admin_booking_cashfree_order_id' => $merchantOrderId]);
+            $this->payments->rememberOrder($merchantOrderId, [
+                'source' => 'admin_booking',
+                'user_id' => $customer->id,
+                'professional_id' => session('admin_booking_professional_id'),
+                'service_id' => session('admin_booking_service_id'),
+                'sub_service_id' => session('admin_booking_sub_service_id'),
+                'session_id' => session('admin_booking_session_id'),
+                'datetime_selections' => session('admin_booking_datetime_selections', []),
+                'gst_details' => session('admin_booking_gst_details', []),
+                'paise' => $amount,
             ]);
-
-            // Store order details in session
-            session(['admin_booking_razorpay_order_id' => $order->id]);
 
             return response()->json([
                 'status' => 'success',
-                'order_id' => $order->id,
+                'gateway' => PaymentGatewaySupport::DRIVER_CASHFREE,
+                'cashfree_mode' => $this->payments->cashfreeCheckoutMode(),
+                'payment_session_id' => $order['payment_session_id'] ?? null,
+                'order_id' => $merchantOrderId,
                 'amount' => $amount,
-                'key' => $razorpayKey,
                 'name' => $customer->name,
                 'email' => $customer->email,
-                'phone' => $customer->phone ?? '9999999999'
+                'phone' => $customer->phone ?? '9999999999',
             ]);
         } catch (\Exception $e) {
             Log::error('Admin booking payment initiation failed: ' . $e->getMessage(), [
@@ -1184,23 +1202,69 @@ class AdminBookingController extends Controller
 
         try {
             $request->validate([
-                'razorpay_payment_id' => 'required',
-                'razorpay_order_id' => 'required',
-                'razorpay_signature' => 'required'
+                'cashfree_order_id' => 'required|string|max:64',
             ]);
 
-            // Verify payment signature
-            $api = new Api(config('services.razorpay.key'), config('services.razorpay.secret'));
-            $attributes = [
-                'razorpay_order_id' => $request->razorpay_order_id,
-                'razorpay_payment_id' => $request->razorpay_payment_id,
-                'razorpay_signature' => $request->razorpay_signature
-            ];
+            $orderRef = (string) $request->cashfree_order_id;
+            $sessionOrderId = session('admin_booking_cashfree_order_id');
+            if ($sessionOrderId && $sessionOrderId !== $orderRef) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Payment order mismatch. Please restart checkout.',
+                ], 422);
+            }
 
-            $api->utility->verifyPaymentSignature($attributes);
-            Log::info('Payment signature verified successfully');
+            $intent = $this->payments->recallOrder($orderRef);
+            if (! is_array($intent)
+                || ($intent['source'] ?? '') !== 'admin_booking'
+                || (int) ($intent['user_id'] ?? 0) !== (int) session('admin_booking_customer_id')) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This payment does not belong to the current admin booking.',
+                ], 403);
+            }
 
-            $existingPaid = Booking::where('payment_id', $request->razorpay_payment_id)->first();
+            $result = app(\App\Services\Payments\CashfreePaymentReconciler::class)->reconcile($orderRef, [
+                'user_id' => (int) session('admin_booking_customer_id'),
+            ]);
+            if (($result['status'] ?? '') === 'finalized' && ! empty($result['record_id'])) {
+                return response()->json([
+                    'status' => 'success',
+                    'message' => ! empty($result['already_confirmed'])
+                        ? 'Payment already confirmed'
+                        : 'Payment verified and booking confirmed!',
+                    'booking_id' => $result['record_id'],
+                    'redirect' => route('admin.admin-booking.index').'?booking_created='.$result['record_id'],
+                ]);
+            }
+
+            $state = \App\Services\Payments\CashfreePaymentStatus::forMerchantOrder($orderRef);
+            if (($result['status'] ?? '') === 'recovery_required' || ($state['code'] ?? '') === 'review') {
+                return response()->json([
+                    'status' => 'review',
+                    'can_pay' => false,
+                    'payment_label' => $state['label'],
+                    'message' => $state['message'],
+                ], 409);
+            }
+
+            return response()->json([
+                'status' => 'error',
+                'can_pay' => (bool) ($state['can_pay'] ?? false),
+                'payment_label' => $state['label'] ?? null,
+                'message' => $result['message'] ?? $state['message'] ?? 'Payment is not confirmed yet.',
+            ], ($result['status'] ?? '') === 'ownership_mismatch' ? 403 : 409);
+
+            $gstDetails = session('admin_booking_gst_details', []);
+            $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) ($gstDetails['total_with_gst'] ?? 0)) * 100));
+            $verifiedPaymentId = $this->payments->cashfree()->capturedPaymentEvidence($orderRef, $expectedPaise)->paymentId;
+
+            $existingPaid = Booking::where('user_id', session('admin_booking_customer_id'))
+                ->where(function ($query) use ($verifiedPaymentId, $orderRef) {
+                    $query->where('payment_id', $verifiedPaymentId)
+                        ->orWhere('gateway_merchant_order_id', $orderRef);
+                })
+                ->first();
             if ($existingPaid) {
                 return response()->json([
                     'status' => 'success',
@@ -1210,25 +1274,15 @@ class AdminBookingController extends Controller
                 ]);
             }
 
-            $sessionOrderId = session('admin_booking_razorpay_order_id');
-            if ($sessionOrderId && $sessionOrderId !== $request->razorpay_order_id) {
+            $lock = Cache::lock('admin-booking-verify:'.$orderRef, 30);
+            if (! $lock->get()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Payment order mismatch. Please restart checkout.',
-                ], 422);
+                    'message' => 'This payment is already being confirmed. Please wait a moment.',
+                ], 409);
             }
 
-            $gstDetails = session('admin_booking_gst_details', []);
-            $expectedPaise = (int) round(((float) ($gstDetails['total_with_gst'] ?? 0)) * 100);
-            if ($expectedPaise > 0) {
-                $payment = $api->payment->fetch($request->razorpay_payment_id);
-                if ((int) ($payment['amount'] ?? 0) !== $expectedPaise) {
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => 'Payment amount mismatch. Booking was not confirmed.',
-                    ], 422);
-                }
-            }
+            try {
 
             // Payment verification successful, now create the booking
             DB::beginTransaction();
@@ -1304,7 +1358,7 @@ class AdminBookingController extends Controller
                 'igst_amount' => $gstDetails['igst'] ?? 0,
                 'payment_status' => 'paid',
                 'paid_status' => 'paid', // Add paid_status field
-                'payment_id' => $request->razorpay_payment_id, // Use payment_id field
+                'payment_id' => $verifiedPaymentId,
                 'booking_date' => $firstBookingDate->format('Y-m-d'),
                 'booking_time' => $datetimeSelections[0]['time_slot'] ?? '09:00',
                 'month' => $firstBookingDate->format('M'), // Add month field
@@ -1314,9 +1368,11 @@ class AdminBookingController extends Controller
                 'time_slot' => json_encode(array_column($datetimeSelections, 'time_slot')), // Add time_slot field
                 'status' => 'pending',
                 'created_by' => 'admin',
-                'razorpay_payment_id' => $request->razorpay_payment_id,
-                'razorpay_order_id' => $request->razorpay_order_id,
             ]);
+            $booking->payment_gateway = PaymentGatewaySupport::DRIVER_CASHFREE;
+            $booking->gateway_merchant_order_id = $orderRef;
+            $booking->is_sandbox_payment = PaymentGatewaySupport::isSandboxEnvironment();
+            $booking->save();
 
             Log::info('Booking created successfully', ['booking_id' => $booking->id]);
 
@@ -1343,10 +1399,11 @@ class AdminBookingController extends Controller
                 'admin_booking_amount',
                 'admin_booking_datetime_selections',
                 'admin_booking_gst_details',
-                'admin_booking_razorpay_order_id'
+                'admin_booking_cashfree_order_id'
             ]);
 
             DB::commit();
+            $this->payments->forgetOrder($orderRef);
 
             $redirectUrl = route('admin.admin-booking.index') . '?booking_created=' . $booking->id;
             Log::info('Payment verification successful, redirecting to', ['url' => $redirectUrl]);
@@ -1367,12 +1424,16 @@ class AdminBookingController extends Controller
                 'booking_id' => $booking->id,
                 'redirect' => $redirectUrl
             ]);
+            } finally {
+                $lock->release();
+            }
 
         } catch (\Exception $e) {
-            DB::rollback();
+            if (DB::transactionLevel() > 0) {
+                DB::rollback();
+            }
             Log::error('Admin booking payment verification failed: ' . $e->getMessage(), [
-                'payment_id' => $request->razorpay_payment_id ?? null,
-                'order_id' => $request->razorpay_order_id ?? null,
+                'order_id' => $request->cashfree_order_id ?? null,
                 'error_message' => $e->getMessage(),
                 'stack_trace' => $e->getTraceAsString(),
                 'session_data' => [

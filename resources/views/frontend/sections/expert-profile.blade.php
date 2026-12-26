@@ -414,23 +414,29 @@
                     <div class="radio_select">
                         @foreach($availabilities as $availability)
                             @php
-                                $monthFull = $availability->month;
+                                $monthFull = strtolower(trim((string) $availability->month));
                                 $monthMap = [
-                                    'January' => 'jan', 'February' => 'feb', 'March' => 'mar',
-                                    'April' => 'apr', 'May' => 'may', 'June' => 'jun',
-                                    'July' => 'jul', 'August' => 'aug', 'September' => 'sep',
-                                    'October' => 'oct', 'November' => 'nov', 'December' => 'dec'
+                                    'january' => 'jan', 'february' => 'feb', 'march' => 'mar',
+                                    'april' => 'apr', 'may' => 'may', 'june' => 'jun',
+                                    'july' => 'jul', 'august' => 'aug', 'september' => 'sep',
+                                    'october' => 'oct', 'november' => 'nov', 'december' => 'dec',
+                                    'jan' => 'jan', 'feb' => 'feb', 'mar' => 'mar',
+                                    'apr' => 'apr', 'jun' => 'jun', 'jul' => 'jul',
+                                    'aug' => 'aug', 'sep' => 'sep', 'oct' => 'oct',
+                                    'nov' => 'nov', 'dec' => 'dec',
                                 ];
                                 if (preg_match('/^\d{4}-(\d{2})$/', $monthFull, $matches)) {
                                     $monthNum = (int) $matches[1];
-                                    $monthNames = array_keys($monthMap);
-                                    $monthAbbr = $monthNum >= 1 && $monthNum <= 12 ? $monthMap[$monthNames[$monthNum - 1]] : 'jan';
+                                    $abbrs = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+                                    $monthAbbr = $monthNum >= 1 && $monthNum <= 12 ? $abbrs[$monthNum - 1] : 'jan';
                                 } else {
-                                    $monthAbbr = 'jan';
-                                    foreach ($monthMap as $full => $abbr) {
-                                        if (stripos($monthFull, $full) !== false) {
-                                            $monthAbbr = $abbr;
-                                            break;
+                                    $monthAbbr = $monthMap[$monthFull] ?? 'jan';
+                                    if ($monthAbbr === 'jan' && $monthFull !== 'jan' && $monthFull !== 'january') {
+                                        foreach ($monthMap as $full => $abbr) {
+                                            if (strlen($full) > 3 && str_contains($monthFull, $full)) {
+                                                $monthAbbr = $abbr;
+                                                break;
+                                            }
                                         }
                                     }
                                 }

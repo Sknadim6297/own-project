@@ -127,7 +127,7 @@
 @endsection
 
 @section('script')
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
 <!-- Add SweetAlert CDN -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -148,173 +148,70 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(data => {
             console.log('Payment initialization response:', data);
             
+            if (data && (data.gateway === 'free' || (data.status === 'success' && data.booking_id))) {
+                window.location.href = data.redirect || @json(route('user.event.booking.success'));
+                return;
+            }
+
             if (!data || !data.order_id) {
                 console.error('Payment initialization failed:', data);
                 
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
                         title: 'Payment Setup Failed',
-                        text: 'Unable to initialize payment. Please try again.',
+                        text: data?.message || 'Unable to initialize payment. Please try again.',
                         icon: 'error',
                         confirmButtonText: 'Try Again'
                     });
                 } else {
-                    alert('Payment initialization failed. Please try again.');
+                    alert(data?.message || 'Payment initialization failed. Please try again.');
                 }
                 return;
             }
 
-            const options = {
-                key: data.key,
-                amount: data.amount,
-                currency: "INR",
-                name: "Your Website",
-                description: "Event Booking",
-                image: "{{ asset('frontend/assets/img/logo.png') }}",
-                order_id: data.order_id,
-                handler: function (response) {
-                    console.log('Payment successful, verifying...', response);
-                    
-                    // Show loading state
+            const verifyPayload = (payload) => fetch("{{ route('user.booking.payment.success') }}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            }).then(res => res.json()).then(data => {
+                if (data.status === 'success') {
                     if (typeof Swal !== 'undefined') {
                         Swal.fire({
-                            title: 'Verifying Payment...',
-                            text: 'Please wait while we confirm your payment.',
-                            icon: 'info',
-                            allowOutsideClick: false,
-                            allowEscapeKey: false,
-                            didOpen: () => {
-                                Swal.showLoading();
-                            }
+                            title: 'Booking Confirmed!',
+                            text: 'Your event booking has been confirmed successfully.',
+                            icon: 'success',
+                            confirmButtonText: 'View Booking',
+                            allowOutsideClick: false
+                        }).then(() => {
+                            window.location.href = "{{ route('user.event.booking.success') }}";
                         });
+                    } else {
+                        window.location.href = "{{ route('user.event.booking.success') }}";
                     }
-                    
-                    fetch("{{ route('user.booking.payment.success') }}", {
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            razorpay_payment_id: response.razorpay_payment_id,
-                            razorpay_order_id: response.razorpay_order_id,
-                            razorpay_signature: response.razorpay_signature
-                        })
-                    })
-                    .then(res => {
-                        console.log('Payment verification response status:', res.status);
-                        return res.json();
-                    })
-                    .then(data => {
-                        console.log('Payment verification response:', data);
-                        
-                        if (data.status === 'success') {
-                            // Show success message
-                            if (typeof Swal !== 'undefined') {
-                                Swal.fire({
-                                    title: 'Booking Confirmed!',
-                                    text: 'Your event booking has been confirmed successfully.',
-                                    icon: 'success',
-                                    confirmButtonText: 'View Booking',
-                                    allowOutsideClick: false
-                                }).then(() => {
-                                    window.location.href = "{{ route('user.event.booking.success') }}";
-                                });
-                            } else {
-                                alert('Booking confirmed successfully!');
-                                window.location.href = "{{ route('user.event.booking.success') }}";
-                            }
-                        } else {
-                            console.error('Payment verification failed:', data);
-                            
-                            // Show appropriate error message
-                            const message = data.message || 'Payment verification failed.';
-                            if (typeof Swal !== 'undefined') {
-                                Swal.fire({
-                                    title: 'Payment Verification Failed',
-                                    text: message,
-                                    icon: 'error',
-                                    showCancelButton: true,
-                                    confirmButtonText: 'Contact Support',
-                                    cancelButtonText: 'Try Again',
-                                    confirmButtonColor: '#dc3545'
-                                }).then((result) => {
-                                    if (result.isConfirmed) {
-                                        showContactSupportDialog();
-                                    }
-                                });
-                            } else {
-                                alert(message);
-                            }
-                        }
-                    })
-                    .catch(error => {
-                        console.error('Network error during payment verification:', error);
-                        
-                        if (typeof Swal !== 'undefined') {
-                            Swal.fire({
-                                title: 'Connection Error',
-                                text: 'Unable to verify payment. Please check your connection and contact support if the issue persists.',
-                                icon: 'error',
-                                confirmButtonText: 'Contact Support'
-                            }).then(() => {
-                                showContactSupportDialog();
-                            });
-                        } else {
-                            alert('Connection error during payment verification. Please contact support.');
-                        }
+                } else if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        title: 'Payment Not Confirmed',
+                        text: data.message || 'Payment is not confirmed yet. Please complete checkout or try again.',
+                        icon: 'info',
+                        confirmButtonText: 'OK'
                     });
-                },
-                prefill: {
-                    name: "{{ $user->name ?? '' }}",
-                    email: "{{ $user->email ?? '' }}",
-                    contact: "{{ $bookingData['phone'] ?? '' }}"
-                },
-                theme: {
-                    color: "#8a0f4d"
                 }
-            };
-
-            const rzp = new Razorpay(options);
-            rzp.on('payment.failed', function (response) {
-                // First log the failure and send notifications
-                fetch("{{ route('user.customer.booking.payment.failed') }}", {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        razorpay_payment_id: response.error.metadata?.payment_id || null,
-                        razorpay_order_id: response.error.metadata?.order_id || null,
-                        error_code: response.error.code,
-                        error_description: response.error.description,
-                        error_source: response.error.source,
-                        error_step: response.error.step,
-                        error_reason: response.error.reason,
-                        send_notifications: true // Flag to send notifications to admin/professional
-                    })
-                })
-                .then(res => res.json())
-                .then(data => {
-                    // Enhanced payment failure handling with better UX
-                    showPaymentFailureDialog(response.error, data);
-                })
-                .catch((error) => {
-                    console.error('Error logging payment failure:', error);
-                    showPaymentFailureDialog(response.error, null);
-                });
+                return data;
             });
 
-            // Handle general payment errors (network issues, etc.)
-            rzp.on('payment.error', function (response) {
-                console.error('Payment Error:', response);
-                showGenericPaymentError();
+            const cashfree = Cashfree({ mode: data.cashfree_mode || 'sandbox' });
+            cashfree.checkout({
+                paymentSessionId: data.payment_session_id,
+                redirectTarget: '_modal',
+            }).then(() => {
+                verifyPayload({ cashfree_order_id: data.order_id });
+            }).catch(() => {
+                verifyPayload({ cashfree_order_id: data.order_id });
             });
-
-            rzp.open();
         })
         .catch(err => {
             console.error(err);

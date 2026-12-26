@@ -150,7 +150,12 @@ class BookingConfirmation
             'Order reference' => $booking?->razorpay_order_id,
             'Payment reference' => $booking?->payment_id,
             'Payment date & time' => self::timestamp($booking?->paid_date ?? $booking?->created_at),
-            'Payment gateway' => $booking?->is_mock_payment ? 'YuktiOne mock gateway (development only)' : 'Razorpay',
+            'Payment gateway' => match (true) {
+                (bool) ($booking?->is_mock_payment) => 'YuktiOne mock gateway (development only)',
+                (bool) ($booking?->is_sandbox_payment) => 'Cashfree Sandbox (test transaction)',
+                $booking?->payment_gateway === 'cashfree' => 'Cashfree',
+                default => 'Razorpay (historical)',
+            },
         ]);
     }
 

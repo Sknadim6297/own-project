@@ -189,7 +189,7 @@
                 @endif
             @endif
             <label class="yre-phone-label" for="phone">Contact number for this booking</label>
-            <input class="yre-phone" type="tel" id="phone" name="phone" value="{{ ($mockService ?? null) ? old('phone', $bookingData['mock_details']['phone'] ?? '') : '' }}" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" autocomplete="tel" inputmode="numeric" @required($mockService ?? false) oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
+            <input class="yre-phone" type="tel" id="phone" name="phone" value="{{ ($mockService ?? null) ? old('phone', $bookingData['mock_details']['phone'] ?? '') : old('phone', session('customer_phone', auth('user')->user()->phone ?? '')) }}" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" autocomplete="tel" inputmode="numeric" @required($mockService ?? false) oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
             <button type="button" class="yre-pay booking" @disabled($slotProblem ?? null)>Pay and book</button>
             @if($mockService ?? null)
                 <button type="submit" class="yre-save">Save booking</button>
@@ -198,7 +198,7 @@
             <a class="yre-change" href="{{ route('user.reset-booking') }}">Change booking</a>
             <p class="yre-fine">Up to &#8377;100 credit can be used per session. Credit use remains unavailable until the payment and reward policies are approved.</p>
         </article>
-        @if (config('services.consultation_gateway.driver') === 'razorpay')
+        @if (in_array(config('services.consultation_gateway.driver'), ['razorpay', 'cashfree'], true))
             @include('customer.booking.partials.payment-processing')
         @endif
     @else
@@ -215,6 +215,9 @@
 @section('script')
 @if (config('services.consultation_gateway.driver') === 'razorpay')
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+@endif
+@if (config('services.consultation_gateway.driver') === 'cashfree')
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
 @endif
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
@@ -257,10 +260,301 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    let cashfreeCheckoutLock = false;
+    let cashfreePollTimer = null;
+    let cashfreePollDeadline = 0;
+    let cashfreeActiveOrderId = null;
+    let cashfreeActiveAmount = 0;
+    let cashfreeCheckoutPayload = null;
+    let cashfreeOriginalText = '';
+    let cashfreeVerifyInFlight = false;
+    let cashfreeCheckoutSeen = false;
+
+    function stopCashfreePolling() {
+        if (cashfreePollTimer) {
+            clearInterval(cashfreePollTimer);
+            cashfreePollTimer = null;
+        }
+        cashfreePollDeadline = 0;
+    }
+
+    function cashfreeFetch(url, body) {
+        return fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfTokenValue,
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify(body),
+        }).then(res => res.json());
+    }
+
+    function cashfreeCheckoutVisible() {
+        return Boolean(document.querySelector('iframe[src*="cashfree"], iframe[id*="cashfree"], [id*="cashfree-modal"], .cashfree-checkout'));
+    }
+
+    function startCashfreeCheckout(data, originalText) {
+        const processing = window.YkPaymentProcessing;
+        if (!processing) return;
+        const amountPaise = Number(data.amount || cashfreeActiveAmount || 0);
+        const amountLabel = amountPaise ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amountPaise / 100) : '';
+        const merchantOrderId = data.order_id;
+        cashfreeActiveOrderId = merchantOrderId;
+        cashfreeActiveAmount = amountPaise;
+        cashfreeCheckoutPayload = data;
+        cashfreeOriginalText = originalText || cashfreeOriginalText || bookingBtn.innerHTML;
+
+        const showUnpaid = (message) => {
+            cashfreeCheckoutLock = false;
+            bookingBtn.disabled = false;
+            bookingBtn.innerHTML = originalText || bookingBtn.innerHTML;
+            processing.show({
+                tone: 'pending',
+                title: 'Payment Not Completed',
+                message: message || 'This checkout is still unpaid. Continue payment to confirm the booking.',
+                amount: amountLabel,
+                actions: [
+                    { label: 'Continue payment', primary: true, onClick: function () { bookingBtn.click(); } },
+                    { label: 'My Bookings', href: @json(route('user.my-bookings')) },
+                ],
+            });
+        };
+
+        const finishPaid = () => {
+            if (cashfreeVerifyInFlight) return;
+            cashfreeVerifyInFlight = true;
+            stopCashfreePolling();
+            processing.show({
+                title: 'Processing Your Payment',
+                message: 'Please wait while we verify your payment and confirm your booking.',
+                detail: 'Verifying with Cashfree…',
+                amount: amountLabel,
+            });
+            cashfreeFetch("{{ route('user.booking.verify-payment') }}", { cashfree_order_id: merchantOrderId })
+                .then(verifyData => {
+                    if (verifyData && verifyData.status === 'success') {
+                        processing.close();
+                        window.location.href = verifyData.redirect || verifyData.redirect_url || "{{ route('user.booking.success') }}";
+                        return;
+                    }
+                    cashfreeVerifyInFlight = false;
+                    cashfreeCheckoutLock = false;
+                    bookingBtn.disabled = false;
+                    processing.show({
+                        tone: verifyData && verifyData.payment_state === 'pending' ? 'pending' : 'error',
+                        title: verifyData && verifyData.payment_state === 'pending' ? 'Payment Verification Pending' : 'Payment Not Confirmed',
+                        message: (verifyData && verifyData.message) || 'We could not confirm this payment yet.',
+                        amount: amountLabel,
+                        actions: [
+                            { label: 'Check My Bookings', href: @json(route('user.my-bookings')), primary: true },
+                        ],
+                    });
+                })
+                .catch(() => {
+                    cashfreeVerifyInFlight = false;
+                    processing.show({
+                        tone: 'pending',
+                        title: 'Payment Verification Pending',
+                        message: 'We could not reach our server to confirm payment. Please check My Bookings shortly.',
+                        actions: [
+                            { label: 'Check My Bookings', href: @json(route('user.my-bookings')), primary: true },
+                        ],
+                    });
+                });
+        };
+
+        const applyStatus = (statusData, fromPoll) => {
+            const state = statusData && statusData.payment_state;
+            if (state === 'paid' || (statusData && statusData.status === 'success' && state === 'paid')) {
+                finishPaid();
+                return true;
+            }
+            if (state === 'expired') {
+                stopCashfreePolling();
+                cashfreeCheckoutLock = false;
+                bookingBtn.disabled = false;
+                processing.show({
+                    tone: 'error',
+                    title: 'Checkout Expired',
+                    message: statusData.message || 'This checkout expired before payment was completed.',
+                    actions: [
+                        { label: 'Retry payment', href: @json(route('user.booking')), primary: true },
+                    ],
+                });
+                return true;
+            }
+            if (cashfreeCheckoutVisible()) {
+                cashfreeCheckoutSeen = true;
+            }
+            const checkoutClosed = cashfreeCheckoutSeen && !cashfreeCheckoutVisible();
+            if ((state === 'failed' || state === 'dropped' || state === 'unpaid') && (!fromPoll || checkoutClosed)) {
+                stopCashfreePolling();
+                showUnpaid(statusData.message);
+                return true;
+            }
+            if (cashfreePollDeadline && Date.now() > cashfreePollDeadline) {
+                stopCashfreePolling();
+                cashfreeCheckoutLock = false;
+                bookingBtn.disabled = false;
+                if (state === 'pending') {
+                    processing.show({
+                        tone: 'pending',
+                        title: 'Payment Verification Pending',
+                        message: statusData.message || 'Payment is still being confirmed. Please check My Bookings before paying again.',
+                        actions: [
+                            { label: 'Check My Bookings', href: @json(route('user.my-bookings')), primary: true },
+                        ],
+                    });
+                } else {
+                    showUnpaid(statusData && statusData.message);
+                }
+                return true;
+            }
+            return false;
+        };
+
+        const pollStatus = (fromPoll) => {
+            if (!cashfreeActiveOrderId || cashfreeVerifyInFlight) return;
+            cashfreeFetch("{{ route('user.booking.cashfree.status') }}", { cashfree_order_id: cashfreeActiveOrderId })
+                .then(statusData => applyStatus(statusData, fromPoll))
+                .catch(() => {});
+        };
+
+        const startPolling = () => {
+            stopCashfreePolling();
+            cashfreePollDeadline = Date.now() + 8 * 60 * 1000;
+            cashfreePollTimer = setInterval(() => pollStatus(true), 5000);
+            pollStatus(true);
+        };
+
+        if (data.checkout_state === 'paid') {
+            finishPaid();
+            return;
+        }
+        if (data.checkout_state === 'expired') {
+            applyStatus({ payment_state: 'expired', message: 'This checkout expired before payment was completed.' }, false);
+            return;
+        }
+        if (data.checkout_state === 'pending') {
+            cashfreeCheckoutLock = true;
+            bookingBtn.disabled = true;
+            processing.show({
+                tone: 'pending',
+                title: 'Payment Verification Pending',
+                message: 'Payment is still being confirmed with Cashfree.',
+                amount: amountLabel,
+            });
+            startPolling();
+            return;
+        }
+
+        if (cashfreeCheckoutLock) {
+            startPolling();
+            return;
+        }
+        cashfreeCheckoutLock = true;
+        cashfreeCheckoutSeen = false;
+
+        processing.show({
+            title: 'Opening Secure Checkout',
+            message: 'Cashfree will open in a secure window.',
+            detail: 'Complete payment without closing this page.',
+            amount: amountLabel,
+        });
+
+        const cashfree = Cashfree({ mode: data.cashfree_mode || 'sandbox' });
+        const checkoutPromise = cashfree.checkout({
+            paymentSessionId: data.payment_session_id,
+            redirectTarget: '_modal',
+        });
+        processing.close();
+        startPolling();
+
+        checkoutPromise.then((result) => {
+            if (result && result.redirect) {
+                processing.show({
+                    title: 'Processing Your Payment',
+                    message: 'Please wait while Cashfree returns you to YuktiOne.',
+                    detail: 'Confirming your transaction with Cashfree…',
+                    amount: amountLabel,
+                });
+                return;
+            }
+            pollStatus(false);
+        }).catch(() => {
+            pollStatus(false);
+        });
+    }
+
+    function recoverCashfreeCheckout() {
+        if (!cashfreeActiveOrderId || cashfreeVerifyInFlight) return;
+        cashfreeFetch("{{ route('user.booking.cashfree.status') }}", { cashfree_order_id: cashfreeActiveOrderId })
+            .then(statusData => {
+                const state = statusData && statusData.payment_state;
+                if (state === 'paid') {
+                    startCashfreeCheckout({
+                        order_id: cashfreeActiveOrderId,
+                        amount: cashfreeActiveAmount,
+                        checkout_state: 'paid',
+                    }, cashfreeOriginalText || bookingBtn.innerHTML);
+                    return;
+                }
+                if (cashfreeCheckoutLock) {
+                    return;
+                }
+                if (state === 'expired') {
+                    startCashfreeCheckout({
+                        order_id: cashfreeActiveOrderId,
+                        amount: cashfreeActiveAmount,
+                        checkout_state: 'expired',
+                    }, cashfreeOriginalText || bookingBtn.innerHTML);
+                    return;
+                }
+                if (state === 'pending') {
+                    startCashfreeCheckout({
+                        order_id: cashfreeActiveOrderId,
+                        amount: cashfreeActiveAmount,
+                        checkout_state: 'pending',
+                    }, cashfreeOriginalText || bookingBtn.innerHTML);
+                    return;
+                }
+                if (state === 'unpaid' || state === 'dropped' || state === 'failed') {
+                    cashfreeCheckoutLock = false;
+                    bookingBtn.disabled = false;
+                    if (cashfreeOriginalText) bookingBtn.innerHTML = cashfreeOriginalText;
+                    window.YkPaymentProcessing && window.YkPaymentProcessing.show({
+                        tone: 'pending',
+                        title: 'Payment Not Completed',
+                        message: (statusData && statusData.message) || 'This checkout is still unpaid. Continue payment to confirm the booking.',
+                        actions: [
+                            { label: 'Continue payment', primary: true, onClick: function () { bookingBtn.click(); } },
+                            { label: 'My Bookings', href: @json(route('user.my-bookings')) },
+                        ],
+                    });
+                }
+            })
+            .catch(() => {});
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) recoverCashfreeCheckout();
+    });
+    window.addEventListener('focus', recoverCashfreeCheckout);
+    window.addEventListener('pagehide', stopCashfreePolling);
+    window.addEventListener('beforeunload', stopCashfreePolling);
+
+    const recoveredCashfreeOrderId = @json(session('checkout_merchant_order_id'));
+    if (recoveredCashfreeOrderId) {
+        cashfreeActiveOrderId = recoveredCashfreeOrderId;
+        recoverCashfreeCheckout();
+    }
+
     if (bookingBtn) {
         bookingBtn.addEventListener('click', function (e) {
             e.preventDefault();
-            if (bookingBtn.disabled || (mockForm && !mockForm.reportValidity())) return;
+            if (bookingBtn.disabled || cashfreeCheckoutLock || (mockForm && !mockForm.reportValidity())) return;
 
             const phoneElement = document.getElementById('phone');
             if (!phoneElement) {
@@ -299,6 +593,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (data.status === 'success') {
                     if (data.gateway === 'mock') {
                         window.location.assign(data.checkout_url);
+                        return;
+                    }
+                    if (data.gateway === 'cashfree') {
+                        bookingBtn.innerHTML = originalText;
+                        bookingBtn.disabled = true;
+                        startCashfreeCheckout(data, originalText);
                         return;
                     }
                     // Reset button before showing Razorpay

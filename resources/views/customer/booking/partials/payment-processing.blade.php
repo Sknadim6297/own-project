@@ -1,3 +1,4 @@
+@include('customer.booking.partials.booking-result.payment-button-overrides')
 @push('styles')
 <style>
     .ykpp{width:min(calc(100% - 32px),420px);max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:24px;background:#fff;color:#1F1F1F;box-shadow:0 30px 70px -28px rgb(90 9 50 / .45),0 2px 10px rgb(110 11 60 / .08);overflow:auto;font-family:"DM Sans",sans-serif}
@@ -33,8 +34,9 @@
     .ykpp-actions{display:grid;gap:10px;width:100%;margin-top:8px}
     .ykpp-actions:empty{display:none}
     .ykpp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 18px;border-radius:999px;border:1px solid #8A0F4D;background:#fff;color:#8A0F4D;font:600 15px/1.2 "DM Sans",sans-serif;text-decoration:none;cursor:pointer}
-    .ykpp-btn--primary{background:#8A0F4D;color:#fff}
-    .ykpp-btn--primary:hover{background:#6E0B3C;border-color:#6E0B3C;color:#fff}
+    .ykpp-btn--primary{background:#8A0F4D;color:#FFFFFF}
+    .ykpp-btn--primary:hover{background:#6E0B3C;border-color:#6E0B3C;color:#FFFFFF}
+    .ykpp-btn--primary:active,.ykpp-btn--primary:focus,.ykpp-btn--primary:focus-visible{color:#FFFFFF}
     .ykpp-btn:not(.ykpp-btn--primary):hover{background:#F8EAF1;color:#8A0F4D}
     .ykpp-btn:focus-visible{outline:3px solid rgb(138 15 77 / .35);outline-offset:2px}
     .ykpp-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

@@ -7,6 +7,9 @@ use App\Models\Plan;
 use App\Models\ProfessionalPlanPurchase;
 use App\Models\Admin;
 use App\Notifications\PlanPurchaseNotification;
+use App\Services\Payments\CashfreeMerchantOrders;
+use App\Services\Payments\ConsultationPaymentGateway;
+use App\Services\Payments\PaymentGatewaySupport;
 use App\Services\Payments\RazorpayPaymentGuard;
 use App\Services\Professional\ProfessionalModuleException;
 use App\Services\Professional\ProfessionalPlanManager;
@@ -18,7 +21,7 @@ use Carbon\Carbon;
     class PlanController extends Controller
     {
         public function __construct(
-            private readonly RazorpayPaymentGuard $payments,
+            private readonly ConsultationPaymentGateway $payments,
             private readonly ProfessionalPlanManager $plans,
         ) {
         }
@@ -120,7 +123,7 @@ use Carbon\Carbon;
                 $plan = $this->plans->findEligiblePlan($professional, (int) $id);
 
                 $validator = \Validator::make($request->all(), [
-                    'payment_method' => 'required|in:razorpay,stripe,manual',
+                    'payment_method' => 'required|in:razorpay,cashfree,stripe,manual',
                     'payment_screenshot' => 'nullable|image|mimes:jpeg,png,jpg|max:5120',
                 ]);
 
@@ -175,8 +178,8 @@ use Carbon\Carbon;
             }
 
             // Redirect to payment gateway based on method
-            if ($request->payment_method === 'razorpay') {
-                return $this->initiateRazorpayPayment($purchase);
+            if (in_array($request->payment_method, ['razorpay', 'cashfree'], true)) {
+                return $this->initiateCashfreePayment($purchase);
             } elseif ($request->payment_method === 'stripe') {
                 return $this->initiateStripePayment($purchase);
             } else {
@@ -211,54 +214,55 @@ use Carbon\Carbon;
             }
         }
 
-        /**
-         * Initiate Razorpay payment
-         */
-        private function initiateRazorpayPayment($purchase)
+        private function initiateCashfreePayment($purchase)
         {
             try {
-                // Check Razorpay credentials
-                $razorpayKey = config('services.razorpay.key');
-                $razorpaySecret = config('services.razorpay.secret');
-                
-                if (!$razorpayKey || !$razorpaySecret) {
+                if (! $this->payments->configured()) {
                     return redirect()->back()->with('error', 'Payment gateway configuration error. Please contact support.');
                 }
 
-                // Razorpay integration
-                $api = new \Razorpay\Api\Api($razorpayKey, $razorpaySecret);
+                $professional = Auth::user();
+                $payablePaise = (int) round(((float) $purchase->price) * 100);
+                $merchantOrderId = CashfreeMerchantOrders::professionalPlan((int) $purchase->id);
+                $order = $this->payments->cashfree()->createOrder(
+                    $merchantOrderId,
+                    $payablePaise,
+                    [
+                        'customer_id' => 'pro_'.$professional->id,
+                        'customer_name' => (string) $professional->name,
+                        'customer_email' => (string) $professional->email,
+                        'customer_phone' => (string) ($professional->phone ?? '9999999999'),
+                    ],
+                    ['notify_url' => url('/webhooks/cashfree')],
+                    ['purchase_id' => (string) $purchase->id],
+                );
 
-                $orderData = [
-                    'receipt' => 'plan_' . $purchase->id . '_' . time(),
-                    'amount' => $purchase->price * 100, // Amount in paise
-                    'currency' => 'INR',
-                    'notes' => [
-                        'purchase_id' => $purchase->id,
-                        'plan_name' => $purchase->plan_name,
-                        'professional_id' => $purchase->professional_id,
-                    ]
-                ];
-
-                $razorpayOrder = $api->order->create($orderData);
-
-                $this->payments->rememberOrder($razorpayOrder['id'], [
+                $purchase->update(['payment_method' => 'cashfree']);
+                $this->payments->rememberOrder($merchantOrderId, [
                     'source' => 'professional_plan',
-                    'user_id' => null,
                     'professional_id' => $purchase->professional_id,
                     'purchase_id' => $purchase->id,
-                    'paise' => (int) round(((float) $purchase->price) * 100),
+                    'paise' => $payablePaise,
                 ]);
-                
-                // Razorpay order created successfully (logging removed)
-                
+
                 return view('professional.plans.razorpay', [
                     'purchase' => $purchase,
-                    'order' => $razorpayOrder,
-                    'razorpayKey' => $razorpayKey,
+                    'order' => $order + ['id' => $merchantOrderId, 'amount' => $payablePaise],
+                    'gateway' => PaymentGatewaySupport::DRIVER_CASHFREE,
+                    'cashfreeMode' => $this->payments->cashfreeCheckoutMode(),
+                    'paymentSessionId' => $order['payment_session_id'] ?? null,
                 ]);
             } catch (\Exception $e) {
-                return redirect()->back()->with('error', 'Payment initialization failed: ' . $e->getMessage());
+                return redirect()->back()->with('error', 'Payment initialization failed: '.$e->getMessage());
             }
+        }
+
+        /**
+         * Initiate Razorpay payment (legacy)
+         */
+        private function initiateRazorpayPayment($purchase)
+        {
+            return redirect()->back()->with('error', 'Razorpay checkout is no longer available. Please use Cashfree.');
         }
 
         /**
@@ -276,10 +280,9 @@ use Carbon\Carbon;
         public function razorpayCallback(Request $request)
         {
             try {
+                $isCashfree = true;
                 $validator = \Validator::make($request->all(), [
-                    'razorpay_payment_id' => 'required',
-                    'razorpay_order_id' => 'required',
-                    'razorpay_signature' => 'required',
+                    'cashfree_order_id' => 'required|string|max:64',
                     'purchase_id' => 'required|exists:professional_plan_purchases,id',
                 ]);
 
@@ -322,78 +325,22 @@ use Carbon\Carbon;
                         ->with('success', 'Payment already confirmed.');
                 }
 
-                $attributes = [
-                    'razorpay_order_id' => $request->razorpay_order_id,
-                    'razorpay_payment_id' => $request->razorpay_payment_id,
-                    'razorpay_signature' => $request->razorpay_signature
-                ];
-
-                $this->payments->verifyCheckoutSignature($attributes);
-
-                $intent = $this->payments->recallOrder($request->razorpay_order_id);
-                if (is_array($intent) && (int) ($intent['purchase_id'] ?? 0) !== (int) $purchase->id) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Payment order mismatch for this purchase.',
-                    ], 422);
-                }
-
-                $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) $purchase->price) * 100));
-                if ($expectedPaise > 0) {
-                    $this->payments->assertCapturedAmount($request->razorpay_payment_id, $expectedPaise);
-                }
-
-                $duplicate = ProfessionalPlanPurchase::where('payment_id', $request->razorpay_payment_id)->first();
-                if ($duplicate) {
-                    if ($request->ajax() || $request->wantsJson()) {
-                        return response()->json([
-                            'success' => true,
-                            'status' => 'success',
-                            'message' => 'Payment already confirmed.',
-                            'redirect' => route('professional.plans.success', $duplicate->id),
-                        ]);
-                    }
-
-                    return redirect()->route('professional.plans.success', $duplicate->id);
-                }
-
-                $lock = Cache::lock('plan-verify:'.$request->razorpay_order_id, 30);
-                if (! $lock->get()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'This payment is already being confirmed. Please wait a moment.',
-                    ], 409);
-                }
-
-                try {
-                // Payment successful
-                $purchase->update([
-                    'payment_status' => 'success',
-                    'payment_id' => $request->razorpay_payment_id,
+                $orderRef = (string) $request->cashfree_order_id;
+                $result = app(\App\Services\Payments\CashfreePaymentReconciler::class)->reconcile($orderRef, [
+                    'professional_id' => (int) $purchase->professional_id,
+                    'purchase_id' => (int) $purchase->id,
                 ]);
+                if (($result['status'] ?? '') !== 'finalized') {
+                    $state = \App\Services\Payments\CashfreePaymentStatus::forMerchantOrder($orderRef);
+                    $review = ($result['status'] ?? '') === 'recovery_required' || ($state['code'] ?? '') === 'review';
 
-                // Expire any existing active plans for this professional now that payment is successful
-                ProfessionalPlanPurchase::where('professional_id', $purchase->professional_id)
-                    ->where('id', '!=', $purchase->id)
-                    ->where('payment_status', 'success')
-                    ->where(function($q) {
-                        $q->whereNull('end_date')
-                        ->orWhere('end_date', '>', Carbon::now());
-                    })
-                    ->update(['end_date' => Carbon::now()]);
-
-                if (!$purchase->start_date) {
-                    $purchase->start_date = Carbon::now();
+                    return response()->json([
+                        'success' => false,
+                        'can_pay' => $review ? false : (bool) ($state['can_pay'] ?? false),
+                        'payment_label' => $state['label'] ?? null,
+                        'message' => $review ? $state['message'] : ($result['message'] ?? $state['message'] ?? 'Payment is not confirmed yet.'),
+                    ], ($result['status'] ?? '') === 'ownership_mismatch' ? 403 : 409);
                 }
-
-                if (!$purchase->end_date && $purchase->plan && $purchase->plan->validity_days) {
-                    $purchase->end_date = Carbon::now()->addDays($purchase->plan->validity_days);
-                }
-
-                $purchase->save();
-                $this->payments->forgetOrder((string) $request->razorpay_order_id);
-
-                // Razorpay payment verified successfully (logging removed)
 
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json([
@@ -406,9 +353,6 @@ use Carbon\Carbon;
 
                 return redirect()->route('professional.plans.success', $purchase->id)
                     ->with('success', 'Payment successful! Your plan is now active.');
-                } finally {
-                    $lock->release();
-                }
 
             } catch (\Razorpay\Api\Errors\SignatureVerificationError $e) {
                 if (isset($purchase)) {
@@ -426,15 +370,11 @@ use Carbon\Carbon;
                     ->with('error', 'Payment verification failed. Please contact support.');
 
             } catch (\Exception $e) {
-                if (isset($purchase)) {
-                    $purchase->update(['payment_status' => 'failed']);
-                }
-
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'An error occurred during payment processing. Please contact support.'
-                    ], 500);
+                        'message' => 'Payment is not confirmed yet. Please complete checkout or try again.'
+                    ], 409);
                 }
 
                 return redirect()->route('professional.plans.index')

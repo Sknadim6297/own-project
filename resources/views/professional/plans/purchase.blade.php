@@ -84,12 +84,12 @@
                     <h5 class="font-semibold text-brand-950">Select Payment Method:</h5>
                     
                     <label class="payment-option flex cursor-pointer items-center gap-4 rounded-xl border border-brand-100 p-4 transition hover:border-brand-300 hover:bg-brand-50/60">
-                        <input class="form-check-input accent-brand-700" type="radio" name="payment_method" id="razorpay" value="razorpay" checked required>
+                        <input class="form-check-input accent-brand-700" type="radio" name="payment_method" id="razorpay" value="cashfree" checked required>
                         <div>
                             <i class="fas fa-credit-card"></i>
                         </div>
                         <label class="form-check-label" for="razorpay">
-                            <strong>Razorpay</strong><br>
+                            <strong>Pay online</strong><br>
                             <small>Pay with Cards, UPI, or Net Banking</small>
                         </label>
                     </label>

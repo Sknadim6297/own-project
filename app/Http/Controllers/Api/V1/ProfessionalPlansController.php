@@ -79,9 +79,7 @@ class ProfessionalPlansController extends Controller
     public function verify(Request $request, ProfessionalPlanManager $plans): JsonResponse
     {
         $validated = $request->validate([
-            'razorpay_payment_id' => 'required|string',
-            'razorpay_order_id' => 'required|string',
-            'razorpay_signature' => 'required|string',
+            'cashfree_order_id' => 'required|string|max:64',
             'purchase_id' => 'required|integer',
         ]);
 

@@ -32,16 +32,22 @@ return [
     ],
 
     'consultation_gateway' => [
-        'driver' => env('PAYMENT_GATEWAY', 'razorpay'),
+        'driver' => env('PAYMENT_GATEWAY', 'cashfree'),
         'mock_enabled' => env('MOCK_PAYMENT_ENABLED', false),
         'mock_database' => env('MOCK_PAYMENT_DATABASE'),
+    ],
+
+    'cashfree' => [
+        'env' => env('CASHFREE_ENV', 'sandbox'),
+        'app_id' => env('CASHFREE_APP_ID'),
+        'secret_key' => env('CASHFREE_SECRET_KEY'),
+        'api_version' => env('CASHFREE_API_VERSION', '2025-01-01'),
     ],
 
     'razorpay' => [
         'key' => env('RAZORPAY_KEY'),
         'secret' => env('RAZORPAY_SECRET'),
-        // Webhook secret is server-only. Leave empty until the Razorpay dashboard
-        // webhook is registered for final production activation.
+        // Legacy webhook secret — retain until historical Razorpay orders are reconciled.
         'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
     ],
     'currency' => [

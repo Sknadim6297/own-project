@@ -8,19 +8,20 @@ use App\Models\Professional;
 use App\Models\Admin;
 use App\Notifications\AdditionalServiceNotification;
 use App\Traits\AdditionalServiceNotificationTrait;
-use App\Services\Payments\RazorpayPaymentGuard;
+use App\Services\Payments\CashfreeMerchantOrders;
+use App\Services\Payments\ConsultationPaymentGateway;
+use App\Services\Payments\PaymentGatewaySupport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Razorpay\Api\Api;
 
 class AdditionalServiceController extends Controller
 {
     use AdditionalServiceNotificationTrait;
 
-    public function __construct(private readonly RazorpayPaymentGuard $payments)
+    public function __construct(private readonly ConsultationPaymentGateway $payments)
     {
     }
 
@@ -90,7 +91,9 @@ class AdditionalServiceController extends Controller
         $basePriceForNegotiation = $additionalService->getEffectiveBasePrice();
         $minPrice = round($basePriceForNegotiation * (1 - ($maxNegotiationPercentage / 100)), 2);
 
-        return view('customer.additional-services.show', compact('additionalService', 'minPrice'));
+        $capturedReview = \App\Services\Payments\CashfreePaymentStatus::capturedUnresolvedFor('additional_service_id', (int) $additionalService->id);
+
+        return view('customer.additional-services.show', compact('additionalService', 'minPrice', 'capturedReview'));
     }
 
     /**
@@ -248,6 +251,18 @@ class AdditionalServiceController extends Controller
             ], 400);
         }
 
+        $capturedReview = \App\Services\Payments\CashfreePaymentStatus::capturedUnresolvedFor('additional_service_id', (int) $additionalService->id);
+        if ($capturedReview) {
+            $state = \App\Services\Payments\CashfreePaymentStatus::present($capturedReview->status);
+
+            return response()->json([
+                'success' => false,
+                'can_pay' => false,
+                'payment_label' => $state['label'],
+                'message' => $state['message'],
+            ], 409);
+        }
+
         try {
             if (! $this->payments->configured()) {
                 return response()->json([
@@ -256,43 +271,53 @@ class AdditionalServiceController extends Controller
                 ], 500);
             }
 
-            $api = $this->payments->api();
-            
             $finalPrice = round((float) $additionalService->final_price, 2);
-            $amountInPaise = (int) round($finalPrice * 100); // Convert to paise
+            $amountInPaise = (int) round($finalPrice * 100);
             if ($amountInPaise < 100) {
                 return response()->json([
                     'success' => false,
                     'message' => "This service can't be paid online yet.",
                 ], 422);
             }
-            
-            $order = $api->order->create([
-                'receipt' => 'add_service_' . $additionalService->id . '_' . time(),
-                'amount' => $amountInPaise,
-                'currency' => 'INR',
-                'notes' => [
-                    'source' => 'additional_service',
-                    'additional_service_id' => $additionalService->id,
-                    'user_id' => Auth::guard('user')->id(),
-                    'service_name' => $additionalService->service_name,
-                ]
-            ]);
 
-            $this->payments->rememberOrder($order['id'], [
+            $user = Auth::guard('user')->user();
+            $intent = [
                 'source' => 'additional_service',
                 'user_id' => Auth::guard('user')->id(),
                 'professional_id' => $additionalService->professional_id,
                 'additional_service_id' => $additionalService->id,
                 'paise' => $amountInPaise,
-            ]);
+            ];
+
+            $merchantOrderId = CashfreeMerchantOrders::additionalService((int) $additionalService->id);
+            $order = $this->payments->cashfree()->createOrder(
+                $merchantOrderId,
+                $amountInPaise,
+                [
+                    'customer_id' => 'user_'.$user->id,
+                    'customer_name' => (string) $user->name,
+                    'customer_email' => (string) $user->email,
+                    'customer_phone' => (string) ($user->phone ?? '9999999999'),
+                ],
+                [
+                    'notify_url' => url('/webhooks/cashfree'),
+                    'return_url' => route('user.additional-services.show', $additionalService->id).'?cashfree_order_id='.$merchantOrderId,
+                ],
+                [
+                    'source' => 'additional_service',
+                    'additional_service_id' => (string) $additionalService->id,
+                ],
+            );
+            $this->payments->rememberOrder($merchantOrderId, $intent);
 
             return response()->json([
                 'success' => true,
-                'order_id' => $order['id'],
+                'gateway' => PaymentGatewaySupport::DRIVER_CASHFREE,
+                'cashfree_mode' => $this->payments->cashfreeCheckoutMode(),
+                'payment_session_id' => $order['payment_session_id'] ?? null,
+                'order_id' => $merchantOrderId,
                 'amount' => $amountInPaise,
                 'currency' => 'INR',
-                'key' => config('services.razorpay.key'),
                 'service_name' => $additionalService->service_name,
                 'professional_name' => $additionalService->professional->name,
             ]);
@@ -310,71 +335,30 @@ class AdditionalServiceController extends Controller
      */
     public function handlePaymentSuccess(Request $request, $id)
     {
-        $request->validate([
-            'razorpay_payment_id' => 'required|string',
-            'razorpay_order_id' => 'required|string',
-            'razorpay_signature' => 'required|string',
-        ]);
+        $isCashfree = true;
+        $request->validate(['cashfree_order_id' => 'required|string|max:64']);
 
         $additionalService = AdditionalService::where('id', $id)
             ->where('user_id', Auth::guard('user')->id())
             ->firstOrFail();
 
         try {
-            if ($additionalService->payment_status === 'paid') {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Payment already confirmed.',
-                    'redirect' => route('user.additional-services.show', $id),
-                ]);
-            }
+            $capturedReview = \App\Services\Payments\CashfreePaymentStatus::capturedUnresolvedFor('additional_service_id', (int) $additionalService->id);
+            if ($capturedReview && $additionalService->payment_status !== 'paid') {
+                $state = \App\Services\Payments\CashfreePaymentStatus::present($capturedReview->status);
 
-            $attributes = [
-                'razorpay_order_id' => $request->razorpay_order_id,
-                'razorpay_payment_id' => $request->razorpay_payment_id,
-                'razorpay_signature' => $request->razorpay_signature
-            ];
-            
-            $this->payments->verifyCheckoutSignature($attributes);
-
-            $intent = $this->payments->recallOrder($request->razorpay_order_id);
-            if (is_array($intent)) {
-                if ((int) ($intent['user_id'] ?? 0) !== (int) Auth::guard('user')->id()) {
-                    return response()->json(['success' => false, 'message' => 'This payment does not belong to your account.'], 403);
-                }
-                if ((int) ($intent['additional_service_id'] ?? 0) !== (int) $additionalService->id) {
-                    return response()->json(['success' => false, 'message' => 'Payment order mismatch for this service.'], 422);
-                }
-            }
-
-            $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) $additionalService->final_price) * 100));
-            if ($expectedPaise > 0) {
-                $this->payments->assertCapturedAmount($request->razorpay_payment_id, $expectedPaise);
-            }
-
-            $duplicate = AdditionalService::where('payment_id', $request->razorpay_payment_id)->first();
-            if ($duplicate) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Payment already confirmed.',
-                    'redirect' => route('user.additional-services.show', $duplicate->id),
-                ]);
-            }
-
-            $lock = Cache::lock('additional-service-verify:'.$request->razorpay_order_id, 30);
-            if (! $lock->get()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'This payment is already being confirmed. Please wait a moment.',
+                    'can_pay' => false,
+                    'payment_label' => $state['label'],
+                    'message' => $state['message'],
                 ], 409);
             }
 
-            try {
-            DB::beginTransaction();
-
-            $additionalService = AdditionalService::whereKey($additionalService->id)->lockForUpdate()->firstOrFail();
             if ($additionalService->payment_status === 'paid') {
-                DB::commit();
+                if (! PaymentGatewaySupport::isSandboxEnvironment() && ! $additionalService->earnings_calculated_at) {
+                    $this->calculateProfessionalEarnings($additionalService);
+                }
 
                 return response()->json([
                     'success' => true,
@@ -383,45 +367,37 @@ class AdditionalServiceController extends Controller
                 ]);
             }
 
-            // Update service with payment details
-            $additionalService->update([
-                'payment_status' => 'paid',
-                'payment_id' => $request->razorpay_payment_id,
-                'user_status' => 'paid',
+            $orderRef = (string) $request->cashfree_order_id;
+            $result = app(\App\Services\Payments\CashfreePaymentReconciler::class)->reconcile($orderRef, [
+                'user_id' => (int) Auth::guard('user')->id(),
+                'additional_service_id' => (int) $additionalService->id,
             ]);
-
-            // Calculate professional earnings (if not already calculated)
-            if (!$additionalService->earnings_calculated_at) {
-                $this->calculateProfessionalEarnings($additionalService);
+            if (($result['status'] ?? '') === 'finalized') {
+                return response()->json([
+                    'success' => true,
+                    'message' => ! empty($result['already_confirmed'])
+                        ? 'Payment already confirmed.'
+                        : 'Payment successful! Professional and Admin have been notified.',
+                    'redirect' => route('user.additional-services.show', $result['record_id'] ?? $id),
+                ]);
             }
 
-            // Notify professional and admin
-            $professional = $additionalService->professional;
-            $admins = Admin::all();
-
-            $professional->notify(new AdditionalServiceNotification(
-                $additionalService, 
-                'payment_successful'
-            ));
-
-            foreach ($admins as $admin) {
-                $admin->notify(new AdditionalServiceNotification(
-                    $additionalService, 
-                    'payment_successful'
-                ));
+            $state = \App\Services\Payments\CashfreePaymentStatus::forMerchantOrder($orderRef, $additionalService->payment_status);
+            if (($result['status'] ?? '') === 'recovery_required' || ($state['code'] ?? '') === 'review') {
+                return response()->json([
+                    'success' => false,
+                    'can_pay' => false,
+                    'payment_label' => $state['label'],
+                    'message' => $state['message'],
+                ], 409);
             }
-
-            DB::commit();
-            $this->payments->forgetOrder((string) $request->razorpay_order_id);
 
             return response()->json([
-                'success' => true,
-                'message' => 'Payment successful! Professional and Admin have been notified.',
-                'redirect' => route('user.additional-services.show', $id)
-            ]);
-            } finally {
-                $lock->release();
-            }
+                'success' => false,
+                'can_pay' => (bool) ($state['can_pay'] ?? false),
+                'payment_label' => $state['label'] ?? null,
+                'message' => $result['message'] ?? $state['message'] ?? 'Payment is not confirmed yet.',
+            ], ($result['status'] ?? '') === 'ownership_mismatch' ? 403 : 409);
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -438,10 +414,34 @@ class AdditionalServiceController extends Controller
      */
     public function handlePaymentFailure(Request $request, $id)
     {
+        $request->validate([
+            'cashfree_order_id' => ['nullable', 'string', 'max:64'],
+            'razorpay_order_id' => ['nullable', 'string', 'max:64'],
+            'error_description' => ['nullable', 'string', 'max:500'],
+        ]);
+
         try {
             $additionalService = AdditionalService::where('id', $id)
                 ->where('user_id', Auth::guard('user')->id())
                 ->firstOrFail();
+
+            $orderRef = (string) ($request->input('cashfree_order_id') ?? $request->input('razorpay_order_id') ?? '');
+            if ($orderRef !== '') {
+                $intent = $this->payments->recallOrder($orderRef);
+                if (is_array($intent) && (int) ($intent['additional_service_id'] ?? 0) !== (int) $additionalService->id) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'This payment does not belong to this service.',
+                    ], 403);
+                }
+            }
+
+            if ($additionalService->payment_status === 'paid') {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Payment is already confirmed for this service.',
+                ]);
+            }
 
             // Update payment status to failed
             $additionalService->update([
@@ -459,7 +459,7 @@ class AdditionalServiceController extends Controller
                     'action' => 'payment_failed',
                     'amount' => $additionalService->getEffectiveTotalPrice(),
                     'failure_reason' => $request->error_description ?? 'Payment failed',
-                    'order_id' => $request->order_id ?? null,
+                    'order_id' => $orderRef !== '' ? $orderRef : ($request->order_id ?? null),
                     'payment_id' => $request->payment_id ?? null,
                 ]
             );

@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\AllEvent;
+use App\Models\EventDetail;
 use App\Services\ExploreCatalog;
+use App\Services\Programmes\ProgrammeEventBookingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -16,6 +18,74 @@ use Illuminate\Support\Str;
  */
 class ProgrammeEventController extends Controller
 {
+    public function __construct(private readonly ProgrammeEventBookingService $programmes)
+    {
+    }
+
+    public function show(int $id): JsonResponse
+    {
+        $programme = AllEvent::query()
+            ->with(['professional', 'eventDetails'])
+            ->where('status', 'approved')
+            ->whereKey($id)
+            ->first();
+
+        if (! $programme && ! AllEvent::query()->whereKey($id)->exists()) {
+            $detail = EventDetail::query()->whereKey($id)->first();
+            if ($detail?->event_id) {
+                $programme = AllEvent::query()
+                    ->with(['professional', 'eventDetails'])
+                    ->where('status', 'approved')
+                    ->whereKey($detail->event_id)
+                    ->first();
+            }
+        }
+
+        if (! $programme) {
+            return response()->json(['status' => 'error', 'message' => 'Programme not found.'], 404);
+        }
+
+        $detail = $programme->eventDetails->first();
+        $fee = $programme->starting_fees ?? $detail?->starting_fees;
+        $ended = false;
+        if (filled($programme->date)) {
+            try {
+                $ended = \Carbon\Carbon::parse($programme->date)->startOfDay()->lt(\Carbon\Carbon::today());
+            } catch (\Throwable) {
+                $ended = false;
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'programme' => [
+                'id' => $programme->id,
+                'heading' => $programme->heading,
+                'mini_heading' => $programme->mini_heading,
+                'short_description' => $programme->short_description,
+                'description' => trim((string) ($detail?->event_details ?: $programme->short_description)),
+                'date' => $programme->date,
+                'time' => $programme->time,
+                'starting_fees' => is_numeric($fee) ? (float) $fee : null,
+                'currency' => 'INR',
+                'free' => is_numeric($fee) && (float) $fee == 0.0,
+                'mode' => $detail?->event_mode,
+                'city' => $detail?->city,
+                'meet_link' => $programme->meet_link,
+                'card_image_url' => $this->programmes->publicUrl($programme->card_image),
+                'banner_image_url' => $this->programmes->publicUrl($detail?->banner_image),
+                'gallery_urls' => $this->programmes->galleryUrls($detail),
+                'faqs' => $this->programmes->faqItems(),
+                'bookable' => config('yuktione.programmes_enabled', true) && ! $ended,
+                'ended' => $ended,
+                'professional' => $programme->professional ? [
+                    'id' => $programme->professional->id,
+                    'name' => $programme->professional->name,
+                ] : null,
+            ],
+        ]);
+    }
+
     public function index(Request $request, ExploreCatalog $catalog): JsonResponse
     {
         $homepageOnly = $request->boolean('homepage');

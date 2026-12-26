@@ -428,11 +428,11 @@
                             <select name="payment_status" id="payment_status" class="form-select" required>
                                 <option value="">-- Select payment status --</option>
                                 <option value="paid">Paid (Offline Payment - Enter Details Manually)</option>
-                                <option value="pending" selected>Pending (Online Payment - Razorpay Gateway)</option>
+                                <option value="pending" selected>Pending (Online Payment - Cashfree)</option>
                             </select>
                             <small class="text-muted">
                                 <strong>Paid:</strong> For cash/bank transfer payments already received<br>
-                                <strong>Pending:</strong> For online payment via Razorpay
+                                <strong>Pending:</strong> For online payment via Cashfree
                             </small>
                         </div>
                     </div>
@@ -510,7 +510,7 @@
 @endsection
 
 @section('scripts')
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -782,153 +782,47 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(data => {
             console.log('Initiate payment response data:', data);
             if (data.status === 'success') {
-                // Reset button before showing Razorpay
                 confirmBtn.innerHTML = '<i class="ri-check-line me-1"></i>Confirm Booking';
                 confirmBtn.disabled = false;
-                
-                console.log('Opening Razorpay with order_id:', data.order_id);
-                
-                // Initialize Razorpay
-                const options = {
-                    key: data.key,
-                    amount: data.amount,
-                    currency: "INR",
-                    name: "YuktiOne Admin",
-                    description: "Admin Booking Payment",
-                    order_id: data.order_id,
-                    modal: {
-                        ondismiss: function() {
-                            console.log('Razorpay modal dismissed by user');
-                            Swal.fire({
-                                title: 'Payment Cancelled',
-                                text: 'You have cancelled the payment. Please try again.',
-                                icon: 'warning',
-                                confirmButtonText: 'OK'
-                            });
-                            confirmBtn.disabled = false;
-                            confirmBtn.innerHTML = '<i class="ri-check-line me-1"></i>Confirm Booking';
+
+                const cashfree = Cashfree({ mode: data.cashfree_mode || 'sandbox' });
+                cashfree.checkout({
+                    paymentSessionId: data.payment_session_id,
+                    redirectTarget: '_modal',
+                }).then(() => {
+                    confirmBtn.disabled = true;
+                    confirmBtn.innerHTML = '<i class="ri-loader-line me-1"></i>Verifying Payment...';
+                    return fetch('{{ route("admin.admin-booking.verify-payment") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'Accept': 'application/json',
                         },
-                        escape: false, // Prevent closing on ESC
-                        backdropclose: false // Prevent closing on backdrop click
-                    },
-                    handler: function (response) {
-                        console.log('=== RAZORPAY HANDLER TRIGGERED ===');
-                        console.log('Razorpay payment successful, response:', response);
-                        
-                        // Prevent any default behavior
-                        if (event && event.preventDefault) {
-                            event.preventDefault();
-                        }
-                        
-                        // Show payment success loading
-                        confirmBtn.disabled = true;
-                        confirmBtn.innerHTML = '<i class="ri-loader-line me-1"></i>Verifying Payment...';
-                        
-                        // Verify payment
-                        console.log('Sending verification request...');
-                        
-                        fetch('{{ route("admin.admin-booking.verify-payment") }}', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': csrfToken,
-                                'Accept': 'application/json',
-                            },
-                            body: JSON.stringify({
-                                razorpay_payment_id: response.razorpay_payment_id,
-                                razorpay_order_id: response.razorpay_order_id,
-                                razorpay_signature: response.razorpay_signature
-                            })
-                        })
-                        .then(res => {
-                            console.log('Verify payment response status:', res.status);
-                            if (!res.ok) {
-                                return res.text().then(text => {
-                                    console.error('Verify payment error response:', text);
-                                    throw new Error(`HTTP ${res.status}: ${text}`);
-                                });
-                            }
-                            return res.json();
-                        })
-                        .then(data => {
-                            console.log('Verify payment response data:', data);
-                            
-                            // IMPORTANT: Remove beforeunload warning FIRST before any action
-                            window.onbeforeunload = null;
-                            
-                            if (data.status === 'success') {
-                                // Show success message
-                                Swal.fire({
-                                    title: 'Success!',
-                                    text: data.message || 'Payment verified and booking confirmed!',
-                                    icon: 'success',
-                                    timer: 2000,
-                                    showConfirmButton: false,
-                                    allowOutsideClick: false,
-                                    allowEscapeKey: false
-                                }).then(() => {
-                                    console.log('Redirecting to:', data.redirect);
-                                    // Final check: ensure onbeforeunload is removed
-                                    window.onbeforeunload = null;
-                                    if (data.redirect) {
-                                        window.location.href = data.redirect;
-                                    } else {
-                                        window.location.href = '/admin/admin-booking?booking_created=' + data.booking_id;
-                                    }
-                                });
-                            } else {
-                                throw new Error(data.message || 'Payment verification failed');
-                            }
-                        })
-                        .catch(error => {
-                            window.onbeforeunload = null; // Remove the warning
-                            console.error('Payment verification error:', error);
-                            Swal.fire({
-                                title: 'Payment Verification Error',
-                                text: error.message || 'Payment verification failed. Please contact support with your payment details.',
-                                icon: 'error',
-                                confirmButtonText: 'OK'
-                            });
-                            confirmBtn.disabled = false;
-                            confirmBtn.innerHTML = '<i class="ri-check-line me-1"></i>Confirm Booking';
+                        body: JSON.stringify({ cashfree_order_id: data.order_id })
+                    });
+                }).then(res => res.json()).then(verifyData => {
+                    window.onbeforeunload = null;
+                    if (verifyData.status === 'success') {
+                        Swal.fire({
+                            title: 'Success!',
+                            text: verifyData.message || 'Payment verified and booking confirmed!',
+                            icon: 'success',
+                            timer: 2000,
+                            showConfirmButton: false,
+                            allowOutsideClick: false,
+                            allowEscapeKey: false
+                        }).then(() => {
+                            window.location.href = verifyData.redirect || ('/admin/admin-booking?booking_created=' + verifyData.booking_id);
                         });
-                    },
-                    prefill: {
-                        name: data.name,
-                        email: data.email,
-                        contact: data.phone
-                    },
-                    theme: {
-                        color: "#667eea"
-                    },
-                    notes: {
-                        booking_type: 'admin_booking',
-                        customer_id: '{{ session("admin_booking_customer_id") }}',
-                        professional_id: '{{ session("admin_booking_professional_id") }}'
-                    },
-                    redirect: false // Prevent automatic redirect
-                };
-                
-                console.log('Creating Razorpay instance with options:', options);
-                const rzp = new Razorpay(options);
-                
-                // Open Razorpay
-                console.log('Opening Razorpay modal...');
-                rzp.open();
-                
-                // Prevent any form submission or page navigation
-                window.onbeforeunload = function() {
-                    return "Payment is in progress. Are you sure you want to leave?";
-                };
-                
-                // Handle payment failure
-                rzp.on('payment.failed', function (response) {
-                    console.error('=== RAZORPAY PAYMENT FAILED ===');
-                    console.error('Razorpay payment failed:', response.error);
-                    window.onbeforeunload = null; // Remove the warning
+                        return;
+                    }
+                    throw new Error(verifyData.message || 'Payment verification failed');
+                }).catch(error => {
+                    window.onbeforeunload = null;
                     Swal.fire({
-                        title: 'Payment Failed',
-                        text: response.error.description || 'Payment failed. Please try again.',
+                        title: 'Payment Not Confirmed',
+                        text: error.message || 'Payment was not confirmed. The booking was not created.',
                         icon: 'error',
                         confirmButtonText: 'OK'
                     });

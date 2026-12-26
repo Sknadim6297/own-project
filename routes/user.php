@@ -94,6 +94,16 @@ Route::middleware(['auth:user'])->group(function () {
         Route::get('/{id}/invoice/pdf', [App\Http\Controllers\Customer\AdditionalServiceController::class, 'generatePdfInvoice'])->name('invoice.pdf');
     });
 
+    Route::prefix('re-requested-service')->name('customer.re-requested-service.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Customer\ReRequestedServiceController::class, 'index'])->name('index');
+        Route::get('/{id}', [App\Http\Controllers\Customer\ReRequestedServiceController::class, 'show'])->name('show');
+        Route::get('/{id}/payment', [App\Http\Controllers\Customer\ReRequestedServiceController::class, 'createPayment'])->name('payment');
+        Route::post('/{id}/process-payment', [App\Http\Controllers\Customer\ReRequestedServiceController::class, 'processPayment'])->name('process-payment');
+        Route::get('/{id}/success', [App\Http\Controllers\Customer\ReRequestedServiceController::class, 'paymentSuccess'])->name('success');
+        Route::post('/{id}/do-later', [App\Http\Controllers\Customer\ReRequestedServiceController::class, 'doLater'])->name('do-later');
+        Route::get('/{id}/invoice', [App\Http\Controllers\Customer\ReRequestedServiceController::class, 'invoice'])->name('invoice');
+    });
+
     Route::get('billing/export-all', [CustomerBookingController::class, 'exportAllTransactions'])
         ->name('billing.export-all');
 

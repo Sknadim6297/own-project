@@ -165,29 +165,7 @@ class ExpertBookingCatalog
                 continue;
             }
 
-            $weekdays = collect();
-            if ($availability->slots && $availability->slots->count() > 0) {
-                foreach ($availability->slots as $slot) {
-                    $day = strtolower((string) $slot->weekday);
-                    if (isset(self::DAY_MAP[$day])) {
-                        $weekdays->push(self::DAY_MAP[$day]);
-                    }
-                }
-            } else {
-                $decoded = $availability->weekdays;
-                if (is_string($decoded)) {
-                    $decoded = json_decode($decoded);
-                    if (is_string($decoded)) {
-                        $decoded = json_decode($decoded);
-                    }
-                }
-                foreach ((array) $decoded as $day) {
-                    $day = strtolower((string) $day);
-                    if (isset(self::DAY_MAP[$day])) {
-                        $weekdays->push(self::DAY_MAP[$day]);
-                    }
-                }
-            }
+            $weekdays = $this->availabilityWeekdays($availability);
             $iso = $weekdays->unique()->all();
 
             foreach (CarbonPeriod::create($today->copy()->max($start), $end) as $date) {
@@ -229,9 +207,19 @@ class ExpertBookingCatalog
         if (preg_match('/^\d{4}-(\d{2})$/', $month, $matches)) {
             return self::MONTHS[max(1, min(12, (int) $matches[1])) - 1];
         }
+
+        $normalized = strtolower(trim($month));
+        if (is_numeric($normalized)) {
+            $index = max(1, min(12, (int) $normalized)) - 1;
+
+            return self::MONTHS[$index];
+        }
+        if (in_array($normalized, self::MONTHS, true)) {
+            return $normalized;
+        }
         foreach (self::MONTHS as $index => $abbr) {
             $full = strtolower(Carbon::create(2000, $index + 1, 1)->format('F'));
-            if (stripos($month, $full) !== false) {
+            if (stripos($normalized, $full) !== false || stripos($full, $normalized) !== false) {
                 return $abbr;
             }
         }
@@ -252,8 +240,17 @@ class ExpertBookingCatalog
             if ($this->monthAbbr((string) $availability->month) !== $month) {
                 continue;
             }
+            $allowedWeekdays = $this->availabilityWeekdays($availability)
+                ->map(fn ($iso) => array_search($iso, self::DAY_MAP, true))
+                ->filter()
+                ->values()
+                ->all();
             foreach ($availability->slots as $slot) {
-                if (strtolower((string) $slot->weekday) !== $weekday) {
+                $slotWeekday = strtolower((string) $slot->weekday);
+                if ($slotWeekday !== '' && $slotWeekday !== $weekday) {
+                    continue;
+                }
+                if ($slotWeekday === '' && ! in_array($weekday, $allowedWeekdays, true)) {
                     continue;
                 }
                 try {
@@ -283,5 +280,38 @@ class ExpertBookingCatalog
         usort($slots, fn ($a, $b) => strcmp($a['sort'], $b['sort']));
 
         return array_map(fn ($slot) => ['value' => $slot['value'], 'label' => $slot['label'], 'booked' => $slot['booked']], $slots);
+    }
+
+    /** Weekdays for enabled dates — matches HomeController when slot rows omit weekday. */
+    private function availabilityWeekdays(Availability $availability): Collection
+    {
+        $weekdays = collect();
+        if ($availability->slots && $availability->slots->count() > 0) {
+            foreach ($availability->slots as $slot) {
+                $day = strtolower((string) $slot->weekday);
+                if (isset(self::DAY_MAP[$day])) {
+                    $weekdays->push(self::DAY_MAP[$day]);
+                }
+            }
+        }
+        if ($weekdays->isNotEmpty()) {
+            return $weekdays->unique()->values();
+        }
+
+        $decoded = $availability->weekdays;
+        if (is_string($decoded)) {
+            $decoded = json_decode($decoded);
+            if (is_string($decoded)) {
+                $decoded = json_decode($decoded);
+            }
+        }
+        foreach ((array) $decoded as $day) {
+            $day = strtolower((string) $day);
+            if (isset(self::DAY_MAP[$day])) {
+                $weekdays->push(self::DAY_MAP[$day]);
+            }
+        }
+
+        return $weekdays->unique()->values();
     }
 }

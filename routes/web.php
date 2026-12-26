@@ -75,10 +75,14 @@ Route::get('/csrf-token', function () {
     return response()->json(['csrf_token' => csrf_token()]);
 });
 
-// Razorpay server-to-server webhook (CSRF excluded). Register URL only after activation approval.
+// Legacy Razorpay webhook — retain for historical reconciliation only.
 Route::post('/webhooks/razorpay', \App\Http\Controllers\Webhooks\RazorpayWebhookController::class)
     ->middleware('throttle:120,1')
     ->name('webhooks.razorpay');
+
+Route::post('/webhooks/cashfree', \App\Http\Controllers\Webhooks\CashfreeWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.cashfree');
 
 // Route to check login status (no authentication required)
 Route::post('/check-login', [BookingController::class, 'checkLogin'])->name('check.login');
@@ -776,6 +780,13 @@ Route::middleware(['auth:user', 'terms.accepted'])->group(function () {
     // Booking and Payment routes
     Route::post('/booking/initiate-payment', [CustomerBookingController::class, 'initiatePayment'])->name('user.booking.initiate-payment');
     Route::post('/booking/verify-payment', [CustomerBookingController::class, 'verifyPayment'])->name('user.booking.verify-payment');
+    Route::post('/booking/cashfree/status', [CustomerBookingController::class, 'cashfreeCheckoutStatus'])
+        ->middleware('throttle:60,1')
+        ->name('user.booking.cashfree.status');
+    Route::get('/booking/cashfree/return', [CustomerBookingController::class, 'cashfreeReturn'])->name('user.booking.cashfree.return');
+    Route::get('/booking/payment-review/{order}', [App\Http\Controllers\Customer\PaymentRecoveryController::class, 'show'])->name('user.booking.payment-review');
+    Route::post('/booking/payment-review/{order}/approve-slot', [App\Http\Controllers\Customer\PaymentRecoveryController::class, 'approveSlot'])->name('user.booking.payment-review.approve-slot');
+    Route::post('/booking/payment-review/{order}/decline-slot', [App\Http\Controllers\Customer\PaymentRecoveryController::class, 'declineSlot'])->name('user.booking.payment-review.decline-slot');
     Route::get('/booking/success', [CustomerBookingController::class, 'success'])->name('user.booking.success');
     Route::get('/event/booking/success', [CustomerBookingController::class, 'eventSuccess'])->name('user.event.booking.success');
 
@@ -968,7 +979,9 @@ Route::get('/check-auth-status', function () {
     ]);
 });
 
-Route::post('/force-login', [App\Http\Controllers\Frontend\LoginController::class, 'forceLogin'])->middleware('throttle:5,1')->name('force.login');
+if (app()->environment('local')) {
+    Route::post('/force-login', [App\Http\Controllers\Frontend\LoginController::class, 'forceLogin'])->middleware('throttle:5,1')->name('force.login');
+}
 
 Route::middleware(['auth:user', 'terms.accepted', 'check.active.session'])->group(function () {
     Route::get('/user/dashboard', function () {

@@ -256,7 +256,7 @@
 @endsection
 
 @section('scripts')
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
 <script>
 $(document).ready(function() {
     let currentServiceId = null;
@@ -315,50 +315,21 @@ $(document).ready(function() {
             },
             success: function(response) {
                 if (response.success) {
-                    // Controller returns: { success, order_id, amount, currency, key, service_name }
-                    const rkey = response.key || response.razorpay_key || '{{ config('services.razorpay.key') }}';
-                    const ramount = response.amount || response.order_amount || 0; // amount in paise
-                    const rcurrency = response.currency || 'INR';
-                    const rorderId = response.order_id || response.orderId || null;
-
+                    const ramount = response.amount || 0;
+                    const rorderId = response.order_id || null;
                     if (!rorderId || !ramount) {
                         toastr.error('Invalid payment order returned from server. Please try again.');
                         $btn.prop('disabled', false).html(originalText);
                         return;
                     }
-
-                    const options = {
-                        key: rkey,
-                        amount: ramount,
-                        currency: rcurrency,
-                        name: '{{ config('app.name') }}',
-                        description: response.service_name || response.description || 'Additional Service Payment',
-                        order_id: rorderId,
-                        handler: function (razorpayResponse) {
-                            handlePaymentSuccess(serviceId, razorpayResponse);
-                        },
-                        prefill: {
-                            name: '{{ Auth::guard('user')->user()->name }}',
-                            email: '{{ Auth::guard('user')->user()->email }}',
-                            contact: '{{ Auth::guard('user')->user()->phone }}'
-                        },
-                        theme: {
-                            color: '#28a745'
-                        },
-                        modal: {
-                            ondismiss: function() {
-                                toastr.warning('Payment cancelled by user');
-                                $btn.prop('disabled', false).html(originalText);
-                            }
-                        }
-                    };
-
-                    const rzp = new Razorpay(options);
-                    rzp.open();
-                    
-                    rzp.on('payment.failed', function (response) {
-                        toastr.error('Payment failed: ' + response.error.description);
-                        $btn.prop('disabled', false).html(originalText);
+                    const cashfree = Cashfree({ mode: response.cashfree_mode || 'sandbox' });
+                    cashfree.checkout({
+                        paymentSessionId: response.payment_session_id,
+                        redirectTarget: '_modal',
+                    }).then(() => {
+                        handlePaymentSuccess(serviceId, { cashfree_order_id: rorderId });
+                    }).catch(() => {
+                        handlePaymentSuccess(serviceId, { cashfree_order_id: rorderId });
                     });
                 } else {
                     toastr.error(response.message);
@@ -373,6 +344,7 @@ $(document).ready(function() {
                 toastr.error(errorMessage);
                 $btn.prop('disabled', false).html(originalText);
             }
+        });
     });
 
     // Confirm completion button with enhanced feedback
@@ -391,9 +363,7 @@ $(document).ready(function() {
             type: 'POST',
             data: {
                 _token: '{{ csrf_token() }}',
-                razorpay_payment_id: paymentResponse.razorpay_payment_id,
-                razorpay_order_id: paymentResponse.razorpay_order_id,
-                razorpay_signature: paymentResponse.razorpay_signature
+                cashfree_order_id: paymentResponse.cashfree_order_id,
             },
             success: function(response) {
                 if (response.success) {
@@ -465,7 +435,6 @@ $(document).ready(function() {
     
     // Highlight Pay Now buttons for better visibility
     $('.pay-now-btn').addClass('pulse-animation');
-});
 });
 </script>
 @endsection

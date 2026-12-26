@@ -145,7 +145,7 @@
             $money = fn ($amount) => '₹'.number_format((float) $amount, 2);
             $taxRows = collect(['cgst' => 'CGST (9%)', 'sgst' => 'SGST (9%)', 'igst' => 'IGST'])
                 ->filter(fn ($label, $key) => (float) ($gst[$key] ?? 0) > 0);
-            $expiresAt = $checkout->created_at->copy()->addMinutes(\App\Services\Payments\RazorpayPaymentGuard::ORDER_TTL_MINUTES)->setTimezone($timezone);
+            $expiresAt = $checkout->created_at->copy()->addMinutes(\App\Services\Payments\PaymentGatewaySupport::ORDER_TTL_MINUTES)->setTimezone($timezone);
         @endphp
 
         <div class="ykc">

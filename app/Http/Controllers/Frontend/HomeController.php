@@ -543,38 +543,7 @@ class HomeController extends Controller
             
             $period = CarbonPeriod::create($startDate, $endDate);
             
-            // Get weekdays available for this month from slots (new structure)
-            $availableWeekdays = collect();
-            
-            if ($availability->slots && $availability->slots->count() > 0) {
-                foreach ($availability->slots as $slot) {
-                    if ($slot->weekday) {
-                        $weekday = strtolower($slot->weekday);
-                        if (isset($dayMap[$weekday])) {
-                            $availableWeekdays->push($dayMap[$weekday]);
-                        }
-                    }
-                }
-            } else {
-                // Fallback to old weekdays field if no slots
-                $decoded = $availability->weekdays;
-                if (is_string($decoded)) {
-                    $decoded = json_decode($decoded);
-                    if (is_string($decoded)) {
-                        $decoded = json_decode($decoded);
-                    }
-                }
-                
-                if (is_array($decoded)) {
-                    foreach ($decoded as $day) {
-                        if (isset($dayMap[strtolower($day)])) {
-                            $availableWeekdays->push($dayMap[strtolower($day)]);
-                        }
-                    }
-                }
-            }
-            
-            $isoDays = $availableWeekdays->unique()->toArray();
+            $isoDays = $this->availabilityWeekdaysForEnabledDates($availability, $dayMap);
 
             foreach ($period as $date) {
                 if (in_array($date->dayOfWeekIso, $isoDays)) {
@@ -716,35 +685,7 @@ class HomeController extends Controller
             
             $period = \Carbon\CarbonPeriod::create($startDate, $endDate);
             
-            // Get weekdays available for this month from slots (new structure)
-            $availableWeekdays = collect();
-            
-            if ($availability->slots && $availability->slots->count() > 0) {
-                foreach ($availability->slots as $slot) {
-                    if ($slot->weekday) {
-                        $weekday = strtolower($slot->weekday);
-                        if (isset($dayMap[$weekday])) {
-                            $availableWeekdays->push($dayMap[$weekday]);
-                        }
-                    }
-                }
-            } else {
-                // Fallback to old weekdays field if no slots
-                $decoded = json_decode($availability->weekdays);
-                if (is_string($decoded)) {
-                    $decoded = json_decode($decoded);
-                }
-                
-                if (is_array($decoded)) {
-                    foreach ($decoded as $day) {
-                        if (isset($dayMap[strtolower($day)])) {
-                            $availableWeekdays->push($dayMap[strtolower($day)]);
-                        }
-                    }
-                }
-            }
-            
-            $isoDays = $availableWeekdays->unique()->toArray();
+            $isoDays = $this->availabilityWeekdaysForEnabledDates($availability, $dayMap);
 
             // AJAX weekdays processed
 
@@ -1107,7 +1048,20 @@ class HomeController extends Controller
                 ->with('error', 'No booking information found. Your confirmation session may have expired.');
         }
 
-        return view('customer.booking.success', ['showFooter' => false]);
+        $serviceId = (int) ($payload['service_id'] ?? 0);
+        if ($serviceId < 1 && ! empty($payload['professional_id'])) {
+            $professionalService = ProfessionalService::query()
+                ->where('professional_id', (int) $payload['professional_id'])
+                ->first();
+            $serviceId = (int) ($professionalService?->service_id ?? 0);
+        }
+        $bookingId = (int) ($payload['booking_id'] ?? 0);
+        $mcqQuestions = $serviceId > 0
+            ? ServiceMCQ::pendingForBooking($serviceId, $bookingId, (int) Auth::guard('user')->id())
+            : collect();
+        $showFooter = false;
+
+        return view('customer.booking.success', compact('mcqQuestions', 'serviceId', 'bookingId', 'showFooter'));
     }
 
     public function booking()
@@ -1281,5 +1235,46 @@ class HomeController extends Controller
             'services' => [],
             'groups' => $payload['groups'] ?? [],
         ]);
+    }
+
+    /**
+     * Weekdays used to build profile/AJAX enabled dates (matches ExpertBookingCatalog when slots omit weekday).
+     *
+     * @param  array<string, int>  $dayMap
+     * @return list<int>
+     */
+    private function availabilityWeekdaysForEnabledDates(Availability $availability, array $dayMap): array
+    {
+        $availableWeekdays = collect();
+
+        if ($availability->slots && $availability->slots->count() > 0) {
+            foreach ($availability->slots as $slot) {
+                if ($slot->weekday) {
+                    $weekday = strtolower($slot->weekday);
+                    if (isset($dayMap[$weekday])) {
+                        $availableWeekdays->push($dayMap[$weekday]);
+                    }
+                }
+            }
+        }
+
+        if ($availableWeekdays->isEmpty()) {
+            $decoded = $availability->weekdays;
+            if (is_string($decoded)) {
+                $decoded = json_decode($decoded);
+                if (is_string($decoded)) {
+                    $decoded = json_decode($decoded);
+                }
+            }
+
+            foreach ((array) $decoded as $day) {
+                $day = strtolower((string) $day);
+                if (isset($dayMap[$day])) {
+                    $availableWeekdays->push($dayMap[$day]);
+                }
+            }
+        }
+
+        return $availableWeekdays->unique()->values()->all();
     }
 }

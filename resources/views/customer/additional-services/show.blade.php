@@ -200,7 +200,12 @@
             <article class="rounded-panel border border-border bg-surface p-5 shadow-card sm:p-6">
                 <h2 class="mb-4 font-display text-lg font-semibold text-brand-secondary">Quick actions</h2>
                 <div class="d-grid gap-3 quick-actions yk-as-actions grid gap-3">
-                    @if($additionalService->payment_status === 'pending')
+                    @if(!empty($capturedReview) && $additionalService->payment_status !== 'paid')
+                        <button class="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-surface-muted px-3 text-sm font-semibold text-text-muted" disabled>
+                            Payment Received, Booking Under Review
+                        </button>
+                        <p class="text-center text-xs text-text-muted">Payment was received. Please do not pay again.</p>
+                    @elseif($additionalService->payment_status === 'pending')
                         @if($additionalService->negotiation_status === 'user_negotiated')
                             <button class="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-surface-muted px-3 text-sm font-semibold text-text-muted" disabled>
                                 Payment pending review
@@ -356,7 +361,7 @@
 </div>
 @endsection
 @section('scripts')
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
 <script>
 $(document).ready(function() {
     let currentServiceId = {{ $additionalService->id }};
@@ -419,48 +424,21 @@ $(document).ready(function() {
             },
             success: function(response) {
                 if (response.success) {
-                    const rkey = response.key || response.razorpay_key || '{{ config('services.razorpay.key') }}';
-                    const ramount = response.amount || response.order_amount || 0; // amount in paise
-                    const rcurrency = response.currency || 'INR';
-                    const rorderId = response.order_id || response.orderId || response.order?.id || null;
-
+                    const ramount = response.amount || 0;
+                    const rorderId = response.order_id || null;
                     if (!rorderId || !ramount) {
                         toastr.error('Invalid payment order returned from server. Please try again.');
                         $btn.prop('disabled', false).html(originalText);
                         return;
                     }
-
-                    const options = {
-                        key: rkey,
-                        amount: ramount,
-                        currency: rcurrency,
-                        name: '{{ config('app.name') }}',
-                        description: response.service_name || response.description || 'Additional Service Payment',
-                        order_id: rorderId,
-                        handler: function (razorpayResponse) {
-                            handlePaymentSuccess(serviceId, razorpayResponse);
-                        },
-                        prefill: {
-                            name: '{{ Auth::guard('user')->user()->name }}',
-                            email: '{{ Auth::guard('user')->user()->email }}',
-                            contact: '{{ Auth::guard('user')->user()->phone }}'
-                        },
-                        theme: {
-                            color: '#8A0F4D'
-                        },
-                        modal: {
-                            ondismiss: function() {
-                                toastr.info('Payment cancelled by user');
-                                $btn.prop('disabled', false).html(originalText);
-                            }
-                        }
-                    };
-                    
-                    const rzp = new Razorpay(options);
-                    rzp.open();
-                    
-                    rzp.on('payment.failed', function (response) {
-                        toastr.error('Payment failed: ' + response.error.description);
+                    const cashfree = Cashfree({ mode: response.cashfree_mode || 'sandbox' });
+                    cashfree.checkout({
+                        paymentSessionId: response.payment_session_id,
+                        redirectTarget: '_modal',
+                    }).then(() => {
+                        handlePaymentSuccess(serviceId, { cashfree_order_id: rorderId });
+                    }).catch(() => {
+                        handlePaymentSuccess(serviceId, { cashfree_order_id: rorderId });
                     });
                 } else {
                     toastr.error(response.message);
@@ -475,6 +453,11 @@ $(document).ready(function() {
         });
     });
 
+    const returnedCashfreeOrderId = new URLSearchParams(window.location.search).get('cashfree_order_id');
+    if (returnedCashfreeOrderId) {
+        handlePaymentSuccess(currentServiceId, { cashfree_order_id: returnedCashfreeOrderId });
+    }
+
     function handlePaymentSuccess(serviceId, paymentResponse) {
         // Show success animation
         toastr.success('Payment initiated successfully! Verifying...');
@@ -484,9 +467,7 @@ $(document).ready(function() {
             type: 'POST',
             data: {
                 _token: '{{ csrf_token() }}',
-                razorpay_payment_id: paymentResponse.razorpay_payment_id,
-                razorpay_order_id: paymentResponse.razorpay_order_id,
-                razorpay_signature: paymentResponse.razorpay_signature
+                cashfree_order_id: paymentResponse.cashfree_order_id,
             },
             success: function(response) {
                 if (response.success) {

@@ -10,6 +10,11 @@
                 </div>
 
                 <div class="card-body">
+                    @if (! empty($unverifiedPlanPayments))
+                        <div class="alert alert-warning">
+                            {{ $unverifiedPlanPayments }} plan payment(s) have an <strong>unverified environment</strong> and are excluded from live revenue totals until gateway evidence is confirmed.
+                        </div>
+                    @endif
                     <!-- Filters -->
                     <form method="GET" action="{{ route('admin.plans.purchases.index') }}" class="mb-4">
                         <div class="row">
@@ -83,6 +88,11 @@
                                             @endif
                                         @else
                                             <span class="badge badge-danger">Failed</span>
+                                        @endif
+                                        @if ($purchase->is_sandbox_payment)
+                                            <br><span class="badge badge-secondary">Sandbox test payment</span>
+                                        @elseif (($purchase->payment_environment ?? null) === \App\Services\Payments\PaymentEnvironment::UNKNOWN)
+                                            <br><span class="badge badge-warning">Unverified environment</span>
                                         @endif
                                         <br>
                                         <small class="text-muted">{{ ucfirst($purchase->payment_method) }}</small>
