@@ -253,7 +253,9 @@ body.yk-profile-page {
 }
 
 .yk-profile__book-jump,
-.yk-profile__continue {
+.yk-profile a.yk-profile__continue,
+.yk-profile a.yk-profile__continue:link,
+.yk-profile a.yk-profile__continue:visited {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -262,16 +264,28 @@ body.yk-profile-page {
     padding: 0.7rem 1.05rem;
     border-radius: 10px;
     background: #8a0f4d;
-    color: #fff;
+    color: #fff !important;
     font-size: 0.95rem;
     font-weight: 650;
     text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .yk-profile__book-jump:hover,
-.yk-profile__continue:hover {
+.yk-profile a.yk-profile__continue:hover,
+.yk-profile a.yk-profile__continue:focus,
+.yk-profile a.yk-profile__continue:focus-visible,
+.yk-profile a.yk-profile__continue:active,
+.yk-profile a.yk-profile__continue[aria-busy="true"] {
     background: #6e0b3c;
-    color: #fff;
+    color: #fff !important;
+}
+
+.yk-profile a.yk-profile__continue span,
+.yk-profile a.yk-profile__continue:hover span,
+.yk-profile a.yk-profile__continue:focus span,
+.yk-profile a.yk-profile__continue:active span {
+    color: #fff !important;
 }
 
 .yk-profile__chips,
@@ -543,7 +557,10 @@ body.yk-profile-page {
 }
 
 .yk-profile__book {
+    min-width: 0;
+    max-width: 100%;
     padding: 1rem;
+    overflow-x: hidden;
 }
 
 .yk-profile__book-head {
@@ -776,29 +793,111 @@ body.yk-profile-page {
     text-transform: uppercase;
 }
 
-.yk-profile__continue[aria-disabled="true"] {
-    opacity: 0.45;
+.yk-profile a.yk-profile__continue[aria-disabled="true"],
+.yk-profile a.yk-profile__continue[aria-disabled="true"]:link,
+.yk-profile a.yk-profile__continue[aria-disabled="true"]:visited,
+.yk-profile a.yk-profile__continue[aria-disabled="true"]:hover,
+.yk-profile a.yk-profile__continue[aria-disabled="true"]:focus,
+.yk-profile a.yk-profile__continue[aria-disabled="true"]:focus-visible,
+.yk-profile a.yk-profile__continue[aria-disabled="true"]:active {
+    background: #ead7e1;
+    color: #6b4456 !important;
+    opacity: 1;
     pointer-events: none;
+    cursor: not-allowed;
+}
+
+.yk-profile a.yk-profile__continue[aria-disabled="true"] span {
+    color: #6b4456 !important;
+}
+
+.yk-profile a.yk-profile__continue[aria-busy="true"],
+.yk-profile a.yk-profile__continue[aria-busy="true"][aria-disabled="true"],
+.yk-profile a.yk-profile__continue[aria-busy="true"]:hover,
+.yk-profile a.yk-profile__continue[aria-busy="true"]:focus,
+.yk-profile a.yk-profile__continue[aria-busy="true"]:focus-visible,
+.yk-profile a.yk-profile__continue[aria-busy="true"]:active {
+    background: #8a0f4d;
+    color: #fff !important;
+    opacity: 1;
+    pointer-events: none;
+    cursor: wait;
+}
+
+.yk-profile a.yk-profile__continue[aria-busy="true"] span,
+.yk-profile a.yk-profile__continue[aria-busy="true"][aria-disabled="true"] span {
+    color: #fff !important;
 }
 
 .yk-profile__chosen {
+    display: grid;
+    gap: 0.45rem;
     margin: 0.7rem 0 0;
     padding: 0;
     list-style: none;
 }
 
-.yk-profile__chosen li {
+.yk-profile__chosen li,
+.yk-profile__chosen .selected-booking-item {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    margin-top: 0.35rem;
+    gap: 0.65rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.55rem 0.55rem 0.55rem 0.75rem;
+    border: 1px solid #f0d4e2;
+    border-radius: 12px;
+    background: #fff5f9;
     color: #1f1f1f;
     font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
-.yk-profile__continue {
+.yk-profile__chosen li span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.yk-profile .remove-booking-item {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    padding: 0;
+    border: 1px solid #e4bfd0;
+    border-radius: 50%;
+    background: #fff;
+    color: #8a0f4d;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.yk-profile .remove-booking-item:hover,
+.yk-profile .remove-booking-item:focus,
+.yk-profile .remove-booking-item:focus-visible,
+.yk-profile .remove-booking-item:active {
+    background: #8a0f4d;
+    border-color: #8a0f4d;
+    color: #fff;
+    outline: none;
+}
+
+.yk-profile a.yk-profile__continue {
     width: 100%;
+    max-width: 100%;
     margin-top: 0.9rem;
+    box-sizing: border-box;
+    white-space: nowrap;
 }
 
 .yk-profile__reassure {
@@ -1012,5 +1111,16 @@ body.yk-profile-page {
     .yk-profile__types,
     .yk-profile__durations {
         grid-template-columns: 1fr;
+    }
+
+    .yk-profile a.yk-profile__continue {
+        font-size: 0.9rem;
+        padding-inline: 0.8rem;
+    }
+
+    .yk-profile__chosen li,
+    .yk-profile__chosen .selected-booking-item {
+        font-size: 0.76rem;
+        padding: 0.5rem 0.45rem 0.5rem 0.65rem;
     }
 }

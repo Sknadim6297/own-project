@@ -329,7 +329,7 @@
                             item.innerHTML = `
                                 <span>${displayDate} - ${time}</span>
                                 <button type="button" class="remove-booking-item" data-date="${date}" data-time="${time}" aria-label="Remove booking">
-                                    &#x2716;
+                                    <span aria-hidden="true">×</span>
                                 </button>
                             `;
                             list.appendChild(item);
@@ -499,7 +499,7 @@
                             item.innerHTML = `
                                 <span>${displayDate} - ${time}</span>
                                 <button type="button" class="remove-booking-item" data-date="${date}" data-time="${time}" aria-label="Remove booking">
-                                    &#x2716;
+                                    <span aria-hidden="true">×</span>
                                 </button>
                             `;
                             list.appendChild(item);
@@ -676,6 +676,7 @@
 
             function unlockSelection(button) {
                 savingSelection = false;
+                button.removeAttribute('aria-busy');
                 button.removeAttribute('aria-disabled');
             }
 
@@ -742,6 +743,7 @@
                 });
                 savingSelection = true;
                 bookingButton.setAttribute('aria-disabled', 'true');
+                bookingButton.setAttribute('aria-busy', 'true');
 
                 // Send the booking data to the server
                 fetch("{{ route('user.booking.session.store') }}", {
