@@ -2,9 +2,10 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\View;
+use App\Support\Tools\ToolsCatalogReturn;
 use App\View\Composers\SidebarComposer;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 class ViewServiceProvider extends ServiceProvider
 {
@@ -22,5 +23,15 @@ class ViewServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer('admin.sections.sidebar', SidebarComposer::class);
+
+        View::composer('*', function ($view) {
+            if (! request()->routeIs('tools.*')) {
+                return;
+            }
+            if ($view->offsetExists('toolsCatalogBackUrl')) {
+                return;
+            }
+            $view->with('toolsCatalogBackUrl', ToolsCatalogReturn::backHref(request()));
+        });
     }
 }

@@ -129,7 +129,9 @@
                         </li>
                     @endforeach
                 </ul>
-                <div class="yk-nut__pages">{{ $foods->links() }}</div>
+                <div class="yk-pagination-wrap">
+                    {{ $foods->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Food search pages']) }}
+                </div>
             @endif
 
             @unless ($authenticated)

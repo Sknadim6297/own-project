@@ -140,7 +140,6 @@
         <div>
             <h2 class="yk-pfm__history-title">
                 <a href="{{ $viewUrl }}">
-                    @if ($isEmergency)<x-yk-icon name="shield-check" class="yk-icon--sm" />@endif
                     {{ $cardTitle }}
                 </a>
             </h2>
@@ -180,7 +179,6 @@
             <a class="yk-pfm__chip-btn" href="{{ $viewUrl }}">Show Saved</a>
             @if ($supportsEditInPlace)
                 <a class="yk-pfm__chip-btn" href="{{ $continueUrl }}">
-                    @if ($isEmergency)<x-yk-icon name="pencil" class="yk-icon--sm" />@endif
                     Edit Calculation
                 </a>
             @else

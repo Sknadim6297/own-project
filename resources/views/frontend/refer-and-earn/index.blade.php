@@ -82,12 +82,9 @@
                             @empty
                                 <p class="re-empty">{{ $creditHistory->onFirstPage() ? 'No credit transactions yet.' : 'No credit transactions on this page.' }}</p>
                             @endforelse
-                            @if ($creditHistory->hasPages())
-                                <nav class="re-hr" aria-label="Credit history pages">
-                                    @if ($creditHistory->previousPageUrl())<a class="re-tlink" href="{{ $creditHistory->previousPageUrl() }}">‹ Previous</a>@endif
-                                    @if ($creditHistory->nextPageUrl())<a class="re-tlink" href="{{ $creditHistory->nextPageUrl() }}">Next ›</a>@endif
-                                </nav>
-                            @endif
+                            <div class="yk-pagination-wrap">
+                                {{ $creditHistory->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Credit history pages']) }}
+                            </div>
                         </div>
                     </div>
 

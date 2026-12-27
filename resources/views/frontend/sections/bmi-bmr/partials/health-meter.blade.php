@@ -7,10 +7,9 @@
 @endphp
 
 <section class="yk-bmi__meter" aria-labelledby="bmi-meter-heading">
-    <h2 id="bmi-meter-heading">BMI health meter</h2>
+    <h2 id="bmi-meter-heading" class="yk-bmi__section-title">BMI health meter</h2>
     @if ($isAdult && $category)
-        <p class="yk-bmi__lead">BMI <strong>{{ number_format($bmiDisplay, 1) }} kg/m²</strong> · {{ $category['label'] }}</p>
-        <div class="yk-bmi__scale" aria-label="Adult BMI category scale">
+        <div class="yk-bmi__scale" aria-label="Adult BMI category scale for {{ number_format($bmiDisplay, 1) }} kg/m², {{ $category['label'] }}">
             <div class="yk-bmi__scale-track">
                 <span></span><span></span><span></span><span></span>
                 <i class="yk-bmi__scale-marker" style="left: {{ $marker }}%" aria-hidden="true"></i>

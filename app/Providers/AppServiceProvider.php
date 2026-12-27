@@ -17,6 +17,7 @@ use App\Services\TarotDraft;
 use App\Support\BrandHeading;
 use App\Support\Experts\ExpertEligibility;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
@@ -44,6 +45,9 @@ class AppServiceProvider extends ServiceProvider
                 'Unsafe configuration: APP_DEBUG must be false when APP_ENV is production. Clear config cache after correcting .env (php artisan config:clear).'
             );
         }
+
+        Paginator::defaultView('pagination.yuktione');
+        Paginator::defaultSimpleView('pagination.yuktione');
 
         // Configure morph map for polymorphic relationships
         Relation::morphMap([

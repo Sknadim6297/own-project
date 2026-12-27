@@ -17,7 +17,7 @@
                 <h1 id="cit-closed-heading">Career Interest Test</h1>
                 <p class="yk-cit__lead" style="font-weight:600">This assessment is unavailable right now.</p>
                 <div class="yk-cit__actions" style="justify-content:center">
-                    <a class="yk-cit__btn" href="{{ route('tools.index') }}">{!! $icon('arrow-left', 18) !!} Back to Tools</a>
+                    <a class="yk-cit__btn" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">{!! $icon('arrow-left', 18) !!} Back to Tools</a>
                 </div>
             </div>
         </section>

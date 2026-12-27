@@ -43,7 +43,7 @@
         </div>
     </header>
 
-    <section class="yk-cat-detail__tabs-wrap" aria-label="Tools catalogue">
+    <section class="yk-cat-detail__tabs-wrap" id="yk-tools-catalog" aria-label="Tools catalogue">
         <div class="yk-cat-detail__wrap">
             @include('frontend.sections.partials.tools-catalog', [
                 'tItems' => $items,

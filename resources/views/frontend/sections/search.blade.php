@@ -106,15 +106,24 @@
                     </div>
 
                     @if ($results['last_page'] > 1)
-                        <nav class="yk-search-page__pager" aria-label="Search pages">
-                            @if ($results['page'] > 1)
-                                <a href="{{ $pageUrl($results['page'] - 1) }}">Previous</a>
-                            @endif
-                            <span>Page {{ $results['page'] }} of {{ $results['last_page'] }}</span>
-                            @if ($results['page'] < $results['last_page'])
-                                <a href="{{ $pageUrl($results['page'] + 1) }}">Next</a>
-                            @endif
-                        </nav>
+                        @php
+                            $searchPaginator = new \Illuminate\Pagination\LengthAwarePaginator(
+                                $results['items'],
+                                $results['total'],
+                                12,
+                                $results['page'],
+                                [
+                                    'path' => route('search.index'),
+                                    'query' => array_filter([
+                                        'q' => $query !== '' ? $query : null,
+                                        'type' => $type !== 'all' ? $type : null,
+                                    ]),
+                                ]
+                            );
+                        @endphp
+                        <div class="yk-pagination-wrap">
+                            {{ $searchPaginator->links('pagination.yuktione', ['ariaLabel' => 'Search pages']) }}
+                        </div>
                     @endif
                 @endif
             @endif

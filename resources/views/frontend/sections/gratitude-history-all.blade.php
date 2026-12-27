@@ -46,52 +46,9 @@
                         @endforeach
                     </ul>
 
-                    @if ($entries->hasPages())
-                        <nav class="yk-gratitude-history__pages" aria-label="Gratitude history pages">
-                            <span class="yk-gratitude-history__page-summary">
-                                Page {{ $entries->currentPage() }} of {{ $entries->lastPage() }}
-                            </span>
-                            @php
-                                $firstPage = max(1, $entries->currentPage() - 1);
-                                $lastPage = min($entries->lastPage(), $entries->currentPage() + 1);
-                            @endphp
-                            <div class="yk-gratitude-history__page-links">
-                                @if ($entries->previousPageUrl())
-                                    <a href="{{ $entries->previousPageUrl() }}" rel="prev" aria-label="Previous page">‹</a>
-                                @else
-                                    <span class="is-disabled" aria-disabled="true">‹</span>
-                                @endif
-
-                                @if ($firstPage > 1)
-                                    <a href="{{ $entries->url(1) }}" aria-label="Page 1">1</a>
-                                    @if ($firstPage > 2)
-                                        <span class="is-ellipsis" aria-hidden="true">…</span>
-                                    @endif
-                                @endif
-
-                                @foreach ($entries->getUrlRange($firstPage, $lastPage) as $page => $url)
-                                    @if ($page === $entries->currentPage())
-                                        <span class="is-current" aria-current="page" aria-label="Page {{ $page }}">{{ $page }}</span>
-                                    @else
-                                        <a href="{{ $url }}" aria-label="Page {{ $page }}">{{ $page }}</a>
-                                    @endif
-                                @endforeach
-
-                                @if ($lastPage < $entries->lastPage())
-                                    @if ($lastPage < $entries->lastPage() - 1)
-                                        <span class="is-ellipsis" aria-hidden="true">…</span>
-                                    @endif
-                                    <a href="{{ $entries->url($entries->lastPage()) }}" aria-label="Page {{ $entries->lastPage() }}">{{ $entries->lastPage() }}</a>
-                                @endif
-
-                                @if ($entries->nextPageUrl())
-                                    <a href="{{ $entries->nextPageUrl() }}" rel="next" aria-label="Next page">›</a>
-                                @else
-                                    <span class="is-disabled" aria-disabled="true">›</span>
-                                @endif
-                            </div>
-                        </nav>
-                    @endif
+                    <div class="yk-pagination-wrap">
+                        {{ $entries->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Gratitude history pages']) }}
+                    </div>
                 </section>
             @endif
         </section>

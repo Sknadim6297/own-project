@@ -12,7 +12,7 @@
             <h1 id="ssa-closed-heading">Skills &amp; Strengths Assessment</h1>
             <p class="yk-ssa__lead">This assessment is unavailable right now.</p>
             <div class="yk-ssa__actions">
-                <a class="yk-ssa__btn" href="{{ route('tools.index') }}">Back to Tools</a>
+                <a class="yk-ssa__btn" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">Back to Tools</a>
             </div>
         </section>
     </div>

@@ -13,7 +13,7 @@
             <h1 id="nut-closed-heading">Calorie &amp; Nutrition Tracker</h1>
             <p class="yk-nut__lead">Meal logging opens after a reviewed food catalogue is available. The tool remains unpublished until then.</p>
             <div class="yk-nut__actions">
-                <a class="yk-nut__btn" href="{{ route('tools.index') }}">Back to Tools</a>
+                <a class="yk-nut__btn" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">Back to Tools</a>
             </div>
         </section>
     </div>

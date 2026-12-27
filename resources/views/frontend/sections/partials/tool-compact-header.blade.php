@@ -31,7 +31,7 @@
             <div class="yk-tool-shell__nav-row">
                 <nav class="yk-tool-shell__crumbs" aria-label="Breadcrumb">
                     @if ($showBack)
-                        <a href="{{ route('tools.index') }}"><span aria-hidden="true">←</span> Back to Tools</a>
+                        <a href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}"><span aria-hidden="true">←</span> Back to Tools</a>
                     @endif
                     @foreach ($crumbs as [$label, $url])
                         <span aria-hidden="true">/</span>

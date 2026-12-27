@@ -12,15 +12,15 @@
 @endphp
 
 <section class="yk-bmi__stored-inputs" aria-labelledby="bmi-inputs-heading">
-    <h2 id="bmi-inputs-heading">Stored inputs</h2>
-    <div class="yk-bmi__stats">
-        <div><strong>{{ $sexLabels[$sexValue] ?? ucfirst($sexValue ?: 'Unknown') }}</strong><span>Gender / formula option</span></div>
-        <div><strong>{{ $age > 0 ? $age.' years' : '—' }}</strong><span>Age</span></div>
-        <div><strong>{{ $weightLabel ?? '—' }}</strong><span>Weight</span></div>
-        <div><strong>{{ $heightLabel ?? '—' }}</strong><span>Height</span></div>
-        <div><strong>{{ $activityLabel }}</strong><span>Activity level</span></div>
+    <h2 id="bmi-inputs-heading" class="yk-bmi__section-title">Stored inputs</h2>
+    <div class="yk-bmi__metrics yk-bmi__metrics--inputs">
+        <div class="yk-bmi__metric yk-bmi__metric--neutral"><span>Gender</span><strong>{{ $sexLabels[$sexValue] ?? ucfirst($sexValue ?: 'Unknown') }}</strong></div>
+        <div class="yk-bmi__metric yk-bmi__metric--neutral"><span>Age</span><strong>{{ $age > 0 ? $age.' years' : '—' }}</strong></div>
+        <div class="yk-bmi__metric yk-bmi__metric--neutral"><span>Weight</span><strong>{{ $weightLabel ?? '—' }}</strong></div>
+        <div class="yk-bmi__metric yk-bmi__metric--neutral"><span>Height</span><strong>{{ $heightLabel ?? '—' }}</strong></div>
+        <div class="yk-bmi__metric yk-bmi__metric--neutral"><span>Activity level</span><strong>{{ $activityLabel }}</strong></div>
         @if (! empty($calculatedAtLabel))
-            <div><strong>{{ $calculatedAtLabel }}</strong><span>Calculated at</span></div>
+            <div class="yk-bmi__metric yk-bmi__metric--neutral"><span>Calculated at</span><strong>{{ $calculatedAtLabel }}</strong></div>
         @endif
     </div>
 </section>

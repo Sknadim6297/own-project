@@ -185,21 +185,9 @@
             @endforeach
         </ul>
 
-        @if ($tItems->hasPages())
-            <nav class="yk-catalog-pages" aria-label="Tool pages">
-                @if ($tItems->onFirstPage())
-                    <span aria-disabled="true">Previous</span>
-                @else
-                    <a href="{{ $tItems->previousPageUrl() }}">Previous</a>
-                @endif
-                <span>Page {{ $tItems->currentPage() }} of {{ $tItems->lastPage() }}</span>
-                @if ($tItems->hasMorePages())
-                    <a href="{{ $tItems->nextPageUrl() }}">Next</a>
-                @else
-                    <span aria-disabled="true">Next</span>
-                @endif
-            </nav>
-        @endif
+        <div class="yk-pagination-wrap">
+            {{ $tItems->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Tool pages']) }}
+        </div>
     @endif
 </section>
 

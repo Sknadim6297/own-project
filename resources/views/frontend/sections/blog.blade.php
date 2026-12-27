@@ -132,21 +132,9 @@
                     @endforeach
                 </ul>
 
-                @if ($blogPosts->hasPages())
-                    <nav class="yk-blog__pages" aria-label="Article pages">
-                        @if ($blogPosts->onFirstPage())
-                            <span aria-disabled="true">Previous</span>
-                        @else
-                            <a href="{{ $blogPosts->appends(request()->query())->previousPageUrl() }}">Previous</a>
-                        @endif
-                        <span>Page {{ $blogPosts->currentPage() }} of {{ $blogPosts->lastPage() }}</span>
-                        @if ($blogPosts->hasMorePages())
-                            <a href="{{ $blogPosts->appends(request()->query())->nextPageUrl() }}">Next</a>
-                        @else
-                            <span aria-disabled="true">Next</span>
-                        @endif
-                    </nav>
-                @endif
+                <div class="yk-pagination-wrap">
+                    {{ $blogPosts->appends(request()->query())->links('pagination.yuktione', ['ariaLabel' => 'Article pages']) }}
+                </div>
             @endif
         </section>
                 </div>

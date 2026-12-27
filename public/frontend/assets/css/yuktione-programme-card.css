@@ -371,11 +371,18 @@
     text-align: center;
 }
 
-#cat-panel-programmes .yk-programmes-empty {
+#cat-panel-programmes .yk-programmes-empty,
+#cat-panel-tools .yk-programmes-empty,
+#cat-panel-experts .yk-programmes-empty {
     width: 100%;
     min-height: 280px;
     margin: 0.4rem 0 0;
     background: #fff;
+}
+
+#cat-panel-tools .yk-programmes-empty,
+#cat-panel-experts .yk-programmes-empty {
+    margin-bottom: 0.5rem;
 }
 
 @media (min-width: 768px) {

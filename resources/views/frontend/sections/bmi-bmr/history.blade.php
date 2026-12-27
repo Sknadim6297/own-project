@@ -80,17 +80,9 @@
                         </li>
                     @endforeach
                 </ul>
-                @if ($items->hasPages())
-                    <nav class="yk-bmi__pages" aria-label="BMI history pages">
-                        @if ($items->previousPageUrl())
-                            <a class="yk-bmi__btn-secondary" href="{{ $items->previousPageUrl() }}">Newer</a>
-                        @endif
-                        <span>Page {{ $items->currentPage() }} of {{ $items->lastPage() }}</span>
-                        @if ($items->nextPageUrl())
-                            <a class="yk-bmi__btn-secondary" href="{{ $items->nextPageUrl() }}">Older</a>
-                        @endif
-                    </nav>
-                @endif
+                <div class="yk-pagination-wrap">
+                    {{ $items->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'BMI history pages']) }}
+                </div>
             @endif
         </section>
     </div>

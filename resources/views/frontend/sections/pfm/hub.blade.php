@@ -58,7 +58,7 @@
         <div class="yk-hub__wrap yk-hub__hero-grid">
             <div class="yk-hub__hero-copy">
                 <nav class="yk-hub__crumbs" aria-label="Breadcrumb">
-                    <a href="{{ route('tools.index') }}"><span aria-hidden="true">←</span> Back to Tools</a>
+                    <a href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}"><span aria-hidden="true">←</span> Back to Tools</a>
                 </nav>
                 <p class="yk-hub__eyebrow">
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{!! $groupIcons['wallet'] !!}</svg>

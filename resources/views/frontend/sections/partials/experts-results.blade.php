@@ -77,54 +77,10 @@
         @endforeach
     </ul>
 
-    @if ($items->hasPages())
-        @php
-            $current = $items->currentPage();
-            $last = $items->lastPage();
-            if ($last <= 7) {
-                $window = collect(range(1, $last));
-            } elseif ($current <= 3) {
-                $window = collect([1, 2, 3, 4, $last]);
-            } elseif ($current >= $last - 2) {
-                $window = collect([1, $last - 3, $last - 2, $last - 1, $last]);
-            } else {
-                $window = collect([1, $current - 1, $current, $current + 1, $last]);
-            }
-            $window = $window->unique()->values();
-        @endphp
-        <nav class="yk-pro__pager" aria-label="Expert pages">
-            @if ($items->onFirstPage())
-                <span class="yk-pro__pager-btn is-disabled" aria-disabled="true" aria-label="Previous page">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
-                </span>
-            @else
-                <a class="yk-pro__pager-btn" href="{{ $items->previousPageUrl() }}" data-experts-page rel="prev" aria-label="Previous page">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
-                </a>
-            @endif
-
-            <div class="yk-pro__pager-pages">
-                @foreach ($window as $page)
-                    @if (! $loop->first && $page - $window[$loop->index - 1] > 1)
-                        <span class="yk-pro__pager-gap" aria-hidden="true">…</span>
-                    @endif
-                    @if ($page === $current)
-                        <span class="yk-pro__pager-num is-active" aria-current="page">{{ $page }}</span>
-                    @else
-                        <a class="yk-pro__pager-num" href="{{ $items->url($page) }}" data-experts-page aria-label="Page {{ $page }}">{{ $page }}</a>
-                    @endif
-                @endforeach
-            </div>
-
-            @if ($items->hasMorePages())
-                <a class="yk-pro__pager-btn" href="{{ $items->nextPageUrl() }}" data-experts-page rel="next" aria-label="Next page">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
-                </a>
-            @else
-                <span class="yk-pro__pager-btn is-disabled" aria-disabled="true" aria-label="Next page">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
-                </span>
-            @endif
-        </nav>
-    @endif
+    <div class="yk-pagination-wrap">
+        {{ $items->appends(request()->query())->links('pagination.yuktione', [
+            'ariaLabel' => 'Expert pages',
+            'linkAttributes' => ['data-experts-page' => true],
+        ]) }}
+    </div>
 @endif

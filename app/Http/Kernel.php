@@ -38,6 +38,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\CheckActiveSession::class,
             \App\Http\Middleware\TrackUserSession::class,
              \App\Http\Middleware\DetectCurrency::class,
+            \App\Http\Middleware\PreserveToolsCatalogReturn::class,
         ],
 
         'api' => [

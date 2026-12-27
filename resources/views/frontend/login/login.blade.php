@@ -549,13 +549,20 @@
                 setLoading(false);
                 signInButton.focus();
                 let confirmed = false;
-                if (window.YuktioneDialog && typeof window.YuktioneDialog.confirm === 'function') {
+                if (window.YuktioneAuthGate && typeof window.YuktioneAuthGate.confirm === 'function') {
+                    confirmed = await window.YuktioneAuthGate.confirm({
+                        title: "You're signed in elsewhere",
+                        message: 'Another active session was detected. Would you like to sign out of your other sessions and continue on this device?',
+                        cancelText: 'Cancel',
+                        confirmText: 'Continue Here',
+                    });
+                } else if (window.YuktioneDialog && typeof window.YuktioneDialog.confirm === 'function') {
                     confirmed = await window.YuktioneDialog.confirm({
                         title: "You're signed in elsewhere",
                         message: 'Another active session was detected. Would you like to sign out of your other sessions and continue on this device?',
                         cancelText: 'Cancel',
                         confirmText: 'Continue Here',
-                        variant: 'danger',
+                        variant: 'primary',
                     });
                 } else {
                     confirmed = window.confirm(

@@ -78,7 +78,7 @@
                 </table>
             </div>
             @if ($history && method_exists($history, 'hasPages') && $history->hasPages())
-                <div class="yk-rewards__pager">{{ $history->withQueryString()->links() }}</div>
+                <div class="yk-pagination-wrap">{{ $history->withQueryString()->links() }}</div>
             @endif
         </div>
     </div>

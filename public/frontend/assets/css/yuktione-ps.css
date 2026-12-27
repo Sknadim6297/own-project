@@ -2144,3 +2144,183 @@
     .yk-ps__editor-fields .yk-ps__input,
     .yk-ps__editor-custom .yk-ps__input { width: 100%; }
 }
+
+/* Parenting Stress Check — shared Tools shell + assessment layout */
+.yk-ps--stress-check .yk-tool-shell__header h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 1.1rem + 1.1vw, 1.85rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--yk-tool-shell-ink, #1f1f1f);
+}
+
+.yk-ps--stress-check .yk-tool-shell__sheet .yk-ps__panel {
+    margin-top: 0;
+    padding: 1.25rem 1.35rem 1.35rem;
+    border: 1px solid var(--yk-line, #e8e4de);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 22px 44px -30px rgba(138, 15, 77, 0.35);
+}
+
+.yk-ps--stress-check .yk-ps__stepper {
+    margin-bottom: 1.1rem;
+}
+
+.yk-ps--stress-check .yk-ps__intro {
+    display: block;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--yk-line, #e8e4de);
+    border-radius: 16px;
+    background: var(--yk-cream-2, #f5f1eb);
+}
+
+.yk-ps--stress-check .yk-ps__section-title--tight {
+    margin: 0 0 0.35rem;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--yk-navy, #142b4d);
+}
+
+.yk-ps--stress-check .yk-ps__area-overview {
+    margin-top: 0.85rem;
+}
+
+.yk-ps--stress-check .yk-ps__question {
+    margin-bottom: 0.75rem;
+    padding: 0.9rem 1rem 1rem;
+    border-radius: 18px;
+    border-color: var(--yk-line, #e8e4de);
+    background: #fff;
+    box-shadow: none;
+}
+
+.yk-ps--stress-check .yk-ps__note {
+    margin-top: 1rem;
+    font-size: 0.88rem;
+}
+
+@media (min-width: 720px) {
+    .yk-ps--stress-check .yk-tool-shell__sheet .yk-ps__panel {
+        padding: 1.5rem 1.75rem 1.65rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .yk-ps--stress-check .yk-tool-shell__sheet .yk-ps__panel {
+        padding: 1.15rem 1rem 1.2rem;
+        border-radius: 20px;
+    }
+}
+
+/* Daily Mindfulness & Calm — compact Tools shell (Issue #06) */
+.yk-ps--mindfulness-calm .yk-tool-shell__title-row .yk-tool-shell__icon,
+.yk-ps--mindfulness-calm .yk-tool-shell__eyebrow .yk-icon {
+    display: none;
+}
+
+.yk-ps--mindfulness-calm .yk-tool-shell__header h1 {
+    font-size: clamp(1.35rem, 1.1rem + 1.1vw, 1.85rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.yk-ps--mindfulness-calm .yk-tool-shell__sheet {
+    margin-top: 0;
+}
+
+.yk-ps--mindfulness-calm .yk-tool-shell__sheet > .yk-ps__panel {
+    margin-top: 0;
+    padding: 1.25rem 1.35rem 1.35rem;
+    border: 1px solid var(--yk-line, #e8e4de);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 22px 44px -30px rgba(138, 15, 77, 0.35);
+}
+
+.yk-ps--mindfulness-calm .yk-ps__stepper {
+    margin-bottom: 1rem;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__mf-intro {
+    margin-bottom: 0.85rem;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__hint--block {
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__mf-card {
+    border: 1px solid var(--yk-line, #e8e4de);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: none;
+    padding: 0.95rem 1rem;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__mf-card:has(input:checked) {
+    border-color: rgba(138, 15, 77, 0.55);
+    box-shadow: 0 0 0 3px rgba(138, 15, 77, 0.1);
+}
+
+.yk-ps--mindfulness-calm .yk-ps__mf-card-icon {
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 12px;
+    background: var(--yk-tool-shell-soft, #f8eaf1);
+}
+
+.yk-ps--mindfulness-calm .yk-ps__mf-card-kicker {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__mf-card-title {
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__chip-btn {
+    min-height: 36px;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__mf-player-main {
+    border: 1px solid var(--yk-line, #e8e4de);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: none;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__mf-instruction {
+    font-size: clamp(1.05rem, 0.95rem + 0.5vw, 1.28rem);
+    min-height: 3.5rem;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__meta--inline {
+    margin: 0 0 0.85rem;
+    font-size: 0.85rem;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__history-cta {
+    margin-bottom: 1rem;
+}
+
+.yk-ps--mindfulness-calm .yk-ps__note {
+    margin-top: 1rem;
+    font-size: 0.88rem;
+}
+
+@media (max-width: 767.98px) {
+    .yk-ps--mindfulness-calm .yk-tool-shell__sheet > .yk-ps__panel {
+        padding: 1.15rem 1rem 1.2rem;
+        border-radius: 20px;
+    }
+}

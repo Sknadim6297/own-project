@@ -142,20 +142,10 @@
                     @endforeach
                 </ul>
 
-                @if (method_exists($events, 'hasPages') && $events->hasPages())
-                    <nav class="yk-catalog-pages" aria-label="Programme pages">
-                    @if ($events->onFirstPage())
-                            <span aria-disabled="true">Previous</span>
-                        @else
-                            <a href="{{ $events->previousPageUrl() }}">Previous</a>
-                        @endif
-                        <span>Page {{ $events->currentPage() }} of {{ $events->lastPage() }}</span>
-                    @if ($events->hasMorePages())
-                            <a href="{{ $events->nextPageUrl() }}">Next</a>
-                    @else
-                            <span aria-disabled="true">Next</span>
-                    @endif
-                    </nav>
+                @if (method_exists($events, 'hasPages'))
+                    <div class="yk-pagination-wrap">
+                        {{ $events->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Programme pages']) }}
+                    </div>
                 @endif
                 @endif
             </div>

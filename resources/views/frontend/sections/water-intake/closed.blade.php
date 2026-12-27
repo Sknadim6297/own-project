@@ -13,7 +13,7 @@
             <h1 id="water-closed-heading">Water Intake Tracker</h1>
             <p class="yk-water__lead">This tracker is unavailable right now.</p>
             <div class="yk-water__actions">
-                <a class="yk-water__btn" href="{{ route('tools.index') }}">Back to Tools</a>
+                <a class="yk-water__btn" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">Back to Tools</a>
             </div>
         </section>
     </div>

@@ -5,22 +5,45 @@
 @section('body_class', 'yk-ps-body')
 
 @section('content')
-<main class="yk-ps yk-tools-ds" data-yk-tools-ds data-yk-ps>
+@php
+    $isMindfulness = $toolKey === 'daily-mindfulness-calm';
+@endphp
+<main class="yk-ps yk-tools-ds{{ $isMindfulness ? ' yk-tool-shell yk-ps--mindfulness-calm' : '' }}" data-yk-tools-ds data-yk-ps @if ($isMindfulness) data-yk-tool-shell="1" @endif>
     <div class="yk-ps__wrap">
-        @include('frontend.sections.partials.tool-back-to-tools')
-        <nav class="yk-ps__crumb" aria-label="Breadcrumb"><a href="{{ route('tools.ps') }}">{{ $tool['category_label'] }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ $tool['name'] }} history</span></nav>
+        @if ($isMindfulness)
+            @include('frontend.sections.partials.tool-compact-header', [
+                'title' => $tool['name'],
+                'titleId' => 'ps-history-heading',
+                'eyebrow' => 'Private history',
+                'icon' => 'leaf',
+                'lead' => 'Only you can see these saved practices on your YuktiOne account.',
+                'crumbs' => [],
+                'showBack' => true,
+                'showHeroIcon' => false,
+                'twoTone' => true,
+            ])
+            <div class="yk-tool-shell__sheet">
+        @else
+            @include('frontend.sections.partials.tool-back-to-tools')
+            <nav class="yk-ps__crumb" aria-label="Breadcrumb"><a href="{{ route('tools.ps') }}">{{ $tool['category_label'] }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ $tool['name'] }} history</span></nav>
 
-        <header class="yk-ps__head yk-ps__head--history" aria-labelledby="ps-history-heading">
-            <span class="yk-ps__tool-icon yk-ps__tool-icon--{{ $tool['category'] }} yk-ps__tool-icon--lg">@include('frontend.sections.ps.partials.icon', ['name' => 'history', 'size' => 28])</span>
-            <div class="yk-ps__head-copy">
-                <p class="yk-ps__badge">@include('frontend.sections.ps.partials.icon', ['name' => 'lock', 'size' => 14]) Private history</p>
-                <h1 id="ps-history-heading">{{ $tool['name'] }} history</h1>
-                <p class="yk-ps__lead">Only you can see these saved results on your YuktiOne account.</p>
-            </div>
-            <a class="yk-ps__btn yk-ps__head-cta" href="{{ route($tool['route']) }}">@include('frontend.sections.ps.partials.icon', ['name' => 'plus', 'size' => 16]) New result</a>
-        </header>
+            <header class="yk-ps__head yk-ps__head--history" aria-labelledby="ps-history-heading">
+                <span class="yk-ps__tool-icon yk-ps__tool-icon--{{ $tool['category'] }} yk-ps__tool-icon--lg">@include('frontend.sections.ps.partials.icon', ['name' => 'history', 'size' => 28])</span>
+                <div class="yk-ps__head-copy">
+                    <p class="yk-ps__badge">@include('frontend.sections.ps.partials.icon', ['name' => 'lock', 'size' => 14]) Private history</p>
+                    <h1 id="ps-history-heading">{{ $tool['name'] }} history</h1>
+                    <p class="yk-ps__lead">Only you can see these saved results on your YuktiOne account.</p>
+                </div>
+                <a class="yk-ps__btn yk-ps__head-cta" href="{{ route($tool['route']) }}">@include('frontend.sections.ps.partials.icon', ['name' => 'plus', 'size' => 16]) New result</a>
+            </header>
+        @endif
 
-        <section class="yk-ps__panel" aria-label="Saved results">
+        <section class="yk-ps__panel" aria-label="{{ $isMindfulness ? 'Saved practices' : 'Saved results' }}">
+            @if ($isMindfulness)
+                <div class="yk-ps__history-cta">
+                    <a class="yk-ps__btn" href="{{ route($tool['route']) }}">New practice</a>
+                </div>
+            @endif
             @if (session('status'))
                 <p class="yk-ps__status" role="status">@include('frontend.sections.ps.partials.icon', ['name' => 'sparkle', 'size' => 18]) <span>{{ session('status') }}</span></p>
             @endif
@@ -160,23 +183,14 @@
                         @endif
                     @endforeach
                 </ul>
-                @if ($items->hasPages())
-                    <nav class="yk-ps__pager" aria-label="Pagination">
-                        @if ($items->onFirstPage())
-                            <span class="yk-ps__btn yk-ps__btn--sm yk-ps__btn--disabled" aria-disabled="true">@include('frontend.sections.ps.partials.icon', ['name' => 'arrow-left', 'size' => 15]) Newer</span>
-                        @else
-                            <a class="yk-ps__btn yk-ps__btn--sm yk-ps__btn--ghost" href="{{ $items->previousPageUrl() }}" rel="prev">@include('frontend.sections.ps.partials.icon', ['name' => 'arrow-left', 'size' => 15]) Newer</a>
-                        @endif
-                        <span>Page {{ $items->currentPage() }} of {{ $items->lastPage() }}</span>
-                        @if ($items->hasMorePages())
-                            <a class="yk-ps__btn yk-ps__btn--sm yk-ps__btn--ghost" href="{{ $items->nextPageUrl() }}" rel="next">Older @include('frontend.sections.ps.partials.icon', ['name' => 'arrow', 'size' => 15])</a>
-                        @else
-                            <span class="yk-ps__btn yk-ps__btn--sm yk-ps__btn--disabled" aria-disabled="true">Older @include('frontend.sections.ps.partials.icon', ['name' => 'arrow', 'size' => 15])</span>
-                        @endif
-                    </nav>
-                @endif
+                <div class="yk-pagination-wrap">
+                    {{ $items->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Saved results']) }}
+                </div>
             @endif
         </section>
+        @if ($isMindfulness)
+            </div>
+        @endif
     </div>
 </main>
 @endsection

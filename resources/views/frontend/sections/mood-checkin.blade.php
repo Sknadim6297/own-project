@@ -7,7 +7,7 @@
 @section('content')
 <main class="yk-mood yk-tools-ds yk-tool-shell yk-mood--compact-header @if ($open) yk-mood--home @endif" data-yk-tools-ds data-yk-mood data-yk-tool-shell="1">
     <div class="yk-mood__wrap @if ($open) yk-mood__wrap--home @endif">
-        <a class="yk-mood__back" href="{{ route('tools.psychology') }}">
+        <a class="yk-mood__back" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">
             <span aria-hidden="true">←</span> Back to Tools
         </a>
 

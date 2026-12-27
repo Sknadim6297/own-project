@@ -6,9 +6,8 @@
 @endphp
 <div class="yk-ps__step is-active" data-ps-step="0">
     <div class="yk-ps__intro">
-        <span class="yk-ps__intro-icon">@include('frontend.sections.ps.partials.icon', ['name' => 'heart-pulse', 'size' => 24])</span>
         <div>
-            <h2>Before you begin</h2>
+            <h2 class="yk-ps__section-title yk-ps__section-title--tight">Before you begin</h2>
             <p>Eight short questions across <strong data-ps-pressure-count>{{ $pressureCount }}</strong> parenting pressure areas. Answer honestly—there is no right or wrong. Results are for self-reflection, not a medical or psychological diagnosis.</p>
         </div>
     </div>

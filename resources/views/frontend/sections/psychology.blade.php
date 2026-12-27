@@ -8,7 +8,7 @@
 <main class="yk-psych">
     <div class="yk-psych__wrap">
         <nav class="yk-psych__crumb" aria-label="Breadcrumb">
-            <a href="{{ route('tools.index') }}">Tools</a>
+            <a href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">Tools</a>
             <span aria-hidden="true">›</span>
             <span aria-current="page">Psychology</span>
         </nav>

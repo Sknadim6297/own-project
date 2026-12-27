@@ -1,0 +1,149 @@
+/**
+ * YuktiOne — shared customer-facing pagination (Issue #07)
+ */
+.yk-pagination-wrap,
+.yk-pfm__pager,
+.yk-tarot__pager,
+.yk-rewards__pager,
+.yk-nut__pages {
+    margin-top: 1.25rem;
+    max-width: 100%;
+}
+
+.yk-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 0.65rem;
+    max-width: 100%;
+    margin: 0 auto;
+    font-family: inherit;
+}
+
+.yk-pagination__nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--site-card-border, #e8e4de);
+    border-radius: 999px;
+    background: var(--site-card-bg, #fff);
+    box-shadow: 0 6px 16px rgba(138, 15, 77, 0.08);
+    color: var(--site-heading, #1a1a1a);
+    font-size: 0.86rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+a.yk-pagination__nav:hover {
+    border-color: var(--site-primary, #8a0f4d);
+    color: var(--site-primary, #8a0f4d);
+    transform: translateY(-1px);
+}
+
+a.yk-pagination__nav:focus-visible {
+    outline: 2px solid var(--site-focus, #8a0f4d);
+    outline-offset: 2px;
+}
+
+.yk-pagination__nav.is-disabled {
+    box-shadow: none;
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+
+.yk-pagination__chevron {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.yk-pagination__pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    max-width: 100%;
+}
+
+.yk-pagination__num {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    color: var(--site-muted, #6b6b7a);
+    font-size: 0.86rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+a.yk-pagination__num:hover {
+    background: var(--y1-plum-soft, #f3ebe6);
+    color: var(--site-primary, #8a0f4d);
+}
+
+a.yk-pagination__num:focus-visible {
+    outline: 2px solid var(--site-focus, #8a0f4d);
+    outline-offset: 2px;
+}
+
+.yk-pagination__num.is-active {
+    background: var(--site-cta-grad, linear-gradient(90deg, #8d1f52 0%, #6f143f 55%, #5c1035 100%));
+    box-shadow: 0 8px 16px rgba(138, 15, 77, 0.28);
+    color: var(--site-primary-text, #fff);
+}
+
+.yk-pagination__gap {
+    padding: 0 0.15rem;
+    color: var(--site-muted, #6b6b7a);
+    font-size: 0.86rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    user-select: none;
+}
+
+@media (max-width: 420px) {
+    .yk-pagination {
+        gap: 0.45rem;
+    }
+
+    .yk-pagination__nav {
+        padding-inline: 0.65rem;
+        min-height: 2.65rem;
+    }
+
+    .yk-pagination__nav-text {
+        font-size: 0.82rem;
+    }
+
+    .yk-pagination__num {
+        min-width: 2.1rem;
+        min-height: 2.1rem;
+        font-size: 0.82rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yk-pagination__nav,
+    .yk-pagination__num {
+        transition: none;
+    }
+
+    a.yk-pagination__nav:hover {
+        transform: none;
+    }
+}

@@ -36,20 +36,16 @@
 
     <section class="yk-cat-detail__tabs-wrap" aria-label="Category sections">
         <div class="yk-cat-detail__wrap">
+            @if ($tab === 'tools')
             <div
                 id="cat-panel-tools"
-                class="yk-cat-detail__panel {{ $tab === 'tools' ? 'is-active' : '' }}"
+                class="yk-cat-detail__panel is-active"
                 role="tabpanel"
                 aria-labelledby="cat-tab-tools"
                 data-cat-panel="tools"
-                @if ($tab !== 'tools') hidden @endif
             >
                 @if ($tools->isEmpty())
-                    <div class="yk-cat-detail__empty" role="status">
-                        <h2>No tools yet</h2>
-                        <p>Launchable tools for this category will appear here when published.</p>
-                        <a href="{{ route('tools.index') }}">Browse all tools</a>
-                    </div>
+                    <x-category-tab-empty variant="tools" />
                 @else
                     <ul class="yk-tools__tiles yk-tools__tiles--catalog">
                         @foreach ($tools as $tool)
@@ -67,21 +63,16 @@
                     </ul>
                 @endif
             </div>
-
+            @elseif ($tab === 'experts')
             <div
                 id="cat-panel-experts"
-                class="yk-cat-detail__panel {{ $tab === 'experts' ? 'is-active' : '' }}"
+                class="yk-cat-detail__panel is-active"
                 role="tabpanel"
                 aria-labelledby="cat-tab-experts"
                 data-cat-panel="experts"
-                @if ($tab !== 'experts') hidden @endif
             >
                 @if ($experts->isEmpty())
-                    <div class="yk-cat-detail__empty" role="status">
-                        <h2>No experts yet</h2>
-                        <p>Verified professionals for this category will appear here when available.</p>
-                        <a href="{{ route('professionals') }}">Browse all experts</a>
-                    </div>
+                    <x-category-tab-empty variant="experts" />
                 @else
                     @php $decorMap = \App\Support\ExpertDecoration::assign($experts); @endphp
                     <div class="yk-category-expert-heading">
@@ -118,23 +109,18 @@
                     <p class="yk-category-expert-filter-empty" data-expert-filter-empty role="status" hidden>No experts match this filter.</p>
                 @endif
             </div>
-
+            @else
             <div
                 id="cat-panel-programmes"
-                class="yk-cat-detail__panel {{ $tab === 'programmes' ? 'is-active' : '' }}"
+                class="yk-cat-detail__panel is-active"
                 role="tabpanel"
                 aria-labelledby="cat-tab-programmes"
                 data-cat-panel="programmes"
-                @if ($tab !== 'programmes') hidden @endif
             >
                 @if (! $programmesEnabled)
                     <x-programmes-unavailable />
                 @elseif ($programmes->isEmpty())
-                    <x-programmes-unavailable
-                        title="No programmes in"
-                        :accent="$category['label']"
-                        description="Programmes linked to this category will appear here when they are published."
-                    />
+                    <x-category-tab-empty variant="programmes" />
                 @else
                     <div class="yk-cat-programmes" data-category-programmes>
                         <div class="yk-cat-programmes__toolbar">
@@ -174,6 +160,7 @@
                     </div>
                 @endif
             </div>
+            @endif
         </div>
     </section>
 </main>
@@ -186,35 +173,17 @@
     if (!root) return;
 
     var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-cat-tab]'));
-    var panels = Array.prototype.slice.call(root.querySelectorAll('[data-cat-panel]'));
     var slug = root.getAttribute('data-category-slug') || '';
-
-    function activate(name, push) {
-        tabs.forEach(function (tab) {
-            var on = tab.getAttribute('data-cat-tab') === name;
-            tab.classList.toggle('is-active', on);
-            tab.setAttribute('aria-selected', on ? 'true' : 'false');
-            tab.setAttribute('tabindex', on ? '0' : '-1');
-        });
-        panels.forEach(function (panel) {
-            var on = panel.getAttribute('data-cat-panel') === name;
-            panel.classList.toggle('is-active', on);
-            if (on) {
-                panel.removeAttribute('hidden');
-            } else {
-                panel.setAttribute('hidden', 'hidden');
-            }
-        });
-        if (push && window.history && window.history.replaceState) {
-            var url = new URL(window.location.href);
-            url.searchParams.set('tab', name);
-            window.history.replaceState({ tab: name }, '', url.toString());
-        }
-    }
 
     tabs.forEach(function (tab) {
         tab.addEventListener('click', function () {
-            activate(tab.getAttribute('data-cat-tab'), true);
+            var name = tab.getAttribute('data-cat-tab') || 'experts';
+            var url = new URL(window.location.href);
+            if (url.searchParams.get('tab') === name) {
+                return;
+            }
+            url.searchParams.set('tab', name);
+            window.location.assign(url.toString());
         });
     });
 
@@ -251,12 +220,6 @@
         });
     }
 
-    window.addEventListener('popstate', function () {
-        var params = new URLSearchParams(window.location.search);
-        var next = params.get('tab') || 'experts';
-        if (!root.querySelector('[data-cat-tab="' + next + '"]')) next = 'experts';
-        activate(next, false);
-    });
 })();
 </script>
 @endpush
