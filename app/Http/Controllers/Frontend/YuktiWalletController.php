@@ -9,6 +9,7 @@ use App\Services\YuktiRewards\YuktiRewardsHubPresenter;
 use App\Services\YuktiRewards\YuktiWalletReadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -37,8 +38,31 @@ class YuktiWalletController extends Controller
             ]);
         }
 
-        return view('frontend.yukti-points.index', [
-            'hub' => $this->hub->hub($user),
+        $hub = $this->hub->hub($user);
+        $summary = $hub['summary'] ?? [];
+        $share = $hub['share'] ?? [];
+        $inviteUrl = $share['general_url'] ?? null;
+        $shareText = 'Join me on YuktiOne and get ₹100 off your first session, tool or programme.';
+
+        return view('frontend.refer-and-earn.index', [
+            'friendDiscount' => '₹100',
+            'inviterReward' => '₹100',
+            'availableCredit' => '₹'.number_format((int) ($summary['available_points'] ?? 0)),
+            'pendingCredit' => '₹'.number_format((int) ($summary['pending_points'] ?? 0)),
+            'friends' => collect(),
+            'creditHistory' => new LengthAwarePaginator([], 0, 10),
+            'historyExpanded' => false,
+            'formatPaise' => fn (int $paise): string => '₹'.number_format($paise / 100, 2),
+            'beforeLaunch' => true,
+            'validityMonths' => 12,
+            'inviteUrl' => $inviteUrl,
+            'inviteCode' => $share['code'] ?? '',
+            'shareTitle' => 'YuktiOne',
+            'shareText' => $shareText,
+            'whatsAppUrl' => $inviteUrl
+                ? 'https://wa.me/?text='.rawurlencode($shareText."\n\n".$inviteUrl)
+                : null,
+            'localQrPreview' => is_string($inviteUrl) && str_contains($inviteUrl, '127.0.0.1'),
         ]);
     }
 

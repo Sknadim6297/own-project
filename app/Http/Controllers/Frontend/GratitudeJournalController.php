@@ -7,7 +7,6 @@ use App\Models\PsychologyGratitudeEntry;
 use App\Services\GratitudeDraft;
 use App\Services\GratitudeJournal;
 use App\Services\GratitudeRecorder;
-use App\Services\PsychologyHome;
 use App\Support\Psychology\PsychologyCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -80,7 +79,7 @@ class GratitudeJournalController extends Controller
         return $this->completeDraft($draft);
     }
 
-    public function saved(string $entry, GratitudeJournal $journal, PsychologyHome $home)
+    public function saved(string $entry, GratitudeJournal $journal)
     {
         if (!Auth::guard('user')->check()) {
             session(['url.intended' => route('tools.psychology.gratitude.complete', $entry)]);
@@ -128,7 +127,6 @@ class GratitudeJournalController extends Controller
             'notesInJar' => $dashboard['notes'] > 0 ? (($dashboard['notes'] - 1) % 30) + 1 : 0,
             'memory' => $journal->randomMemory((int) $record->user_id, (int) $record->id),
             'needsCare' => collect($summary['feelings'])->contains('difficult', true),
-            'psychologistsUrl' => $home->psychologistsUrl(),
         ]);
     }
 

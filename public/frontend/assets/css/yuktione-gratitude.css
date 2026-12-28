@@ -924,7 +924,7 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
 /* Gratitude journal composer */
 .yk-gratitude__wrap--write {
     width: min(960px, calc(100% - 2rem));
-    padding-bottom: 6rem;
+    padding-bottom: 2rem;
 }
 
 .yk-gratitude__wrap--write .yk-gratitude__topbar {
@@ -1228,6 +1228,11 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
     backdrop-filter: blur(10px);
 }
 
+.yk-gratitude__wrap--write .yk-gratitude__cta {
+    position: static;
+    width: 100%;
+}
+
 .yk-gratitude__cta-inner {
     display: flex;
     align-items: center;
@@ -1292,7 +1297,7 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
 @media (max-width: 560px) {
     .yk-gratitude__wrap--write {
         width: min(calc(100% - 1rem), 960px);
-        padding-bottom: 5.2rem;
+        padding-bottom: 1.5rem;
     }
 
     .yk-gratitude__composer {
@@ -1321,6 +1326,282 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
         min-width: 0;
     }
 }
+
+/* Timeline design for the all-entries page. */
+.yk-gratitude-history-all__wrap {
+    width: min(860px, calc(100% - 2rem));
+    max-width: none;
+}
+
+.yk-gratitude-history-all__panel {
+    padding: 30px;
+    border: 1px solid #eae3e8;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 12px 35px rgba(80, 33, 59, 0.04);
+}
+
+.yk-gratitude-history-all__hero {
+    padding: 10px 0 30px;
+    border-bottom: 1px solid #eee5ea;
+    text-align: center;
+}
+
+.yk-gratitude-history-all__hero svg {
+    width: 100px;
+    height: 65px;
+}
+
+.yk-gratitude-history-all__hero h1 {
+    margin: 8px 0 4px;
+    color: #8b1048;
+    font: 500 32px/1.2 Outfit, sans-serif;
+    letter-spacing: -0.04em;
+}
+
+.yk-gratitude-history-all__hero p {
+    margin: 0 0 16px;
+    color: #897580;
+}
+
+.yk-gratitude-history-all__hero > span {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 30px;
+    background: #f8edf3;
+    color: #8b1048;
+    font-size: 12px;
+}
+
+.yk-gratitude-history-all__section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.yk-gratitude-history-all__section-head h2 {
+    margin: 0;
+    color: #382830;
+    font: 500 18px/1.3 Outfit, sans-serif;
+}
+
+.yk-gratitude-history-all__section-head > span {
+    color: #897580;
+    font-size: 13px;
+}
+
+.yk-gratitude-history-all__timeline {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.yk-gratitude-history-all__timeline > li {
+    display: grid;
+    grid-template-columns: 54px 18px minmax(0, 1fr);
+    gap: 14px;
+    position: relative;
+    padding-bottom: 20px;
+}
+
+.yk-gratitude-history-all__date {
+    padding-top: 4px;
+    text-align: center;
+}
+
+.yk-gratitude-history-all__date strong {
+    display: block;
+    color: #8b1048;
+    font: 500 29px/1.1 Outfit, sans-serif;
+}
+
+.yk-gratitude-history-all__date small {
+    color: #897580;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.yk-gratitude-history-all__track {
+    display: flex;
+    justify-content: center;
+    position: relative;
+}
+
+.yk-gratitude-history-all__track::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    bottom: -24px;
+    width: 2px;
+    background: #e6cedb;
+}
+
+.yk-gratitude-history-all__timeline > li:last-child .yk-gratitude-history-all__track::before {
+    bottom: 0;
+}
+
+.yk-gratitude-history-all__track > span {
+    position: relative;
+    width: 11px;
+    height: 11px;
+    margin-top: 7px;
+    border: 3px solid #f2dce8;
+    border-radius: 50%;
+    background: #a72b63;
+    box-sizing: content-box;
+}
+
+.yk-gratitude-history-all__entry {
+    padding: 20px;
+    border: 1px solid #eee5ea;
+    border-radius: 15px;
+    background: #fcfafb;
+}
+
+.yk-gratitude-history-all__entry-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.yk-gratitude-history-all__entry-head > span {
+    color: #9d7388;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+.yk-gratitude-history-all__actions {
+    display: flex;
+    gap: 12px;
+}
+
+.yk-gratitude-history-all__actions a,
+.yk-gratitude-history-all__actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border: 0;
+    background: transparent;
+    color: #8b1048;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.yk-gratitude-history-all__actions button {
+    color: #88717d;
+}
+
+.yk-gratitude-history-all__actions svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+}
+
+.yk-gratitude-history-all__note + .yk-gratitude-history-all__note {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #eee5ea;
+}
+
+.yk-gratitude-history-all__note p {
+    margin: 0;
+    color: #897580;
+    font-size: 13px;
+}
+
+.yk-gratitude-history-all__note blockquote {
+    margin: 5px 0 0;
+    color: #49323e;
+    font: italic 21px/1.5 Georgia, serif;
+    overflow-wrap: anywhere;
+}
+
+.yk-gratitude-history-all__closing {
+    padding: 10px 0 25px;
+    color: #9a7d8b;
+    font: italic 13px Georgia, serif;
+    text-align: center;
+}
+
+.yk-gratitude-history-all__closing span {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 25px;
+}
+
+.yk-gratitude-history-all .yk-gratitude-history__footer-actions {
+    align-items: center;
+    flex-wrap: wrap;
+    border-top-color: #eee5ea;
+}
+
+.yk-gratitude-history-all .yk-gratitude-history__footer-actions > small {
+    flex: 1;
+    color: #897580;
+}
+
+@media (max-width: 650px) {
+    .yk-gratitude-history-all__wrap {
+        width: calc(100% - 24px);
+    }
+
+    .yk-gratitude-history-all__panel {
+        padding: 18px 14px;
+    }
+
+    .yk-gratitude-history-all__hero h1 {
+        font-size: 25px;
+    }
+
+    .yk-gratitude-history-all__timeline > li {
+        grid-template-columns: 35px 12px minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .yk-gratitude-history-all__date strong {
+        font-size: 23px;
+    }
+
+    .yk-gratitude-history-all__entry {
+        padding: 13px;
+    }
+
+    .yk-gratitude-history-all__entry-head > span {
+        letter-spacing: 0.5px;
+    }
+
+    .yk-gratitude-history-all__actions {
+        gap: 5px;
+    }
+
+    .yk-gratitude-history-all__actions a span,
+    .yk-gratitude-history-all__actions button span {
+        display: none;
+    }
+
+    .yk-gratitude-history-all__note blockquote {
+        font-size: 19px;
+    }
+
+    .yk-gratitude-history-all .yk-gratitude-history__footer-actions {
+        align-items: stretch;
+    }
+
+    .yk-gratitude-history-all .yk-gratitude-history__footer-actions > small {
+        flex-basis: 100%;
+    }
+}
+
+
 
 .yk-gratitude[data-yk-gratitude] {
     --gr-plum: #790c43;
@@ -1425,7 +1706,7 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
 
 .yk-gratitude-complete__wrap {
     width: min(920px, calc(100% - 1.5rem));
-    padding-bottom: 6rem;
+    padding-bottom: 2rem;
     text-align: left;
 }
 
@@ -1624,6 +1905,46 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
     font-weight: 600;
 }
 
+.yk-gratitude-complete__content-history {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    margin-top: 14px;
+    padding: 0 18px;
+    border: 1.5px solid #e4cbd9;
+    border-radius: 14px;
+    background: #fff;
+    color: #790c43;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.yk-gratitude-complete__content-history svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.yk-gratitude-history__footer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #ece4ea;
+}
+
+.yk-gratitude-history__footer-actions .yk-gratitude__save--dock {
+    flex: 0 0 auto;
+}
+
 .yk-gratitude-complete__care,
 .yk-gratitude-complete__memory {
     margin-top: 14px;
@@ -1667,47 +1988,13 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
     font-size: 13px;
 }
 
-.yk-gratitude-complete__support {
+.yk-gratitude-complete__actions {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-top: 14px;
-    padding: 14px 16px;
-    border: 1px solid #e4cbd9;
-    border-radius: 16px;
-    background: #fff;
-}
-
-.yk-gratitude-complete__support p {
-    margin: 0;
-    color: #321c2a;
-    font-weight: 600;
-}
-
-.yk-gratitude-complete__support p span {
-    display: block;
-    color: #725d6a;
-    font-size: 13px;
-    font-weight: 400;
-}
-
-.yk-gratitude-complete__support > a {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 42px;
-    padding: 0 18px;
-    border-radius: 999px;
-    background: #8f0d48;
-    color: #fff;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.yk-gratitude-complete__cta .yk-gratitude__cta-inner {
     gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #ece4ea;
 }
 
 .yk-gratitude-complete__saved {
@@ -1763,22 +2050,17 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
         text-align: center;
     }
 
+    .yk-gratitude-complete__content-history {
+        margin-inline: auto;
+    }
+
     .yk-gratitude-complete__feelings,
     .yk-gratitude-complete__notes {
         justify-content: center;
     }
 
-    .yk-gratitude-complete__cta .yk-gratitude__cta-inner {
-        gap: 6px;
-    }
-
-    .yk-gratitude-complete__saved {
-        display: none;
-    }
-
     .yk-gratitude-complete__action {
-        flex: 1;
-        padding: 0 8px;
+        padding: 0 10px;
     }
 }
 
@@ -2225,13 +2507,6 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
     font-size: 0.86rem;
 }
 
-.yk-gratitude-complete__actions {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.3rem;
-}
-
 .yk-gratitude-complete__home {
     max-width: 18rem;
     text-align: center;
@@ -2458,6 +2733,11 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
         min-height: 2.25rem;
         padding: 0 0.6rem;
         font-size: 0.75rem;
+    }
+
+    .yk-gratitude-history__footer-actions {
+        flex-wrap: wrap;
+        gap: 6px;
     }
 
     .yk-gratitude-history__stats {
@@ -2800,7 +3080,7 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
 }
 
 .yk-gratitude-history .yk-gratitude__wrap--write {
-    padding-bottom: 6rem;
+    padding-bottom: 2rem;
 }
 
 .yk-gratitude-history__download {
@@ -3157,7 +3437,160 @@ body.yk-gratitude-dialog-open { overflow: hidden; }
         gap: 0.25rem;
     }
 
-    .yk-gratitude__cta-inner .yk-gratitude-history__back-link {
-        display: none;
+}
+
+/* Keep the completion heading aligned with the supplied prototype. */
+.yk-gratitude-complete__message h1 {
+    color: #8f0d48;
+    font: 500 28px/1.25 Outfit, sans-serif;
+}
+
+/* All-entries page — align its cards and chrome with the main history page. */
+.yk-gratitude-history-all__topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.35rem;
+}
+
+.yk-gratitude-history-all__topbar .yk-tool-back,
+.yk-gratitude-history-all__topbar .yk-gratitude__back {
+    margin: 0;
+}
+
+.yk-gratitude-history-all .yk-gratitude-history__panel {
+    padding: clamp(1.1rem, 3vw, 1.5rem);
+    border-color: #ece4ea;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 12px 32px rgba(120, 40, 80, 0.08);
+}
+
+.yk-gratitude-history-all .yk-gratitude-history__list {
+    gap: 0.85rem;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__card {
+    padding: 1.05rem 1.15rem;
+    border: 1px solid #e9dde4;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 6px 18px rgba(83, 34, 61, 0.055);
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__header {
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__date {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin: 0;
+    color: #2a1b26;
+    font: 600 1.05rem/1.35 Outfit, sans-serif;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__date time {
+    color: #2a1b26;
+    font: inherit;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__actions {
+    flex: none;
+    gap: 0.45rem;
+    margin: 0;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__edit,
+.yk-gratitude-history-all .yk-gratitude-entry__delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 0.85rem;
+    border: 1.5px solid #e4cbd9;
+    border-radius: 12px;
+    background: #fff;
+    color: #790c43;
+    font: 600 0.82rem "DM Sans", sans-serif;
+    text-decoration: none;
+    transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__delete {
+    border-color: #ece4ea;
+    color: #725d6a;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__edit:hover,
+.yk-gratitude-history-all .yk-gratitude-entry__edit:focus-visible {
+    border-color: #a3175a;
+    background: #fbf5f8;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__delete:hover,
+.yk-gratitude-history-all .yk-gratitude-entry__delete:focus-visible {
+    border-color: #c9b6c1;
+    background: #faf8f9;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__notes {
+    gap: 0.55rem;
+    margin-top: 0.85rem;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__note {
+    padding: 0.65rem 0.75rem;
+    border: 0;
+    border-left: 3px solid #e0962f;
+    border-radius: 0 12px 12px 0;
+    background: #fff8ec;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__note--people {
+    border-left-color: #c2246f;
+    background: #fdf0f5;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__note--self {
+    border-left-color: #7a5bd0;
+    background: #f2f0fd;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__prompt {
+    color: #725d6a;
+    font-size: 0.78rem;
+}
+
+.yk-gratitude-history-all .yk-gratitude-entry__answer {
+    color: #321c2a;
+    font: 500 0.92rem/1.45 Outfit, sans-serif;
+}
+
+@media (max-width: 560px) {
+    .yk-gratitude-history-all__topbar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0.15rem;
+    }
+
+    .yk-gratitude-history-all .yk-gratitude-entry__card {
+        padding: 0.95rem;
+    }
+
+    .yk-gratitude-history-all .yk-gratitude-entry__header {
+        flex-direction: column;
+    }
+
+    .yk-gratitude-history-all .yk-gratitude-entry__actions {
+        width: 100%;
+    }
+
+    .yk-gratitude-history-all .yk-gratitude-entry__edit,
+    .yk-gratitude-history-all .yk-gratitude-entry__delete {
+        flex: 1;
     }
 }

@@ -243,7 +243,7 @@
 	@if (request()->routeIs('tools.psychology.journal', 'tools.psychology.journal.finish', 'tools.psychology.journal.history', 'tools.psychology.journal.show', 'tools.psychology.journal.edit'))
 		<link href="{{ asset('frontend/assets/css/yuktione-journal.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-journal.css')) }}" rel="stylesheet">
 	@endif
-	@if (request()->routeIs('tools.psychology.gratitude', 'tools.psychology.gratitude.finish', 'tools.psychology.gratitude.complete', 'tools.psychology.gratitude.history', 'tools.psychology.gratitude.show', 'tools.psychology.gratitude.edit'))
+	@if (request()->routeIs('tools.psychology.gratitude', 'tools.psychology.gratitude.finish', 'tools.psychology.gratitude.complete', 'tools.psychology.gratitude.history', 'tools.psychology.gratitude.history.all', 'tools.psychology.gratitude.show', 'tools.psychology.gratitude.edit'))
 		<link href="{{ asset('frontend/assets/css/yuktione-gratitude.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-gratitude.css')) }}" rel="stylesheet">
 	@endif
 	@if (request()->routeIs('tools.career-interest*'))

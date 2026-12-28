@@ -118,20 +118,17 @@
                         @endif
                     </section>
                 </div>
+
+                <div class="yk-gratitude-history__footer-actions" data-gratitude-history-actions>
+                    <a class="yk-gratitude-history__download" href="{{ route('tools.psychology.gratitude.download') }}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
+                        Download
+                    </a>
+                    <a class="yk-gratitude__save yk-gratitude__save--dock" href="{{ route('tools.psychology.gratitude') }}">
+                        Write today
+                    </a>
+                </div>
             @endif
-        </div>
-    </div>
-    <div class="yk-gratitude__cta" data-gratitude-history-cta>
-        <div class="yk-gratitude__cta-inner">
-            @if ($hasAny)
-                <a class="yk-gratitude-history__download" href="{{ route('tools.psychology.gratitude.download') }}">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
-                    Download
-                </a>
-            @endif
-            <a class="yk-gratitude__save yk-gratitude__save--dock" href="{{ route('tools.psychology.gratitude') }}">
-                {{ $hasAny ? 'Write today' : 'Write your first note' }}
-            </a>
         </div>
     </div>
 </main>
