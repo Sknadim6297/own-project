@@ -715,10 +715,10 @@
 }
 
 .yk-ps__scale-option--labeled > span {
-    flex-direction: column;
-    gap: 0.15rem;
+    align-items: center;
+    justify-content: center;
     min-height: 52px;
-    padding: 0.55rem 0.45rem;
+    padding: 0.55rem 0.35rem;
     text-align: center;
     font-size: 0.82rem;
     font-weight: 700;
@@ -727,21 +727,9 @@
 
 .yk-ps__scale-label {
     display: block;
-    font-size: 0.8rem;
-    font-weight: 700;
-    font-style: normal;
-}
-
-.yk-ps__scale-value {
-    display: block;
-    font-size: 0.68rem;
-    font-style: normal;
-    font-weight: 600;
-    opacity: 0.55;
-}
-
-.yk-ps__scale-option--labeled:has(input:checked) .yk-ps__scale-value {
-    opacity: 0.85;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
 }
 
 .yk-ps__area-overview {
@@ -1586,6 +1574,8 @@
     line-height: 1.55;
 }
 .yk-ps__mf-all-item.is-current { border-color: var(--ps-brand, #8A0F4D); background: #fff; }
+.yk-ps__mf-all--static { display: grid; }
+.yk-ps__mf-review { margin-top: 0.5rem; }
 .yk-ps__mf-all-num {
     display: grid;
     place-items: center;
@@ -2194,6 +2184,23 @@
     border-color: var(--yk-line, #e8e4de);
     background: #fff;
     box-shadow: none;
+}
+
+.yk-ps--stress-check .yk-ps__scale--labeled {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.35rem;
+}
+
+.yk-ps--stress-check .yk-ps__scale-option--labeled > span {
+    min-height: 48px;
+    padding: 0.45rem 0.2rem;
+    font-size: clamp(0.64rem, 2.5vw, 0.82rem);
+}
+
+.yk-ps--stress-check .yk-psych-connect {
+    margin-top: 1rem;
+    border-color: #f0d6e4;
+    background: linear-gradient(180deg, #fffafc 0%, #fff 100%);
 }
 
 .yk-ps--stress-check .yk-ps__note {

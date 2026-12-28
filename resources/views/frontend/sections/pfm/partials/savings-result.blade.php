@@ -125,8 +125,8 @@
                     @else
                         <button class="tb pri" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg>Saved</button>
                     @endif
-                    <a class="tb" href="{{ $editUrl }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</a>
-                    <a class="tb" href="{{ route($tool['route'].'.history') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>View history</a>
+                    <a class="tb" href="{{ $editUrl }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>{{ ! empty($savedPage) ? 'Edit & recalculate' : 'Edit' }}</a>
+                    <a class="tb" href="{{ route($tool['route'].'.history') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ ! empty($savedPage) ? 'Back to saved results' : 'View history' }}</a>
                     <form method="post" action="{{ route($tool['route'].'.new-test') }}">
                         @csrf
                         <button class="tb" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>

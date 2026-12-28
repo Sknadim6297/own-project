@@ -9,6 +9,7 @@
     $isStressCheck = $toolKey === 'parenting-stress-check';
     $isMindfulness = $toolKey === 'daily-mindfulness-calm';
     $useCompactHeader = $isStressCheck || $isMindfulness;
+    $mindfulnessComplete = $isMindfulness && in_array((string) ($result['completion_status'] ?? ''), ['completed', 'ended_early'], true);
 @endphp
 <main class="yk-ps yk-tools-ds yk-tool-shell{{ $isStressCheck ? ' yk-ps--stress-check' : '' }}{{ $isMindfulness ? ' yk-ps--mindfulness-calm' : '' }}" data-yk-tools-ds data-yk-ps data-yk-tool-shell="1">
     <div class="yk-ps__wrap">
@@ -16,7 +17,7 @@
             @include('frontend.sections.partials.tool-compact-header', [
                 'title' => $tool['name'],
                 'titleId' => 'ps-results-heading',
-                'eyebrow' => $isMindfulness ? 'Guided practice' : 'Your result',
+                'eyebrow' => $isMindfulness ? ($mindfulnessComplete ? 'Practice summary' : 'Guided practice') : 'Your result',
                 'icon' => $isStressCheck ? 'heart-pulse' : 'leaf',
                 'lead' => $isMindfulness
                     ? ($result['summary'] ?? 'Follow the steps at your own pace. Pause or stop anytime.')
@@ -25,6 +26,8 @@
                 'showBack' => true,
                 'showHeroIcon' => false,
                 'twoTone' => true,
+                'historyUrl' => auth('user')->check() ? route($tool['route'].'.history') : null,
+                'historyLabel' => 'View history',
             ])
             <div class="yk-tool-shell__sheet">
         @else
@@ -41,7 +44,7 @@
             </header>
         @endif
 
-        <section class="yk-ps__panel yk-ps__panel--result" @if ($useCompactHeader) aria-label="{{ $isMindfulness ? 'Practice session' : 'Your result' }}" @else aria-label="Result details" @endif>
+        <section class="yk-ps__panel yk-ps__panel--result" @if ($useCompactHeader) aria-label="{{ $isMindfulness ? ($mindfulnessComplete ? 'Practice summary' : 'Practice session') : 'Your result' }}" @else aria-label="Result details" @endif>
             @if (session('status'))
                 <p class="yk-ps__status" role="status">@include('frontend.sections.ps.partials.icon', ['name' => 'sparkle', 'size' => 18]) <span>{{ session('status') }}</span></p>
             @endif
@@ -66,7 +69,7 @@
                             @unless ($isMindfulness)
                                 @include('frontend.sections.ps.partials.icon', ['name' => 'save', 'size' => 16])
                             @endunless
-                            Save result
+                            {{ $isMindfulness ? 'Save practice' : 'Save result' }}
                         </button>
                     </form>
                     <form method="post" action="{{ route($tool['route'].'.save') }}">
@@ -86,10 +89,22 @@
                         <button type="submit" class="yk-ps__btn">@include('frontend.sections.ps.partials.icon', ['name' => 'lock', 'size' => 16]) Save result (sign in)</button>
                     </form>
                 @endif
-                <form method="post" action="{{ route($tool['route'].'.recalculate') }}" data-ps-regenerate-form>
-                    @csrf
-                    <button type="submit" class="yk-ps__btn yk-ps__btn--ghost" data-ps-regenerate>@include('frontend.sections.ps.partials.icon', ['name' => 'edit', 'size' => 16]) Regenerate from inputs</button>
-                </form>
+                @if ($isMindfulness)
+                    <form method="post" action="{{ route($tool['route'].'.recalculate') }}">
+                        @csrf
+                        <button
+                            type="submit"
+                            class="yk-ps__btn yk-ps__btn--ghost"
+                            @if (! $mindfulnessComplete) onclick="return confirm('Leave this practice and choose another? Your current session is not saved until you tap Save practice.');"
+                            @endif
+                        >Choose another practice</button>
+                    </form>
+                @else
+                    <form method="post" action="{{ route($tool['route'].'.recalculate') }}" data-ps-regenerate-form>
+                        @csrf
+                        <button type="submit" class="yk-ps__btn yk-ps__btn--ghost" data-ps-regenerate>@include('frontend.sections.ps.partials.icon', ['name' => 'edit', 'size' => 16]) Regenerate from inputs</button>
+                    </form>
+                @endif
             </div>
         </section>
 

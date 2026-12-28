@@ -20,8 +20,10 @@
     $metrics = [];
     $isMoneyPlanner = $toolKey === 'monthly-money-planner';
     $isEmergency = $toolKey === 'emergency-fund-calculator';
+    $isSavingsInvestment = $toolKey === 'savings-investment-calculator';
     $supportsEditInPlace = in_array($toolKey, ['monthly-money-planner', 'emergency-fund-calculator'], true);
-    $showDetailedDates = $isMoneyPlanner || $isEmergency;
+    $showDetailedDates = $isMoneyPlanner || $isEmergency || $isSavingsInvestment;
+    $siView = null;
 
     if ($isMoneyPlanner) {
         $metrics = [
@@ -77,11 +79,18 @@
             ['label' => 'Increase', 'value' => isset($outputs['increase']) ? $money($outputs['increase']) : '—'],
             ['label' => 'Purchasing power', 'value' => isset($outputs['purchasing_power']) ? $money($outputs['purchasing_power']) : '—'],
         ];
-    } elseif ($toolKey === 'savings-investment-calculator') {
+    } elseif ($isSavingsInvestment) {
+        $siView = \App\Support\Pfm\SavingsInvestmentPresentation::build($inputs, $outputs);
+        $initialDisplay = ($siView['money']['initial'] ?? '—') === 'Unavailable' ? '—' : $siView['money']['initial'];
+        $contributionDisplay = ($siView['money']['contribution'] ?? '—') === 'Unavailable' ? '—' : $siView['money']['contribution'];
         $metrics = [
-            ['label' => 'Corpus', 'value' => isset($outputs['corpus']) ? $money($outputs['corpus']) : '—'],
-            ['label' => 'Invested', 'value' => isset($outputs['invested']) ? $money($outputs['invested']) : '—'],
-            ['label' => 'Gains', 'value' => isset($outputs['gains']) ? $money($outputs['gains']) : '—'],
+            ['label' => 'Initial amount', 'value' => $initialDisplay],
+            ['label' => $siView['frequency_amount_label'] ?? 'Recurring', 'value' => $contributionDisplay],
+            ['label' => 'Duration', 'value' => $siView['years_label'] ?? '—'],
+            ['label' => 'Expected return', 'value' => isset($siView['rate']['return']) ? $siView['rate']['return'].' p.a.' : '—'],
+            ['label' => 'Est. investment value', 'value' => $siView['money']['corpus'] ?? '—', 'tone' => 'good'],
+            ['label' => 'Total invested', 'value' => ($siView['money']['invested'] ?? '—') === 'Unavailable' ? '—' : $siView['money']['invested']],
+            ['label' => 'Est. returns', 'value' => ($siView['money']['gains'] ?? '—') === 'Unavailable' ? '—' : $siView['money']['gains']],
         ];
     }
 
@@ -92,7 +101,9 @@
         ? 'Monthly Money Plan'
         : ($isEmergency
             ? ($item->title ?: 'Emergency Fund Plan')
-            : ($item->title ?: ($tool['name'] ?? 'Saved calculation')));
+            : ($isSavingsInvestment
+                ? ($siView['investment_type_label'] ?? 'Investment plan')
+                : ($item->title ?: ($tool['name'] ?? 'Saved calculation'))));
 @endphp
 
 @if ($isMoneyPlanner)
@@ -135,7 +146,7 @@
         </div>
     </li>
 @else
-<li class="yk-pfm__history-card {{ $isEmergency ? 'yk-ef__history-card' : '' }}">
+<li class="yk-pfm__history-card {{ $isEmergency ? 'yk-ef__history-card' : '' }}{{ $isSavingsInvestment ? ' yk-pfm__history-card--si' : '' }}">
     <div class="yk-pfm__history-top">
         <div>
             <h2 class="yk-pfm__history-title">
@@ -143,7 +154,7 @@
                     {{ $cardTitle }}
                 </a>
             </h2>
-            <p class="yk-pfm__history-summary">{{ $item->summary }}</p>
+            <p class="yk-pfm__history-summary">{{ $isSavingsInvestment ? ($item->summary ?: ($outputs['summary'] ?? 'Saved investment estimate')) : $item->summary }}</p>
             @if ($showDetailedDates)
                 <p class="yk-pfm__history-dates">
                     @if ($createdAt)
@@ -176,14 +187,19 @@
             <p class="yk-pfm__meta">{{ $when ?: 'Saved recently' }}</p>
         @endunless
         <div class="yk-pfm__history-actions @if ($supportsEditInPlace) yk-pfm__history-actions--solo @endif">
-            <a class="yk-pfm__chip-btn" href="{{ $viewUrl }}">Show Saved</a>
-            @if ($supportsEditInPlace)
-                <a class="yk-pfm__chip-btn" href="{{ $continueUrl }}">
-                    Edit Calculation
-                </a>
-            @else
-                <a class="yk-pfm__chip-btn" href="{{ $continueUrl }}">Continue</a>
+            @if ($isSavingsInvestment)
+                <a class="yk-pfm__chip-btn yk-pfm__chip-btn--primary" href="{{ $viewUrl }}">View result</a>
                 <a class="yk-pfm__chip-btn" href="{{ $continueUrl }}">Edit &amp; recalculate</a>
+            @else
+                <a class="yk-pfm__chip-btn" href="{{ $viewUrl }}">Show Saved</a>
+                @if ($supportsEditInPlace)
+                    <a class="yk-pfm__chip-btn" href="{{ $continueUrl }}">
+                        Edit Calculation
+                    </a>
+                @else
+                    <a class="yk-pfm__chip-btn" href="{{ $continueUrl }}">Continue</a>
+                    <a class="yk-pfm__chip-btn" href="{{ $continueUrl }}">Edit &amp; recalculate</a>
+                @endif
             @endif
             <form method="post" action="{{ $deleteUrl }}" onsubmit="return confirm('Delete this saved calculation? This cannot be undone.');">
                 @csrf

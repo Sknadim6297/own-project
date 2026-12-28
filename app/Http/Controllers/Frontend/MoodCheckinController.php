@@ -9,8 +9,10 @@ use App\Services\MoodCheckinDraft;
 use App\Services\MoodCheckinRecorder;
 use App\Services\PsychologyHome;
 use App\Support\Psychology\PsychologyCatalog;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
@@ -28,6 +30,8 @@ class MoodCheckinController extends Controller
     private const HISTORY_PAGE_SIZE = 8;
 
     private const HISTORY_TIMEZONE = 'Asia/Kolkata';
+
+    private const HISTORY_MIN_YEAR = 2000;
 
     public function create(MoodCheckin $checkin, MoodCheckinDraft $draft)
     {
@@ -218,44 +222,139 @@ class MoodCheckinController extends Controller
             return redirect()->route('tools.psychology.mood.history');
         }
 
-        $entries = PsychologyMoodCheckin::query()
-            ->where('user_id', Auth::guard('user')->id())
-            ->orderByDesc('checked_in_at')
-            ->orderByDesc('id')
-            ->paginate(self::HISTORY_PAGE_SIZE, ['*'], 'page', $page);
+        $stats = $this->historyStats($moods);
+        $selectedDate = $this->historyDate($request);
+        $month = $selectedDate?->startOfMonth() ?? $this->historyMonth($request);
 
-        if ($entries->currentPage() > $entries->lastPage()) {
-            return redirect()->route('tools.psychology.mood.history', $entries->lastPage() > 1
-                ? ['page' => $entries->lastPage()]
-                : []);
+        $entries = null;
+        $items = [];
+        if ($selectedDate === null && $stats['total'] > 0) {
+            $entries = PsychologyMoodCheckin::query()
+                ->where('user_id', Auth::guard('user')->id())
+                ->orderByDesc('checked_in_at')
+                ->orderByDesc('id')
+                ->paginate(self::HISTORY_PAGE_SIZE, ['*'], 'page', $page);
+
+            if ($entries->currentPage() > $entries->lastPage()) {
+                return redirect()->route('tools.psychology.mood.history', $entries->lastPage() > 1
+                    ? ['page' => $entries->lastPage()]
+                    : []);
+            }
+
+            $items = $entries->getCollection()->map(fn (PsychologyMoodCheckin $record) => $this->historyItem($record, $moods))->all();
         }
 
-        $items = $entries->getCollection()->map(function (PsychologyMoodCheckin $record) use ($moods) {
-            $summary = $moods->summary($record->mood_key, $record->emotion_keys ?? []);
-            $at = $record->checked_in_at->timezone(self::HISTORY_TIMEZONE);
+        $calendar = null;
+        $dayItems = [];
+        if ($stats['total'] > 0) {
+            $monthItems = PsychologyMoodCheckin::query()
+                ->where('user_id', Auth::guard('user')->id())
+                ->whereBetween('checked_in_at', [
+                    $month->setTimezone(config('app.timezone')),
+                    $month->endOfMonth()->setTimezone(config('app.timezone')),
+                ])
+                ->orderByDesc('checked_in_at')
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn (PsychologyMoodCheckin $record) => $this->historyItem($record, $moods))
+                ->groupBy('date');
 
-            return [
-                'moodKey' => $record->mood_key,
-                'mood' => $summary['mood'] ?? 'Saved check-in',
-                'emotions' => $summary['emotions'],
-                'reflection' => $record->reflection,
-                'when' => $at->format('j M Y, g:i A'),
-                'datetime' => $at->toIso8601String(),
-            ];
-        })->all();
+            if ($selectedDate !== null) {
+                $dayItems = $monthItems->get($selectedDate->toDateString(), collect())->all();
+            }
+
+            $calendar = $this->historyCalendar($month, $monthItems, $selectedDate, $stats['first'], $moods);
+        }
 
         return view('frontend.sections.mood-history', [
             'items' => $items,
             'entries' => $entries,
-            'stats' => $entries->total() > 0 ? $this->historyStats($moods) : null,
+            'total' => $stats['total'],
+            'stats' => $stats['total'] > 0 ? $stats : null,
+            'calendar' => $calendar,
+            'selectedDate' => $selectedDate ? [
+                'value' => $selectedDate->toDateString(),
+                'label' => $selectedDate->format('j M Y'),
+            ] : null,
+            'dayItems' => $dayItems,
         ]);
+    }
+
+    private function historyItem(PsychologyMoodCheckin $record, MoodCheckin $moods): array
+    {
+        $summary = $moods->summary($record->mood_key, $record->emotion_keys ?? []);
+        $at = $record->checked_in_at->timezone(self::HISTORY_TIMEZONE);
+
+        return [
+            'moodKey' => $record->mood_key,
+            'mood' => $summary['mood'] ?? 'Saved check-in',
+            'emotions' => $summary['emotions'],
+            'reflection' => $record->reflection,
+            'when' => $at->format('j M Y, g:i A'),
+            'datetime' => $at->toIso8601String(),
+            'date' => $at->toDateString(),
+        ];
+    }
+
+    private function historyCalendar(CarbonImmutable $month, Collection $monthItems, ?CarbonImmutable $selected, ?string $first, MoodCheckin $moods): array
+    {
+        $today = CarbonImmutable::now(self::HISTORY_TIMEZONE)->startOfDay();
+        $labels = collect($moods->options())->pluck('label', 'key');
+
+        $weeks = [];
+        $index = 0;
+        $day = $month->startOfWeek(CarbonImmutable::SUNDAY);
+        $last = $month->endOfMonth()->endOfWeek(CarbonImmutable::SATURDAY);
+        while ($day <= $last) {
+            $date = $day->toDateString();
+            $cell = ['day' => $day->day, 'date' => $date, 'inMonth' => $day->month === $month->month];
+            if ($cell['inMonth']) {
+                $logged = $monthItems->get($date);
+                $cell += [
+                    'label' => $day->format('j F Y'),
+                    'mood' => $logged?->first()['moodKey'],
+                    'moodLabel' => $logged ? ($labels[$logged->first()['moodKey']] ?? $logged->first()['mood']) : null,
+                    'count' => $logged?->count() ?? 0,
+                    'today' => $day->equalTo($today),
+                    'selected' => $selected?->equalTo($day) ?? false,
+                ];
+            }
+            $weeks[intdiv($index++, 7)][] = $cell;
+            $day = $day->addDay();
+        }
+
+        $min = CarbonImmutable::create(self::HISTORY_MIN_YEAR, 1, 1, 0, 0, 0, self::HISTORY_TIMEZONE);
+        $max = $today->addYear()->endOfYear()->startOfMonth();
+        $oldest = $first
+            ? CarbonImmutable::parse($first, config('app.timezone'))->timezone(self::HISTORY_TIMEZONE)->startOfMonth()
+            : $month;
+        $from = $oldest->min($month)->max($min);
+        $to = $today->startOfMonth()->max($month);
+        $options = [];
+        for ($option = $to; $option >= $from; $option = $option->subMonth()) {
+            $options[] = ['value' => $option->format('Y-m'), 'label' => $option->format('M Y')];
+        }
+
+        $prev = $month->subMonth();
+        $next = $month->addMonth();
+
+        return [
+            'value' => $month->format('Y-m'),
+            'label' => $month->format('M Y'),
+            'prev' => $prev >= $min ? ['value' => $prev->format('Y-m'), 'label' => $prev->format('F Y')] : null,
+            'next' => $next <= $max ? ['value' => $next->format('Y-m'), 'label' => $next->format('F Y')] : null,
+            'options' => $options,
+            'weekdays' => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+            'weeks' => $weeks,
+            'legend' => $labels->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()->all(),
+        ];
     }
 
     private function historyStats(MoodCheckin $moods): array
     {
         $owned = fn () => PsychologyMoodCheckin::query()->where('user_id', Auth::guard('user')->id());
         $counts = $owned()
-            ->selectRaw('mood_key, COUNT(*) as total, MAX(checked_in_at) as latest')
+            ->selectRaw('mood_key, COUNT(*) as total, MAX(checked_in_at) as latest, MIN(checked_in_at) as earliest')
             ->groupBy('mood_key')
             ->get();
         $labels = collect($moods->options())->pluck('label', 'key');
@@ -281,6 +380,7 @@ class MoodCheckinController extends Controller
             'week' => $owned()->where('checked_in_at', '>=', now()->subDays(7))->count(),
             'top' => $top ? ['key' => $top->mood_key, 'label' => $labels[$top->mood_key], 'count' => (int) $top->total] : null,
             'mix' => $mix,
+            'first' => $counts->min('earliest'),
         ];
     }
 
@@ -357,5 +457,37 @@ class MoodCheckinController extends Controller
         }
 
         return (int) $page;
+    }
+
+    private function historyMonth(Request $request): CarbonImmutable
+    {
+        $current = CarbonImmutable::now(self::HISTORY_TIMEZONE)->startOfMonth();
+        $value = $request->query('month');
+        if (!is_string($value) || !preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $value, $match)) {
+            return $current;
+        }
+
+        $year = (int) $match[1];
+        if ($year < self::HISTORY_MIN_YEAR || $year > $current->year + 1) {
+            return $current;
+        }
+
+        return CarbonImmutable::create($year, (int) $match[2], 1, 0, 0, 0, self::HISTORY_TIMEZONE);
+    }
+
+    private function historyDate(Request $request): ?CarbonImmutable
+    {
+        $value = $request->query('date');
+        if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $match)
+            || !checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
+            return null;
+        }
+
+        $year = (int) $match[1];
+        if ($year < self::HISTORY_MIN_YEAR || $year > CarbonImmutable::now(self::HISTORY_TIMEZONE)->year + 1) {
+            return null;
+        }
+
+        return CarbonImmutable::create($year, (int) $match[2], (int) $match[3], 0, 0, 0, self::HISTORY_TIMEZONE);
     }
 }

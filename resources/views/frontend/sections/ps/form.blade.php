@@ -43,6 +43,8 @@
                 'showHeroIcon' => false,
                 'eyebrow' => null,
                 'twoTone' => true,
+                'historyUrl' => auth('user')->check() ? route($tool['route'].'.history') : null,
+                'historyLabel' => 'View history',
             ])
             <div class="yk-tool-shell__sheet">
         @else

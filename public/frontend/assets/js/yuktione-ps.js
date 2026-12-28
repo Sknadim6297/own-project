@@ -401,7 +401,14 @@
     });
 
     form.querySelectorAll('[data-ps-mf-practice]').forEach(function (input) {
-      input.addEventListener('change', syncDurations);
+      input.addEventListener('change', function () {
+        syncDurations();
+        if (!form.classList.contains('is-wizard')) return;
+        var activeStep = form.querySelector('[data-ps-step].is-active');
+        if (!activeStep || activeStep.getAttribute('data-ps-step') !== '0') return;
+        var nextBtn = form.querySelector('[data-ps-next]');
+        if (nextBtn && !nextBtn.hidden) nextBtn.click();
+      });
     });
     syncDurations();
   }

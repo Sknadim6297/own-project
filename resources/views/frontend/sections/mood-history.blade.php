@@ -35,22 +35,116 @@
                         <div>
                             <h1 id="mood-history-heading"><x-yuktione.two-tone text="Mood history" /></h1>
                             <p class="yk-mood__lead">A private record of the moments you checked in.</p>
-                            @if ($items !== [])
-                                <p class="yk-mood__hint">Newest first · {{ $entries->total() }} {{ \Illuminate\Support\Str::plural('check-in', $entries->total()) }} saved</p>
+                            @if ($total > 0)
+                                <p class="yk-mood__hint">Newest first · {{ $total }} {{ \Illuminate\Support\Str::plural('check-in', $total) }} saved</p>
                             @endif
                         </div>
                     </div>
 
-                    @if ($items === [])
+                    @if ($calendar)
+                        <div class="yk-cal" id="mood-calendar">
+                            <div class="yk-cal__main">
+                                <div class="yk-cal__head">
+                                    <h2 class="yk-cal__title">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14" r="1"/><circle cx="12" cy="14" r="1"/><circle cx="15.5" cy="14" r="1"/></svg>
+                                        Your Mood Calendar
+                                    </h2>
+                                    <form class="yk-cal__nav" method="get" action="{{ route('tools.psychology.mood.history') }}#mood-calendar">
+                                        @if ($calendar['prev'])
+                                            <a class="yk-cal__step" href="{{ route('tools.psychology.mood.history', ['month' => $calendar['prev']['value']]) }}#mood-calendar" aria-label="Previous month, {{ $calendar['prev']['label'] }}">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 6.5-5.5 5.5 5.5 5.5"/></svg>
+                                            </a>
+                                        @else
+                                            <span class="yk-cal__step is-disabled" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m14.5 6.5-5.5 5.5 5.5 5.5"/></svg></span>
+                                        @endif
+                                        <span class="yk-cal__select">
+                                            <select name="month" aria-label="Choose month and year" onchange="this.form.submit()">
+                                                @foreach ($calendar['options'] as $option)
+                                                    <option value="{{ $option['value'] }}" @selected($option['value'] === $calendar['value'])>{{ $option['label'] }}</option>
+                                                @endforeach
+                                            </select>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 10 5 5 5-5"/></svg>
+                                        </span>
+                                        <noscript><button class="yk-cal__go" type="submit">Go</button></noscript>
+                                        @if ($calendar['next'])
+                                            <a class="yk-cal__step" href="{{ route('tools.psychology.mood.history', ['month' => $calendar['next']['value']]) }}#mood-calendar" aria-label="Next month, {{ $calendar['next']['label'] }}">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9.5 6.5 5.5 5.5-5.5 5.5"/></svg>
+                                            </a>
+                                        @else
+                                            <span class="yk-cal__step is-disabled" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m9.5 6.5 5.5 5.5-5.5 5.5"/></svg></span>
+                                        @endif
+                                    </form>
+                                </div>
+
+                                <div class="yk-cal__grid" role="group" aria-label="{{ $calendar['label'] }} check-ins">
+                                    @foreach ($calendar['weekdays'] as $weekday)
+                                        <span class="yk-cal__weekday" aria-hidden="true">{{ $weekday }}</span>
+                                    @endforeach
+                                    @foreach ($calendar['weeks'] as $week)
+                                        @foreach ($week as $cell)
+                                            @if (!$cell['inMonth'])
+                                                <span class="yk-cal__day is-outside" aria-hidden="true"><span class="yk-cal__num">{{ $cell['day'] }}</span></span>
+                                            @else
+                                                <a href="{{ route('tools.psychology.mood.history', ['date' => $cell['date']]) }}#mood-calendar"
+                                                   class="yk-cal__day{{ $cell['mood'] ? ' is-mood-' . $cell['mood'] : '' }}{{ $cell['today'] ? ' is-today' : '' }}{{ $cell['selected'] ? ' is-selected' : '' }}"
+                                                   aria-label="{{ $cell['label'] }}{{ $cell['today'] ? ', today' : '' }}, {{ $cell['count'] ? $cell['moodLabel'] . ', ' . $cell['count'] . ' ' . \Illuminate\Support\Str::plural('check-in', $cell['count']) : 'no check-in' }}"
+                                                   @if ($cell['selected']) aria-current="date" @endif>
+                                                    <span class="yk-cal__num">{{ $cell['day'] }}</span>
+                                                    @if ($cell['mood'])
+                                                        <span class="yk-cal__face" aria-hidden="true">@include('frontend.sections.partials.mood-face', ['mood' => $cell['mood']])</span>
+                                                    @endif
+                                                    @if ($cell['count'] > 1)
+                                                        <span class="yk-cal__count" aria-hidden="true">{{ $cell['count'] }}</span>
+                                                    @endif
+                                                </a>
+                                            @endif
+                                        @endforeach
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            <div class="yk-cal__legend">
+                                <h3>Mood Legend</h3>
+                                <ul>
+                                    @foreach ($calendar['legend'] as $mood)
+                                        <li><span class="yk-cal__legend-face" aria-hidden="true">@include('frontend.sections.partials.mood-face', ['mood' => $mood['key']])</span>{{ $mood['label'] }}</li>
+                                    @endforeach
+                                    <li><span class="yk-cal__legend-face is-empty" aria-hidden="true">–</span>No check-in</li>
+                                </ul>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($total > 0)
+                        <div class="yk-history__entries-head">
+                            @if ($selectedDate)
+                                <h2>Mood entries for {{ $selectedDate['label'] }}</h2>
+                                <span class="yk-history__entries-meta">
+                                    {{ count($dayItems) }} {{ \Illuminate\Support\Str::plural('check-in', count($dayItems)) }}
+                                    <a href="{{ route('tools.psychology.mood.history') }}">View all entries</a>
+                                </span>
+                            @else
+                                <h2>All entries</h2>
+                                <span class="yk-history__entries-meta">{{ $total }} {{ \Illuminate\Support\Str::plural('check-in', $total) }}</span>
+                            @endif
+                        </div>
+                    @endif
+
+                    @if ($total === 0)
                         <div class="yk-history__empty">
                             <img src="{{ asset('frontend/assets/img/' . rawurlencode('Cozy Lavender Portrait with Mug and Plant.png')) }}" alt="" width="1278" height="1230" decoding="async">
                             <h2>No check-ins yet</h2>
                             <p>When you finish a check-in, it will appear here.</p>
                             <a class="yk-mood__continue" href="{{ route('tools.psychology.mood') }}">Start a check-in <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 12h14.5M13.6 6.4 19.2 12l-5.6 5.6"/></svg></a>
                         </div>
+                    @elseif ($selectedDate && $dayItems === [])
+                        <div class="yk-history__day-empty">
+                            <p>No check-ins saved on this date.</p>
+                            <a href="{{ route('tools.psychology.mood.history') }}">View all entries</a>
+                        </div>
                     @else
                         <ol class="yk-history__list">
-                            @foreach ($items as $item)
+                            @foreach ($selectedDate ? $dayItems : $items as $item)
                                 <li class="yk-history__card is-mood-{{ $item['moodKey'] }}">
                                     <span class="yk-history__face" aria-hidden="true">@include('frontend.sections.partials.mood-face', ['mood' => $item['moodKey']])</span>
                                     <div class="yk-history__body">
@@ -83,9 +177,11 @@
                             @endforeach
                         </ol>
 
-                        <div class="yk-pagination-wrap">
-                            {{ $entries->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Mood history pages']) }}
-                        </div>
+                        @if ($entries)
+                            <div class="yk-pagination-wrap">
+                                {{ $entries->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Mood history pages']) }}
+                            </div>
+                        @endif
                     @endif
                 </section>
 

@@ -47,10 +47,7 @@
                                 @checked((string) ($old['q'.$q['id']] ?? '') === (string) $value)
                                 required
                             >
-                            <span>
-                                <strong class="yk-ps__scale-label">{{ $label }}</strong>
-                                <em class="yk-ps__scale-value" aria-hidden="true">{{ $value }}</em>
-                            </span>
+                            <span class="yk-ps__scale-label">{{ $label }}</span>
                         </label>
                     @endforeach
                 </div>

@@ -112,10 +112,9 @@
             <li>{!! $icon('users', 18) !!}<span>Share how you are feeling with one trusted person, if that feels safe.</span></li>
             <li>{!! $icon('heart-pulse', 18) !!}<span>If pressure stays high, consider speaking with a qualified professional.</span></li>
         </ol>
-        <div class="yk-ps__actions">
-            <a class="yk-ps__btn yk-ps__btn--ghost" href="{{ route('categories.index') }}">Explore expert categories {!! $icon('arrow', 16) !!}</a>
-        </div>
     </div>
+
+    @include('frontend.sections.ps.partials.stress-psychologist-connect')
 
     @if (! empty($result['show_support_option']))
         <div class="yk-ps__support" role="note">
@@ -288,81 +287,82 @@
         $mediaUrl = is_string($media['url'] ?? null) ? $media['url'] : null;
         $hasMedia = $mediaUrl && in_array($mediaType, ['video', 'audio'], true);
     @endphp
-    <div
-        class="yk-ps__practice yk-ps__mf-player {{ $showSummary ? 'is-summary' : '' }}"
-        data-ps-mf-player
-        data-seconds="{{ $target }}"
-        data-elapsed="{{ $completedSeconds }}"
-        data-status="{{ $status }}"
-        data-editable="{{ ($editable ?? true) && $sessionRoute ? '1' : '0' }}"
-        @if ($sessionRoute) data-session-url="{{ $sessionRoute }}" @endif
-        @if ($hasMedia) data-media-type="{{ $mediaType }}" data-media-url="{{ $mediaUrl }}" @endif
-    >
-        <div class="yk-ps__mf-player-main">
-            @if ($hasMedia)
-                <div class="yk-ps__mf-media" data-ps-mf-media>
-                    @if ($mediaType === 'video')
-                        <video
-                            class="yk-ps__mf-video"
-                            data-ps-mf-av
-                            playsinline
-                            preload="metadata"
-                            controls
-                            src="{{ $mediaUrl }}"
-                        >
-                            Your browser does not support guided video playback.
-                        </video>
-                    @else
-                        <audio
-                            class="yk-ps__mf-audio"
-                            data-ps-mf-av
-                            preload="metadata"
-                            controls
-                            src="{{ $mediaUrl }}"
-                        >
-                            Your browser does not support guided audio playback.
-                        </audio>
-                    @endif
-                    <p class="yk-ps__hint">Guided {{ $mediaType }} is optional. Pause or stop anytime. Text instructions stay available below.</p>
+
+    @if ($canGuide)
+        <div
+            class="yk-ps__practice yk-ps__mf-player"
+            data-ps-mf-player
+            data-seconds="{{ $target }}"
+            data-elapsed="{{ $completedSeconds }}"
+            data-status="{{ $status }}"
+            data-editable="{{ $sessionRoute ? '1' : '0' }}"
+            @if ($sessionRoute) data-session-url="{{ $sessionRoute }}" @endif
+            @if ($hasMedia) data-media-type="{{ $mediaType }}" data-media-url="{{ $mediaUrl }}" @endif
+        >
+            <div class="yk-ps__mf-player-main">
+                @if ($hasMedia)
+                    <div class="yk-ps__mf-media" data-ps-mf-media>
+                        @if ($mediaType === 'video')
+                            <video
+                                class="yk-ps__mf-video"
+                                data-ps-mf-av
+                                playsinline
+                                preload="metadata"
+                                controls
+                                src="{{ $mediaUrl }}"
+                            >
+                                Your browser does not support guided video playback.
+                            </video>
+                        @else
+                            <audio
+                                class="yk-ps__mf-audio"
+                                data-ps-mf-av
+                                preload="metadata"
+                                controls
+                                src="{{ $mediaUrl }}"
+                            >
+                                Your browser does not support guided audio playback.
+                            </audio>
+                        @endif
+                        <p class="yk-ps__hint">Guided {{ $mediaType }} is optional. Pause or stop anytime. Text instructions stay available below.</p>
+                    </div>
+                @endif
+
+                <div class="yk-ps__mf-mode" role="group" aria-label="Reading mode">
+                    <button type="button" class="yk-ps__chip-btn is-active" data-ps-mf-mode="guided">Guided</button>
+                    <button type="button" class="yk-ps__chip-btn" data-ps-mf-mode="all">Read all</button>
                 </div>
-            @endif
 
-            <div class="yk-ps__mf-mode" role="group" aria-label="Reading mode">
-                <button type="button" class="yk-ps__chip-btn is-active" data-ps-mf-mode="guided">Guided</button>
-                <button type="button" class="yk-ps__chip-btn" data-ps-mf-mode="all">Read all</button>
-            </div>
-
-            <div class="yk-ps__mf-guided" data-ps-mf-guided>
-                <p class="yk-ps__mf-step-meta" data-ps-mf-step-meta>Step 1 of {{ $stepCount }}</p>
-                <p class="yk-ps__mf-instruction" data-ps-mf-instruction aria-live="polite">{{ $steps[0] ?? '' }}</p>
-                <div class="yk-ps__mf-step-nav">
-                    <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-prev disabled>{!! $icon('arrow-left', 16) !!} Previous</button>
-                    <button type="button" class="yk-ps__btn" data-ps-mf-next>Next {!! $icon('arrow', 16) !!}</button>
-                    <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-voice>{!! $icon('sparkle', 16) !!} Voiceover</button>
+                <div class="yk-ps__mf-guided" data-ps-mf-guided>
+                    <p class="yk-ps__mf-step-meta" data-ps-mf-step-meta>Step 1 of {{ $stepCount }}</p>
+                    <p class="yk-ps__mf-instruction" data-ps-mf-instruction aria-live="polite">{{ $steps[0] ?? '' }}</p>
+                    <div class="yk-ps__mf-step-nav">
+                        <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-prev disabled>{!! $icon('arrow-left', 16) !!} Previous</button>
+                        <button type="button" class="yk-ps__btn" data-ps-mf-next>Next {!! $icon('arrow', 16) !!}</button>
+                        <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-mf-voice>{!! $icon('sparkle', 16) !!} Voiceover</button>
+                    </div>
+                    <p class="yk-ps__hint yk-ps__mf-voice-hint" data-ps-mf-voice-hint>Optional voiceover reads the current instruction on this device. It pauses with the timer.</p>
                 </div>
-                <p class="yk-ps__hint yk-ps__mf-voice-hint" data-ps-mf-voice-hint>Optional voiceover reads the current instruction on this device. It pauses with the timer.</p>
+
+                <ol class="yk-ps__mf-all" data-ps-mf-all hidden>
+                    @foreach ($steps as $index => $step)
+                        <li class="yk-ps__mf-all-item" data-ps-mf-all-item data-step-index="{{ $index }}">
+                            <span class="yk-ps__mf-all-num">{{ $index + 1 }}</span>
+                            <span>{{ $step }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+                <script type="application/json" data-ps-mf-steps>{!! json_encode(array_values($steps), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
             </div>
 
-            <ol class="yk-ps__mf-all" data-ps-mf-all hidden>
-                @foreach ($steps as $index => $step)
-                    <li class="yk-ps__mf-all-item" data-ps-mf-all-item data-step-index="{{ $index }}">
-                        <span class="yk-ps__mf-all-num">{{ $index + 1 }}</span>
-                        <span>{{ $step }}</span>
-                    </li>
-                @endforeach
-            </ol>
-            <script type="application/json" data-ps-mf-steps>{!! json_encode(array_values($steps), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
-        </div>
-
-        <div class="yk-ps__timer" data-ps-timer data-seconds="{{ $target }}" data-elapsed-start="{{ $completedSeconds }}">
-            <div class="yk-ps__timer-ring">
-                <svg viewBox="0 0 120 120" aria-hidden="true">
-                    <circle class="yk-ps__ring-track" cx="60" cy="60" r="54"/>
-                    <circle class="yk-ps__ring-bar" data-ps-timer-ring cx="60" cy="60" r="54" stroke-dasharray="{{ round($ringCirc, 2) }}" stroke-dashoffset="{{ round($ringCirc, 2) }}" transform="rotate(-90 60 60)"/>
-                </svg>
-                <p class="yk-ps__timer-display" data-ps-timer-display role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv($remaining, 60), $remaining % 60) }}</p>
-            </div>
-            @if ($canGuide)
+            <div class="yk-ps__timer" data-ps-timer data-seconds="{{ $target }}" data-elapsed-start="{{ $completedSeconds }}">
+                <div class="yk-ps__timer-ring">
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                        <circle class="yk-ps__ring-track" cx="60" cy="60" r="54"/>
+                        <circle class="yk-ps__ring-bar" data-ps-timer-ring cx="60" cy="60" r="54" stroke-dasharray="{{ round($ringCirc, 2) }}" stroke-dashoffset="{{ round($ringCirc, 2) }}" transform="rotate(-90 60 60)"/>
+                    </svg>
+                    <p class="yk-ps__timer-display" data-ps-timer-display role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv($remaining, 60), $remaining % 60) }}</p>
+                </div>
                 <div class="yk-ps__actions yk-ps__actions--center yk-ps__mf-controls">
                     <button type="button" class="yk-ps__btn" data-ps-timer-start>{!! $icon('play', 16) !!} Start</button>
                     <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-timer-pause hidden>{!! $icon('pause', 16) !!} Pause</button>
@@ -378,11 +378,23 @@
                     <span>Optional note (private)</span>
                     <textarea class="yk-ps__input" rows="2" maxlength="500" data-ps-mf-reflection placeholder="A short personal note, if you wish">{{ $result['reflection'] ?? '' }}</textarea>
                 </label>
-            @endif
-            <p class="yk-ps__status yk-ps__status--center" data-ps-timer-status role="status" @if (! $showSummary) hidden @endif>{!! $icon('sparkle', 18) !!} <span>Well done for taking this time for yourself.</span></p>
-            <p class="yk-ps__hint yk-ps__hint--block">Paused time is not counted. Stop whenever you feel uncomfortable. Eyes may stay open if that feels better.</p>
+                <p class="yk-ps__hint yk-ps__hint--block">Paused time is not counted. Stop whenever you feel uncomfortable. Eyes may stay open if that feels better.</p>
+            </div>
         </div>
-    </div>
+    @else
+        <section class="yk-ps__mf-review" aria-label="Practice instructions (read-only)">
+            <h2 class="yk-ps__section-title">Practice steps</h2>
+            <p class="yk-ps__hint yk-ps__hint--block">Review the instructions from your session. To practise again, use Start again or choose another practice.</p>
+            <ol class="yk-ps__mf-all yk-ps__mf-all--static">
+                @foreach ($steps as $index => $step)
+                    <li class="yk-ps__mf-all-item">
+                        <span class="yk-ps__mf-all-num">{{ $index + 1 }}</span>
+                        <span>{{ $step }}</span>
+                    </li>
+                @endforeach
+            </ol>
+        </section>
+    @endif
 @elseif ($toolKey === 'purpose-values-finder')
     <h2 class="yk-ps__section-title">Top values</h2>
     <ol class="yk-ps__values">

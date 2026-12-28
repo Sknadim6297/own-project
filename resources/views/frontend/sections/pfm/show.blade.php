@@ -34,6 +34,22 @@
     @endunless
 
     <div class="yk-pfm__wrap yk-pfm__wrap--wide{{ $isEmergency || $isSavings ? '' : ' yk-pfm__sheet' }}{{ $isSavings ? ' yksi-wrap' : '' }}">
+        @if ($isSavings)
+            @include('frontend.sections.partials.tool-compact-header', [
+                'title' => $tool['name'],
+                'titleId' => 'pfm-results-heading',
+                'eyebrow' => $calculation->is_draft ? 'Saved draft' : 'Saved result',
+                'icon' => 'wallet',
+                'lead' => $calculation->summary ?: ($result['summary'] ?? 'Saved investment estimate based on the inputs stored with this calculation.'),
+                'crumbs' => [],
+                'showBack' => true,
+                'showHeroIcon' => false,
+                'twoTone' => true,
+                'historyUrl' => route($tool['route'].'.history'),
+                'historyLabel' => 'View history',
+            ])
+            <div class="yk-tool-shell__sheet">
+        @endif
         @if ($isEmergency)
             @include('frontend.sections.partials.tool-compact-header', [
                 'title' => $tool['name'],
@@ -144,7 +160,7 @@
             </div>
             @endunless
         </section>
-        @if ($isEmergency)
+        @if ($isEmergency || $isSavings)
             </div>
         @endif
     </div>

@@ -3307,6 +3307,420 @@
     min-height: 48px;
 }
 
+/* Mood calendar */
+.yk-cal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 132px;
+    gap: 14px;
+    margin-top: 20px;
+    padding: 14px;
+    border: 1px solid #ece6e1;
+    border-radius: 16px;
+    background: #fff;
+    scroll-margin-top: 96px;
+}
+
+.yk-cal__main {
+    min-width: 0;
+}
+
+.yk-cal__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+}
+
+.yk-mood .yk-cal__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    color: #1f1f1f;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.yk-cal__title svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: #8a0f4d;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+}
+
+.yk-cal__title svg circle {
+    fill: #8a0f4d;
+    stroke: none;
+}
+
+.yk-cal__nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+
+.yk-cal__step {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #f4efeb;
+    color: #1f1f1f;
+    transition: background-color var(--yk-ease), color var(--yk-ease);
+}
+
+.yk-cal__step:hover {
+    background: #f6e3ec;
+    color: #8a0f4d;
+}
+
+.yk-cal__step.is-disabled {
+    opacity: 0.4;
+}
+
+.yk-cal__step svg,
+.yk-cal__select svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.yk-cal__select {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    color: #1f1f1f;
+}
+
+.yk-cal__select select {
+    height: 30px;
+    padding: 0 24px 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 800;
+    appearance: none;
+    cursor: pointer;
+}
+
+.yk-cal__select select:hover {
+    background: #f8f3f1;
+}
+
+.yk-cal__select svg {
+    position: absolute;
+    right: 6px;
+    pointer-events: none;
+}
+
+.yk-cal__go {
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid #e8e4de;
+    border-radius: 8px;
+    background: #fff;
+    color: #6e0b3c;
+    font-weight: 700;
+}
+
+.yk-cal__step:focus-visible,
+.yk-cal__select select:focus-visible,
+.yk-cal__day:focus-visible,
+.yk-history__entries-meta a:focus-visible,
+.yk-history__day-empty a:focus-visible {
+    outline: 2px solid #8a0f4d;
+    outline-offset: 2px;
+}
+
+.yk-cal__grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.yk-cal__weekday {
+    padding-bottom: 2px;
+    color: #4b4957;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.yk-cal__day {
+    --day-bg: #fff;
+    --day-border: #ebe5df;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1px;
+    min-width: 0;
+    height: 48px;
+    padding-top: 5px;
+    border: 1px solid var(--day-border);
+    border-radius: 8px;
+    background: var(--day-bg);
+    color: #1f1f1f;
+    text-decoration: none;
+    transition: border-color var(--yk-ease), box-shadow var(--yk-ease);
+}
+
+.yk-cal__day:not(.is-outside):not(.is-selected):hover {
+    border-color: #c3196b;
+    color: #1f1f1f;
+}
+
+.yk-cal__day.is-outside {
+    --day-bg: #efedf0;
+    --day-border: #efedf0;
+    color: #a9a6b0;
+}
+
+.yk-cal__day.is-mood-very-happy { --day-bg: #efe6fa; --day-border: #e2d3f4; }
+.yk-cal__day.is-mood-good { --day-bg: #e7f4dc; --day-border: #d3eac0; }
+.yk-cal__day.is-mood-neutral { --day-bg: #fdf3d8; --day-border: #f6e4b4; }
+.yk-cal__day.is-mood-sad { --day-bg: #fce1e5; --day-border: #f6c9d0; }
+.yk-cal__day.is-mood-stressed { --day-bg: #fde6dc; --day-border: #f7cdbd; }
+
+.yk-cal__day.is-today {
+    box-shadow: inset 0 0 0 1px #c3196b;
+}
+
+.yk-cal__day.is-selected {
+    --day-bg: #8a0f4d;
+    --day-border: #8a0f4d;
+    box-shadow: 0 4px 10px rgba(138, 15, 77, 0.28);
+    color: #fff;
+}
+
+.yk-cal__num {
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.yk-cal__face {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+}
+
+.yk-cal__day.is-selected .yk-cal__face {
+    border-radius: 50%;
+    background: #fff;
+}
+
+.yk-cal__face svg {
+    width: 100%;
+    height: 100%;
+}
+
+.yk-cal__count {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #8a0f4d;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 800;
+    line-height: 15px;
+    text-align: center;
+}
+
+.yk-cal__day.is-selected .yk-cal__count {
+    background: #fff;
+    color: #8a0f4d;
+}
+
+.yk-cal__legend {
+    padding: 12px 10px;
+    border-radius: 12px;
+    background: #faf6f3;
+}
+
+.yk-mood .yk-cal__legend h3 {
+    margin: 0 0 10px;
+    padding: 0;
+    color: #1f1f1f;
+    font-size: 0.86rem;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.yk-mood .yk-cal__legend ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.yk-cal__legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #3d3b47;
+    font-size: 0.82rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.yk-cal__legend-face {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+}
+
+.yk-cal__legend-face svg {
+    width: 100%;
+    height: 100%;
+}
+
+.yk-cal__legend-face.is-empty {
+    border-radius: 50%;
+    background: #efedf0;
+    color: #a9a6b0;
+    font-weight: 700;
+}
+
+.yk-history__entries-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-top: 22px;
+}
+
+.yk-mood .yk-history__entries-head h2 {
+    margin: 0;
+    padding: 0;
+    color: #8a0f4d;
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.yk-history__entries-meta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 12px;
+    color: #8a0f4d;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.yk-history__entries-meta a,
+.yk-history__day-empty a {
+    color: #c3196b;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.yk-history__entries-head + .yk-history__list {
+    margin-top: 12px;
+}
+
+.yk-history__day-empty {
+    margin-top: 12px;
+    padding: 18px 16px;
+    border: 1px dashed #e3d9d2;
+    border-radius: 16px;
+    background: #faf6f3;
+    text-align: center;
+}
+
+.yk-mood .yk-history__day-empty p {
+    margin: 0 0 6px;
+    color: #6b6b7a;
+    font-size: 0.92rem;
+}
+
+@media (max-width: 767.98px) {
+    .yk-cal {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        margin-top: 16px;
+        padding: 10px;
+        border-radius: 14px;
+    }
+
+    .yk-cal__grid {
+        gap: 3px;
+    }
+
+    .yk-cal__weekday {
+        font-size: 0.68rem;
+    }
+
+    .yk-cal__day {
+        height: 42px;
+        padding-top: 4px;
+        border-radius: 7px;
+    }
+
+    .yk-cal__num {
+        font-size: 0.72rem;
+    }
+
+    .yk-cal__face {
+        width: 17px;
+        height: 17px;
+    }
+
+    .yk-cal__count {
+        top: 1px;
+        right: 1px;
+        min-width: 13px;
+        height: 13px;
+        padding: 0 3px;
+        font-size: 0.56rem;
+        line-height: 13px;
+    }
+
+    .yk-mood .yk-cal__legend ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+    }
+
+    .yk-cal__legend li {
+        gap: 6px;
+        font-size: 0.78rem;
+    }
+
+    .yk-cal__legend-face {
+        width: 18px;
+        height: 18px;
+    }
+}
+
 @media (max-width: 767.98px) {
     .yk-mood--log .yk-history__pills {
         margin-top: 4px;
