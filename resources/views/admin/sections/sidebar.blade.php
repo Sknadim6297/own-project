@@ -137,6 +137,13 @@
                                 </a>
                             </li>
                             @endif
+                            @if($isMenuAccessible('booking') || $isMenuAccessible('payment.recovery'))
+                            <li class="slide">
+                                <a href="{{ route('admin.payment-recovery.index') }}" class="side-menu__item">
+                                    Payment Recovery
+                                </a>
+                            </li>
+                            @endif
                         </ul>
                     </li>
                     @endif

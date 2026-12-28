@@ -324,17 +324,9 @@
                         </li>
                     @endforeach
                 </ul>
-                @if ($history->hasPages())
-                    <nav class="yk-wj__pages" aria-label="Measurement pages">
-                        @if ($history->previousPageUrl())
-                            <a class="yk-wj__btn-secondary" href="{{ $history->previousPageUrl() }}#wj-history">Newer</a>
-                        @endif
-                        <span>Page {{ $history->currentPage() }} of {{ $history->lastPage() }}</span>
-                        @if ($history->nextPageUrl())
-                            <a class="yk-wj__btn-secondary" href="{{ $history->nextPageUrl() }}#wj-history">Older</a>
-                        @endif
-                    </nav>
-                @endif
+                <div class="yk-pagination-wrap">
+                    {{ $history->withQueryString()->fragment('wj-history')->links('pagination.yuktione', ['ariaLabel' => 'Measurement pages']) }}
+                </div>
             @endif
         </section>
     </div>

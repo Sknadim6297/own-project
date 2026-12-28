@@ -39,7 +39,7 @@
 
             <section class="yk-mmp__screen">
                 <div class="yk-mmp__heading">
-                    <a class="yk-mmp__text-link" href="{{ route('tools.index') }}">← Back</a>
+                    <a class="yk-mmp__text-link" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">← Back</a>
                     <h1>{{ $editing ? 'Edit Calculation · Monthly money planner' : 'Monthly money planner' }}</h1>
                     <a class="yk-mmp__text-link" href="{{ route($tool['route'].'.history') }}" aria-label="View saved plans">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>

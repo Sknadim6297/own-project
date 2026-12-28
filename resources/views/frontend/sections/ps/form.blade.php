@@ -25,26 +25,45 @@
         'purpose-values-finder' => 'sparkles',
     ];
     $psHeaderIcon = $psHeaderIcons[$toolKey] ?? 'sparkles';
+    $isStressCheck = $toolKey === 'parenting-stress-check';
+    $isMindfulness = $toolKey === 'daily-mindfulness-calm';
+    $useCompactHeader = $isStressCheck || $isMindfulness;
+    $pageLead = \App\Support\Tools\ToolPageLeads::for($tool['slug'] ?? $toolKey) ?? $tool['description'];
 @endphp
-<main class="yk-ps yk-tools-ds yk-tool-shell yk-ps--compact-header" data-yk-tools-ds data-yk-ps data-yk-tool-shell="1">
+<main class="yk-ps yk-tools-ds yk-tool-shell yk-ps--compact-header{{ $isStressCheck ? ' yk-ps--stress-check' : '' }}{{ $isMindfulness ? ' yk-ps--mindfulness-calm' : '' }}" data-yk-tools-ds data-yk-ps data-yk-tool-shell="1">
     <div class="yk-ps__wrap">
-        @include('frontend.sections.partials.tool-back-to-tools')
-        @if ($toolKey !== 'parent-child-conversation-guide')
-            <nav class="yk-ps__crumb" aria-label="Breadcrumb"><a href="{{ route('tools.ps') }}">{{ $tool['category_label'] }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ $tool['name'] }}</span></nav>
+        @if ($useCompactHeader)
+            @include('frontend.sections.partials.tool-compact-header', [
+                'title' => $tool['name'],
+                'titleId' => 'ps-form-heading',
+                'lead' => $pageLead,
+                'icon' => $isStressCheck ? 'heart-pulse' : 'leaf',
+                'crumbs' => [],
+                'showBack' => true,
+                'showHeroIcon' => false,
+                'eyebrow' => null,
+                'twoTone' => true,
+            ])
+            <div class="yk-tool-shell__sheet">
+        @else
+            @include('frontend.sections.partials.tool-back-to-tools')
+            @if ($toolKey !== 'parent-child-conversation-guide')
+                <nav class="yk-ps__crumb" aria-label="Breadcrumb"><a href="{{ route('tools.ps') }}">{{ $tool['category_label'] }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ $tool['name'] }}</span></nav>
+            @endif
+
+            <header class="yk-ps__head yk-ps__head--compact" aria-labelledby="ps-form-heading" data-yk-tool-compact-header>
+                <span class="yk-ps__tool-icon yk-ps__tool-icon--{{ $tool['category'] }} yk-ps__tool-icon--lg" aria-hidden="true">
+                    <x-yk-icon :name="$psHeaderIcon" class="yk-icon--lg" />
+                </span>
+                <div class="yk-ps__head-copy">
+                    <p class="yk-ps__badge">{{ $tool['category_label'] }} tool</p>
+                    <h1 id="ps-form-heading">{{ $tool['name'] }}</h1>
+                    <p class="yk-ps__lead" data-yk-tool-page-lead>{{ $pageLead }}</p>
+                </div>
+            </header>
         @endif
 
-        <header class="yk-ps__head yk-ps__head--compact" aria-labelledby="ps-form-heading" data-yk-tool-compact-header>
-            <span class="yk-ps__tool-icon yk-ps__tool-icon--{{ $tool['category'] }} yk-ps__tool-icon--lg" aria-hidden="true">
-                <x-yk-icon :name="$psHeaderIcon" class="yk-icon--lg" />
-            </span>
-            <div class="yk-ps__head-copy">
-                <p class="yk-ps__badge">{{ $tool['category_label'] }} tool</p>
-                <h1 id="ps-form-heading">{{ $tool['name'] }}</h1>
-                <p class="yk-ps__lead" data-yk-tool-page-lead>{{ \App\Support\Tools\ToolPageLeads::for($tool['slug'] ?? $toolKey) ?? $tool['description'] }}</p>
-            </div>
-        </header>
-
-        <section class="yk-ps__panel" aria-label="{{ $tool['name'] }} form">
+        <section class="yk-ps__panel" @if ($useCompactHeader) aria-label="{{ $isMindfulness ? 'Practice selection' : 'Assessment form' }}" @else aria-label="{{ $tool['name'].' form' }}" @endif>
             @if (! $open)
                 <p class="yk-ps__error" role="alert">This tool is unavailable right now.</p>
             @else
@@ -90,20 +109,29 @@
                             <button type="button" class="yk-ps__btn yk-ps__btn--ghost" data-ps-prev hidden>@include('frontend.sections.ps.partials.icon', ['name' => 'arrow-left', 'size' => 16]) Back</button>
                             <button type="button" class="yk-ps__btn" data-ps-next hidden>Continue @include('frontend.sections.ps.partials.icon', ['name' => 'arrow', 'size' => 16])</button>
                         @endif
-                        <button type="submit" class="yk-ps__btn" data-ps-submit>
-                            @if ($toolKey === 'daily-mindfulness-calm')
-                                Start practice @include('frontend.sections.ps.partials.icon', ['name' => 'play', 'size' => 16])
+                        <button type="submit" class="yk-ps__btn" data-ps-submit @if ($wizard) hidden @endif>
+                            @if ($isMindfulness)
+                                Start practice
                             @else
                                 Generate result @include('frontend.sections.ps.partials.icon', ['name' => 'sparkle', 'size' => 16])
                             @endif
                         </button>
                         @auth('user')
-                            <a class="yk-ps__btn yk-ps__btn--ghost" href="{{ route($tool['route'].'.history') }}">@include('frontend.sections.ps.partials.icon', ['name' => 'history', 'size' => 16]) View history</a>
+                            <a class="yk-ps__btn yk-ps__btn--ghost" href="{{ route($tool['route'].'.history') }}">
+                                @unless ($isMindfulness)
+                                    @include('frontend.sections.ps.partials.icon', ['name' => 'history', 'size' => 16])
+                                @endunless
+                                View history
+                            </a>
                         @endauth
                     </div>
                 </form>
             @endif
         </section>
+
+        @if ($useCompactHeader)
+            </div>
+        @endif
 
         <p class="yk-ps__note">@include('frontend.sections.ps.partials.icon', ['name' => 'info', 'size' => 16]) <span>{{ $disclaimer }}</span></p>
     </div>

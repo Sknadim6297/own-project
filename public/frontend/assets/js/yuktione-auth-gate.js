@@ -1,6 +1,6 @@
 /**
  * Global YuktiOne login-required dialog (shared across tools, experts, booking).
- * Exposes window.YuktioneAuthGate.show({ title, message, returnUrl, registerUrl }).
+ * Exposes window.YuktioneAuthGate.show(...) and window.YuktioneAuthGate.confirm(...).
  */
 (function () {
     'use strict';
@@ -18,6 +18,8 @@
     var signInEl = null;
     var registerEl = null;
     var pendingReturnUrl = null;
+    var shieldIconSvg =
+        '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.7 2.9 8.3 7 10 4.1-1.7 7-5.3 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>';
 
     function isAuthenticated() {
         return body.dataset.userAuthenticated === '1';
@@ -35,9 +37,7 @@
         dialog.innerHTML =
             '<div class="yk-auth-gate__content">' +
                 '<button class="yk-auth-gate__close" type="button" aria-label="Close sign-in prompt">&times;</button>' +
-                '<span class="yk-auth-gate__icon" aria-hidden="true">' +
-                    '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.7 2.9 8.3 7 10 4.1-1.7 7-5.3 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>' +
-                '</span>' +
+                '<span class="yk-auth-gate__icon" aria-hidden="true">' + shieldIconSvg + '</span>' +
                 '<h2 id="yk-auth-gate-title">Keep your progress in sync</h2>' +
                 '<p id="yk-auth-gate-description">Sign in to continue. We will bring you back to this page.</p>' +
                 '<div class="yk-auth-gate__actions">' +
@@ -108,6 +108,101 @@
     function goToAuth(base) {
         var target = pendingReturnUrl || window.location.href;
         window.location.assign(buildAuthUrl(base, target));
+    }
+
+    function confirmPrompt(options) {
+        options = options || {};
+        var fallbackMessage = typeof options.message === 'string'
+            ? options.message
+            : 'Are you sure you want to continue?';
+
+        if (!window.HTMLDialogElement) {
+            return Promise.resolve(window.confirm(fallbackMessage));
+        }
+
+        return new Promise(function (resolve) {
+            var dialog = document.createElement('dialog');
+            var titleId = 'yk-auth-gate-title-' + Date.now();
+            var descriptionId = 'yk-auth-gate-description-' + Date.now();
+            dialog.className = 'yk-auth-gate yk-auth-gate--confirm';
+            dialog.setAttribute('aria-labelledby', titleId);
+            dialog.setAttribute('aria-describedby', descriptionId);
+            dialog.setAttribute('aria-modal', 'true');
+            dialog.setAttribute('role', 'alertdialog');
+            dialog.innerHTML =
+                '<div class="yk-auth-gate__content">' +
+                    '<button class="yk-auth-gate__close" type="button" aria-label="Close sign-in prompt">&times;</button>' +
+                    '<span class="yk-auth-gate__icon" aria-hidden="true">' + shieldIconSvg + '</span>' +
+                    '<h2 id="' + titleId + '"></h2>' +
+                    '<p id="' + descriptionId + '"></p>' +
+                    '<div class="yk-auth-gate__actions">' +
+                        '<button type="button" class="yk-auth-gate__secondary" data-auth-gate-cancel></button>' +
+                        '<button type="button" data-auth-gate-confirm></button>' +
+                    '</div>' +
+                '</div>';
+
+            var titleElLocal = dialog.querySelector('h2');
+            var descriptionElLocal = dialog.querySelector('p');
+            var cancelEl = dialog.querySelector('[data-auth-gate-cancel]');
+            var confirmEl = dialog.querySelector('[data-auth-gate-confirm]');
+
+            titleElLocal.textContent = typeof options.title === 'string'
+                ? options.title
+                : 'Confirm action';
+            descriptionElLocal.textContent = fallbackMessage;
+            cancelEl.textContent = typeof options.cancelText === 'string' ? options.cancelText : 'Cancel';
+            confirmEl.textContent = typeof options.confirmText === 'string' ? options.confirmText : 'Continue';
+
+            document.body.appendChild(dialog);
+
+            var settled = false;
+            var returnFocus = document.activeElement;
+
+            function settle(value) {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                if (dialog.open) {
+                    dialog.close();
+                }
+                dialog.remove();
+                document.documentElement.classList.remove('yk-auth-gate-open');
+                if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
+                    returnFocus.focus();
+                }
+                resolve(value);
+            }
+
+            cancelEl.addEventListener('click', function () {
+                settle(false);
+            });
+            dialog.querySelector('.yk-auth-gate__close').addEventListener('click', function () {
+                settle(false);
+            });
+            dialog.addEventListener('click', function (event) {
+                if (event.target === dialog) {
+                    settle(false);
+                }
+            });
+            dialog.addEventListener('cancel', function (event) {
+                event.preventDefault();
+                settle(false);
+            });
+            confirmEl.addEventListener('click', function () {
+                settle(true);
+            });
+
+            document.documentElement.classList.add('yk-auth-gate-open');
+            try {
+                dialog.showModal();
+                confirmEl.focus();
+            } catch (error) {
+                dialog.remove();
+                document.documentElement.classList.remove('yk-auth-gate-open');
+                resolve(window.confirm(fallbackMessage));
+            }
+        });
     }
 
     function show(options) {
@@ -233,6 +328,7 @@
 
     window.YuktioneAuthGate = {
         show: show,
+        confirm: confirmPrompt,
         close: closePrompt,
         isAuthenticated: isAuthenticated,
         loginUrl: function (returnUrl) {

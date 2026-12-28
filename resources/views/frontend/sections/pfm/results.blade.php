@@ -27,7 +27,7 @@
     ];
     $resultHeroIcon = $resultHeroIcons[$toolKey] ?? 'calculator';
 @endphp
-<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isRetirement ? ' yk-pfm--rt' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isEditing) data-yk-pfm-editing="1" @endif @if ($isRetirement) data-yk-rt-results="1" @endif @if ($isSavings) data-yk-si-results="1" @endif>
+<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef yk-pfm--ef-compact' : '' }}{{ $isRetirement ? ' yk-pfm--rt' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isEditing) data-yk-pfm-editing="1" @endif @if ($isRetirement) data-yk-rt-results="1" @endif @if ($isSavings) data-yk-si-results="1" @endif>
     @if ($isMoneyPlanner)
         @include('frontend.sections.pfm.partials.money-planner-results', [
             'tool' => $tool,
@@ -40,28 +40,40 @@
         ])
     @else
     @unless ($isSavings)
-    @include('frontend.sections.pfm.partials.page-hero', [
-        'crumbs' => $isEditing
-            ? [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Edit preview', null]]
-            : [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Results', null]],
-        'eyebrow' => $isEditing
-            ? 'Edit preview'.($editingId ? ' · #'.$editingId : '')
-            : ($isRetirement ? 'Your retirement plan' : ($isSavings ? 'Your investment plan' : 'Your results')),
-        'heroIcon' => $resultHeroIcon,
-        'title' => $tool['name'],
-        'titleId' => 'pfm-results-heading',
-        'lead' => $isEmergency
-            ? 'Clear view of your emergency fund target, savings gap, and estimated timeline.'
-            : ($isRetirement
-                ? 'Understand your estimated corpus, funding gap, and monthly investment under the assumptions you entered.'
-                : ($isSavings
-                    ? 'Understand your total contributions and estimated investment growth under the assumptions you entered.'
-                    : ($result['summary'] ?? ''))),
-    ])
+        @unless ($isEmergency)
+            @include('frontend.sections.pfm.partials.page-hero', [
+                'crumbs' => $isEditing
+                    ? [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Edit preview', null]]
+                    : [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Results', null]],
+                'eyebrow' => $isEditing
+                    ? 'Edit preview'.($editingId ? ' · #'.$editingId : '')
+                    : ($isRetirement ? 'Your retirement plan' : 'Your results'),
+                'heroIcon' => $resultHeroIcon,
+                'title' => $tool['name'],
+                'titleId' => 'pfm-results-heading',
+                'lead' => $isRetirement
+                    ? 'Understand your estimated corpus, funding gap, and monthly investment under the assumptions you entered.'
+                    : ($result['summary'] ?? ''),
+            ])
+        @endunless
     @endunless
 
-    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet{{ $isSavings ? ' yksi-wrap' : '' }}">
-        <section class="yk-pfm__card{{ $isSavings ? ' yksi-shell' : '' }}" aria-labelledby="pfm-results-heading">
+    <div class="yk-pfm__wrap yk-pfm__wrap--wide{{ $isEmergency || $isSavings ? '' : ' yk-pfm__sheet' }}{{ $isSavings ? ' yksi-wrap' : '' }}">
+        @if ($isEmergency)
+            @include('frontend.sections.partials.tool-compact-header', [
+                'title' => $tool['name'],
+                'titleId' => 'pfm-results-heading',
+                'eyebrow' => $isEditing ? 'Edit preview'.($editingId ? ' · #'.$editingId : '') : 'Your results',
+                'icon' => 'shield-check',
+                'lead' => 'Clear view of your emergency fund target, savings gap, and estimated timeline.',
+                'crumbs' => [],
+                'showBack' => true,
+                'showHeroIcon' => false,
+                'twoTone' => true,
+            ])
+            <div class="yk-tool-shell__sheet">
+        @endif
+        <section class="yk-pfm__card{{ $isSavings ? ' yksi-shell' : '' }}" @if ($isEmergency) aria-label="Your results" @else aria-labelledby="pfm-results-heading" @endif>
             @if ($errors->any())
                 <p class="yk-pfm__error" role="alert">{{ $errors->first() }}</p>
             @endif
@@ -101,14 +113,12 @@
                     <form method="post" action="{{ route($tool['route'].'.save') }}">
                         @csrf
                         <button type="submit" class="yk-pfm__btn">
-                            @if ($isEmergency)<x-yk-icon name="save" class="yk-icon--sm" />@endif
                             Save Changes
                         </button>
                     </form>
                     <form method="post" action="{{ route($tool['route'].'.recalculate') }}">
                         @csrf
                         <button type="submit" class="yk-pfm__btn yk-pfm__btn--ghost">
-                            @if ($isEmergency)<x-yk-icon name="refresh-cw" class="yk-icon--sm" />@endif
                             {!! $recalculateLabel !!}
                         </button>
                     </form>
@@ -126,7 +136,6 @@
                         <form method="post" action="{{ route($tool['route'].'.save') }}">
                             @csrf
                             <button type="submit" class="yk-pfm__btn">
-                                @if ($isEmergency)<x-yk-icon name="save" class="yk-icon--sm" />@endif
                                 {{ $saveLabel }}
                             </button>
                         </form>
@@ -134,7 +143,6 @@
                         <form method="post" action="{{ route($tool['route'].'.save') }}">
                             @csrf
                             <button type="submit" class="yk-pfm__btn">
-                                @if ($isEmergency)<x-yk-icon name="save" class="yk-icon--sm" />@endif
                                 {{ $saveGuestLabel }}
                             </button>
                         </form>
@@ -143,7 +151,6 @@
                     <form method="post" action="{{ route($tool['route'].'.recalculate') }}">
                         @csrf
                         <button type="submit" class="yk-pfm__btn yk-pfm__btn--ghost">
-                            @if ($isEmergency)<x-yk-icon name="refresh-cw" class="yk-icon--sm" />@endif
                             {!! $recalculateLabel !!}
                         </button>
                     </form>
@@ -155,10 +162,7 @@
                     ])
 
                     @if ($authenticated || $isSavings)
-                        <a class="yk-pfm__btn yk-pfm__btn--ghost" href="{{ route($tool['route'].'.history') }}">
-                            @if ($isEmergency)<x-yk-icon name="history" class="yk-icon--sm" />@endif
-                            View History
-                        </a>
+                        <a class="yk-pfm__btn yk-pfm__btn--ghost" href="{{ route($tool['route'].'.history') }}">View History</a>
                         <form method="post" action="{{ route($tool['route'].'.save') }}">
                             @csrf
                             <input type="hidden" name="as_draft" value="1">
@@ -169,6 +173,9 @@
             </div>
             @endunless
         </section>
+        @if ($isEmergency)
+            </div>
+        @endif
     </div>
     @endif
 </main>

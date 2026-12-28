@@ -164,6 +164,9 @@ class CategoryHub
         'money-finance' => 'finance.jpg',
     ];
 
+    /** @var \Illuminate\Support\Collection<int, AllEvent>|null */
+    private ?Collection $approvedProgrammesCache = null;
+
     public function __construct(
         private readonly ExploreCatalog $explore,
         private readonly ToolsCatalog $tools,
@@ -398,16 +401,44 @@ class CategoryHub
         $service = $catalog->findBySlug($canonical);
         $description = $this->resolveDescription($canonical, $service, $label);
 
-        $tools = $this->tools->forExploreCategory($canonical);
+        $tools = collect();
+        $experts = collect();
+        $programmes = collect();
+        $toolsCount = 0;
+        $expertsCount = 0;
+        $programmesCount = 0;
+
         try {
-            $experts = $this->expertsForCategory($canonical);
+            if ($tab === 'tools') {
+                $tools = $this->tools->forExploreCategory($canonical);
+                $toolsCount = $tools->count();
+            } else {
+                $toolsCount = $this->tools->forExploreCategory($canonical)->count();
+            }
         } catch (\Throwable) {
-            $experts = collect();
+            $toolsCount = 0;
         }
+
         try {
-            $programmes = $this->programmesForCategory($canonical);
+            if ($tab === 'experts') {
+                $experts = $this->expertsForCategory($canonical);
+                $expertsCount = $experts->count();
+            } else {
+                $expertsCount = $this->expertCountForCategory($canonical);
+            }
         } catch (\Throwable) {
-            $programmes = collect();
+            $expertsCount = 0;
+        }
+
+        try {
+            if ($tab === 'programmes') {
+                $programmes = $this->programmesForCategory($canonical);
+                $programmesCount = $programmes->count();
+            } else {
+                $programmesCount = $this->programmeCountForCategory($canonical);
+            }
+        } catch (\Throwable) {
+            $programmesCount = 0;
         }
 
         return [
@@ -422,9 +453,9 @@ class CategoryHub
             'tab' => $tab,
             'tabs' => $this->tabs(),
             'counts' => [
-                'tools' => $tools->count(),
-                'experts' => $experts->count(),
-                'programmes' => $programmes->count(),
+                'tools' => $toolsCount,
+                'experts' => $expertsCount,
+                'programmes' => $programmesCount,
             ],
             'tools' => $tools,
             'experts' => $experts,
@@ -507,6 +538,22 @@ class CategoryHub
         ], 'expert');
     }
 
+    private function expertCountForCategory(string $slug): int
+    {
+        $request = Request::create('/gridlisting', 'GET', [
+            'type' => 'experts',
+            'types' => ['experts'],
+            'category' => $slug,
+            'sort' => 'relevant',
+        ]);
+        $browse = $this->explore->browse($request, false);
+
+        /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator $items */
+        $items = $browse['items'];
+
+        return (int) $items->total();
+    }
+
     private function programmesForCategory(string $slug): Collection
     {
         if (! config('yuktione.programmes_enabled')) {
@@ -519,10 +566,7 @@ class CategoryHub
         }
 
         try {
-            return AllEvent::query()
-                ->with('eventDetails')
-                ->where('status', 'approved')
-                ->get()
+            return $this->approvedProgrammes()
                 ->filter(fn (AllEvent $programme) => $this->programmeMatchesNeedles($programme, $needles))
                 ->map(fn (AllEvent $programme) => $this->presentProgramme($programme))
                 ->sortBy(fn (array $card) => $this->programmeUpcomingSortKey($card))
@@ -530,6 +574,47 @@ class CategoryHub
         } catch (\Throwable) {
             return collect();
         }
+    }
+
+    private function programmeCountForCategory(string $slug): int
+    {
+        if (! config('yuktione.programmes_enabled')) {
+            return 0;
+        }
+
+        $needles = $this->programmeNeedles($slug);
+        if ($needles === []) {
+            return 0;
+        }
+
+        try {
+            return $this->approvedProgrammes()
+                ->filter(fn (AllEvent $programme) => $this->programmeMatchesNeedles($programme, $needles))
+                ->count();
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, AllEvent>
+     */
+    private function approvedProgrammes(): Collection
+    {
+        if ($this->approvedProgrammesCache !== null) {
+            return $this->approvedProgrammesCache;
+        }
+
+        try {
+            $this->approvedProgrammesCache = AllEvent::query()
+                ->with('eventDetails')
+                ->where('status', 'approved')
+                ->get();
+        } catch (\Throwable) {
+            $this->approvedProgrammesCache = collect();
+        }
+
+        return $this->approvedProgrammesCache;
     }
 
     /**
@@ -586,7 +671,8 @@ class CategoryHub
         do {
             // Keep the live request host, port and subdirectory for URL generation.
             $browseRequest = $current->duplicate(array_merge($query, ['page' => $page]));
-            $browse = $this->explore->browse($browseRequest);
+            // Category pages only need cards for one kind — skip Explore facet queries.
+            $browse = $this->explore->browse($browseRequest, false);
             /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator $items */
             $items = $browse['items'];
             $batch = collect($items->items())

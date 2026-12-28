@@ -30,8 +30,11 @@ class PlanPurchaseController extends Controller
         }
 
         $purchases = $query->paginate(20);
+        $unverifiedPlanPayments = \Illuminate\Support\Facades\Schema::hasColumn('professional_plan_purchases', 'payment_environment')
+            ? ProfessionalPlanPurchase::query()->where('payment_environment', \App\Services\Payments\PaymentEnvironment::UNKNOWN)->count()
+            : 0;
 
-        return view('admin.plans.purchases.index', compact('purchases'));
+        return view('admin.plans.purchases.index', compact('purchases', 'unverifiedPlanPayments'));
     }
 
     /**

@@ -16,6 +16,8 @@ use App\Models\ServiceMCQ;
 use App\Models\User;
 use App\Services\Mobile\ExpertBookingCatalog;
 use App\Support\Experts\ExpertConsultationAccess;
+use App\Services\Payments\ConsultationPaymentGateway;
+use App\Services\Payments\PaymentGatewaySupport;
 use App\Services\Payments\RazorpayPaymentGuard;
 use App\Services\Terms\TermsAcceptanceService;
 use Carbon\Carbon;
@@ -41,7 +43,7 @@ class ExpertBookingController extends Controller
     public function __construct(
         private readonly ExpertBookingCatalog $catalog,
         private readonly TermsAcceptanceService $terms,
-        private readonly RazorpayPaymentGuard $payments,
+        private readonly ConsultationPaymentGateway $payments,
     ) {
     }
 
@@ -69,7 +71,8 @@ class ExpertBookingController extends Controller
         if ($blocked = $this->termsBlock($user)) {
             return $blocked;
         }
-        if (config('services.consultation_gateway.driver') !== 'razorpay') {
+        $driver = config('services.consultation_gateway.driver');
+        if (! in_array($driver, [PaymentGatewaySupport::DRIVER_CASHFREE, PaymentGatewaySupport::DRIVER_RAZORPAY], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => app(\App\Services\Payments\MockConsultationGateway::class)->available()
@@ -83,10 +86,8 @@ class ExpertBookingController extends Controller
         [$professional, $rate, $picks] = $this->selection($request);
         $summary = $this->summary($professional, $rate, $picks);
 
-        $key = config('services.razorpay.key');
-        $secret = config('services.razorpay.secret');
-        if (! $key || ! $secret) {
-            Log::error('Mobile booking: Razorpay configuration missing');
+        if (! $this->payments->configured()) {
+            Log::error('Mobile booking: payment gateway not configured');
 
             return response()->json([
                 'status' => 'error',
@@ -101,21 +102,6 @@ class ExpertBookingController extends Controller
                 'message' => "This plan can't be booked online yet. Please choose another plan.",
             ], 422);
         }
-        try {
-            $order = (new Api($key, $secret))->order->create([
-                'amount' => $paise,
-                'currency' => 'INR',
-                'payment_capture' => 1,
-                'notes' => ['source' => 'mobile_app', 'professional_id' => (string) $professional->id, 'user_id' => (string) $user->id],
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('Mobile booking: Razorpay order failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
-
-            return response()->json([
-                'status' => 'error',
-                'message' => "We couldn't start the payment. Please try again.",
-            ], 502);
-        }
 
         $intent = [
             'source' => 'mobile_consultation',
@@ -129,11 +115,85 @@ class ExpertBookingController extends Controller
             'phone' => $request->input('phone'),
             'paise' => $paise,
         ];
+
+        if (PaymentGatewaySupport::cashfreeSelected()) {
+            $capturedReview = \App\Models\CashfreePaymentOrder::query()
+                ->where('user_id', $user->id)
+                ->whereIn('source', ['web_consultation', 'mobile_consultation'])
+                ->whereIn('status', ['captured', 'recovery_required', 'refund_review', 'awaiting_customer'])
+                ->latest('id')
+                ->first();
+            if ($capturedReview) {
+                $state = \App\Services\Payments\CashfreePaymentStatus::present($capturedReview->status);
+
+                return response()->json([
+                    'status' => 'review',
+                    'can_pay' => false,
+                    'payment_label' => $state['label'],
+                    'message' => $state['message'],
+                ], 409);
+            }
+
+            try {
+                $merchantOrderId = 'ymb_'.$user->id.'_'.bin2hex(random_bytes(4));
+                $order = $this->payments->cashfree()->createOrder(
+                    $merchantOrderId,
+                    $paise,
+                    [
+                        'customer_id' => 'user_'.$user->id,
+                        'customer_name' => (string) $user->name,
+                        'customer_email' => (string) $user->email,
+                        'customer_phone' => (string) $request->input('phone'),
+                    ],
+                    ['notify_url' => url('/webhooks/cashfree')],
+                    ['source' => 'mobile_app', 'professional_id' => (string) $professional->id],
+                );
+            } catch (\Throwable $e) {
+                Log::error('Mobile booking: Cashfree order failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+
+                return response()->json(['status' => 'error', 'message' => "We couldn't start the payment. Please try again."], 502);
+            }
+
+            Cache::put($this->orderKey($merchantOrderId), $intent, now()->addMinutes(self::ORDER_TTL_MINUTES));
+            $this->payments->rememberOrder($merchantOrderId, $intent, self::ORDER_TTL_MINUTES);
+
+            return response()->json([
+                'status' => 'success',
+                'gateway' => PaymentGatewaySupport::DRIVER_CASHFREE,
+                'order' => [
+                    'id' => $merchantOrderId,
+                    'amount' => $paise,
+                    'currency' => 'INR',
+                    'payment_session_id' => $order['payment_session_id'] ?? null,
+                    'cashfree_mode' => $this->payments->cashfreeCheckoutMode(),
+                    'name' => 'YuktiOne',
+                    'description' => "{$summary['plan_label']} session with {$professional->name}",
+                    'prefill' => ['name' => $user->name, 'email' => $user->email, 'contact' => $request->input('phone')],
+                ],
+            ]);
+        }
+
+        $key = config('services.razorpay.key');
+        $secret = config('services.razorpay.secret');
+        try {
+            $order = (new Api($key, $secret))->order->create([
+                'amount' => $paise,
+                'currency' => 'INR',
+                'payment_capture' => 1,
+                'notes' => ['source' => 'mobile_app', 'professional_id' => (string) $professional->id, 'user_id' => (string) $user->id],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Mobile booking: Razorpay order failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['status' => 'error', 'message' => "We couldn't start the payment. Please try again."], 502);
+        }
+
         Cache::put($this->orderKey($order->id), $intent, now()->addMinutes(self::ORDER_TTL_MINUTES));
         $this->payments->rememberOrder($order->id, $intent, self::ORDER_TTL_MINUTES);
 
         return response()->json([
             'status' => 'success',
+            'gateway' => PaymentGatewaySupport::DRIVER_RAZORPAY,
             'order' => [
                 'id' => $order->id,
                 'amount' => $paise,
@@ -150,18 +210,57 @@ class ExpertBookingController extends Controller
     public function verify(Request $request): JsonResponse
     {
         $user = $this->customer($request);
-        $data = $request->validate([
+        $isCashfree = $request->filled('cashfree_order_id');
+        $data = $request->validate($isCashfree ? [
+            'cashfree_order_id' => ['required', 'string', 'max:64'],
+        ] : [
             'razorpay_order_id' => ['required', 'string', 'max:64'],
             'razorpay_payment_id' => ['required', 'string', 'max:64'],
             'razorpay_signature' => ['required', 'string', 'max:256'],
         ]);
 
-        $existing = Booking::where('payment_id', $data['razorpay_payment_id'])->where('user_id', $user->id)->first();
+        $orderRef = $isCashfree ? (string) $data['cashfree_order_id'] : (string) $data['razorpay_order_id'];
+        $existing = $isCashfree
+            ? Booking::where('gateway_merchant_order_id', $orderRef)->where('user_id', $user->id)->first()
+            : Booking::where('payment_id', $data['razorpay_payment_id'])->where('user_id', $user->id)->first();
         if ($existing) {
             return $this->confirmed($existing);
         }
 
-        $intent = Cache::get($this->orderKey($data['razorpay_order_id']));
+        if ($isCashfree) {
+            $result = app(\App\Services\Payments\CashfreePaymentReconciler::class)->reconcile($orderRef, [
+                'user_id' => (int) $user->id,
+            ]);
+            if (($result['status'] ?? '') === 'finalized' && ! empty($result['record_id'])) {
+                $booking = Booking::whereKey($result['record_id'])->where('user_id', $user->id)->first();
+                if ($booking) {
+                    return $this->confirmed($booking);
+                }
+            }
+
+            $state = \App\Services\Payments\CashfreePaymentStatus::forMerchantOrder($orderRef);
+            if (($result['status'] ?? '') === 'recovery_required' || ($state['code'] ?? '') === 'review') {
+                return response()->json([
+                    'status' => 'review',
+                    'payment_state' => 'review',
+                    'payment_label' => $state['label'],
+                    'can_pay' => false,
+                    'message' => $state['message'],
+                    'reconciliation' => $result['reason'] ?? 'recovery_required',
+                ], 409);
+            }
+
+            return response()->json([
+                'status' => ($state['code'] ?? '') === 'pending' ? 'pending' : 'error',
+                'payment_state' => $state['code'] ?? 'pending',
+                'payment_label' => $state['label'] ?? 'Payment Pending',
+                'can_pay' => (bool) ($state['can_pay'] ?? false),
+                'message' => $result['message'] ?? $state['message'] ?? "We couldn't verify this payment. If money was deducted, please contact support with your payment ID.",
+                'reconciliation' => $result['reason'] ?? ($result['status'] ?? null),
+            ], ($result['status'] ?? '') === 'unpaid' ? 422 : 409);
+        }
+
+        $intent = Cache::get($this->orderKey($orderRef)) ?? $this->payments->recallOrder($orderRef);
         if (! is_array($intent) || (int) $intent['user_id'] !== (int) $user->id) {
             return response()->json([
                 'status' => 'error',
@@ -169,16 +268,22 @@ class ExpertBookingController extends Controller
             ], 404);
         }
 
+        $verifiedPaymentId = null;
         try {
-            $this->payments->verifyCheckoutSignature($data);
             $expectedPaise = (int) ($intent['paise'] ?? 0);
-            if ($expectedPaise > 0) {
-                $this->payments->assertCapturedAmount($data['razorpay_payment_id'], $expectedPaise);
+            if ($isCashfree) {
+                $verifiedPaymentId = $this->payments->cashfree()->capturedPaymentEvidence($orderRef, $expectedPaise)->paymentId;
+            } else {
+                $this->payments->verifyRazorpayCheckoutSignature($data);
+                if ($expectedPaise > 0) {
+                    $this->payments->assertRazorpayCapturedOrderPayment($data['razorpay_payment_id'], $orderRef, $expectedPaise);
+                }
+                $verifiedPaymentId = (string) $data['razorpay_payment_id'];
             }
         } catch (\Throwable $e) {
-            Log::warning('Mobile booking: signature/amount check failed', [
+            Log::warning('Mobile booking: payment verification failed', [
                 'user_id' => $user->id,
-                'order' => $data['razorpay_order_id'],
+                'order' => $orderRef,
                 'error' => $e->getMessage(),
             ]);
 
@@ -188,13 +293,13 @@ class ExpertBookingController extends Controller
             ], 422);
         }
 
-        $lock = Cache::lock('v1-booking-verify:'.$data['razorpay_order_id'], 30);
+        $lock = Cache::lock('v1-booking-verify:'.$orderRef, 30);
         if (! $lock->get()) {
             return response()->json(['status' => 'error', 'message' => 'This payment is already being confirmed. Please wait a moment.'], 409);
         }
 
         try {
-            $existing = Booking::where('payment_id', $data['razorpay_payment_id'])->where('user_id', $user->id)->first();
+            $existing = Booking::where('payment_id', $verifiedPaymentId)->where('user_id', $user->id)->first();
             if ($existing) {
                 return $this->confirmed($existing);
             }
@@ -202,14 +307,14 @@ class ExpertBookingController extends Controller
             $professional = Professional::with(['profile', 'professionalServices.service'])->findOrFail($intent['professional_id']);
             if ($professional->status !== 'accepted' || ! $professional->active) {
                 Log::error('Mobile booking: expert unavailable after payment', [
-                    'order' => $data['razorpay_order_id'],
+                    'order' => $orderRef,
                     'professional_id' => $professional->id,
                 ]);
 
                 return response()->json([
                     'status' => 'error',
                     'message' => 'This expert is no longer available. If money was deducted, please contact support with your payment ID.',
-                    'payment_id' => $data['razorpay_payment_id'],
+                    'payment_id' => $verifiedPaymentId,
                     'reconciliation' => 'expert_unavailable',
                 ], 409);
             }
@@ -217,7 +322,7 @@ class ExpertBookingController extends Controller
             $bookingBlock = app(\App\Support\Experts\ExpertEligibility::class)->bookingBlockReason($professional);
             if ($bookingBlock !== null) {
                 Log::error('Mobile booking: consultation unavailable after payment', [
-                    'order' => $data['razorpay_order_id'],
+                    'order' => $orderRef,
                     'professional_id' => $professional->id,
                     'reason' => $bookingBlock,
                 ]);
@@ -225,7 +330,7 @@ class ExpertBookingController extends Controller
                 return response()->json([
                     'status' => 'error',
                     'message' => $bookingBlock.' If money was deducted, please contact support with your payment ID.',
-                    'payment_id' => $data['razorpay_payment_id'],
+                    'payment_id' => $verifiedPaymentId,
                     'reconciliation' => 'consultation_unavailable',
                 ], 409);
             }
@@ -239,8 +344,8 @@ class ExpertBookingController extends Controller
             if ($conflicts !== []) {
                 // Paid callback must not create a conflicting booking. Support reconciles the payment.
                 Log::error('Mobile booking: slot taken between order and payment — booking not created', [
-                    'order' => $data['razorpay_order_id'],
-                    'payment_id' => $data['razorpay_payment_id'],
+                    'order' => $orderRef,
+                    'payment_id' => $verifiedPaymentId,
                     'conflicts' => $conflicts,
                 ]);
                 try {
@@ -248,8 +353,8 @@ class ExpertBookingController extends Controller
                         'user_id' => $user->id,
                         'professional_id' => $professional->id,
                         'booking_type' => 'consultation',
-                        'razorpay_order_id' => $data['razorpay_order_id'],
-                        'razorpay_payment_id' => $data['razorpay_payment_id'],
+                        'razorpay_order_id' => $isCashfree ? null : $orderRef,
+                        'razorpay_payment_id' => $isCashfree ? null : $verifiedPaymentId,
                         'error_code' => 'slot_conflict',
                         'error_description' => 'Slot taken after payment; booking not created',
                         'error_reason' => 'slot_conflict',
@@ -264,19 +369,19 @@ class ExpertBookingController extends Controller
                 return response()->json([
                     'status' => 'error',
                     'message' => 'That time was booked by someone else while you were paying. Your payment needs support review — please contact YuktiOne with your payment ID. A duplicate booking was not created.',
-                    'payment_id' => $data['razorpay_payment_id'],
+                    'payment_id' => $verifiedPaymentId,
                     'reconciliation' => 'slot_conflict',
                 ], 409);
             }
 
-            $booking = DB::transaction(function () use ($intent, $user, $professional, $data) {
+            $booking = DB::transaction(function () use ($intent, $user, $professional, $verifiedPaymentId, $orderRef, $isCashfree) {
                 // Re-check inside the transaction against concurrent confirms.
                 foreach ($intent['bookings'] as $entry) {
                     if (BookingTimedate::isSlotBooked($professional->id, $entry['date'], $entry['time_slot'])) {
                         throw new HttpResponseException(response()->json([
                             'status' => 'error',
                             'message' => 'That time was just taken. Your payment needs support review — a duplicate booking was not created.',
-                            'payment_id' => $data['razorpay_payment_id'],
+                            'payment_id' => $verifiedPaymentId,
                             'reconciliation' => 'slot_conflict',
                         ], 409));
                     }
@@ -299,8 +404,15 @@ class ExpertBookingController extends Controller
                 $booking->cgst_amount = $amounts['cgst'];
                 $booking->sgst_amount = $amounts['sgst'];
                 $booking->igst_amount = $amounts['igst'];
-                $booking->payment_id = $data['razorpay_payment_id'];
+                $booking->payment_id = $verifiedPaymentId;
                 $booking->payment_status = 'paid';
+                $booking->payment_gateway = $isCashfree ? PaymentGatewaySupport::DRIVER_CASHFREE : PaymentGatewaySupport::DRIVER_RAZORPAY;
+                $booking->is_sandbox_payment = $isCashfree && PaymentGatewaySupport::isSandboxEnvironment();
+                if ($isCashfree) {
+                    $booking->gateway_merchant_order_id = $orderRef;
+                } else {
+                    $booking->razorpay_order_id = $orderRef;
+                }
                 $booking->month = $first->format('M');
                 $booking->booking_date = $first->format('Y-m-d');
                 $booking->days = json_encode(array_map(fn ($b) => Carbon::parse($b['date'])->day, $intent['bookings']));
@@ -329,8 +441,8 @@ class ExpertBookingController extends Controller
                 return $booking->fresh('timedates');
             });
 
-            Cache::forget($this->orderKey($data['razorpay_order_id']));
-            $this->payments->forgetOrder($data['razorpay_order_id']);
+            Cache::forget($this->orderKey($orderRef));
+            $this->payments->forgetOrder($orderRef);
             $this->sendEmails($booking, $professional);
 
             return $this->confirmed($booking);
@@ -388,7 +500,8 @@ class ExpertBookingController extends Controller
     {
         $user = $this->customer($request);
         $data = $request->validate([
-            'razorpay_order_id' => ['required', 'string', 'max:64'],
+            'cashfree_order_id' => ['required_without:razorpay_order_id', 'string', 'max:64'],
+            'razorpay_order_id' => ['required_without:cashfree_order_id', 'string', 'max:64'],
             'razorpay_payment_id' => ['nullable', 'string', 'max:64'],
             'error_code' => ['nullable', 'string', 'max:120'],
             'error_description' => ['nullable', 'string', 'max:500'],
@@ -397,7 +510,8 @@ class ExpertBookingController extends Controller
             'error_reason' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $intent = Cache::get($this->orderKey($data['razorpay_order_id']));
+        $orderRef = (string) ($data['cashfree_order_id'] ?? $data['razorpay_order_id']);
+        $intent = Cache::get($this->orderKey($orderRef));
         if (! is_array($intent) || (int) $intent['user_id'] !== (int) $user->id) {
             return response()->json(['status' => 'error', 'message' => 'Order not found.'], 404);
         }
@@ -409,7 +523,7 @@ class ExpertBookingController extends Controller
                 'booking_type' => 'appointment',
                 'amount' => $intent['paise'],
                 'razorpay_payment_id' => $data['razorpay_payment_id'] ?? null,
-                'razorpay_order_id' => $data['razorpay_order_id'],
+                'razorpay_order_id' => $orderRef,
                 'error_code' => $data['error_code'] ?? null,
                 'error_description' => $data['error_description'] ?? null,
                 'error_source' => $data['error_source'] ?? null,

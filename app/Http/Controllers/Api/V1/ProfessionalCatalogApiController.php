@@ -19,7 +19,7 @@ use App\Models\Rate;
 use App\Models\Review;
 use App\Models\Service;
 use App\Services\ExpertCategoryRegistry;
-use App\Services\Payments\RazorpayPaymentGuard;
+use App\Services\Professional\ProfessionalPlanManager;
 use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -816,62 +816,16 @@ class ProfessionalCatalogApiController extends Controller
 
     public function planOrder(Request $request, int $id): JsonResponse
     {
-        $professional = $this->professional($request);
-        $plan = Plan::query()->active()->find($id);
-        if (! $plan) {
-            return response()->json(['status' => 'error', 'message' => 'Plan not found.'], 404);
+        try {
+            return response()->json([
+                'status' => 'success',
+                ...app(ProfessionalPlanManager::class)->createRazorpayOrder($this->professional($request), $id),
+            ]);
+        } catch (\App\Services\Professional\ProfessionalModuleException $exception) {
+            return response()->json(['status' => 'error', 'message' => $exception->getMessage()], $exception->status);
+        } catch (\Throwable $exception) {
+            return response()->json(['status' => 'error', 'message' => 'Payment initialization failed. Please try again.'], 500);
         }
-        $key = config('services.razorpay.key');
-        $secret = config('services.razorpay.secret');
-        if (! $key || ! $secret) {
-            return response()->json(['status' => 'error', 'message' => 'Payment gateway is not configured.'], 422);
-        }
-
-        $purchase = $this->createPurchase($professional, $plan, 'razorpay');
-        $api = new \Razorpay\Api\Api($key, $secret);
-        $order = $api->order->create([
-            'receipt' => 'plan_'.$purchase->id.'_'.time(),
-            'amount' => (int) round(((float) $plan->price) * 100),
-            'currency' => 'INR',
-            'notes' => [
-                'purchase_id' => $purchase->id,
-                'plan_name' => $purchase->plan_name,
-                'professional_id' => $professional->id,
-            ],
-        ]);
-        app(RazorpayPaymentGuard::class)->rememberOrder($order['id'], [
-            'source' => 'professional_plan',
-            'user_id' => null,
-            'professional_id' => $professional->id,
-            'purchase_id' => $purchase->id,
-            'paise' => (int) round(((float) $plan->price) * 100),
-        ]);
-        $price = round((float) $plan->price, 2);
-
-        return response()->json([
-            'status' => 'success',
-            'purchase' => $this->purchasePayload($purchase),
-            'payable' => [
-                'amount' => $price,
-                'paise' => (int) round($price * 100),
-                'currency' => 'INR',
-                'gst' => 0,
-                'formatted' => '₹'.number_format($price, 2),
-            ],
-            'order' => [
-                'id' => $order['id'],
-                'amount' => (int) $order['amount'],
-                'currency' => $order['currency'],
-                'key' => $key,
-                'name' => 'YuktiOne',
-                'description' => $plan->name,
-                'prefill' => [
-                    'name' => $professional->name,
-                    'email' => $professional->email,
-                    'contact' => (string) ($professional->phone ?? ''),
-                ],
-            ],
-        ]);
     }
 
     public function planManual(Request $request, int $id): JsonResponse
@@ -897,56 +851,20 @@ class ProfessionalCatalogApiController extends Controller
     {
         $professional = $this->professional($request);
         $validated = $request->validate([
-            'razorpay_payment_id' => 'required|string',
-            'razorpay_order_id' => 'required|string',
-            'razorpay_signature' => 'required|string',
+            'cashfree_order_id' => 'required|string|max:64',
             'purchase_id' => 'required|integer',
         ]);
-        $purchase = ProfessionalPlanPurchase::query()
-            ->where('professional_id', $professional->id)
-            ->where('id', $validated['purchase_id'])
-            ->first();
-        if (! $purchase) {
-            return response()->json(['status' => 'error', 'message' => 'Purchase not found.'], 404);
-        }
-        if ($purchase->payment_status === 'success') {
+
+        try {
+            $result = app(ProfessionalPlanManager::class)->verifyPayment($professional, $validated);
+
             return response()->json([
                 'status' => 'success',
-                'already_confirmed' => true,
-                'purchase' => $this->purchasePayload($purchase),
-                'current_plan' => $this->purchasePayload($purchase),
+                ...$result,
             ]);
+        } catch (\App\Services\Professional\ProfessionalModuleException $exception) {
+            return response()->json(['status' => 'error', 'message' => $exception->getMessage()], $exception->status);
         }
-
-        $guard = app(RazorpayPaymentGuard::class);
-        $guard->verifyCheckoutSignature([
-            'razorpay_order_id' => $validated['razorpay_order_id'],
-            'razorpay_payment_id' => $validated['razorpay_payment_id'],
-            'razorpay_signature' => $validated['razorpay_signature'],
-        ]);
-        $intent = $guard->recallOrder($validated['razorpay_order_id']);
-        if (is_array($intent) && (int) ($intent['purchase_id'] ?? 0) !== (int) $purchase->id) {
-            return response()->json(['status' => 'error', 'message' => 'Payment order mismatch.'], 422);
-        }
-        $expectedPaise = (int) ($intent['paise'] ?? round(((float) $purchase->price) * 100));
-        if ($expectedPaise > 0) {
-            $guard->assertCapturedAmount($validated['razorpay_payment_id'], $expectedPaise);
-        }
-
-        $purchase->update([
-            'payment_status' => 'success',
-            'payment_id' => $validated['razorpay_payment_id'],
-            'start_date' => $purchase->start_date ?: now(),
-            'end_date' => $purchase->end_date ?: ($purchase->plan?->validity_days ? now()->addDays($purchase->plan->validity_days) : null),
-        ]);
-        $guard->forgetOrder($validated['razorpay_order_id']);
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Payment confirmed.',
-            'purchase' => $this->purchasePayload($purchase->fresh('plan')),
-            'current_plan' => $this->purchasePayload($purchase->fresh('plan')),
-        ]);
     }
 
     public function planPurchaseShow(Request $request, int $id): JsonResponse
@@ -1707,7 +1625,7 @@ class ProfessionalCatalogApiController extends Controller
     private function paymentMethods(): array
     {
         return [
-            ['id' => 'razorpay', 'label' => 'Pay online', 'hint' => 'Pay securely with Razorpay.'],
+            ['id' => 'cashfree', 'label' => 'Pay online', 'hint' => 'Pay securely with Cashfree.'],
             ['id' => 'manual', 'label' => 'Manual payment', 'hint' => 'Upload a payment screenshot for admin approval.'],
         ];
     }

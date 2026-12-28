@@ -51,6 +51,10 @@
     color: #74143f;
 }
 
+.yk-programmes-empty__title + .yk-programmes-empty__action {
+    margin-top: 26px;
+}
+
 .yk-programmes-empty__description {
     max-width: 700px;
     margin: 14px 0 26px;

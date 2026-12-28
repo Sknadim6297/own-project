@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\Payments\PaymentEnvironment;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 class Booking extends Model
 {
@@ -12,7 +14,12 @@ class Booking extends Model
 
     public function scopeRealFinancial(Builder $query): Builder
     {
-        return $query->where($this->qualifyColumn('is_mock_payment'), false);
+        if (Schema::hasColumn($this->getTable(), 'payment_environment')) {
+            return PaymentEnvironment::scopeLiveFinancial($query, 'payment_environment');
+        }
+
+        return $query->where($this->qualifyColumn('is_mock_payment'), false)
+            ->where($this->qualifyColumn('is_sandbox_payment'), false);
     }
 
     // Define the fillable fields for mass assignment

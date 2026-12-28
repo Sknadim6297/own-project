@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-    <title>{{ $booking->is_mock_payment ? 'Mock Invoice' : 'Tax Invoice' }} #{{ $invoice_no }}</title>
+    <title>{{ $booking->is_mock_payment ? 'Mock Invoice' : ($booking->is_sandbox_payment ? 'Cashfree Sandbox Receipt' : 'Tax Invoice') }} #{{ $invoice_no }}</title>
     <style>
         body {
             font-family: 'DejaVu Sans', Arial, sans-serif;
@@ -341,9 +341,19 @@
                         @endif
                     </td>
                     <td class="title-cell">
-                        <div class="invoice-title">{{ $booking->is_mock_payment ? 'MOCK INVOICE' : 'TAX INVOICE' }}</div>
+                        <div class="invoice-title">
+                            @if ($booking->is_mock_payment)
+                                MOCK INVOICE
+                            @elseif ($booking->is_sandbox_payment)
+                                CASHFREE SANDBOX — TEST PAYMENT
+                            @else
+                                TAX INVOICE
+                            @endif
+                        </div>
                         @if ($booking->is_mock_payment)
                             <strong>Development only — no real payment. Not a tax document.</strong>
+                        @elseif ($booking->is_sandbox_payment)
+                            <strong>CASHFREE SANDBOX — TEST PAYMENT. Not a tax document.</strong>
                         @endif
                         <div class="invoice-subtitle">Bill of Supply/Cash Memo (Original for Recipient)</div>
                     </td>

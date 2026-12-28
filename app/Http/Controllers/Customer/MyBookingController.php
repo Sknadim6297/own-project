@@ -31,6 +31,24 @@ class MyBookingController extends Controller
             && session('booking_data.draft_owner_id') === (int) $userId
             && session()->has('booking_data.mock_details');
 
-        return view('customer.bookings.index', compact('bookings', 'hasSavedConsultation'));
+        $paymentReviews = \App\Models\CashfreePaymentOrder::query()
+            ->where('user_id', $userId)
+            ->whereIn('status', ['captured', 'recovery_required', 'refund_review', 'awaiting_customer'])
+            ->latest('id')
+            ->get()
+            ->map(function ($order) {
+                $state = \App\Services\Payments\CashfreePaymentStatus::present($order->status);
+
+                return [
+                    'order_id' => $order->merchant_order_id,
+                    'label' => $state['label'],
+                    'message' => $state['message'],
+                    'amount' => $order->expected_amount_paise / 100,
+                    'review_url' => route('user.booking.payment-review', $order->merchant_order_id),
+                    'awaiting_customer' => $order->status === 'awaiting_customer',
+                ];
+            });
+
+        return view('customer.bookings.index', compact('bookings', 'hasSavedConsultation', 'paymentReviews'));
     }
 }

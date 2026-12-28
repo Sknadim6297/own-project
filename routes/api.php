@@ -18,7 +18,9 @@ use App\Http\Controllers\Api\V1\MyNutritionController;
 use App\Http\Controllers\Api\V1\MyWaterIntakeController;
 use App\Http\Controllers\Api\V1\MyWeightJourneyController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\CustomerProgrammeEventController;
 use App\Http\Controllers\Api\V1\ProgrammeEventController;
+use App\Http\Controllers\Api\V1\CustomerPaymentRecoveryController;
 use App\Http\Controllers\Api\V1\MyBillingController;
 use App\Http\Controllers\Api\V1\MyReferAndEarnController;
 use App\Http\Controllers\Api\V1\MySavedToolsController;
@@ -113,6 +115,8 @@ Route::prefix('v1')->group(function () {
         // mood/journal/gratitude entries, saved through the same recorders as the website.
         Route::prefix('my')->group(function () {
             Route::get('/bookings', [MyBookingsController::class, 'index']);
+            Route::get('/event-bookings', [CustomerProgrammeEventController::class, 'myBookings']);
+            Route::get('/event-bookings/{id}', [CustomerProgrammeEventController::class, 'showBooking'])->whereNumber('id');
             Route::get('/activity/summary', [MyActivityController::class, 'summary']);
             Route::get('/saved-tools', [MySavedToolsController::class, 'index']);
             Route::delete('/saved-tools/{source}/{id}', [MySavedToolsController::class, 'destroy'])
@@ -120,7 +124,22 @@ Route::prefix('v1')->group(function () {
                 ->whereNumber('id');
             Route::get('/refer-and-earn', [MyReferAndEarnController::class, 'show']);
             Route::get('/refer-and-earn/credit-history', [MyReferAndEarnController::class, 'creditHistory']);
+            Route::get('/payment-recovery/{order}', [CustomerPaymentRecoveryController::class, 'show'])
+                ->where('order', '[A-Za-z0-9_-]+');
+            Route::post('/payment-recovery/{order}/approve-slot', [CustomerPaymentRecoveryController::class, 'approveSlot'])
+                ->where('order', '[A-Za-z0-9_-]+')
+                ->middleware('throttle:20,1');
+            Route::post('/payment-recovery/{order}/decline-slot', [CustomerPaymentRecoveryController::class, 'declineSlot'])
+                ->where('order', '[A-Za-z0-9_-]+')
+                ->middleware('throttle:20,1');
+
             Route::get('/billing', [MyBillingController::class, 'index']);
+            Route::get('/billing/{kind}/{id}', [MyBillingController::class, 'showKind'])
+                ->whereIn('kind', ['consultation', 'additional_service', 'programme'])
+                ->whereNumber('id');
+            Route::get('/billing/{kind}/{id}/invoice', [MyBillingController::class, 'invoicePdfKind'])
+                ->whereIn('kind', ['consultation', 'additional_service', 'programme'])
+                ->whereNumber('id');
             Route::get('/billing/{id}', [MyBillingController::class, 'show'])->whereNumber('id');
             Route::get('/billing/{id}/invoice', [MyBillingController::class, 'invoicePdf'])->whereNumber('id');
             Route::get('/support-chat', [MySupportChatController::class, 'show']);
@@ -245,6 +264,13 @@ Route::prefix('v1')->group(function () {
         });
 
         // Expert consultation booking — website flow, priced and verified on the server.
+        Route::prefix('programme-events')->middleware('throttle:30,1')->group(function () {
+            Route::post('/verify', [CustomerProgrammeEventController::class, 'verify']);
+            Route::post('/payment-failed', [CustomerProgrammeEventController::class, 'paymentFailed']);
+            Route::post('/{id}/checkout', [CustomerProgrammeEventController::class, 'checkout'])->whereNumber('id');
+            Route::post('/{id}/order', [CustomerProgrammeEventController::class, 'order'])->whereNumber('id');
+        });
+
         Route::prefix('bookings')->middleware('throttle:30,1')->group(function () {
             Route::post('/checkout', [ExpertBookingController::class, 'checkout']);
             Route::post('/order', [ExpertBookingController::class, 'order']);
@@ -282,6 +308,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/experts/{id}', [ExpertController::class, 'show'])->whereNumber('id');
     Route::get('/experts/{id}/availability', [ExpertController::class, 'availability'])->whereNumber('id');
     Route::get('/programme-events', [ProgrammeEventController::class, 'index']);
+    Route::get('/programme-events/{id}', [ProgrammeEventController::class, 'show'])->whereNumber('id');
 
     // Public Tarot catalogue — always 200 with open flag (login still required to draw / save).
     Route::get('/tarot/options', [TarotReflectionController::class, 'options']);

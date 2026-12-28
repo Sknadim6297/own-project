@@ -83,21 +83,9 @@
                             @endforeach
                         </ol>
 
-                        @if ($entries->hasPages())
-                            <nav class="yk-history__pages" aria-label="Mood history pages">
-                                @if ($entries->previousPageUrl())
-                                    <a href="{{ $entries->previousPageUrl() }}"><span aria-hidden="true">←</span> Newer</a>
-                                @else
-                                    <span></span>
-                                @endif
-                                <span class="yk-history__page-label">Page {{ $entries->currentPage() }} of {{ $entries->lastPage() }}</span>
-                                @if ($entries->nextPageUrl())
-                                    <a href="{{ $entries->nextPageUrl() }}">Older <span aria-hidden="true">→</span></a>
-                                @else
-                                    <span></span>
-                                @endif
-                            </nav>
-                        @endif
+                        <div class="yk-pagination-wrap">
+                            {{ $entries->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Mood history pages']) }}
+                        </div>
                     @endif
                 </section>
 

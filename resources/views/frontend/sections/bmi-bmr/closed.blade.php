@@ -12,7 +12,7 @@
             <h1>BMI &amp; BMR Calculator</h1>
             <p class="yk-bmi__lead">This calculator is unavailable right now.</p>
             <div class="yk-bmi__actions">
-                <a class="yk-bmi__btn" href="{{ route('tools.index') }}">Back to Tools</a>
+                <a class="yk-bmi__btn" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">Back to Tools</a>
             </div>
         </section>
     </div>

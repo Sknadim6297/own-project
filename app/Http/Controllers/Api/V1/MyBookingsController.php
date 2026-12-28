@@ -58,8 +58,29 @@ class MyBookingsController extends Controller
 
         $page = $query->paginate($perPage)->withQueryString();
 
+        $paymentReviews = \App\Models\CashfreePaymentOrder::query()
+            ->where('user_id', $user->id)
+            ->whereIn('status', ['captured', 'recovery_required', 'refund_review', 'awaiting_customer'])
+            ->latest('id')
+            ->get()
+            ->map(function ($order) {
+                $state = \App\Services\Payments\CashfreePaymentStatus::present($order->status);
+
+                return [
+                    'order_id' => $order->merchant_order_id,
+                    'payment_label' => $state['label'],
+                    'payment_state' => $state['code'],
+                    'can_pay' => false,
+                    'message' => $state['message'],
+                    'amount' => round($order->expected_amount_paise / 100, 2),
+                    'awaiting_customer' => $order->status === 'awaiting_customer',
+                ];
+            })
+            ->values();
+
         return response()->json([
             'status' => 'success',
+            'payment_reviews' => $paymentReviews,
             'bookings' => $page->getCollection()->map(fn (Booking $booking) => $this->payload($booking, $today))->values(),
             'counts' => [
                 'all' => $base()->count(),
@@ -130,6 +151,8 @@ class MyBookingsController extends Controller
             'status' => $status !== '' ? $status : 'pending',
             'status_tone' => $this->tone($status),
             'payment_status' => $booking->payment_status,
+            'payment_label' => \App\Services\Payments\CashfreePaymentStatus::present(null, $booking->payment_status)['label'],
+            'can_pay' => false,
             'paid_status' => $booking->paid_status,
             'amount' => $booking->amount !== null ? round((float) $booking->amount, 2) : null,
             'currency' => 'INR',

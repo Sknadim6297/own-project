@@ -89,37 +89,9 @@
                         @endforeach
                     </ol>
 
-                    @if ($entries->hasPages())
-                        <nav class="yk-gratitude-history__pages" aria-label="Gratitude history pages">
-                            <span class="yk-gratitude-history__page-summary">
-                                Page {{ $entries->currentPage() }} of {{ $entries->lastPage() }}
-                            </span>
-                            <div class="yk-gratitude-history__page-links">
-                                @if ($entries->previousPageUrl())
-                                    <a href="{{ $entries->previousPageUrl() }}" rel="prev" aria-label="Previous page">‹</a>
-                                @else
-                                    <span class="is-disabled" aria-disabled="true">‹</span>
-                                @endif
-
-                                @foreach ($entries->getUrlRange(
-                                    max(1, $entries->currentPage() - 1),
-                                    min($entries->lastPage(), $entries->currentPage() + 1)
-                                ) as $page => $url)
-                                    @if ($page === $entries->currentPage())
-                                        <span class="is-current" aria-current="page">{{ $page }}</span>
-                                    @else
-                                        <a href="{{ $url }}">{{ $page }}</a>
-                                    @endif
-                                @endforeach
-
-                                @if ($entries->nextPageUrl())
-                                    <a href="{{ $entries->nextPageUrl() }}" rel="next" aria-label="Next page">›</a>
-                                @else
-                                    <span class="is-disabled" aria-disabled="true">›</span>
-                                @endif
-                            </div>
-                        </nav>
-                    @endif
+                    <div class="yk-pagination-wrap">
+                        {{ $entries->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Gratitude history pages']) }}
+                    </div>
                 </section>
 
                 <div class="yk-gratitude-history-all__closing">

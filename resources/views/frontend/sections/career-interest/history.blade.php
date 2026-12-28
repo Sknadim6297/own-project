@@ -61,17 +61,9 @@
                     @endforeach
                 </ul>
 
-                @if ($items->hasPages())
-                    <nav class="yk-cit__pages" aria-label="Assessment history pages">
-                        @if ($items->previousPageUrl())
-                            <a class="yk-cit__btn-secondary" href="{{ $items->previousPageUrl() }}">Newer</a>
-                        @endif
-                        <span>Page {{ $items->currentPage() }} of {{ $items->lastPage() }}</span>
-                        @if ($items->nextPageUrl())
-                            <a class="yk-cit__btn-secondary" href="{{ $items->nextPageUrl() }}">Older</a>
-                        @endif
-                    </nav>
-                @endif
+                <div class="yk-pagination-wrap">
+                    {{ $items->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Assessment history pages']) }}
+                </div>
             @endif
         </section>
     </div>

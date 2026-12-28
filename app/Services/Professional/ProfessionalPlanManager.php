@@ -7,6 +7,9 @@ use App\Models\Plan;
 use App\Models\Professional;
 use App\Models\ProfessionalPlanPurchase;
 use App\Notifications\PlanPurchaseNotification;
+use App\Services\Payments\CashfreeMerchantOrders;
+use App\Services\Payments\ConsultationPaymentGateway;
+use App\Services\Payments\PaymentGatewaySupport;
 use App\Services\Payments\RazorpayPaymentGuard;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -20,7 +23,7 @@ use Razorpay\Api\Errors\SignatureVerificationError;
  */
 class ProfessionalPlanManager
 {
-    public function __construct(private readonly RazorpayPaymentGuard $payments)
+    public function __construct(private readonly ConsultationPaymentGateway $payments)
     {
     }
 
@@ -126,51 +129,53 @@ class ProfessionalPlanManager
         $purchase = ProfessionalPlanPurchase::query()
             ->where('professional_id', $professional->id)
             ->where('plan_id', $plan->id)
-            ->where('payment_method', 'razorpay')
+            ->whereIn('payment_method', ['razorpay', 'cashfree'])
             ->where('payment_status', 'pending')
             ->latest('id')
             ->first();
 
         if (! $purchase) {
-            $purchase = $this->createPurchase($professional, $plan, 'razorpay', null);
+            $purchase = $this->createPurchase($professional, $plan, 'cashfree', null);
         }
 
         $payable = $this->payable($plan);
-        $api = $this->payments->api();
-        $order = $api->order->create([
-            'receipt' => 'plan_'.$purchase->id.'_'.time(),
-            'amount' => $payable['paise'],
-            'currency' => 'INR',
-            'notes' => [
-                'purchase_id' => $purchase->id,
-                'plan_name' => $purchase->plan_name,
-                'professional_id' => $purchase->professional_id,
-            ],
-        ]);
-
-        $this->payments->rememberOrder($order['id'], [
+        $intent = [
             'source' => 'professional_plan',
             'user_id' => null,
             'professional_id' => $purchase->professional_id,
             'purchase_id' => $purchase->id,
             'paise' => $payable['paise'],
-        ]);
+            'gateway_environment' => (string) config('services.cashfree.env', 'sandbox'),
+        ];
+
+        $purchase->update(['payment_method' => 'cashfree']);
+        $merchantOrderId = CashfreeMerchantOrders::professionalPlan((int) $purchase->id);
+        $order = $this->payments->cashfree()->createOrder(
+            $merchantOrderId,
+            $payable['paise'],
+            [
+                'customer_id' => 'pro_'.$professional->id,
+                'customer_name' => (string) $professional->name,
+                'customer_email' => (string) $professional->email,
+                'customer_phone' => (string) ($professional->phone ?? '9999999999'),
+            ],
+            ['notify_url' => url('/webhooks/cashfree')],
+            ['purchase_id' => (string) $purchase->id],
+        );
+        $this->payments->rememberOrder($merchantOrderId, $intent);
 
         return [
             'purchase' => $this->presentPurchase($purchase->fresh('plan')),
             'payable' => $payable,
             'order' => [
-                'id' => $order['id'],
-                'amount' => (int) $order['amount'],
-                'currency' => $order['currency'] ?? 'INR',
-                'key' => config('services.razorpay.key'),
+                'gateway' => PaymentGatewaySupport::DRIVER_CASHFREE,
+                'cashfree_mode' => $this->payments->cashfreeCheckoutMode(),
+                'payment_session_id' => $order['payment_session_id'] ?? null,
+                'id' => $merchantOrderId,
+                'amount' => $payable['paise'],
+                'currency' => 'INR',
                 'name' => 'YuktiOne',
                 'description' => $plan->name,
-                'prefill' => [
-                    'name' => (string) $professional->name,
-                    'email' => (string) $professional->email,
-                    'contact' => (string) ($professional->phone ?? ''),
-                ],
             ],
         ];
     }
@@ -199,58 +204,37 @@ class ProfessionalPlanManager
         }
 
         try {
-            $this->payments->verifyCheckoutSignature([
-                'razorpay_order_id' => $payload['razorpay_order_id'],
-                'razorpay_payment_id' => $payload['razorpay_payment_id'],
-                'razorpay_signature' => $payload['razorpay_signature'],
-            ]);
+            if (empty($payload['cashfree_order_id'])) {
+                throw new ProfessionalModuleException('Cashfree payment confirmation is required.', 422);
+            }
         } catch (SignatureVerificationError $exception) {
             $purchase->update(['payment_status' => 'failed']);
             throw new ProfessionalModuleException('Payment verification failed. Please contact support.', 400);
         }
 
-        $intent = $this->payments->recallOrder($payload['razorpay_order_id']);
-        if (! is_array($intent) || (int) ($intent['purchase_id'] ?? 0) !== (int) $purchase->id
-            || (int) ($intent['professional_id'] ?? 0) !== (int) $professional->id) {
-            throw new ProfessionalModuleException('Payment order mismatch for this purchase.', 422);
-        }
-
-        $expectedPaise = (int) ($intent['paise'] ?? $this->payable($purchase->plan ?? new Plan(['price' => $purchase->price]))['paise']);
-        if ($expectedPaise > 0) {
-            $this->payments->assertCapturedAmount($payload['razorpay_payment_id'], $expectedPaise);
-        }
-
-        $duplicate = ProfessionalPlanPurchase::where('payment_id', $payload['razorpay_payment_id'])->first();
-        if ($duplicate) {
-            if ((int) $duplicate->professional_id !== (int) $professional->id) {
-                throw new ProfessionalModuleException('This payment is already recorded on another account.', 409);
-            }
-
-            return [
-                'already_confirmed' => true,
-                'message' => 'Payment already confirmed.',
-                'purchase' => $this->presentPurchase($duplicate->loadMissing('plan')),
-                'current_plan' => $this->currentPayload($professional)['current_plan'],
-            ];
-        }
-
-        $lock = Cache::lock('plan-verify:'.$payload['razorpay_order_id'], 30);
-        if (! $lock->get()) {
-            throw new ProfessionalModuleException('This payment is already being confirmed. Please wait a moment.', 409);
-        }
-
-        try {
-            $this->activatePaidPurchase($purchase, $payload['razorpay_payment_id']);
-            $this->payments->forgetOrder($payload['razorpay_order_id']);
-        } finally {
-            $lock->release();
+        $orderRef = (string) $payload['cashfree_order_id'];
+        $result = app(\App\Services\Payments\CashfreePaymentReconciler::class)->reconcile($orderRef, [
+            'professional_id' => (int) $professional->id,
+            'purchase_id' => (int) $purchase->id,
+        ]);
+        if (($result['status'] ?? '') !== 'finalized') {
+            $state = \App\Services\Payments\CashfreePaymentStatus::forMerchantOrder($orderRef);
+            $message = (($result['status'] ?? '') === 'recovery_required' || ($state['code'] ?? '') === 'review')
+                ? $state['message']
+                : (string) ($result['message'] ?? $state['message'] ?? 'Payment is not confirmed yet.');
+            throw new ProfessionalModuleException(
+                $message,
+                ($result['status'] ?? '') === 'ownership_mismatch' ? 403 : 409
+            );
         }
 
         $purchase->refresh()->load('plan');
 
         return [
-            'already_confirmed' => false,
-            'message' => 'Payment successful! Your plan is now active.',
+            'already_confirmed' => (bool) ($result['already_confirmed'] ?? false),
+            'message' => ! empty($result['already_confirmed'])
+                ? 'Payment already confirmed.'
+                : 'Payment successful! Your plan is now active.',
             'purchase' => $this->presentPurchase($purchase),
             'current_plan' => $this->currentPayload($professional)['current_plan'],
         ];
@@ -290,7 +274,7 @@ class ProfessionalPlanManager
         if ($purchase->payment_status === 'success') {
             throw new ProfessionalModuleException('A confirmed subscription cannot be changed from the app.', 422);
         }
-        if ($purchase->payment_status === 'pending' && $purchase->payment_method === 'razorpay') {
+        if ($purchase->payment_status === 'pending' && in_array($purchase->payment_method, ['razorpay', 'cashfree'], true)) {
             $purchase->update(['payment_status' => 'failed']);
         }
 
@@ -299,9 +283,27 @@ class ProfessionalPlanManager
 
     public function activatePaidPurchase(ProfessionalPlanPurchase $purchase, string $paymentId): void
     {
+        $purchase->refresh();
+        if ($purchase->payment_status === 'success') {
+            return;
+        }
+
+        if (\App\Services\Payments\PaymentGatewaySupport::isSandboxEnvironment()) {
+            $purchase->update([
+                'payment_status' => 'success',
+                'payment_id' => $paymentId,
+                'is_sandbox_payment' => true,
+                'payment_environment' => \App\Services\Payments\PaymentEnvironment::SANDBOX,
+            ]);
+
+            return;
+        }
+
         $purchase->update([
             'payment_status' => 'success',
             'payment_id' => $paymentId,
+            'is_sandbox_payment' => false,
+            'payment_environment' => \App\Services\Payments\PaymentEnvironment::LIVE,
         ]);
 
         ProfessionalPlanPurchase::where('professional_id', $purchase->professional_id)
@@ -461,6 +463,11 @@ class ProfessionalPlanManager
             'status_label' => $expired ? 'Expired' : ($purchase->payment_status === 'success' ? 'Active' : ucfirst((string) $purchase->payment_status)),
             'payment_method' => $purchase->payment_method,
             'payment_id' => $purchase->payment_id,
+            'is_sandbox_payment' => (bool) $purchase->is_sandbox_payment,
+            'payment_environment' => $purchase->payment_environment,
+            'sandbox_payment_label' => $purchase->is_sandbox_payment
+                ? 'Sandbox test payment'
+                : (\App\Services\Payments\PaymentEnvironment::isUnknown($purchase->payment_environment) ? 'Payment environment unverified' : null),
             'has_receipt' => filled($purchase->payment_screenshot),
             'start_date' => optional($start)?->format('d M Y'),
             'end_date' => optional($purchase->end_date)?->format('d M Y'),
@@ -501,7 +508,7 @@ class ProfessionalPlanManager
     private function paymentMethods(): array
     {
         return [
-            ['id' => 'razorpay', 'label' => 'Razorpay', 'hint' => 'Pay with Cards, UPI, or Net Banking'],
+            ['id' => 'cashfree', 'label' => 'Cashfree', 'hint' => 'Pay with Cards, UPI, or Net Banking'],
             ['id' => 'manual', 'label' => 'Manual Payment', 'hint' => 'Admin approval required'],
         ];
     }

@@ -43,7 +43,7 @@
         ? 'Edit Calculation'.($editingId ? ' #'.$editingId : '')
         : 'EMI planner · all inputs on one page';
 @endphp
-<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isDebt ? ' yk-pfm--debt' : '' }}{{ $isDebt && ! $isEditing ? ' yk-pfm--debt-replica' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}{{ $isNewRetirementPlanner ? ' yk-pfm--retirement-planner' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isDebt) data-yk-tool-shell-ref="debt-emi" @endif @if ($isDebt) data-yk-debt-structure="1" data-yk-debt-single="1" @endif @if ($isSavings) data-yk-si-form="1" @endif @if ($isEditing) data-yk-pfm-editing="1" @endif>
+<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef yk-pfm--ef-compact' : '' }}{{ $isDebt ? ' yk-pfm--debt' : '' }}{{ $isDebt && ! $isEditing ? ' yk-pfm--debt-replica' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp' : '' }}{{ $isNewRetirementPlanner ? ' yk-pfm--retirement-planner' : '' }}" data-yk-tools-ds data-yk-pfm data-yk-tool-shell="1" @if ($isDebt) data-yk-tool-shell-ref="debt-emi" @endif @if ($isDebt) data-yk-debt-structure="1" data-yk-debt-single="1" @endif @if ($isSavings) data-yk-si-form="1" @endif @if ($isEditing) data-yk-pfm-editing="1" @endif>
     @if ($isMoneyPlanner)
         @include('frontend.sections.pfm.partials.money-planner-form')
     @elseif ($isNewRetirementPlanner)
@@ -75,31 +75,47 @@
         </noscript>
     @else
     @unless ($isSavings)
-    @include('frontend.sections.pfm.partials.page-hero', [
-        'crumbs' => $isEditing
-            ? [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Edit Calculation', null]]
-            : [['Money & Finance', route('tools.pfm')], [$tool['name'], null]],
-        'eyebrow' => $toolKey === 'net-worth-calculator'
-            ? null
-            : ($isEditing
-                ? 'Edit Calculation'.($editingId ? ' #'.$editingId : '')
-                : ($isDebt
-                    ? $debtEyebrow
-                    : ($isEmergency ? 'Emergency Fund Calculator' : ($wizard ? 'Calculator · '.count($steps).' quick steps' : 'Calculator')))),
-        'heroIcon' => $heroIcon,
-        'showHeroIcon' => $toolKey !== 'net-worth-calculator',
-        'title' => ($isEditing && $isEmergency)
-            ? 'Edit Emergency Fund Calculation'
-            : $tool['name'],
-        'titleId' => 'pfm-form-heading',
-        'lead' => $isEditing
-            ? 'Update your saved financial inputs, recalculate, then Save Changes. '.\App\Support\Tools\ToolPageLeads::PFM_DISCLAIMER
-            : \App\Support\Tools\ToolPageLeads::forPfm($toolKey),
-    ])
+        @unless ($isEmergency)
+            @include('frontend.sections.pfm.partials.page-hero', [
+                'crumbs' => $isEditing
+                    ? [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['Edit Calculation', null]]
+                    : [['Money & Finance', route('tools.pfm')], [$tool['name'], null]],
+                'eyebrow' => $toolKey === 'net-worth-calculator'
+                    ? null
+                    : ($isEditing
+                        ? 'Edit Calculation'.($editingId ? ' #'.$editingId : '')
+                        : ($isDebt
+                            ? $debtEyebrow
+                            : ($wizard ? 'Calculator · '.count($steps).' quick steps' : 'Calculator'))),
+                'heroIcon' => $heroIcon,
+                'showHeroIcon' => $toolKey !== 'net-worth-calculator',
+                'title' => $tool['name'],
+                'titleId' => 'pfm-form-heading',
+                'lead' => $isEditing
+                    ? 'Update your saved financial inputs, recalculate, then Save Changes. '.\App\Support\Tools\ToolPageLeads::PFM_DISCLAIMER
+                    : \App\Support\Tools\ToolPageLeads::forPfm($toolKey),
+            ])
+        @endunless
     @endunless
 
-    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet{{ $isSavings ? ' yksi-wrap' : '' }}">
-        <section class="yk-pfm__card{{ $isSavings ? ' yksi-shell' : '' }}" aria-labelledby="pfm-form-heading">
+    <div class="yk-pfm__wrap yk-pfm__wrap--wide{{ $isEmergency || $isSavings ? '' : ' yk-pfm__sheet' }}{{ $isSavings ? ' yksi-wrap' : '' }}">
+        @if ($isEmergency)
+            @include('frontend.sections.partials.tool-compact-header', [
+                'title' => $tool['name'],
+                'titleId' => 'pfm-form-heading',
+                'lead' => $isEditing
+                    ? 'Update your saved inputs, recalculate, then Save Changes. '.\App\Support\Tools\ToolPageLeads::PFM_DISCLAIMER
+                    : \App\Support\Tools\ToolPageLeads::forPfm($toolKey),
+                'icon' => 'shield-check',
+                'crumbs' => [],
+                'showBack' => true,
+                'showHeroIcon' => false,
+                'eyebrow' => $isEditing ? 'Edit calculation'.($editingId ? ' #'.$editingId : '') : null,
+                'twoTone' => true,
+            ])
+            <div class="yk-tool-shell__sheet">
+        @endif
+        <section class="yk-pfm__card{{ $isSavings ? ' yksi-shell' : '' }}" @if ($isEmergency) aria-label="Calculator form" @else aria-labelledby="pfm-form-heading" @endif>
             @if (! $open)
                 <p class="yk-pfm__error" role="alert">This calculator is unavailable right now.</p>
             @else
@@ -116,36 +132,54 @@
                         Editing saved calculation{{ $editingId ? ' #'.$editingId : '' }} · changes are not saved until you Save Changes
                     </p>
                 @elseif (! empty($latestSaved) && ! $isSavings)
-                    <div class="yk-pfm__status yk-pfm__status--row">
-                        <span>You have a saved calculation.</span>
-                        <a href="{{ route($tool['route'].'.history.show', $latestSaved) }}">Show Saved</a>
-                        <a href="{{ route($tool['route'].'.history') }}">View History</a>
-                        @unless ($isSavings)
-                        @include('frontend.sections.pfm.partials.new-calculation-action', [
+                    @if ($isEmergency)
+                        @include('frontend.sections.pfm.partials.emergency-saved-panel', [
+                            'latestSaved' => $latestSaved,
                             'tool' => $tool,
                             'toolKey' => $toolKey,
-                            'confirm' => $needsFreshConfirm,
-                            'buttonClass' => 'yk-pfm__text-btn',
-                            'formClass' => 'yk-pfm__inline-form',
+                            'needsFreshConfirm' => $needsFreshConfirm,
+                            'mode' => 'saved',
                         ])
-                        @endunless
-                    </div>
+                    @else
+                        <div class="yk-pfm__status yk-pfm__status--row">
+                            <span>You have a saved calculation.</span>
+                            <a href="{{ route($tool['route'].'.history.show', $latestSaved) }}">Show Saved</a>
+                            <a href="{{ route($tool['route'].'.history') }}">View History</a>
+                            @include('frontend.sections.pfm.partials.new-calculation-action', [
+                                'tool' => $tool,
+                                'toolKey' => $toolKey,
+                                'confirm' => $needsFreshConfirm,
+                                'buttonClass' => 'yk-pfm__text-btn',
+                                'formClass' => 'yk-pfm__inline-form',
+                            ])
+                        </div>
+                    @endif
                 @endif
 
                 @if ($hasResult && ! $isEditing)
-                    <div class="yk-pfm__status yk-pfm__status--row">
-                        <span>You have a recent unsaved result.</span>
-                        <a href="{{ route($tool['route'].'.results') }}">View results</a>
-                        @unless ($isSavings)
-                        @include('frontend.sections.pfm.partials.new-calculation-action', [
+                    @if ($isEmergency)
+                        @include('frontend.sections.pfm.partials.emergency-saved-panel', [
+                            'latestSaved' => $latestSaved ?? null,
                             'tool' => $tool,
                             'toolKey' => $toolKey,
-                            'confirm' => true,
-                            'buttonClass' => 'yk-pfm__text-btn',
-                            'formClass' => 'yk-pfm__inline-form',
+                            'needsFreshConfirm' => true,
+                            'mode' => 'draft',
                         ])
-                        @endunless
-                    </div>
+                    @else
+                        <div class="yk-pfm__status yk-pfm__status--row">
+                            <span>You have a recent unsaved result.</span>
+                            <a href="{{ route($tool['route'].'.results') }}">View results</a>
+                            @unless ($isSavings)
+                            @include('frontend.sections.pfm.partials.new-calculation-action', [
+                                'tool' => $tool,
+                                'toolKey' => $toolKey,
+                                'confirm' => true,
+                                'buttonClass' => 'yk-pfm__text-btn',
+                                'formClass' => 'yk-pfm__inline-form',
+                            ])
+                            @endunless
+                        </div>
+                    @endif
                 @endif
 
                 <form
@@ -173,7 +207,9 @@
 
                     @unless ($isSavings)
                     <div class="yk-pfm__actions {{ $isDebt ? 'yk-debt__actions' : '' }}">
-                        <a class="yk-pfm__btn yk-pfm__btn--ghost" href="{{ route('tools.index') }}">Back</a>
+                        @unless ($isEmergency)
+                        <a class="yk-pfm__btn yk-pfm__btn--ghost" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">Back</a>
+                        @endunless
                         @if ($wizard)
                             <button type="button" class="yk-pfm__btn yk-pfm__btn--ghost" data-pfm-prev hidden>
                                 @if ($isDebt)<x-yk-icon name="arrow-left" class="yk-icon--sm" />@endif
@@ -185,7 +221,7 @@
                             </button>
                         @endif
                         <button type="submit" class="yk-pfm__btn" data-pfm-submit @if ($wizard) hidden @endif>
-                            @if ($isEmergency || $isDebt)
+                            @if ($isDebt)
                                 <x-yk-icon :name="$isEditing ? 'refresh-cw' : 'calculator'" class="yk-icon--sm" />
                             @endif
                             @if ($isEditing)
@@ -201,7 +237,7 @@
                         @if (! $isEditing)
                             @auth('user')
                                 <a class="yk-pfm__btn yk-pfm__btn--ghost" href="{{ route($tool['route'].'.history') }}">
-                                    @if ($isEmergency || $isDebt)<x-yk-icon name="history" class="yk-icon--sm" />@endif
+                                    @if ($isDebt)<x-yk-icon name="history" class="yk-icon--sm" />@endif
                                     View History
                                 </a>
                             @endauth
@@ -233,6 +269,9 @@
                 @endif
             @endif
         </section>
+        @if ($isEmergency)
+            </div>
+        @endif
     </div>
     @endif
     @endif

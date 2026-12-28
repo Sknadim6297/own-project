@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\Payments\PaymentEnvironment;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 class ProfessionalPlanPurchase extends Model
 {
@@ -21,6 +23,8 @@ class ProfessionalPlanPurchase extends Model
         'payment_status',
         'payment_id',
         'payment_method',
+        'is_sandbox_payment',
+        'payment_environment',
         'payment_screenshot',
         'start_date',
         'end_date',
@@ -34,6 +38,7 @@ class ProfessionalPlanPurchase extends Model
         'leads_used' => 'integer',
         'start_date' => 'datetime',
         'end_date' => 'datetime',
+        'is_sandbox_payment' => 'boolean',
     ];
 
     /**
@@ -73,6 +78,16 @@ class ProfessionalPlanPurchase extends Model
      */
     public function isActive()
     {
+        if ($this->is_sandbox_payment || PaymentEnvironment::isSandbox($this->payment_environment) || PaymentEnvironment::isMock($this->payment_environment)) {
+            return false;
+        }
+
+        if (Schema::hasColumn($this->getTable(), 'payment_environment')
+            && $this->payment_method === 'cashfree'
+            && PaymentEnvironment::isUnknown($this->payment_environment)) {
+            return false;
+        }
+
         if (strtolower($this->payment_status) !== 'success') {
             return false;
         }
@@ -97,9 +112,19 @@ class ProfessionalPlanPurchase extends Model
      */
     public static function getActivePlanForProfessional($professionalId)
     {
-        return self::where('professional_id', $professionalId)
-            ->whereRaw('LOWER(payment_status) = ?', ['success'])
-            ->where(function($query) {
+        $query = self::where('professional_id', $professionalId)
+            ->whereRaw('LOWER(payment_status) = ?', ['success']);
+
+        if (Schema::hasColumn((new self)->getTable(), 'payment_environment')) {
+            PaymentEnvironment::scopePlanEntitlement($query);
+        } else {
+            $query->where(function ($inner) {
+                $inner->where('is_sandbox_payment', false)
+                    ->orWhereNull('is_sandbox_payment');
+            });
+        }
+
+        return $query->where(function($query) {
                 $query->whereNull('end_date')
                       ->orWhere('end_date', '>', Carbon::now());
             })
@@ -124,7 +149,16 @@ class ProfessionalPlanPurchase extends Model
      */
     public function scopeSuccessful($query)
     {
-        return $query->where('payment_status', 'success');
+        $query->where('payment_status', 'success');
+
+        if (Schema::hasColumn((new self)->getTable(), 'payment_environment')) {
+            return PaymentEnvironment::scopeLiveFinancial($query, 'payment_environment');
+        }
+
+        return $query->where(function ($inner) {
+            $inner->where('is_sandbox_payment', false)
+                ->orWhereNull('is_sandbox_payment');
+        });
     }
 
     /**

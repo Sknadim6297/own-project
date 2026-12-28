@@ -1,3 +1,4 @@
+@include('customer.booking.partials.booking-result.payment-button-overrides')
 @once
 @push('styles')
 <style>
@@ -61,8 +62,8 @@
     .ykb-support{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:4px auto 0;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:600;text-decoration:none}
     .ykb-support:hover{background:var(--yk-primary-light)}
     .ykb-support:focus-visible{outline:3px solid rgb(138 15 77 / .35);outline-offset:2px}
-    /* Outranks the booking layout's [data-yuktione-booking] a:not(...) link colour. */
-    #main-content .ykb-btn--primary,#main-content .ykb-btn--primary:hover{color:#fff}
+    .ykb-btn--primary:active,.ykb-btn--primary:focus-visible{color:#FFFFFF}
+    button.ykb-btn--primary:disabled,button.ykb-btn--primary[aria-busy="true"]{color:#FFFFFF}
 
     .ykb-steps{display:grid;gap:12px;margin:0 0 20px;padding:0;list-style:none}
     .ykb-steps li{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;color:var(--yk-body)}

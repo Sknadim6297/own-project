@@ -10,9 +10,10 @@ class EventBooking extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', 'event_id', 'event_name', 'event_date', 'location', 
+        'user_id', 'event_id', 'event_name', 'event_date', 'location',
         'type', 'persons', 'phone', 'price', 'total_price', 'payment_status',
-        'order_id', 'razorpay_payment_id', 'razorpay_signature'
+        'payment_environment',
+        'order_id', 'razorpay_payment_id', 'razorpay_signature',
     ];
     
     // Cast dates to proper format

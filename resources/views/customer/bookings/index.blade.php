@@ -30,8 +30,23 @@
         </aside>
     @endif
 
+    @if(($paymentReviews ?? collect())->isNotEmpty())
+        <section class="grid gap-3">
+            @foreach($paymentReviews as $review)
+                <article class="rounded-panel border border-border bg-surface p-4">
+                    <p class="text-sm font-semibold text-brand-primary">{{ $review['label'] }}</p>
+                    <p class="mt-1 text-sm text-text-secondary">{{ $review['message'] }}</p>
+                    <p class="mt-2 text-sm">₹{{ number_format($review['amount'], 2) }} · {{ $review['order_id'] }}</p>
+                    <a href="{{ $review['review_url'] }}" class="mt-3 inline-flex min-h-10 items-center rounded-control border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-primary">
+                        {{ $review['awaiting_customer'] ? 'Review proposed slot' : 'View payment status' }}
+                    </a>
+                </article>
+            @endforeach
+        </section>
+    @endif
+
     @if($bookings && $bookings->count() > 0)
-        <div class="grid gap-4">
+        <div class="grid gap-3">
             @foreach($bookings as $booking)
                 @php
                     $status = strtolower((string) ($booking->status ?? 'pending'));
@@ -46,42 +61,42 @@
                         }))->meeting_link
                         ?: optional($booking->timedates->first(fn ($timedate) => filled($timedate->meeting_link)))->meeting_link;
                 @endphp
-                <article class="rounded-panel border border-border bg-surface p-5 shadow-card sm:p-6">
-                    <div class="flex flex-col gap-4 border-b border-divider pb-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                            <p class="text-sm font-semibold text-brand-primary">Booking #{{ $booking->id }}</p>
-                            <h2 class="mt-1 font-display text-lg font-semibold text-brand-secondary">{{ $serviceName }}</h2>
+                <article class="rounded-panel border border-border bg-surface p-4 shadow-card sm:p-5">
+                    <div class="flex items-start justify-between gap-3 border-b border-divider pb-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-brand-primary">Booking #{{ $booking->id }}</p>
+                            <h2 class="mt-1 truncate font-display text-base font-semibold text-brand-secondary" title="{{ $serviceName }}">{{ $serviceName }}</h2>
                         </div>
-                        <x-tazen-v2.panel.status-badge :status="$status" />
+                        <x-tazen-v2.panel.status-badge :status="$status" class="shrink-0 whitespace-nowrap" />
                     </div>
 
-                    <dl class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Professional</dt>
-                            <dd class="mt-1 text-sm font-medium text-text-primary">{{ $professionalName }}</dd>
+                    <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+                        <div class="min-w-0">
+                            <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Professional</dt>
+                            <dd class="mt-0.5 truncate font-medium text-text-primary" title="{{ $professionalName }}">{{ $professionalName }}</dd>
                         </div>
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Booking Date</dt>
-                            <dd class="mt-1 text-sm font-medium text-text-primary">
+                        <div class="min-w-0">
+                            <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Booking date</dt>
+                            <dd class="mt-0.5 font-medium text-text-primary">
                                 {{ $booking->booking_date ? date('M d, Y', strtotime($booking->booking_date)) : 'N/A' }}
                             </dd>
                         </div>
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Amount</dt>
-                            <dd class="mt-1 text-sm font-medium text-text-primary">
+                        <div class="min-w-0">
+                            <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Amount</dt>
+                            <dd class="mt-0.5 font-semibold text-text-primary">
                                 {{ getCurrencySymbol() }}{{ number_format(convertCurrency($booking->amount), 2) }}
                             </dd>
                         </div>
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Payment</dt>
-                            <dd class="mt-1 text-sm font-medium text-text-primary">
-                                {{ $booking->is_mock_payment ? 'Mock payment successful — no funds charged' : ucfirst((string) ($booking->payment_status ?? 'N/A')) }}
+                        <div class="min-w-0">
+                            <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Payment</dt>
+                            <dd class="mt-0.5 break-words font-medium text-text-primary">
+                                {{ $booking->is_mock_payment ? 'Mock payment successful — no funds charged' : \App\Services\Payments\CashfreePaymentStatus::present(null, $booking->payment_status)['label'] }}
                             </dd>
                         </div>
                         @if($booking->is_mock_payment)
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Scheduled sessions (IST)</dt>
-                                <dd class="mt-1 text-sm font-medium text-text-primary">
+                            <div class="col-span-2">
+                                <dt class="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Scheduled sessions (IST)</dt>
+                                <dd class="mt-0.5 font-medium text-text-primary">
                                     @foreach($booking->timedates->sortBy('date') as $timedate)
                                         <span class="block">{{ \Carbon\Carbon::parse($timedate->date)->format('d M Y') }} · {{ $timedate->time_slot }}</span>
                                     @endforeach
@@ -90,15 +105,14 @@
                         @endif
                     </dl>
 
-                    <div class="mt-5 flex flex-wrap gap-2 border-t border-divider pt-4">
+                    <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-divider pt-3 sm:justify-end">
                         @if($joinLink)
                             <a
                                 href="{{ $joinLink }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-primary transition-colors hover:bg-brand-100"
+                                class="inline-flex min-h-10 items-center justify-center rounded-control border border-brand-200 bg-brand-50 px-3 text-sm font-semibold text-brand-primary transition-colors hover:bg-brand-100"
                             >
-                                <span class="inline-flex items-center rounded-full bg-brand-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Meeting</span>
                                 Join meeting
                             </a>
                         @endif

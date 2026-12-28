@@ -9,6 +9,10 @@ use App\Models\EventBooking;
 use App\Models\PaymentFailureLog;
 use App\Models\Service;
 use App\Notifications\PaymentFailureNotification;
+use App\Services\Payments\CashfreeMerchantOrders;
+use App\Services\Programmes\ProgrammeEventBookingService;
+use App\Services\Payments\ConsultationPaymentGateway;
+use App\Services\Payments\PaymentGatewaySupport;
 use App\Services\Payments\RazorpayPaymentGuard;
 use App\Support\Auth\IntendedUrl;
 use Carbon\Carbon;
@@ -17,12 +21,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Razorpay\Api\Api;
 
 class BookingController extends Controller
 {
-    public function __construct(private readonly RazorpayPaymentGuard $payments)
-    {
+    public function __construct(
+        private readonly ConsultationPaymentGateway $payments,
+        private readonly ProgrammeEventBookingService $programmeEvents,
+    ) {
     }
 
     public function checkLogin(Request $request)
@@ -80,6 +85,9 @@ class BookingController extends Controller
             $persons = max(1, (int) ($request->input('persons') ?? 1));
             $unitPrice = round((float) ($allEvent->starting_fees ?? 0), 2);
             $totalPrice = round($unitPrice * $persons, 2);
+            if ($this->programmeEvents->isNegativeTotal($totalPrice) || $unitPrice < 0) {
+                return response()->json(['status' => 'error', 'message' => 'Invalid programme price.'], 422);
+            }
 
             session([
                 'event_booking_data' => [
@@ -147,32 +155,40 @@ public function bookingSummary()
         $persons = max(1, (int) ($booking['persons'] ?? 1));
         $unitPrice = round((float) ($event->starting_fees ?? 0), 2);
         $totalPrice = round($unitPrice * $persons, 2);
-        if ($totalPrice < 1) {
+        if ($this->programmeEvents->isNegativeTotal($totalPrice) || $unitPrice < 0) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid programme price.'], 422);
+        }
+        $booking['price'] = $unitPrice;
+        $booking['total_price'] = $totalPrice;
+        session(['event_booking_data' => $booking]);
+
+        if ($this->programmeEvents->isGenuinelyFree($totalPrice)) {
+            $confirmed = $this->programmeEvents->confirmFreeBooking($user, $event, $booking);
+            session()->forget('event_booking_data');
+            session([
+                'event_booking_success' => [
+                    'booking_id' => $confirmed->id,
+                    'user_id' => $user->id,
+                ],
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'gateway' => 'free',
+                'booking_id' => $confirmed->id,
+                'message' => 'Booking confirmed successfully!',
+                'redirect' => route('user.event.booking.success'),
+            ]);
+        }
+
+        $amount = $this->programmeEvents->totalPaise($totalPrice);
+        if (! $this->programmeEvents->isOnlinePayable($amount)) {
             return response()->json([
                 'status' => 'error',
                 'message' => "This event can't be booked online yet.",
             ], 422);
         }
-
-        $booking['price'] = $unitPrice;
-        $booking['total_price'] = $totalPrice;
-        session(['event_booking_data' => $booking]);
-
-        $amount = (int) round($totalPrice * 100);
-        $api = $this->payments->api();
-
-        $order = $api->order->create([
-            'receipt' => uniqid('event_', true),
-            'amount' => $amount,
-            'currency' => 'INR',
-            'notes' => [
-                'source' => 'event_booking',
-                'user_id' => (string) $user->id,
-                'event_id' => (string) $event->id,
-            ],
-        ]);
-
-        $this->payments->rememberOrder($order->id, [
+        $intent = [
             'source' => 'event_booking',
             'user_id' => $user->id,
             'event_id' => $event->id,
@@ -180,65 +196,100 @@ public function bookingSummary()
             'persons' => $persons,
             'price' => $unitPrice,
             'total_price' => $totalPrice,
-        ]);
+            'booking_data' => $booking,
+        ];
+
+        $merchantOrderId = CashfreeMerchantOrders::eventBooking((int) $user->id);
+        $order = $this->payments->cashfree()->createOrder(
+            $merchantOrderId,
+            $amount,
+            [
+                'customer_id' => 'user_'.$user->id,
+                'customer_name' => (string) $user->name,
+                'customer_email' => (string) $user->email,
+                'customer_phone' => (string) ($booking['phone'] ?? '9999999999'),
+            ],
+            ['notify_url' => url('/webhooks/cashfree')],
+            ['source' => 'event_booking', 'event_id' => (string) $event->id],
+        );
+        $this->payments->rememberOrder($merchantOrderId, $intent);
 
         return response()->json([
-            'key' => config('services.razorpay.key'),
-            'order_id' => $order->id,
+            'gateway' => PaymentGatewaySupport::DRIVER_CASHFREE,
+            'cashfree_mode' => $this->payments->cashfreeCheckoutMode(),
+            'payment_session_id' => $order['payment_session_id'] ?? null,
+            'order_id' => $merchantOrderId,
             'amount' => $amount,
         ]);
     }
 
     public function paymentSuccess(Request $request)
     {
-        $request->validate([
-            'razorpay_payment_id' => 'required|string',
-            'razorpay_order_id' => 'required|string',
-            'razorpay_signature' => 'required|string',
-        ]);
+        $isCashfree = true;
+        $request->validate(['cashfree_order_id' => 'required|string|max:64']);
 
         $user = Auth::guard('user')->user();
         $bookingData = session('event_booking_data');
+        $orderRef = (string) $request->cashfree_order_id;
 
-        if (!$user || !$bookingData) {
+        if (!$user) {
             return response()->json(['status' => 'error', 'message' => 'Unauthorized or no booking data found'], 403);
         }
 
         try {
-            $attributes = [
-                'razorpay_order_id' => $request->razorpay_order_id,
-                'razorpay_payment_id' => $request->razorpay_payment_id,
-                'razorpay_signature' => $request->razorpay_signature
-            ];
-            
-            try {
-                $this->payments->verifyCheckoutSignature($attributes);
-            } catch (\Exception $e) {
-                Log::error('Payment signature verification failed', [
-                    'payment_id' => $request->razorpay_payment_id,
-                    'order_id' => $request->razorpay_order_id,
-                    'user_id' => $user->id
-                ]);
-                return response()->json([
-                    'status' => 'error', 
-                    'message' => 'Payment verification failed. Please contact support if amount was deducted.'
-                ], 400);
-            }
-
-            $intent = $this->payments->recallOrder($request->razorpay_order_id);
-            if (is_array($intent) && (int) ($intent['user_id'] ?? 0) !== (int) $user->id) {
+            $intent = $this->payments->recallOrder($orderRef);
+            if (! is_array($intent)
+                || (int) ($intent['user_id'] ?? 0) !== (int) $user->id
+                || ($bookingData && (int) ($intent['event_id'] ?? 0) !== (int) ($bookingData['event_id'] ?? 0))) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'This payment does not belong to your account.',
                 ], 403);
             }
 
-            $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) ($bookingData['total_price'] ?? 0)) * 100));
-            if ($expectedPaise > 0) {
-                $this->payments->assertCapturedAmount($request->razorpay_payment_id, $expectedPaise);
+            $result = app(\App\Services\Payments\CashfreePaymentReconciler::class)->reconcile($orderRef, [
+                'user_id' => (int) $user->id,
+            ]);
+            if (($result['status'] ?? '') === 'finalized') {
+                session()->forget('event_booking_data');
+                session([
+                    'event_booking_success' => [
+                        'booking_id' => $result['record_id'] ?? null,
+                        'user_id' => $user->id,
+                    ],
+                ]);
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => ! empty($result['already_confirmed']) ? 'Payment already confirmed' : 'Booking confirmed successfully!',
+                    'booking_id' => $result['record_id'] ?? null,
+                    'redirect' => route('user.event.booking.success'),
+                ]);
             }
 
-            $existing = EventBooking::where('razorpay_payment_id', $request->razorpay_payment_id)
+            $state = \App\Services\Payments\CashfreePaymentStatus::forMerchantOrder($orderRef);
+            if (($result['status'] ?? '') === 'recovery_required' || ($state['code'] ?? '') === 'review') {
+                return response()->json([
+                    'status' => 'review',
+                    'can_pay' => false,
+                    'payment_label' => $state['label'],
+                    'message' => $state['message'],
+                ], 409);
+            }
+
+            return response()->json([
+                'status' => 'error',
+                'can_pay' => (bool) ($state['can_pay'] ?? false),
+                'payment_label' => $state['label'] ?? null,
+                'message' => $result['message'] ?? $state['message'] ?? 'Payment verification failed. Please contact support if amount was deducted.',
+            ], ($result['status'] ?? '') === 'unpaid' ? 400 : 409);
+
+            $verifiedPaymentId = (string) ($result['payment_id'] ?? '');
+
+            $existing = EventBooking::where(function ($query) use ($verifiedPaymentId, $orderRef) {
+                    $query->where('razorpay_payment_id', $verifiedPaymentId)
+                        ->orWhere('order_id', $orderRef);
+                })
                 ->where('user_id', $user->id)
                 ->first();
             if ($existing) {
@@ -249,7 +300,7 @@ public function bookingSummary()
                 ]);
             }
 
-            $lock = Cache::lock('event-booking-verify:'.$request->razorpay_order_id, 30);
+            $lock = Cache::lock('event-booking-verify:'.$orderRef, 30);
             if (! $lock->get()) {
                 return response()->json([
                     'status' => 'error',
@@ -318,9 +369,9 @@ public function bookingSummary()
             $booking->price = $bookingData['price'] ?? 0;
             $booking->total_price = $bookingData['total_price'] ?? 0;
             $booking->payment_status = 'success';
-            $booking->order_id = $request->razorpay_order_id;
-            $booking->razorpay_payment_id = $request->razorpay_payment_id;
-            $booking->razorpay_signature = $request->razorpay_signature;
+            $booking->order_id = $orderRef;
+            $booking->razorpay_payment_id = $verifiedPaymentId;
+            $booking->razorpay_signature = $isCashfree ? null : $request->razorpay_signature;
             
             Log::info('About to save booking with converted date', [
                 'converted_event_date' => $eventDate,
@@ -333,7 +384,7 @@ public function bookingSummary()
                 Log::error('Failed to save event booking', [
                     'user_id' => $user->id,
                     'booking_data' => $bookingData,
-                    'payment_id' => $request->razorpay_payment_id
+                    'payment_id' => $verifiedPaymentId
                 ]);
                 return response()->json([
                     'status' => 'error', 
@@ -344,11 +395,13 @@ public function bookingSummary()
             Log::info('Event booking created successfully', [
                 'booking_id' => $booking->id,
                 'user_id' => $user->id,
-                'payment_id' => $request->razorpay_payment_id,
+                'payment_id' => $verifiedPaymentId,
                 'amount' => $booking->total_price
             ]);
 
+            $isSandbox = PaymentGatewaySupport::isSandboxEnvironment();
             try {
+                if (! $isSandbox) {
                 $admins = \App\Models\Admin::all();
                 foreach ($admins as $admin) {
                     $admin->notify(new \App\Notifications\EventBookingNotification($booking, $user, $event));
@@ -358,6 +411,7 @@ public function bookingSummary()
                     'booking_id' => $booking->id,
                     'admin_count' => $admins->count()
                 ]);
+                }
             } catch (\Exception $e) {
                 Log::error('Failed to send admin event booking notifications: ' . $e->getMessage(), [
                     'booking_id' => $booking->id,
@@ -365,6 +419,7 @@ public function bookingSummary()
                 ]);
             }
             try {
+                if (! $isSandbox) {
                 $bookingDetails = [
                     'booking_id' => $booking->id,
                     'user_name' => $user->name,
@@ -394,6 +449,7 @@ public function bookingSummary()
                     'customer_email' => $user->email,
                     'admin_emails_count' => count($adminEmails)
                 ]);
+                }
 } catch (\Exception $e) {
                 \Illuminate\Support\Facades\Log::error('Failed to send event booking summary emails: ' . $e->getMessage(), [
                     'booking_id' => $booking->id,
@@ -407,7 +463,7 @@ public function bookingSummary()
                 ],
             ]);
             session()->forget('event_booking_data');
-            $this->payments->forgetOrder((string) $request->razorpay_order_id);
+            $this->payments->forgetOrder($orderRef);
 
             return response()->json([
                 'status' => 'success', 
@@ -600,7 +656,19 @@ public function bookingSummary()
                 ->with('error', 'No booking information found. Your confirmation session may have expired.');
         }
 
-        return view('customer.booking.success');
+        $serviceId = (int) ($payload['service_id'] ?? 0);
+        if ($serviceId < 1 && ! empty($payload['professional_id'])) {
+            $professionalService = \App\Models\ProfessionalService::query()
+                ->where('professional_id', (int) $payload['professional_id'])
+                ->first();
+            $serviceId = (int) ($professionalService?->service_id ?? 0);
+        }
+        $bookingId = (int) ($payload['booking_id'] ?? 0);
+        $mcqQuestions = $serviceId > 0
+            ? \App\Models\ServiceMCQ::pendingForBooking($serviceId, $bookingId, (int) Auth::guard('user')->id())
+            : collect();
+
+        return view('customer.booking.success', compact('mcqQuestions', 'serviceId', 'bookingId'));
     }
 
     public function bookingSuccessPage()

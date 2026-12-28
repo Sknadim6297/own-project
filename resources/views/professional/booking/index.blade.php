@@ -211,7 +211,7 @@
                                             <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $allCompleted ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800' }}">
                                                 {{ $allCompleted ? 'Sessions completed' : 'Session pending' }}
                                             </span>
-                                            <x-tazen-v2.panel.status-badge :status="$booking->is_mock_payment ? 'Mock payment' : $booking->payment_status" />
+                                            <x-tazen-v2.panel.status-badge :status="$booking->is_mock_payment ? 'Mock payment' : \App\Services\Payments\CashfreePaymentStatus::present(null, $booking->payment_status)['label']" />
                                         </div>
                                     </td>
                                     <td class="max-w-48 whitespace-normal px-4 py-4 text-xs leading-5 text-text-secondary">{{ $booking->remarks ?: 'No remarks' }}</td>
@@ -280,7 +280,7 @@
                             <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $allCompleted ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800' }}">
                                 {{ $allCompleted ? 'Sessions completed' : 'Session pending' }}
                             </span>
-                            <x-tazen-v2.panel.status-badge :status="$booking->is_mock_payment ? 'Mock payment' : $booking->payment_status" />
+                            <x-tazen-v2.panel.status-badge :status="$booking->is_mock_payment ? 'Mock payment' : \App\Services\Payments\CashfreePaymentStatus::present(null, $booking->payment_status)['label']" />
                         </div>
 
                         <dl class="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-divider pt-3 text-sm">

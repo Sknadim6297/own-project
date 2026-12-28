@@ -33,8 +33,15 @@ class BookingTimedate extends Model
      */
     public static function normalizeTimeSlot($timeSlot)
     {
-        // Convert "06:00 PM to 06:30 PM" to "06:00 PM - 06:30 PM"
-        return str_replace(' to ', ' - ', $timeSlot);
+        $normalized = str_replace([' to ', ' – ', '–'], [' - ', ' - ', '-'], (string) $timeSlot);
+        $normalized = preg_replace('/\s+/', ' ', trim($normalized)) ?? trim($normalized);
+
+        return $normalized;
+    }
+
+    public static function timeSlotsMatch($left, $right): bool
+    {
+        return strcasecmp(self::normalizeTimeSlot($left), self::normalizeTimeSlot($right)) === 0;
     }
 
     /** Statuses that free a slot for new bookings. */
@@ -57,12 +64,9 @@ class BookingTimedate extends Model
             $query->where('professional_id', $professionalId);
         })
         ->where('date', $date)
-        ->where(function ($query) use ($timeSlot, $normalizedTimeSlot) {
-            $query->where('time_slot', $timeSlot)
-                ->orWhere('time_slot', $normalizedTimeSlot);
-        })
         ->whereNotIn('status', self::RELEASED_STATUSES)
-        ->exists();
+        ->get(['time_slot'])
+        ->contains(fn ($row) => self::timeSlotsMatch($row->time_slot, $normalizedTimeSlot) || self::timeSlotsMatch($row->time_slot, $timeSlot));
     }
 
     /**

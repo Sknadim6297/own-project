@@ -21,7 +21,7 @@
     <div class="yk-pfm__hero-in">
         <div class="yk-pfm__hero-copy">
             <nav class="yk-pfm__crumbs" aria-label="Breadcrumb">
-                <a href="{{ route('tools.index') }}"><span aria-hidden="true">←</span> Back to Tools</a>
+                <a href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}"><span aria-hidden="true">←</span> Back to Tools</a>
                 @foreach ($crumbs as [$label, $url])
                     <span aria-hidden="true">/</span>
                     @if ($url)

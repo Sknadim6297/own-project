@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Models\ConsultationCheckoutIntent;
 use App\Models\ConsultationGatewayEvent;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -70,14 +71,44 @@ class ConsultationCheckoutIntents
             throw new RuntimeException('Consultation payment amount must be positive.');
         }
 
+        $gateway = PaymentGatewaySupport::driver();
+
         return ConsultationCheckoutIntent::query()->create([
             'public_id' => (string) Str::uuid(),
             'user_id' => $userId,
+            'payment_gateway' => $gateway === MockConsultationGateway::NAME ? null : $gateway,
+            'gateway_environment' => $gateway === PaymentGatewaySupport::DRIVER_CASHFREE
+                ? (string) config('services.cashfree.env', 'sandbox')
+                : null,
             'expected_amount_paise' => $amountPaise,
             'currency' => 'INR',
             'quote_snapshot' => $quote,
             'status' => 'creating',
         ]);
+    }
+
+    public function attachCashfreeOrder(
+        ConsultationCheckoutIntent $intent,
+        string $merchantOrderId,
+        string $cfOrderId,
+        string $paymentSessionId,
+        ?\DateTimeInterface $orderExpiresAt = null,
+    ): void {
+        DB::transaction(function () use ($intent, $merchantOrderId, $cfOrderId, $paymentSessionId, $orderExpiresAt): void {
+            $locked = ConsultationCheckoutIntent::query()->lockForUpdate()->findOrFail($intent->id);
+            if ($locked->gateway_merchant_order_id && $locked->gateway_merchant_order_id !== $merchantOrderId) {
+                throw new RuntimeException('Checkout intent is already bound to a different order.');
+            }
+            $locked->payment_gateway = PaymentGatewaySupport::DRIVER_CASHFREE;
+            $locked->gateway_environment = (string) config('services.cashfree.env', 'sandbox');
+            $locked->gateway_merchant_order_id = $merchantOrderId;
+            $locked->cashfree_cf_order_id = $cfOrderId;
+            $locked->payment_session_id = $paymentSessionId;
+            $locked->order_expires_at = $orderExpiresAt;
+            $locked->status = 'open';
+            $this->applyCapturedEventToIntent($locked, $merchantOrderId);
+            $locked->save();
+        }, 3);
     }
 
     public function attachOrder(ConsultationCheckoutIntent $intent, string $orderId): void
@@ -87,20 +118,10 @@ class ConsultationCheckoutIntents
             if ($locked->razorpay_order_id !== null && $locked->razorpay_order_id !== $orderId) {
                 throw new RuntimeException('Checkout intent is already bound to a different order.');
             }
+            $locked->payment_gateway = PaymentGatewaySupport::DRIVER_RAZORPAY;
             $locked->razorpay_order_id = $orderId;
             $locked->status = 'open';
-            $capturedEvent = ConsultationGatewayEvent::query()
-                ->where('checkout_intent_id', $locked->id)
-                ->where('razorpay_order_id', $orderId)
-                ->where('gateway_status', 'captured')
-                ->latest('id')
-                ->first();
-            if ($capturedEvent && (int) $capturedEvent->amount_paise === (int) $locked->expected_amount_paise
-                && $capturedEvent->currency === 'INR' && $capturedEvent->razorpay_payment_id) {
-                $locked->razorpay_payment_id = $capturedEvent->razorpay_payment_id;
-                $locked->captured_at = $capturedEvent->received_at;
-                $locked->status = 'captured_unconfirmed';
-            }
+            $this->applyCapturedEventToIntent($locked, $orderId);
             $locked->save();
         }, 3);
     }
@@ -108,17 +129,24 @@ class ConsultationCheckoutIntents
     public function markCaptured(string $orderId, string $paymentId, int $amountPaise): ?ConsultationCheckoutIntent
     {
         return DB::transaction(function () use ($orderId, $paymentId, $amountPaise) {
-            $intent = ConsultationCheckoutIntent::query()->where('razorpay_order_id', $orderId)->lockForUpdate()->first();
+            $intent = $this->intentByOrderReferenceQuery($orderId)->lockForUpdate()->first();
             if (! $intent) {
                 return null;
             }
             if ($intent->expected_amount_paise !== $amountPaise || $intent->currency !== 'INR') {
                 throw new RuntimeException('Captured consultation payment does not match its durable quote.');
             }
-            if ($intent->razorpay_payment_id && $intent->razorpay_payment_id !== $paymentId) {
-                throw new RuntimeException('Checkout intent already has a different captured payment.');
+            if ($intent->payment_gateway === PaymentGatewaySupport::DRIVER_CASHFREE) {
+                if ($intent->gateway_payment_id && $intent->gateway_payment_id !== $paymentId) {
+                    throw new RuntimeException('Checkout intent already has a different captured payment.');
+                }
+                $intent->gateway_payment_id = $paymentId;
+            } else {
+                if ($intent->razorpay_payment_id && $intent->razorpay_payment_id !== $paymentId) {
+                    throw new RuntimeException('Checkout intent already has a different captured payment.');
+                }
+                $intent->razorpay_payment_id = $paymentId;
             }
-            $intent->razorpay_payment_id = $paymentId;
             $intent->captured_at ??= now();
             if ($intent->status !== 'confirmed') {
                 $intent->status = 'captured_unconfirmed';
@@ -131,15 +159,18 @@ class ConsultationCheckoutIntents
 
     public function markConfirmed(string $orderId, string $paymentId): void
     {
-        ConsultationCheckoutIntent::query()->where('razorpay_order_id', $orderId)
-            ->where('razorpay_payment_id', $paymentId)
+        $this->intentByOrderReferenceQuery($orderId)
+            ->where(function (Builder $query) use ($paymentId) {
+                $query->where('gateway_payment_id', $paymentId)
+                    ->orWhere('razorpay_payment_id', $paymentId);
+            })
             ->whereIn('status', ['captured_unconfirmed', 'confirmed'])
             ->update(['status' => 'confirmed', 'booking_confirmed_at' => now(), 'updated_at' => now()]);
     }
 
     public function markFailed(string $orderId): void
     {
-        ConsultationCheckoutIntent::query()->where('razorpay_order_id', $orderId)
+        $this->intentByOrderReferenceQuery($orderId)
             ->whereIn('status', ['creating', 'open'])
             ->update(['status' => 'failed', 'updated_at' => now()]);
     }
@@ -149,8 +180,48 @@ class ConsultationCheckoutIntents
         ConsultationCheckoutIntent::query()
             ->whereKey($intent->id)
             ->whereNull('razorpay_order_id')
+            ->whereNull('gateway_merchant_order_id')
             ->where('status', 'creating')
             ->update(['status' => 'failed', 'updated_at' => now()]);
+    }
+
+    public function intentByOrderReference(string $orderRef): ?ConsultationCheckoutIntent
+    {
+        return $this->intentByOrderReferenceQuery($orderRef)->first();
+    }
+
+    private function intentByOrderReferenceQuery(string $orderRef): Builder
+    {
+        return ConsultationCheckoutIntent::query()->where(function (Builder $query) use ($orderRef) {
+            $query->where('gateway_merchant_order_id', $orderRef)
+                ->orWhere('razorpay_order_id', $orderRef);
+        });
+    }
+
+    private function applyCapturedEventToIntent(ConsultationCheckoutIntent $locked, string $orderRef): void
+    {
+        $capturedEvent = ConsultationGatewayEvent::query()
+            ->where('checkout_intent_id', $locked->id)
+            ->where(function (Builder $query) use ($orderRef) {
+                $query->where('gateway_merchant_order_id', $orderRef)
+                    ->orWhere('razorpay_order_id', $orderRef);
+            })
+            ->whereIn('gateway_status', ['captured', 'success', 'paid'])
+            ->latest('id')
+            ->first();
+        if ($capturedEvent && (int) $capturedEvent->amount_paise === (int) $locked->expected_amount_paise
+            && $capturedEvent->currency === 'INR') {
+            $paymentId = $capturedEvent->gateway_payment_id ?: $capturedEvent->razorpay_payment_id;
+            if ($paymentId) {
+                if ($locked->payment_gateway === PaymentGatewaySupport::DRIVER_CASHFREE) {
+                    $locked->gateway_payment_id = $paymentId;
+                } else {
+                    $locked->razorpay_payment_id = $paymentId;
+                }
+                $locked->captured_at = $capturedEvent->received_at;
+                $locked->status = 'captured_unconfirmed';
+            }
+        }
     }
 
     /** Store only normalized gateway fields and a digest; raw webhook PII is not retained. */
@@ -162,15 +233,28 @@ class ConsultationCheckoutIntents
         $paymentId = (string) ($entity['id'] ?? $refund['payment_id'] ?? '');
         $eventKey = (string) ($event['event_id'] ?? $event['id'] ?? hash('sha256', $rawPayload));
 
+        $isCashfree = isset($event['type']) || data_get($event, 'data.order.order_id');
+        $merchantOrderId = (string) (data_get($event, 'data.order.order_id') ?? $orderId);
+        $gatewayPaymentId = (string) (data_get($event, 'data.payment.cf_payment_id') ?? $paymentId);
+        $gatewayStatusRaw = data_get($event, 'data.payment.payment_status')
+            ?? ($entity['status'] ?? ($refund['status'] ?? null));
+
         $attributes = [
             'event_key' => $eventKey,
-            'event_type' => substr((string) ($event['event'] ?? 'unknown'), 0, 64),
+            'event_type' => substr((string) ($event['event'] ?? $event['type'] ?? 'unknown'), 0, 64),
+            'payment_gateway' => $isCashfree ? PaymentGatewaySupport::DRIVER_CASHFREE : PaymentGatewaySupport::DRIVER_RAZORPAY,
             'checkout_intent_id' => $intent?->id,
-            'razorpay_order_id' => $orderId !== '' ? $orderId : null,
-            'razorpay_payment_id' => $paymentId !== '' ? $paymentId : null,
-            'gateway_status' => isset($entity['status']) ? strtolower(substr((string) $entity['status'], 0, 32)) : (isset($refund['status']) ? strtolower(substr((string) $refund['status'], 0, 32)) : null),
-            'amount_paise' => isset($entity['amount']) ? max(0, (int) $entity['amount']) : (isset($refund['amount']) ? max(0, (int) $refund['amount']) : null),
-            'currency' => isset($entity['currency']) ? strtoupper(substr((string) $entity['currency'], 0, 3)) : (isset($refund['currency']) ? strtoupper(substr((string) $refund['currency'], 0, 3)) : null),
+            'gateway_merchant_order_id' => $merchantOrderId !== '' ? $merchantOrderId : null,
+            'gateway_payment_id' => $gatewayPaymentId !== '' ? $gatewayPaymentId : null,
+            'razorpay_order_id' => (! $isCashfree && $orderId !== '') ? $orderId : null,
+            'razorpay_payment_id' => (! $isCashfree && $paymentId !== '') ? $paymentId : null,
+            'gateway_status' => isset($gatewayStatusRaw) ? strtolower(substr((string) $gatewayStatusRaw, 0, 32)) : null,
+            'amount_paise' => $isCashfree
+                ? PaymentGatewaySupport::inrDecimalToPaise(data_get($event, 'data.payment.payment_amount', data_get($event, 'data.order.order_amount', 0)))
+                : (isset($entity['amount']) ? max(0, (int) $entity['amount']) : (isset($refund['amount']) ? max(0, (int) $refund['amount']) : null)),
+            'currency' => $isCashfree
+                ? strtoupper(substr((string) data_get($event, 'data.payment.payment_currency', data_get($event, 'data.order.order_currency', 'INR')), 0, 3))
+                : (isset($entity['currency']) ? strtoupper(substr((string) $entity['currency'], 0, 3)) : (isset($refund['currency']) ? strtoupper(substr((string) $refund['currency'], 0, 3)) : null)),
             'payload_sha256' => hash('sha256', $rawPayload),
             'received_at' => now(),
             'created_at' => now(),

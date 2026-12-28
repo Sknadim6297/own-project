@@ -24,7 +24,7 @@
 >
     @csrf
     <button type="submit" class="{{ $buttonClass }}">
-        @if ($isEmergency)<x-yk-icon name="plus" class="yk-icon--sm" />@endif
+        @if ($isEmergency && ! str_contains($buttonClass, 'chip-btn'))<x-yk-icon name="plus" class="yk-icon--sm" />@endif
         {{ $label }}
     </button>
 </form>

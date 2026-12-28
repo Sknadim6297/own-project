@@ -63,6 +63,7 @@
 			'resources/css/auth-theme.css',
 			'resources/css/yuktione-feedback.css',
 		])
+		<link href="{{ asset('frontend/assets/css/yuktione-auth-gate.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-auth-gate.css')) }}" rel="stylesheet">
 	@else
 	<!-- Font Awesome (cdnjs — same reliable source used by customer/professional panels) -->
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -188,6 +189,7 @@
 	@endif
 	<link href="{{ asset('frontend/assets/css/yuktione-brand.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-brand.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/yuktione-icons.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-icons.css')) }}" rel="stylesheet">
+	<link href="{{ asset('frontend/assets/css/yuktione-pagination.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-pagination.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/yuktione-programmes-empty.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-programmes-empty.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/yuktione-auth-gate.css') }}?v={{ filemtime(public_path('frontend/assets/css/yuktione-auth-gate.css')) }}" rel="stylesheet">
 	<link href="{{ asset('frontend/assets/css/tazen-public-chrome.css') }}?v={{ filemtime(public_path('frontend/assets/css/tazen-public-chrome.css')) }}" rel="stylesheet">

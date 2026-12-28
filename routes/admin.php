@@ -415,6 +415,14 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
         Route::post('/set-password', [App\Http\Controllers\Admin\AdminBookingController::class, 'setPassword'])->name('set-password');
     });
 
+    Route::prefix('payment-recovery')->name('payment-recovery.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\PaymentRecoveryController::class, 'index'])->name('index');
+        Route::get('/{order}', [App\Http\Controllers\Admin\PaymentRecoveryController::class, 'show'])->name('show');
+        Route::post('/{order}/retry', [App\Http\Controllers\Admin\PaymentRecoveryController::class, 'retry'])->name('retry');
+        Route::post('/{order}/propose-slot', [App\Http\Controllers\Admin\PaymentRecoveryController::class, 'proposeSlot'])->name('propose-slot');
+        Route::post('/{order}/refund-review', [App\Http\Controllers\Admin\PaymentRecoveryController::class, 'refundReview'])->name('refund-review');
+    });
+
     // Additional Services Management Routes
     Route::prefix('additional-services')->name('additional-services.')->group(function () {
         Route::get('/', [App\Http\Controllers\Admin\AdditionalServiceController::class, 'index'])->name('index');

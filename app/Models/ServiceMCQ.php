@@ -55,4 +55,28 @@ class ServiceMCQ extends Model
                    ->orderBy('id', 'asc')
                    ->get();
     }
+
+    /**
+     * Questions still needed for this booking. Completed booking answers stay hidden on refresh.
+     */
+    public static function pendingForBooking(int $serviceId, int $bookingId, int $userId)
+    {
+        $questions = self::getQuestionsForService($serviceId);
+        if ($serviceId < 1 || $bookingId < 1 || $userId < 1 || $questions->isEmpty()) {
+            return $questions;
+        }
+
+        $answeredIds = McqAnswer::query()
+            ->where('user_id', $userId)
+            ->where('booking_id', $bookingId)
+            ->whereIn('service_mcq_id', $questions->pluck('id'))
+            ->pluck('service_mcq_id')
+            ->unique();
+
+        if ($questions->pluck('id')->diff($answeredIds)->isEmpty()) {
+            return collect();
+        }
+
+        return $questions;
+    }
 }

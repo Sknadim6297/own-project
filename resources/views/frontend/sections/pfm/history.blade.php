@@ -10,7 +10,7 @@
     $isEmergency = $toolKey === 'emergency-fund-calculator';
     $isSavings = $toolKey === 'savings-investment-calculator';
 @endphp
-<main class="yk-pfm yk-tools-ds {{ $isEmergency ? 'yk-pfm--ef' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp-history' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}" data-yk-tools-ds data-yk-pfm @if ($isMoneyPlanner) data-yk-pfm-history="monthly-money-planner" @endif>
+<main class="yk-pfm yk-tools-ds yk-tool-shell {{ $isEmergency ? 'yk-pfm--ef yk-pfm--ef-compact' : '' }}{{ $isMoneyPlanner ? ' yk-pfm--mmp-history' : '' }}{{ $isSavings ? ' yk-pfm--si' : '' }}" data-yk-tools-ds data-yk-pfm @if ($isEmergency) data-yk-tool-shell="1" @endif @if ($isMoneyPlanner) data-yk-pfm-history="monthly-money-planner" @endif>
     @if ($isMoneyPlanner)
         @include('frontend.sections.pfm.partials.money-planner-history', [
             'tool' => $tool,
@@ -21,21 +21,35 @@
         ])
     @else
         @unless ($isSavings)
-    @include('frontend.sections.pfm.partials.page-hero', [
-        'crumbs' => [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['History', null]],
-        'eyebrow' => $isMoneyPlanner || $isEmergency ? 'Calculation History' : 'Private history',
-        'heroIcon' => $isEmergency ? 'shield-check' : ($isMoneyPlanner ? 'wallet' : 'history'),
-        'title' => ($isMoneyPlanner || $isEmergency) ? $tool['name'] : $tool['name'].' history',
-        'titleId' => 'pfm-history-heading',
-        'lead' => $isMoneyPlanner
-            ? 'View and manage your previously saved monthly financial plans.'
-            : ($isEmergency
-                ? 'View and manage your previously saved emergency fund calculations.'
-                : 'Only you can see these saved calculations on your YuktiOne account.'),
-    ])
-    @endunless
+            @unless ($isEmergency)
+                @include('frontend.sections.pfm.partials.page-hero', [
+                    'crumbs' => [['Money & Finance', route('tools.pfm')], [$tool['name'], route($tool['route'])], ['History', null]],
+                    'eyebrow' => $isMoneyPlanner ? 'Calculation History' : 'Private history',
+                    'heroIcon' => $isMoneyPlanner ? 'wallet' : 'history',
+                    'title' => $isMoneyPlanner ? $tool['name'] : $tool['name'].' history',
+                    'titleId' => 'pfm-history-heading',
+                    'lead' => $isMoneyPlanner
+                        ? 'View and manage your previously saved monthly financial plans.'
+                        : 'Only you can see these saved calculations on your YuktiOne account.',
+                ])
+            @endunless
+        @endunless
 
-    <div class="yk-pfm__wrap yk-pfm__wrap--wide yk-pfm__sheet{{ $isSavings ? ' yksi-wrap' : '' }}">
+    <div class="yk-pfm__wrap yk-pfm__wrap--wide{{ $isEmergency || $isSavings ? '' : ' yk-pfm__sheet' }}{{ $isSavings ? ' yksi-wrap' : '' }}">
+        @if ($isEmergency)
+            @include('frontend.sections.partials.tool-compact-header', [
+                'title' => $tool['name'],
+                'titleId' => 'pfm-history-heading',
+                'eyebrow' => 'Calculation history',
+                'icon' => 'shield-check',
+                'lead' => 'View and manage your previously saved emergency fund calculations.',
+                'crumbs' => [],
+                'showBack' => true,
+                'showHeroIcon' => false,
+                'twoTone' => true,
+            ])
+            <div class="yk-tool-shell__sheet">
+        @endif
         <section class="yk-pfm__card{{ $isSavings ? ' yksi-shell' : '' }}" aria-labelledby="pfm-history-heading">
             @if ($isSavings)
                 <div class="yksi-ref">
@@ -112,7 +126,7 @@
                                         @endforeach
                                     </div>
                                     @if ($items->hasPages())
-                                        <div class="yk-pfm__pager">{{ $items->links() }}</div>
+                                        <div class="yk-pagination-wrap">{{ $items->withQueryString()->links() }}</div>
                                     @endif
                                 @endif
                                 <a class="newb" href="{{ route($tool['route']) }}">+ Start again</a>
@@ -174,11 +188,14 @@
                     @endforeach
                 </ul>
                 @if ($items->hasPages())
-                    <div class="yk-pfm__pager">{{ $items->links() }}</div>
+                    <div class="yk-pagination-wrap">{{ $items->withQueryString()->links() }}</div>
                 @endif
             @endif
             @endif
         </section>
+        @if ($isEmergency)
+            </div>
+        @endif
     </div>
     @endif
 </main>

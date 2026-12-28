@@ -32,16 +32,36 @@ return [
     ],
 
     'consultation_gateway' => [
-        'driver' => env('PAYMENT_GATEWAY', 'razorpay'),
+        'driver' => env('PAYMENT_GATEWAY', 'cashfree'),
         'mock_enabled' => env('MOCK_PAYMENT_ENABLED', false),
         'mock_database' => env('MOCK_PAYMENT_DATABASE'),
+    ],
+
+    'cashfree' => [
+        'env' => env('CASHFREE_ENV', 'sandbox'),
+        'app_id' => env('CASHFREE_APP_ID'),
+        'secret_key' => env('CASHFREE_SECRET_KEY'),
+        'api_version' => env('CASHFREE_API_VERSION', '2025-01-01'),
+        // Comma-separated lists — required for new Cashfree checkouts while CASHFREE_ENV=sandbox.
+        'sandbox_checkout_allowed_emails' => array_values(array_filter(array_map(
+            static fn (string $email): string => strtolower(trim($email)),
+            explode(',', (string) env('CASHFREE_SANDBOX_CHECKOUT_ALLOWED_EMAILS', ''))
+        ))),
+        'sandbox_checkout_allowed_user_ids' => array_values(array_filter(array_map(
+            static fn (string $id): int => (int) trim($id),
+            explode(',', (string) env('CASHFREE_SANDBOX_CHECKOUT_ALLOWED_USER_IDS', ''))
+        ), static fn (int $id): bool => $id > 0)),
+        'sandbox_checkout_allowed_professional_ids' => array_values(array_filter(array_map(
+            static fn (string $id): int => (int) trim($id),
+            explode(',', (string) env('CASHFREE_SANDBOX_CHECKOUT_ALLOWED_PROFESSIONAL_IDS', ''))
+        ), static fn (int $id): bool => $id > 0)),
+        'sandbox_allow_all_users' => filter_var(env('CASHFREE_SANDBOX_ALLOW_ALL_USERS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'razorpay' => [
         'key' => env('RAZORPAY_KEY'),
         'secret' => env('RAZORPAY_SECRET'),
-        // Webhook secret is server-only. Leave empty until the Razorpay dashboard
-        // webhook is registered for final production activation.
+        // Legacy webhook secret — retain until historical Razorpay orders are reconciled.
         'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
     ],
     'currency' => [

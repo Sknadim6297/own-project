@@ -406,6 +406,12 @@
                 @endif
 
                 <p class="yk-profile__label">Pick a date</p>
+                <ul class="yk-profile__legend" aria-label="Calendar legend">
+                    <li><span class="yk-legend yk-legend--available"></span> Available</li>
+                    <li><span class="yk-legend yk-legend--selected"></span> Selected</li>
+                    <li><span class="yk-legend yk-legend--booked"></span> Booked</li>
+                    <li><span class="yk-legend yk-legend--unavailable"></span> Unavailable</li>
+                </ul>
                 <input type="text" id="rangeInput" hidden>
                 <div id="calendarDiv"></div>
 
@@ -414,23 +420,29 @@
                     <div class="radio_select">
                         @foreach($availabilities as $availability)
                             @php
-                                $monthFull = $availability->month;
+                                $monthFull = strtolower(trim((string) $availability->month));
                                 $monthMap = [
-                                    'January' => 'jan', 'February' => 'feb', 'March' => 'mar',
-                                    'April' => 'apr', 'May' => 'may', 'June' => 'jun',
-                                    'July' => 'jul', 'August' => 'aug', 'September' => 'sep',
-                                    'October' => 'oct', 'November' => 'nov', 'December' => 'dec'
+                                    'january' => 'jan', 'february' => 'feb', 'march' => 'mar',
+                                    'april' => 'apr', 'may' => 'may', 'june' => 'jun',
+                                    'july' => 'jul', 'august' => 'aug', 'september' => 'sep',
+                                    'october' => 'oct', 'november' => 'nov', 'december' => 'dec',
+                                    'jan' => 'jan', 'feb' => 'feb', 'mar' => 'mar',
+                                    'apr' => 'apr', 'jun' => 'jun', 'jul' => 'jul',
+                                    'aug' => 'aug', 'sep' => 'sep', 'oct' => 'oct',
+                                    'nov' => 'nov', 'dec' => 'dec',
                                 ];
                                 if (preg_match('/^\d{4}-(\d{2})$/', $monthFull, $matches)) {
                                     $monthNum = (int) $matches[1];
-                                    $monthNames = array_keys($monthMap);
-                                    $monthAbbr = $monthNum >= 1 && $monthNum <= 12 ? $monthMap[$monthNames[$monthNum - 1]] : 'jan';
+                                    $abbrs = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+                                    $monthAbbr = $monthNum >= 1 && $monthNum <= 12 ? $abbrs[$monthNum - 1] : 'jan';
                                 } else {
-                                    $monthAbbr = 'jan';
-                                    foreach ($monthMap as $full => $abbr) {
-                                        if (stripos($monthFull, $full) !== false) {
-                                            $monthAbbr = $abbr;
-                                            break;
+                                    $monthAbbr = $monthMap[$monthFull] ?? 'jan';
+                                    if ($monthAbbr === 'jan' && $monthFull !== 'jan' && $monthFull !== 'january') {
+                                        foreach ($monthMap as $full => $abbr) {
+                                            if (strlen($full) > 3 && str_contains($monthFull, $full)) {
+                                                $monthAbbr = $abbr;
+                                                break;
+                                            }
                                         }
                                     }
                                 }
@@ -460,7 +472,7 @@
                 <p class="yk-profile__empty" id="yk-slots-hint">Choose an available date to see times. A plan with more than one session needs one date per session.</p>
                 <ul id="selected-time-list" class="yk-profile__chosen"></ul>
 
-                <a href="javascript:void(0);" class="yk-profile__continue booking" id="bookNowBtn">Continue Booking <span aria-hidden="true">→</span></a>
+                <a href="javascript:void(0);" class="yk-profile__continue booking" id="bookNowBtn" aria-disabled="true">Continue Booking <span aria-hidden="true">→</span></a>
                 <p class="yk-profile__reassure">
                     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6v12h12V10h-1V7a5 5 0 0 0-5-5zm0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3z"></path></svg>
                     Booking continues through your YuktiOne account.

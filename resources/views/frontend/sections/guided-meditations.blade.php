@@ -14,7 +14,7 @@
 </head>
 <body data-user-authenticated="{{ $authenticated ? '1' : '0' }}" data-login-url="{{ route('login') }}" data-register-url="{{ route('register') }}">
 
-<div class="wrap" id="ykMedApp" data-cloud="{{ $authenticated ? '1' : '0' }}" data-save-url="{{ route('tools.guided-meditations.sessions.store') }}" data-delete-url="{{ route('tools.guided-meditations.sessions.destroy', ['session' => '__SESSION__']) }}" data-login-url="{{ route('login') }}"><div class="card"><div class="gm-back"><a href="{{ route('tools.index') }}">&larr; Back to Tools</a><a href="{{ route('login') }}" id="accountLink" hidden>Sign in to sync</a></div>
+<div class="wrap" id="ykMedApp" data-cloud="{{ $authenticated ? '1' : '0' }}" data-save-url="{{ route('tools.guided-meditations.sessions.store') }}" data-delete-url="{{ route('tools.guided-meditations.sessions.destroy', ['session' => '__SESSION__']) }}" data-login-url="{{ route('login') }}"><div class="card"><div class="gm-back"><a href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">&larr; Back to Tools</a><a href="{{ route('login') }}" id="accountLink" hidden>Sign in to sync</a></div>
 
 
 <section class="screen on" id="s1">

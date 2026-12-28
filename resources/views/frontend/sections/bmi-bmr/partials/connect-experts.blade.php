@@ -3,7 +3,7 @@
     $fitnessTrainer = app(\App\Services\ExpertsDiscovery::class)->fitnessTrainer();
 @endphp
 <section class="yk-bmi__connect" aria-labelledby="bmi-connect-heading" data-bmi-connect>
-    <h2 id="bmi-connect-heading">Connect with an expert</h2>
+    <h2 id="bmi-connect-heading" class="yk-bmi__section-title">Connect with an expert</h2>
     <p class="yk-bmi__connect-lead">Talk with a professional for personalised alignment. Educational estimates only.</p>
     <div class="yk-bmi__connect-tabs" role="tablist" aria-label="Expert type">
         <button type="button" class="yk-bmi__connect-tab is-active" role="tab" aria-selected="true" aria-controls="bmi-connect-nutrition" id="bmi-tab-nutrition" data-bmi-connect-tab="nutrition">Nutritionist</button>

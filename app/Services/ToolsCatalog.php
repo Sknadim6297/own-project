@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\NutritionFood;
 use App\Models\Tool;
+use App\Support\Tools\ToolsCatalogReturn;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -116,8 +117,20 @@ class ToolsCatalog
             ->filter(fn (array $card) => $this->matches($card, $filters))
             ->values();
         $page = LengthAwarePaginator::resolveCurrentPage();
+        $slice = $matched->forPage($page, self::PER_PAGE)->values();
+        $catalogReturn = ToolsCatalogReturn::captureFromRequest($request);
+        if ($catalogReturn !== null) {
+            $slice = $slice
+                ->map(function (array $card) use ($catalogReturn) {
+                    $card['url'] = ToolsCatalogReturn::appendToUrl((string) ($card['url'] ?? ''), $catalogReturn);
+
+                    return $card;
+                })
+                ->values();
+        }
+
         $items = new LengthAwarePaginator(
-            $matched->forPage($page, self::PER_PAGE)->values(),
+            $slice,
             $matched->count(),
             self::PER_PAGE,
             $page,

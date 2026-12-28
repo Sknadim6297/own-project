@@ -49,25 +49,22 @@
 @endsection
 
 @section('scripts')
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const button = document.getElementById('razorpay-button');
-    
-    const options = {
-        key: '{{ $razorpayKey }}',
-        amount: {{ $order['amount'] }},
-        currency: '{{ $order['currency'] }}',
-        name: 'Professional Plan',
-        description: '{{ $purchase->plan_name }} Plan Purchase',
-        order_id: '{{ $order['id'] }}',
-        handler: function (response) {
-            // Show loading state
-            button.disabled = true;
-            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying Payment...';
-            
-            // Send payment details to server for verification
-            fetch('{{ route("professional.plans.razorpay-callback") }}', {
+    const verifyUrl = '{{ route("professional.plans.razorpay-callback") }}';
+    const successUrl = '{{ route("professional.plans.success", $purchase->id) }}';
+    const purchaseId = {{ $purchase->id }};
+    const cashfree = Cashfree({ mode: @json($cashfreeMode ?? 'sandbox') });
+    const openCashfree = () => {
+        button.disabled = true;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Opening Payment Gateway...';
+        cashfree.checkout({
+            paymentSessionId: @json($paymentSessionId),
+            redirectTarget: '_modal',
+        }).then(() => {
+            return fetch(verifyUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -75,79 +72,25 @@ document.addEventListener('DOMContentLoaded', function() {
                     'Accept': 'application/json'
                 },
                 body: JSON.stringify({
-                    razorpay_payment_id: response.razorpay_payment_id,
-                    razorpay_order_id: response.razorpay_order_id,
-                    razorpay_signature: response.razorpay_signature,
-                    purchase_id: {{ $purchase->id }}
+                    cashfree_order_id: @json($order['id']),
+                    purchase_id: purchaseId,
                 })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success || data.status === 'success') {
-                    // Redirect to success page
-                    window.location.href = '{{ route("professional.plans.success", $purchase->id) }}';
-                } else {
-                    alert('Payment verification failed. Please contact support.');
-                    button.disabled = false;
-                    button.innerHTML = '<i class="fas fa-lock"></i> Pay Securely';
-                }
-            })
-            .catch(error => {
-                console.error('Payment verification error:', error);
-                alert('An error occurred during payment verification. Please contact support.');
+            });
+        }).then(res => res.json()).then(data => {
+            if (data.success || data.status === 'success') {
+                window.location.href = successUrl;
+            } else {
+                alert(data.message || 'Payment is not confirmed yet. Please complete checkout or try again.');
                 button.disabled = false;
                 button.innerHTML = '<i class="fas fa-lock"></i> Pay Securely';
-            });
-        },
-        prefill: {
-            name: '{{ Auth::user()->name }}',
-            email: '{{ Auth::user()->email }}',
-            contact: '{{ Auth::user()->phone ?? '' }}'
-        },
-        notes: {
-            purchase_id: '{{ $purchase->id }}',
-            plan_name: '{{ $purchase->plan_name }}'
-        },
-        theme: {
-            color: '#168a80'
-        },
-        modal: {
-            ondismiss: function() {
-                button.disabled = false;
-                console.log('Payment cancelled by user');
             }
-        }
-    };
-    
-    const rzp = new Razorpay(options);
-    
-    rzp.on('payment.failed', function (response){
-        console.error('Payment failed:', response.error);
-        alert('Payment failed: ' + response.error.description);
-        button.disabled = false;
-    });
-    
-    button.addEventListener('click', function(e) {
-        e.preventDefault();
-        button.disabled = true;
-        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Opening Payment Gateway...';
-        
-        try {
-            rzp.open();
-        } catch (error) {
-            console.error('Razorpay error:', error);
-            alert('Failed to open payment gateway. Please try again.');
+        }).catch(() => {
             button.disabled = false;
             button.innerHTML = '<i class="fas fa-lock"></i> Pay Securely';
-        }
-    });
-    
-    // Auto-trigger payment after 1 second
-    setTimeout(function() {
-        if (!button.disabled) {
-            button.click();
-        }
-    }, 1000);
+        });
+    };
+    button.addEventListener('click', e => { e.preventDefault(); openCashfree(); });
+    setTimeout(() => { if (!button.disabled) openCashfree(); }, 1000);
 });
 </script>
 @endsection

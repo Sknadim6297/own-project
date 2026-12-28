@@ -166,21 +166,9 @@
                         </section>
                     @endforeach
 
-                    @if ($entries->hasPages())
-                        <nav class="yk-journal-history__pages" aria-label="Journal history pages">
-                            @if ($entries->previousPageUrl())
-                                <a class="yk-journal-history__page-btn" href="{{ $entries->previousPageUrl() }}"><span aria-hidden="true">←</span> Newer</a>
-                            @else
-                                <span></span>
-                            @endif
-                            <span>Page {{ $entries->currentPage() }} of {{ $entries->lastPage() }}</span>
-                            @if ($entries->nextPageUrl())
-                                <a class="yk-journal-history__page-btn" href="{{ $entries->nextPageUrl() }}">View Older Entries <span aria-hidden="true">→</span></a>
-                            @else
-                                <span></span>
-                            @endif
-                        </nav>
-                    @endif
+                    <div class="yk-pagination-wrap">
+                        {{ $entries->withQueryString()->links('pagination.yuktione', ['ariaLabel' => 'Journal history pages']) }}
+                    </div>
                 @endif
             @endif
         </div>

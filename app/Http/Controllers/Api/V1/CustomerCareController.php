@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Sanctum access to website customer flows that already exist for the session guard:
  * additional services, booking chat, and appointment reschedule.
- * Payment methods delegate to the existing controllers and keep Razorpay checks.
+ * Payment methods delegate to the existing controllers and keep Cashfree checks.
  */
 class CustomerCareController extends Controller
 {

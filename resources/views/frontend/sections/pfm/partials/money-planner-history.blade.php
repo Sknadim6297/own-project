@@ -82,7 +82,7 @@
                 @endforeach
             </ul>
             @if ($items->hasPages())
-                <div class="yk-pfm__pager">{{ $items->links() }}</div>
+                <div class="yk-pagination-wrap">{{ $items->withQueryString()->links() }}</div>
             @endif
         @endif
         <p class="yk-mmp__footnote">Saved to your YuktiOne account.</p>

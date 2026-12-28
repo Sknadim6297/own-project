@@ -66,7 +66,7 @@ class BillingController extends Controller
             $booking->margin_amount = $totalPlatformCut;
             $booking->net_amount = $booking->professional_earning;
         }
-        $financialBookings = $bookings->reject(fn (Booking $booking) => $booking->is_mock_payment);
+        $financialBookings = $bookings->reject(fn (Booking $booking) => $booking->is_mock_payment || $booking->is_sandbox_payment);
         $totalGrossAmount = $financialBookings->sum('amount');
         $totalMarginDeducted = $financialBookings->sum('margin_amount');
         $totalNetAmount = $financialBookings->sum('net_amount');

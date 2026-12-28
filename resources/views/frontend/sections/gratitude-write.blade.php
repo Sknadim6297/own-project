@@ -24,7 +24,7 @@
                         <span aria-hidden="true">←</span> Back
                     </a>
                 @else
-                    <a class="yk-gratitude__back" href="{{ route('tools.index') }}">
+                    <a class="yk-gratitude__back" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">
                         <span aria-hidden="true">←</span> Back to Tools
                     </a>
                 @endif

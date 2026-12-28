@@ -3,19 +3,26 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdditionalService;
 use App\Models\Booking;
 use App\Models\User;
+use App\Services\Billing\CustomerBillingLedger;
+use App\Services\Payments\PaymentEnvironment;
+use Illuminate\Support\Facades\Schema;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Customer billing / invoices — same booking payment rows as /customer/billing.
+ * Customer billing / invoices — unified consultation, additional service and programme rows.
  */
 class MyBillingController extends Controller
 {
+    public function __construct(private readonly CustomerBillingLedger $ledger)
+    {
+    }
+
     public function index(Request $request): JsonResponse
     {
         $user = $this->customer($request);
@@ -29,62 +36,75 @@ class MyBillingController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 
-        $base = Booking::query()->where('user_id', $user->id);
-
-        if (! empty($data['start_date']) && ! empty($data['end_date'])) {
-            $base->whereBetween('created_at', [
-                Carbon::parse($data['start_date'])->startOfDay(),
-                Carbon::parse($data['end_date'])->endOfDay(),
-            ]);
-        } elseif (! empty($data['start_date'])) {
-            $base->where('created_at', '>=', Carbon::parse($data['start_date'])->startOfDay());
-        } elseif (! empty($data['end_date'])) {
-            $base->where('created_at', '<=', Carbon::parse($data['end_date'])->endOfDay());
-        }
-
-        if (! empty($data['service'])) {
-            $base->where('service_name', $data['service']);
-        }
-        if (! empty($data['plan_type'])) {
-            $base->where('plan_type', $data['plan_type']);
-        }
-
-        $allForSummary = (clone $base)->realFinancial()->get(['id', 'amount', 'service_name', 'professional_id']);
         $perPage = (int) ($data['per_page'] ?? 20);
-        $page = (clone $base)
-            ->with('professional:id,name')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->paginate($perPage);
+        $page = (int) ($data['page'] ?? 1);
+        $result = $this->ledger->paginate($user, $data, $page, $perPage);
+        /** @var \Illuminate\Pagination\LengthAwarePaginator<int, array<string, mixed>> $items */
+        $items = $result['items'];
 
         return response()->json([
             'status' => 'success',
-            'summary' => [
-                'total_paid' => round((float) $allForSummary->sum('amount'), 2),
-                'transaction_count' => $allForSummary->count(),
-                'unique_services' => $allForSummary->pluck('service_name')->filter()->unique()->count(),
-                'professionals' => $allForSummary->pluck('professional_id')->filter()->unique()->count(),
-                'currency' => 'INR',
-            ],
-            'services' => Booking::query()
-                ->where('user_id', $user->id)
-                ->distinct()
-                ->pluck('service_name')
-                ->filter()
-                ->values(),
-            'items' => $page->getCollection()->map(fn (Booking $booking) => $this->item($booking))->values(),
+            'summary' => $result['summary'],
+            'services' => $result['services'],
+            'items' => $items->getCollection()->values(),
             'meta' => [
-                'current_page' => $page->currentPage(),
-                'last_page' => $page->lastPage(),
-                'per_page' => $page->perPage(),
-                'total' => $page->total(),
+                'current_page' => $items->currentPage(),
+                'last_page' => $items->lastPage(),
+                'per_page' => $items->perPage(),
+                'total' => $items->total(),
             ],
         ]);
     }
 
     public function show(Request $request, int $id): JsonResponse
     {
+        return $this->showKind($request, 'consultation', $id);
+    }
+
+    public function showKind(Request $request, string $kind, int $id): JsonResponse
+    {
         $user = $this->customer($request);
+        $kind = CustomerBillingLedger::normalizeKind($kind);
+        $item = $this->ledger->find((int) $user->id, $kind, $id, true);
+
+        if (! $item) {
+            return response()->json(['status' => 'error', 'message' => 'Invoice not found.'], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'item' => $item,
+        ]);
+    }
+
+    public function invoicePdf(Request $request, int $id): Response|JsonResponse
+    {
+        return $this->invoicePdfKind($request, 'consultation', $id);
+    }
+
+    public function invoicePdfKind(Request $request, string $kind, int $id): Response|JsonResponse
+    {
+        $user = $this->customer($request);
+        $kind = CustomerBillingLedger::normalizeKind($kind);
+        $item = $this->ledger->find((int) $user->id, $kind, $id, false);
+
+        if (! $item || ! ($item['invoice_available'] ?? false)) {
+            return response()->json(['status' => 'error', 'message' => 'Invoice not available for this record.'], 404);
+        }
+
+        if ($kind === 'consultation') {
+            return $this->consultationInvoicePdf($user, $id);
+        }
+
+        if ($kind === 'additional_service') {
+            return $this->additionalServiceInvoicePdf($user, $id);
+        }
+
+        return response()->json(['status' => 'error', 'message' => 'Invoice not available for this record.'], 404);
+    }
+
+    private function consultationInvoicePdf(User $user, int $id): Response|JsonResponse
+    {
         $booking = Booking::query()
             ->where('user_id', $user->id)
             ->with(['professional.profile', 'customer.customerProfile'])
@@ -93,23 +113,8 @@ class MyBillingController extends Controller
         if (! $booking) {
             return response()->json(['status' => 'error', 'message' => 'Invoice not found.'], 404);
         }
-
-        return response()->json([
-            'status' => 'success',
-            'item' => $this->item($booking, detailed: true),
-        ]);
-    }
-
-    public function invoicePdf(Request $request, int $id): Response|JsonResponse
-    {
-        $user = $this->customer($request);
-        $booking = Booking::query()
-            ->where('user_id', $user->id)
-            ->with(['professional.profile', 'customer.customerProfile'])
-            ->find($id);
-
-        if (! $booking) {
-            return response()->json(['status' => 'error', 'message' => 'Invoice not found.'], 404);
+        if ($denied = $this->invoiceDeniedUnlessLive($booking->payment_environment ?? null)) {
+            return $denied;
         }
 
         $pdf = Pdf::loadView('customer.billing.invoice', [
@@ -121,40 +126,52 @@ class MyBillingController extends Controller
         return $pdf->download('invoice-'.$booking->id.'.pdf');
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function item(Booking $booking, bool $detailed = false): array
+    private function additionalServiceInvoicePdf(User $user, int $id): Response|JsonResponse
     {
-        $payload = [
-            'id' => (int) $booking->id,
-            'invoice_no' => 'INV-'.str_pad((string) $booking->id, 6, '0', STR_PAD_LEFT),
-            'service_name' => $booking->service_name,
-            'plan_type' => $booking->plan_type,
-            'session_type' => $booking->session_type,
-            'amount' => $booking->amount !== null ? round((float) $booking->amount, 2) : null,
-            'currency' => 'INR',
-            'payment_status' => $booking->payment_status,
-            'paid_status' => $booking->paid_status,
-            'is_mock_payment' => (bool) $booking->is_mock_payment,
-            'status' => $booking->status,
-            'created_at' => optional($booking->created_at)?->timezone('Asia/Kolkata')?->toIso8601String(),
-            'created_label' => optional($booking->created_at)?->timezone('Asia/Kolkata')?->format('j M Y'),
-            'professional' => $booking->professional ? [
-                'id' => (int) $booking->professional->id,
-                'name' => (string) $booking->professional->name,
-            ] : null,
-        ];
+        $service = AdditionalService::with(['professional', 'booking'])
+            ->where('id', $id)
+            ->where('user_id', $user->id)
+            ->where('consulting_status', 'done')
+            ->where('payment_status', 'paid')
+            ->first();
 
-        if ($detailed) {
-            $payload['booking_date'] = $booking->booking_date
-                ? substr((string) $booking->booking_date, 0, 10)
-                : null;
-            $payload['time_slot'] = $booking->time_slot;
-            $payload['sub_service_name'] = $booking->sub_service_name;
+        if (! $service) {
+            return response()->json(['status' => 'error', 'message' => 'Invoice not found.'], 404);
+        }
+        if ($denied = $this->invoiceDeniedUnlessLive($service->payment_environment ?? null)) {
+            return $denied;
         }
 
-        return $payload;
+        $invoiceNumber = 'INV-AS-'.str_pad((string) $service->id, 6, '0', STR_PAD_LEFT).'-'.date('Y');
+        $invoiceDate = now()->format('d M, Y');
+        $pricing = [
+            'base_price' => $service->getEffectiveBasePrice(),
+            'cgst' => $service->cgst ?? 0,
+            'sgst' => $service->sgst ?? 0,
+            'igst' => $service->igst ?? 0,
+            'total_price' => $service->getEffectiveTotalPrice(),
+        ];
+        $negotiationDetails = null;
+        if ($service->negotiation_status !== 'none') {
+            $negotiationDetails = [
+                'negotiation_status' => $service->negotiation_status,
+                'original_price' => $service->base_price,
+                'user_negotiated_price' => $service->user_negotiated_price,
+                'admin_final_price' => $service->admin_final_negotiated_price,
+            ];
+        }
+
+        $pdf = Pdf::loadView('customer.additional-services.invoice-pdf', [
+            'service' => $service,
+            'customer' => $user,
+            'professional' => $service->professional,
+            'invoice_number' => $invoiceNumber,
+            'invoice_date' => $invoiceDate,
+            'pricing' => $pricing,
+            'negotiation_details' => $negotiationDetails,
+        ]);
+
+        return $pdf->download('invoice-'.$invoiceNumber.'.pdf');
     }
 
     private function customer(Request $request): User
@@ -165,5 +182,21 @@ class MyBillingController extends Controller
         }
 
         return $user;
+    }
+
+    private function invoiceDeniedUnlessLive(?string $environment): ?JsonResponse
+    {
+        if (! Schema::hasColumn('bookings', 'payment_environment')) {
+            return null;
+        }
+
+        if (! PaymentEnvironment::isLiveFinancial($environment)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invoice is only available for verified live payments.',
+            ], 404);
+        }
+
+        return null;
     }
 }

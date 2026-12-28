@@ -13,7 +13,7 @@
             <h1 id="wj-closed-heading">Weight Journey</h1>
             <p class="yk-wj__lead">This tracker is unavailable right now.</p>
             <div class="yk-wj__actions">
-                <a class="yk-wj__btn" href="{{ route('tools.index') }}">Back to Tools</a>
+                <a class="yk-wj__btn" href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}">Back to Tools</a>
             </div>
         </section>
     </div>

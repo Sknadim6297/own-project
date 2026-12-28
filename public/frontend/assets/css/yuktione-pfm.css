@@ -1791,6 +1791,83 @@
     }
 }
 
+/* Issue #05 — Emergency Fund compact Tools header (Parenting Stress Check pattern) */
+.yk-pfm--ef-compact .yk-tool-shell__title-row .yk-tool-shell__icon,
+.yk-pfm--ef-compact .yk-tool-shell__eyebrow .yk-icon {
+    display: none;
+}
+
+.yk-pfm--ef-compact .yk-tool-shell__header h1 {
+    font-size: clamp(1.35rem, 1.1rem + 1.1vw, 1.85rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.yk-pfm--ef-compact .yk-tool-shell__sheet {
+    margin-top: 0;
+}
+
+.yk-pfm--ef-compact .yk-tool-shell__sheet > .yk-pfm__card {
+    margin-top: 0;
+    padding: 1.25rem 1.35rem 1.35rem;
+}
+
+.yk-pfm--ef-compact .yk-pfm__wizard-nav {
+    margin-bottom: 1rem;
+}
+
+.yk-ef__saved-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--yk-line);
+    border-radius: 16px;
+    background: var(--yk-cream-2, #f5f1eb);
+}
+
+.yk-ef__saved-panel-lead {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    font-weight: 600;
+    color: var(--yk-ink);
+}
+
+.yk-ef__saved-panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: center;
+}
+
+.yk-ef__saved-panel-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.yk-pfm--ef-compact .yk-pfm__chip-btn--primary {
+    border-color: #8a0f4d;
+    background: #8a0f4d;
+    color: #fff;
+}
+
+.yk-pfm--ef-compact .yk-pfm__chip-btn--primary:hover,
+.yk-pfm--ef-compact .yk-pfm__chip-btn--primary:focus-visible {
+    border-color: #6f0c3e;
+    background: #6f0c3e;
+    color: #fff;
+}
+
+@media (max-width: 430px) {
+    .yk-ef__saved-panel-actions .yk-pfm__chip-btn {
+        flex: 1 1 calc(50% - 0.45rem);
+        min-width: 0;
+    }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Task 41 � Debt & EMI Calculator single-page form (scoped; other PFM untouched) */
 /* -------------------------------------------------------------------------- */

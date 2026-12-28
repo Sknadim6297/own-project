@@ -137,6 +137,7 @@ class BookingConfirmation
             'professional_name' => $payload['professional_name'] ?? null,
             'service_name' => $payload['service_name'] ?? $booking?->service_name,
             'plan_type' => $payload['plan_type'] ?? $booking?->plan_type,
+            'is_sandbox_payment' => $payload['is_sandbox_payment'] ?? $booking?->is_sandbox_payment,
             'rate_id' => null,
             'bookings' => $payload['bookings'] ?? [],
             'amounts' => [
@@ -150,7 +151,12 @@ class BookingConfirmation
             'Order reference' => $booking?->razorpay_order_id,
             'Payment reference' => $booking?->payment_id,
             'Payment date & time' => self::timestamp($booking?->paid_date ?? $booking?->created_at),
-            'Payment gateway' => $booking?->is_mock_payment ? 'YuktiOne mock gateway (development only)' : 'Razorpay',
+            'Payment gateway' => match (true) {
+                (bool) ($booking?->is_mock_payment) => 'YuktiOne mock gateway (development only)',
+                (bool) ($booking?->is_sandbox_payment) => 'Cashfree Sandbox (test transaction)',
+                $booking?->payment_gateway === 'cashfree' => 'Cashfree',
+                default => 'Razorpay (historical)',
+            },
         ]);
     }
 
@@ -211,6 +217,7 @@ class BookingConfirmation
             'taxes' => $taxes,
             'total' => isset($amounts['total_with_gst']) ? (float) $amounts['total_with_gst'] : null,
             'is_mock' => $isMock,
+            'is_sandbox' => (bool) ($source['is_sandbox_payment'] ?? $booking?->is_sandbox_payment),
             'payment_status' => $paymentStatus,
             'invoice_url' => $booking ? route('user.billing.download', $booking->id) : null,
             'transaction' => array_filter(

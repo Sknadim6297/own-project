@@ -30,7 +30,7 @@
     <header class="yk-debtr__header">
         <div class="yk-debtr__wrap">
             <nav class="yk-debtr__crumbs" aria-label="Breadcrumb">
-                <a href="{{ route('tools.index') }}"><span aria-hidden="true">←</span> Back to Tools</a>
+                <a href="{{ $toolsCatalogBackUrl ?? \App\Support\Tools\ToolsCatalogReturn::backHref(request()) }}"><span aria-hidden="true">←</span> Back to Tools</a>
                 <span aria-hidden="true">/</span>
                 <a href="{{ route('tools.pfm') }}">Money &amp; Finance</a>
                 <span aria-hidden="true">/</span>

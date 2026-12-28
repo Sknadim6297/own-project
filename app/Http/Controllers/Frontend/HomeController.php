@@ -543,38 +543,7 @@ class HomeController extends Controller
             
             $period = CarbonPeriod::create($startDate, $endDate);
             
-            // Get weekdays available for this month from slots (new structure)
-            $availableWeekdays = collect();
-            
-            if ($availability->slots && $availability->slots->count() > 0) {
-                foreach ($availability->slots as $slot) {
-                    if ($slot->weekday) {
-                        $weekday = strtolower($slot->weekday);
-                        if (isset($dayMap[$weekday])) {
-                            $availableWeekdays->push($dayMap[$weekday]);
-                        }
-                    }
-                }
-            } else {
-                // Fallback to old weekdays field if no slots
-                $decoded = $availability->weekdays;
-                if (is_string($decoded)) {
-                    $decoded = json_decode($decoded);
-                    if (is_string($decoded)) {
-                        $decoded = json_decode($decoded);
-                    }
-                }
-                
-                if (is_array($decoded)) {
-                    foreach ($decoded as $day) {
-                        if (isset($dayMap[strtolower($day)])) {
-                            $availableWeekdays->push($dayMap[strtolower($day)]);
-                        }
-                    }
-                }
-            }
-            
-            $isoDays = $availableWeekdays->unique()->toArray();
+            $isoDays = $this->availabilityWeekdaysForEnabledDates($availability, $dayMap);
 
             foreach ($period as $date) {
                 if (in_array($date->dayOfWeekIso, $isoDays)) {
@@ -716,35 +685,7 @@ class HomeController extends Controller
             
             $period = \Carbon\CarbonPeriod::create($startDate, $endDate);
             
-            // Get weekdays available for this month from slots (new structure)
-            $availableWeekdays = collect();
-            
-            if ($availability->slots && $availability->slots->count() > 0) {
-                foreach ($availability->slots as $slot) {
-                    if ($slot->weekday) {
-                        $weekday = strtolower($slot->weekday);
-                        if (isset($dayMap[$weekday])) {
-                            $availableWeekdays->push($dayMap[$weekday]);
-                        }
-                    }
-                }
-            } else {
-                // Fallback to old weekdays field if no slots
-                $decoded = json_decode($availability->weekdays);
-                if (is_string($decoded)) {
-                    $decoded = json_decode($decoded);
-                }
-                
-                if (is_array($decoded)) {
-                    foreach ($decoded as $day) {
-                        if (isset($dayMap[strtolower($day)])) {
-                            $availableWeekdays->push($dayMap[strtolower($day)]);
-                        }
-                    }
-                }
-            }
-            
-            $isoDays = $availableWeekdays->unique()->toArray();
+            $isoDays = $this->availabilityWeekdaysForEnabledDates($availability, $dayMap);
 
             // AJAX weekdays processed
 
@@ -797,6 +738,30 @@ class HomeController extends Controller
 
     //     return response()->json(['slots' => $availability->slots]);
     // }
+
+    /**
+     * A recovered Cashfree order may resume only the checkout that matches the current selection.
+     *
+     * @param  array<string, mixed>|null  $bookingData
+     */
+    private function forgetStaleConsultationCheckout(mixed $bookingData): void
+    {
+        $orderRef = (string) (session('checkout_merchant_order_id') ?? session('razorpay_order_id') ?? '');
+        if ($orderRef === '') {
+            return;
+        }
+        if (! is_array($bookingData)) {
+            session()->forget(['checkout_merchant_order_id', 'razorpay_order_id']);
+
+            return;
+        }
+
+        $intent = app(\App\Services\Payments\ConsultationCheckoutIntents::class)->intentByOrderReference($orderRef);
+        $quote = is_array($intent?->quote_snapshot['booking_data'] ?? null) ? $intent->quote_snapshot['booking_data'] : [];
+        if ($quote === [] || ! app(\App\Services\Mobile\ExpertBookingCatalog::class)->selectionMatches($quote, $bookingData)) {
+            session()->forget(['checkout_merchant_order_id', 'razorpay_order_id']);
+        }
+    }
 
     private function consultationBlockReason(int $professionalId): ?string
     {
@@ -894,6 +859,15 @@ class HomeController extends Controller
                 ], 422);
             }
 
+            try {
+                $bookingData = $catalog->validatePicks($professionalId, $rate, $bookingData);
+            } catch (ValidationException $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => collect($e->errors())->flatten()->first() ?: 'Please choose another available time.',
+                ], 422);
+            }
+
             // Never trust client-supplied total_amount for checkout.
             $amounts = $catalog->amounts($rate);
             if ($amounts['total'] < 1) {
@@ -920,7 +894,11 @@ class HomeController extends Controller
                     $mockDraft['mock_details'] = \Illuminate\Support\Arr::except($previous['mock_details'], 'quoted_total');
                 }
             }
-            session()->forget('booking_details_carry');
+            session()->forget([
+                'booking_details_carry',
+                'checkout_merchant_order_id',
+                'razorpay_order_id',
+            ]);
 
             session([
                 'booking_data' => [
@@ -1107,7 +1085,20 @@ class HomeController extends Controller
                 ->with('error', 'No booking information found. Your confirmation session may have expired.');
         }
 
-        return view('customer.booking.success', ['showFooter' => false]);
+        $serviceId = (int) ($payload['service_id'] ?? 0);
+        if ($serviceId < 1 && ! empty($payload['professional_id'])) {
+            $professionalService = ProfessionalService::query()
+                ->where('professional_id', (int) $payload['professional_id'])
+                ->first();
+            $serviceId = (int) ($professionalService?->service_id ?? 0);
+        }
+        $bookingId = (int) ($payload['booking_id'] ?? 0);
+        $mcqQuestions = $serviceId > 0
+            ? ServiceMCQ::pendingForBooking($serviceId, $bookingId, (int) Auth::guard('user')->id())
+            : collect();
+        $showFooter = false;
+
+        return view('customer.booking.success', compact('mcqQuestions', 'serviceId', 'bookingId', 'showFooter'));
     }
 
     public function booking()
@@ -1123,6 +1114,7 @@ class HomeController extends Controller
             SavedConsultationDraft::restoreInto((int) $customer->id);
         }
         $bookingData = session('booking_data');
+        $this->forgetStaleConsultationCheckout($bookingData);
         $bookingQuote = null;
         $bookingError = null;
         $slotProblem = null;
@@ -1281,5 +1273,46 @@ class HomeController extends Controller
             'services' => [],
             'groups' => $payload['groups'] ?? [],
         ]);
+    }
+
+    /**
+     * Weekdays used to build profile/AJAX enabled dates (matches ExpertBookingCatalog when slots omit weekday).
+     *
+     * @param  array<string, int>  $dayMap
+     * @return list<int>
+     */
+    private function availabilityWeekdaysForEnabledDates(Availability $availability, array $dayMap): array
+    {
+        $availableWeekdays = collect();
+
+        if ($availability->slots && $availability->slots->count() > 0) {
+            foreach ($availability->slots as $slot) {
+                if ($slot->weekday) {
+                    $weekday = strtolower($slot->weekday);
+                    if (isset($dayMap[$weekday])) {
+                        $availableWeekdays->push($dayMap[$weekday]);
+                    }
+                }
+            }
+        }
+
+        if ($availableWeekdays->isEmpty()) {
+            $decoded = $availability->weekdays;
+            if (is_string($decoded)) {
+                $decoded = json_decode($decoded);
+                if (is_string($decoded)) {
+                    $decoded = json_decode($decoded);
+                }
+            }
+
+            foreach ((array) $decoded as $day) {
+                $day = strtolower((string) $day);
+                if (isset($dayMap[$day])) {
+                    $availableWeekdays->push($dayMap[$day]);
+                }
+            }
+        }
+
+        return $availableWeekdays->unique()->values()->all();
     }
 }
