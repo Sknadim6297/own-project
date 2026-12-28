@@ -173,19 +173,19 @@
                 </div>
 
                 <p class="yk-gratitude__private" role="status">{!! $lockSvg !!} Private · Only you can see this entry</p>
-            </form>
 
-            <div class="yk-gratitude__cta" data-gratitude-cta>
-                <div class="yk-gratitude__cta-inner">
-                    <p data-gratitude-progress>Fill any one card. That is enough.</p>
-                    @if (!$editing)
-                        <a class="yk-gratitude__history-dock" href="{{ route('tools.psychology.gratitude.history') }}">History</a>
-                    @endif
-                    <button class="yk-gratitude__save yk-gratitude__save--dock" type="submit" form="gratitude-form" data-gratitude-save disabled>
-                        {{ $editing ? 'Save changes' : 'Save today' }}
-                    </button>
+                <div class="yk-gratitude__cta" data-gratitude-cta>
+                    <div class="yk-gratitude__cta-inner">
+                        <p data-gratitude-progress>Fill any one card. That is enough.</p>
+                        @if (!$editing)
+                            <a class="yk-gratitude__history-dock" href="{{ route('tools.psychology.gratitude.history') }}">History</a>
+                        @endif
+                        <button class="yk-gratitude__save yk-gratitude__save--dock" type="submit" data-gratitude-save disabled>
+                            {{ $editing ? 'Save changes' : 'Save today' }}
+                        </button>
+                    </div>
                 </div>
-            </div>
+            </form>
         @endif
     </div>
 </main>

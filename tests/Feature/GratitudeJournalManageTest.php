@@ -46,7 +46,7 @@ class GratitudeJournalManageTest extends TestCase
             ->assertSee('Day streak')
             ->assertSee('Days written')
             ->assertSee('Notes in your jar')
-            ->assertSee('data-gratitude-history-cta', false)
+            ->assertSee('data-gratitude-history-actions', false)
             ->assertSee('Download')
             ->assertSee('Write today')
             ->assertSee('My milestones')
@@ -71,6 +71,8 @@ class GratitudeJournalManageTest extends TestCase
         $this->actingAs($member, 'user')
             ->get(route('tools.psychology.gratitude.history.all'))
             ->assertOk()
+            ->assertSee('data-gratitude-history-all-actions', false)
+            ->assertSee('yk-gratitude-history-all__topbar', false)
             ->assertSee('All gratitude entries')
             ->assertSee('Tea')
             ->assertSee('Walk')
@@ -94,7 +96,7 @@ class GratitudeJournalManageTest extends TestCase
             ->assertOk()
             ->assertSee('Your jar is empty')
             ->assertSee('Write your first note')
-            ->assertSee('data-gratitude-history-cta', false)
+            ->assertSee('data-gratitude-history-actions', false)
             ->assertDontSee('View all')
             ->assertDontSee('View Older Entries');
 

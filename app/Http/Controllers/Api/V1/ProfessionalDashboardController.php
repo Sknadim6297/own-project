@@ -10,12 +10,14 @@ use App\Models\Booking;
 use App\Models\BookingChat;
 use App\Models\BookingTimedate;
 use App\Models\Professional;
+use App\Models\ProfessionalRejection;
 use App\Models\ProfessionalOtherInformation;
 use App\Models\ProfessionalPlanPurchase;
 use App\Models\ProfessionalService;
 use App\Models\Profile;
 use App\Models\Rate;
 use App\Models\RequestedService;
+use App\Services\Dashboard\ProfessionalDashboardStats;
 use App\Services\ExpertCategoryRegistry;
 use App\Services\Mobile\ExpertBookingCatalog;
 use Carbon\Carbon;
@@ -32,61 +34,10 @@ class ProfessionalDashboardController extends Controller
     {
         $professional = $this->professional($request);
         $professionalId = $professional->id;
-        $yesterday = Carbon::now()->subDay();
-        $today = Carbon::today();
 
-        $bookingsQuery = Booking::query()->where('professional_id', $professionalId);
-
-        $pendingSessionCount = BookingTimedate::query()
-            ->whereHas('booking', fn ($q) => $q->where('professional_id', $professionalId))
-            ->where('status', 'pending')
-            ->count();
-
-        $todayPendingSessionCount = BookingTimedate::query()
-            ->whereHas('booking', fn ($q) => $q->where('professional_id', $professionalId))
-            ->where('status', 'pending')
-            ->whereDate('date', $today)
-            ->count();
-
-        $upcomingPendingSessionCount = BookingTimedate::query()
-            ->whereHas('booking', fn ($q) => $q->where('professional_id', $professionalId))
-            ->where('status', 'pending')
-            ->whereDate('date', '>', $today)
-            ->count();
-
-        $professional->loadMissing('profile');
-        $blockReason = app(ExpertCategoryRegistry::class)->bookingBlockReason($professional);
-        $approved = $professional->status === 'accepted';
-        $active = (bool) $professional->active;
-        $hasServices = ProfessionalService::where('professional_id', $professionalId)->exists();
-        $hasRates = Rate::where('professional_id', $professionalId)->exists();
-        $hasAvailability = Availability::where('professional_id', $professionalId)->exists();
-        $hasRequestedServices = (Schema::hasTable('professional_other_informations')
-                && ProfessionalOtherInformation::where('professional_id', $professionalId)->exists())
-            || (Schema::hasTable('requested_services')
-                && RequestedService::where('professional_id', $professionalId)->exists());
-
-        $margin = (float) ($professional->margin ?? 0);
-        $shareFactor = max(0, 100 - $margin) / 100;
-        $paidBookings = Booking::query()
-            ->where('professional_id', $professionalId)
-            ->where('payment_status', 'paid');
-        $bookingEarnings = round(((float) (clone $paidBookings)->sum('amount')) * $shareFactor, 2);
-        $additionalEarnings = 0.0;
-        if (Schema::hasTable('additional_services')) {
-            $additionalEarnings = (float) AdditionalService::query()
-                ->where('professional_id', $professionalId)
-                ->where('payment_status', 'paid')
-                ->sum('professional_final_amount');
-        }
-        $monthStart = Carbon::now()->startOfMonth();
-        $previousMonthStart = Carbon::now()->subMonthNoOverflow()->startOfMonth();
-        $previousMonthEnd = Carbon::now()->subMonthNoOverflow()->endOfMonth();
-        $currentMonthEarnings = round(((float) (clone $paidBookings)->where('created_at', '>=', $monthStart)->sum('amount')) * $shareFactor, 2);
-        $previousMonthEarnings = round(((float) (clone $paidBookings)->whereBetween('created_at', [$previousMonthStart, $previousMonthEnd])->sum('amount')) * $shareFactor, 2);
-        $changePercent = $previousMonthEarnings > 0
-            ? round((($currentMonthEarnings - $previousMonthEarnings) / $previousMonthEarnings) * 100, 1)
-            : 0.0;
+        $statsService = app(ProfessionalDashboardStats::class);
+        $statsService->pruneExpiredNotifications($professional);
+        $stats = $statsService->for($professional, $request->getSchemeAndHttpHost());
 
         $activePlan = Schema::hasTable('professional_plan_purchases')
             ? ProfessionalPlanPurchase::getActivePlanForProfessional($professionalId)
@@ -110,55 +61,7 @@ class ProfessionalDashboardController extends Controller
                 ->sum(fn (AdminProfessionalChat $chat) => $chat->getUnreadCountForUser('professional', $professionalId));
         }
 
-        return response()->json([
-            'status' => 'success',
-            'professional' => [
-                'id' => $professional->id,
-                'name' => $professional->name,
-                'email' => $professional->email,
-                'status' => $professional->status,
-                'active' => $active,
-                'approval_label' => $approved && $active ? 'Approved' : ucfirst((string) $professional->status),
-                'photo' => $professional->profile?->photo,
-                'photo_url' => $this->photoUrl($professional->profile?->photo),
-            ],
-            'eligibility' => [
-                'approved' => $approved,
-                'active' => $active,
-                'booking_eligible' => $blockReason === null,
-                'publicly_visible' => $approved && $active && $blockReason === null,
-                'booking_block_reason' => $blockReason,
-                'preview_label' => $blockReason ? 'Not booking eligible' : 'Booking eligible',
-                'preview_detail' => $blockReason,
-            ],
-            'counts' => [
-                'total_bookings' => (clone $bookingsQuery)->count(),
-                'new_bookings_24h' => (clone $bookingsQuery)->where('created_at', '>=', $yesterday)->count(),
-                'active_clients' => (clone $bookingsQuery)->distinct('user_id')->count('user_id'),
-                'pending_sessions' => $pendingSessionCount,
-                'pending_sessions_today' => $todayPendingSessionCount,
-                'pending_sessions_upcoming' => $upcomingPendingSessionCount,
-            ],
-            'earnings' => [
-                'amount' => round($bookingEarnings + $additionalEarnings, 2),
-                'currency' => 'INR',
-                'current_month' => $currentMonthEarnings,
-                'previous_month' => $previousMonthEarnings,
-                'change_percent' => $changePercent,
-                'has_previous_month' => $previousMonthEarnings > 0,
-            ],
-            'setup' => [
-                'has_services' => $hasServices,
-                'has_rates' => $hasRates,
-                'has_availability' => $hasAvailability,
-                'has_requested_services' => $hasRequestedServices,
-                'complete' => $hasServices && $hasRates && $hasAvailability && $hasRequestedServices,
-            ],
-            'margins' => [
-                'main' => $margin,
-                'service_request' => (float) ($professional->service_request_margin ?? $margin),
-                'negotiation_offset' => (float) ($professional->service_request_offset ?? 0),
-            ],
+        return response()->json(array_merge(['status' => 'success'], $stats, [
             'subscription' => [
                 'has_active_plan' => (bool) $activePlan,
                 'plan_name' => $activePlan?->plan_name,
@@ -170,7 +73,7 @@ class ProfessionalDashboardController extends Controller
             'chat_unread_count' => $bookingUnread + $adminUnread,
             'booking_chat_unread_count' => $bookingUnread,
             'admin_chat_unread_count' => $adminUnread,
-        ]);
+        ]));
     }
 
     public function showProfile(Request $request): JsonResponse
@@ -644,11 +547,20 @@ class ProfessionalDashboardController extends Controller
     {
         $professional = $this->professional($request);
 
-        return response()->json([
+        $payload = [
             'status' => 'success',
             'application_status' => $professional->status,
             'active' => (bool) $professional->active,
-        ]);
+        ];
+
+        if ($professional->status === 'rejected') {
+            $payload['rejection_reason'] = ProfessionalRejection::query()
+                ->where('professional_id', $professional->id)
+                ->latest('created_at')
+                ->value('reason');
+        }
+
+        return response()->json($payload);
     }
 
     private function professional(Request $request): Professional

@@ -3,6 +3,7 @@
 namespace App\Services\Professional;
 
 use App\Models\Booking;
+use App\Models\BookingChat;
 use App\Models\BookingTimedate;
 use App\Models\McqAnswer;
 use App\Models\Professional;
@@ -35,8 +36,22 @@ class ProfessionalBookingManager
         $perPage = min(max((int) $request->input('per_page', 15), 1), 50);
         $page = $query->orderByDesc('booking_date')->paginate($perPage)->withQueryString();
 
+        $unreadByBooking = BookingChat::query()
+            ->whereIn('booking_id', $page->getCollection()->pluck('id'))
+            ->where('sender_type', 'customer')
+            ->where('is_read', false)
+            ->selectRaw('booking_id, count(*) as unread')
+            ->groupBy('booking_id')
+            ->pluck('unread', 'booking_id');
+
         return [
-            'bookings' => $page->getCollection()->map(fn (Booking $booking) => $this->presentListItem($booking))->values()->all(),
+            'bookings' => $page->getCollection()
+                ->map(fn (Booking $booking) => [
+                    ...$this->presentListItem($booking),
+                    'chat_unread_count' => (int) ($unreadByBooking[$booking->id] ?? 0),
+                ])
+                ->values()
+                ->all(),
             'plan_types' => Booking::where('professional_id', $professional->id)
                 ->whereNotNull('plan_type')
                 ->where('plan_type', '!=', '')
@@ -113,8 +128,11 @@ class ProfessionalBookingManager
     public function presentListItem(Booking $booking): array
     {
         $timedates = $booking->timedates ?? collect();
+        $today = Carbon::today();
         $next = $timedates
-            ->filter(fn ($timedate) => Carbon::parse($timedate->date)->isFuture())
+            ->filter(fn ($timedate) => strtolower((string) $timedate->status) !== 'completed'
+                && ! BookingTimedate::isReleasedStatus($timedate->status)
+                && Carbon::parse($timedate->date)->startOfDay()->gte($today))
             ->sortBy('date')
             ->first();
         $status = $this->displayStatus($booking);
@@ -133,8 +151,11 @@ class ProfessionalBookingManager
             'next_session_slot' => $next?->time_slot,
             'amount' => $booking->amount !== null ? (float) $booking->amount : null,
             'payment_status' => $booking->payment_status,
+            'is_mock_payment' => (bool) $booking->is_mock_payment,
             'status' => $status,
             'status_label' => $this->statusLabel($status),
+            'sessions_total' => $timedates->count(),
+            'sessions_completed' => $timedates->filter(fn ($timedate) => $timedate->status === 'completed')->count(),
             'meeting_link' => $this->meetingLink($booking),
             'remarks' => $booking->remarks,
             'professional_document' => $this->documentMeta($booking->professional_documents),
@@ -149,6 +170,7 @@ class ProfessionalBookingManager
     public function presentDetails(Booking $booking): array
     {
         $booking->loadMissing(['timedates', 'customer', 'service', 'subService']);
+        $bookingLocked = in_array(strtolower((string) $booking->status), ['cancelled', 'canceled', 'refunded', 'failed'], true);
 
         return [
             ...$this->presentListItem($booking),
@@ -176,7 +198,8 @@ class ProfessionalBookingManager
                 'reschedule_approved_at' => $booking->reschedule_approved_at,
                 'remarks_for_professional' => $booking->remarks_for_professional,
             ],
-            'sessions' => $booking->timedates->map(function (BookingTimedate $timedate) {
+            'can_update_sessions' => ! $bookingLocked,
+            'sessions' => $booking->timedates->sortBy('date')->map(function (BookingTimedate $timedate) use ($bookingLocked) {
                 $slots = array_values(array_filter(array_map('trim', explode(',', (string) $timedate->time_slot))));
 
                 return [
@@ -186,7 +209,7 @@ class ProfessionalBookingManager
                     'status' => $timedate->status ?: 'pending',
                     'remarks' => $timedate->remarks,
                     'meeting_link' => $timedate->meeting_link,
-                    'can_update' => ! BookingTimedate::isReleasedStatus($timedate->status),
+                    'can_update' => ! $bookingLocked && ! BookingTimedate::isReleasedStatus($timedate->status),
                 ];
             })->values()->all(),
             'allowed_session_statuses' => ['pending', 'completed'],
@@ -273,18 +296,25 @@ class ProfessionalBookingManager
             throw new ProfessionalModuleException('No document was uploaded.', 422);
         }
 
-        if ($booking->professional_documents) {
-            $oldPath = storage_path('app/public/'.$booking->professional_documents);
-            if (is_file($oldPath)) {
-                unlink($oldPath);
-            }
-        }
-
+        $oldPath = $booking->professional_documents;
+        $wasUpdate = filled($oldPath);
         $filename = time().'_'.uniqid().'_'.str_replace(' ', '_', $file->getClientOriginalName());
         $filePath = $file->storeAs('uploads/documents', $filename, 'public');
-        $wasUpdate = filled($booking->professional_documents);
-        $booking->professional_documents = $filePath;
-        $booking->save();
+        if (! $filePath) {
+            throw new ProfessionalModuleException('The document could not be stored. Your existing document was kept.', 500);
+        }
+
+        try {
+            $booking->professional_documents = $filePath;
+            $booking->save();
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($filePath);
+            throw new ProfessionalModuleException('The document could not be saved. Your existing document was kept.', 500);
+        }
+
+        if ($wasUpdate && $oldPath !== $filePath && ! str_contains((string) $oldPath, '..')) {
+            Storage::disk('public')->delete($oldPath);
+        }
 
         return [
             'success' => true,
@@ -343,8 +373,8 @@ class ProfessionalBookingManager
             throw new ProfessionalModuleException('Cancelled sessions cannot be updated.', 422);
         }
 
-        $slots = explode(',', (string) $timedate->time_slot);
-        if (! in_array($validated['slot'], $slots, false)) {
+        $slots = array_map('trim', explode(',', (string) $timedate->time_slot));
+        if (! in_array(trim($validated['slot']), $slots, true)) {
             throw new ProfessionalModuleException('Slot not found in booking.', 422);
         }
 
@@ -354,7 +384,8 @@ class ProfessionalBookingManager
         $timedate->save();
 
         $booking = $booking->fresh(['timedates']);
-        if ($validated['status'] === 'completed' && ! $alreadyCompleted) {
+        $newlyCompleted = $validated['status'] === 'completed' && ! $alreadyCompleted;
+        if ($newlyCompleted) {
             $mcqAnswers = McqAnswer::where('user_id', $booking->user_id)
                 ->where('service_id', $booking->service_id)
                 ->whereNull('booking_id')
@@ -367,7 +398,7 @@ class ProfessionalBookingManager
 
         $allCompleted = $booking->timedates->isNotEmpty()
             && $booking->timedates->every(fn ($td) => strtolower((string) $td->status) === 'completed');
-        if ($allCompleted && (string) $booking->payment_status === 'paid') {
+        if ($newlyCompleted && $allCompleted && (string) $booking->payment_status === 'paid') {
             try {
                 $this->rewards->onExpertBookingFullyCompleted((int) $booking->id);
             } catch (\Throwable $exception) {
