@@ -54,7 +54,12 @@ class GratitudeJournalCompleteTest extends TestCase
             ->assertSee('New')
             ->assertSee(route('tools.psychology.gratitude'), false)
             ->assertSee('History')
+            ->assertSee('data-gratitude-complete-history', false)
             ->assertSee(route('tools.psychology.gratitude.history'), false)
+            ->assertSee('data-gratitude-complete-actions', false)
+            ->assertDontSee('yk-gratitude-complete__cta', false)
+            ->assertDontSee('Book a private session')
+            ->assertDontSee('Need someone to listen')
             ->assertDontSee('Coming with the next update')
             ->assertSee('yuktione-gratitude.css', false)
             ->assertDontSee('Sunshine example', false);

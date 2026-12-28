@@ -124,6 +124,15 @@
                             {{ $nextMilestone['count'] - $dashboard['notes'] }} more note{{ $nextMilestone['count'] - $dashboard['notes'] === 1 ? '' : 's' }} to unlock “{{ $nextMilestone['title'] }}”
                         </p>
                     @endif
+
+                    <a
+                        class="yk-gratitude-complete__content-history"
+                        href="{{ route('tools.psychology.gratitude.history') }}"
+                        data-gratitude-complete-history
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        History
+                    </a>
                 </div>
             </div>
 
@@ -142,29 +151,16 @@
                 </aside>
             @endif
 
-            <aside class="yk-gratitude-complete__support">
-                <p>
-                    {{ $needsCare ? 'Feeling heavy today?' : 'Need someone to listen?' }}
-                    <span>{{ $needsCare ? 'Sometimes it helps to talk it through. A YuktiOne psychologist is here for you, privately.' : 'Talk privately with a YuktiOne psychologist. No judgement, just support.' }}</span>
-                </p>
-                <a href="{{ $psychologistsUrl }}" target="_blank" rel="noopener">Book a private session <span aria-hidden="true">→</span></a>
-            </aside>
+            <div class="yk-gratitude-complete__actions" data-gratitude-complete-actions>
+                <span class="yk-gratitude-complete__saved">Saved for {{ \Carbon\Carbon::parse($datetime)->timezone(\App\Services\GratitudeJournal::TIMEZONE)->format('j M') }}</span>
+                <a class="yk-gratitude-complete__action" href="{{ route('tools.psychology.gratitude.edit', $entry->id) }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg> Edit
+                </a>
+                <a class="yk-gratitude-complete__action is-primary" href="{{ route('tools.psychology.gratitude') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New
+                </a>
+            </div>
         </section>
-    </div>
-
-    <div class="yk-gratitude__cta yk-gratitude-complete__cta">
-        <div class="yk-gratitude__cta-inner">
-            <span class="yk-gratitude-complete__saved">Saved for {{ \Carbon\Carbon::parse($datetime)->timezone(\App\Services\GratitudeJournal::TIMEZONE)->format('j M') }}</span>
-            <a class="yk-gratitude-complete__action" href="{{ route('tools.psychology.gratitude.edit', $entry->id) }}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg> Edit
-            </a>
-            <a class="yk-gratitude-complete__action" href="{{ route('tools.psychology.gratitude.history') }}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> History
-            </a>
-            <a class="yk-gratitude-complete__action is-primary" href="{{ route('tools.psychology.gratitude') }}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New
-            </a>
-        </div>
     </div>
 </main>
 @endsection

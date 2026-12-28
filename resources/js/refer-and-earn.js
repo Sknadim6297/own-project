@@ -204,3 +204,66 @@ function initializeReferralSharing(root) {
 }
 
 document.querySelectorAll('[data-refer-earn]').forEach(initializeReferralSharing);
+
+document.querySelectorAll('[data-refer-earn]').forEach(root => {
+    const screens = [...root.parentElement.querySelectorAll('[data-refer-screen]')];
+    const beforeLaunch = root.parentElement.querySelector('[data-before-launch]');
+    const soon = root.querySelector('[data-soon]');
+    const customerBody = root.querySelector('[data-customer-body]');
+    const hiddenNote = root.querySelector('[data-hidden-note]');
+    const adminShow = root.querySelector('[data-admin-show]');
+    const friendInput = root.querySelector('[data-admin-friend]');
+    const inviterInput = root.querySelector('[data-admin-inviter]');
+    const preview = root.querySelector('[data-admin-preview]');
+    const toast = root.querySelector('[data-refer-earn-status]');
+    let toastTimer;
+
+    function showPreviewToast(message) {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.classList.add('re-on');
+        toastTimer = setTimeout(() => toast.classList.remove('re-on'), 1400);
+    }
+
+    screens.forEach(button => {
+        button.addEventListener('click', () => {
+            screens.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+            root.querySelectorAll('.re-screen').forEach(screen => {
+                screen.hidden = screen.id !== `re-s${button.dataset.referScreen}`;
+            });
+            window.scrollTo(0, 0);
+        });
+    });
+
+    beforeLaunch?.addEventListener('click', () => {
+        const enabled = beforeLaunch.getAttribute('aria-pressed') !== 'true';
+        beforeLaunch.setAttribute('aria-pressed', String(enabled));
+        soon.hidden = !enabled;
+    });
+
+    root.querySelector('[data-credit-toggle]')?.addEventListener('click', event => {
+        const enabled = event.currentTarget.getAttribute('aria-pressed') !== 'true';
+        event.currentTarget.setAttribute('aria-pressed', String(enabled));
+        root.querySelector('[data-credit-discount]').hidden = !enabled;
+        root.querySelector('[data-credit-pay]').textContent = enabled ? '₹899' : '₹999';
+    });
+
+    adminShow?.addEventListener('click', () => {
+        const enabled = adminShow.getAttribute('aria-pressed') !== 'true';
+        adminShow.setAttribute('aria-pressed', String(enabled));
+        customerBody.hidden = !enabled;
+        hiddenNote.hidden = enabled;
+    });
+
+    function updateRewards() {
+        const friend = `₹${Number(friendInput.value) || 0}`;
+        const inviter = `₹${Number(inviterInput.value) || 0}`;
+        root.querySelectorAll('[data-friend-reward]').forEach(element => element.textContent = friend);
+        root.querySelectorAll('[data-inviter-reward]').forEach(element => element.textContent = inviter);
+        preview.innerHTML = `Customers will see: <b>“Give ${friend}, get ${inviter}”</b>, valid on sessions, tools and programmes.`;
+    }
+
+    friendInput?.addEventListener('input', updateRewards);
+    inviterInput?.addEventListener('input', updateRewards);
+    root.querySelector('[data-admin-save]')?.addEventListener('click', () => showPreviewToast('Settings saved'));
+});

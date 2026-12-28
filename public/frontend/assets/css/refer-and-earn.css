@@ -1,3 +1,8 @@
+body {
+    margin: 0;
+    font-family: "DM Sans", system-ui, sans-serif;
+}
+
 .refer-earn {
     --mag: #9e1452;
     --mag2: #c2246f;
@@ -18,6 +23,63 @@
 
 .refer-earn * {
     box-sizing: border-box;
+}
+
+.refer-earn .re-screen[hidden] {
+    display: none;
+}
+
+.re-demo {
+    --mag: #9e1452;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    background: #241c27;
+    color: #fff;
+    font: 400 16px/normal "DM Sans", system-ui, sans-serif;
+}
+
+.re-demo span {
+    margin-right: 6px;
+    font-size: 12px;
+    opacity: .7;
+}
+
+.re-demo button {
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255,255,255,.1);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.re-demo button[aria-pressed="true"] {
+    background: #fff;
+    color: var(--mag);
+}
+
+.refer-earn .re-hidden-note {
+    padding: 40px 20px;
+    border: 2px dashed #d9d3dc;
+    border-radius: 20px;
+    background: #fff;
+    color: var(--soft);
+    text-align: center;
+}
+
+.refer-earn .re-hidden-note b {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--ink);
+    font-size: 18px;
 }
 
 .refer-earn h1,
@@ -662,6 +724,222 @@
     color: var(--mag);
 }
 
+.refer-earn .re-book {
+    max-width: 520px;
+    margin: 20px auto;
+}
+
+.refer-earn .re-book h3 {
+    margin-bottom: 14px;
+}
+
+.refer-earn .re-exp {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.refer-earn .re-exp .re-av {
+    width: 52px;
+    height: 52px;
+    background: #7a5af5;
+    font-size: 20px;
+}
+
+.refer-earn .re-muted {
+    color: var(--soft);
+    font-size: 13px;
+}
+
+.refer-earn .re-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 9px 0;
+    font-size: 15px;
+}
+
+.refer-earn .re-row.re-tot {
+    margin-top: 6px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.refer-earn .re-credit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 14px 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--greenbg);
+}
+
+.refer-earn .re-credit b {
+    display: block;
+}
+
+.refer-earn .re-credit small {
+    color: var(--soft);
+}
+
+.refer-earn .re-credit > div {
+    flex: 1;
+}
+
+.refer-earn .re-sw {
+    position: relative;
+    width: 46px;
+    height: 26px;
+    flex: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--green);
+}
+
+.refer-earn .re-sw:after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 23px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left .2s;
+}
+
+.refer-earn .re-sw[aria-pressed="false"] {
+    background: #c9c5cd;
+}
+
+.refer-earn .re-sw[aria-pressed="false"]:after {
+    left: 3px;
+}
+
+.refer-earn .re-disc {
+    color: var(--green);
+}
+
+.refer-earn .re-pay {
+    width: 100%;
+    margin-top: 14px;
+    padding: 14px;
+}
+
+.refer-earn .re-adm {
+    max-width: 780px;
+    margin: 10px auto;
+}
+
+.refer-earn .re-adm h3 {
+    margin-bottom: 4px;
+}
+
+.refer-earn .re-sub {
+    margin: 0 0 16px;
+    color: var(--soft);
+    font-size: 13px;
+}
+
+.refer-earn .re-master {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 4px 0 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--sil);
+}
+
+.refer-earn .re-master b {
+    display: block;
+}
+
+.refer-earn .re-master small {
+    color: var(--soft);
+    font-size: 12px;
+}
+
+.refer-earn .re-seclabel {
+    margin: 16px 0 4px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.refer-earn .re-af {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+}
+
+.refer-earn .re-af b {
+    font-size: 15px;
+}
+
+.refer-earn .re-af small {
+    display: block;
+    margin-top: 2px;
+    color: var(--soft);
+    font-size: 12px;
+}
+
+.refer-earn .re-af .re-in {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+}
+
+.refer-earn .re-af .re-in span {
+    display: grid;
+    align-self: stretch;
+    place-items: center;
+    padding: 0 10px;
+    background: var(--sil);
+    color: var(--soft);
+    font-weight: 600;
+}
+
+.refer-earn .re-af input,
+.refer-earn .re-af select {
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    border: 0;
+    background: #fff;
+    color: var(--ink);
+    font: 600 15px "DM Sans";
+}
+
+.refer-earn .re-af select {
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+}
+
+.refer-earn .re-prev {
+    margin-top: 8px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--sil);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.refer-earn .re-admin-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+
 .refer-earn .re-land .re-manual {
     margin-top: 16px;
     padding-top: 14px;
@@ -776,5 +1054,9 @@
 
     .refer-earn .re-top h1 {
         font-size: 24px;
+    }
+
+    .refer-earn .re-af {
+        grid-template-columns: 1fr;
     }
 }
