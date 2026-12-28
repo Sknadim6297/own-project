@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Helpers\ImageHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\AdminProfessionalChat;
@@ -11,6 +12,7 @@ use App\Models\Booking;
 use App\Models\BookingChat;
 use App\Models\Professional;
 use App\Notifications\NewChatMessage;
+use App\Support\Chat\ChatPersonalInfoGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -63,6 +65,7 @@ class ProfessionalChatApiController extends Controller
                 'last_message' => $latest ? [
                     'id' => $latest->id,
                     'message' => $latest->message,
+                    'sender_type' => $latest->sender_type === Professional::class ? 'professional' : 'admin',
                     'sender_name' => $latest->sender_name,
                     'created_at' => $latest->created_at?->toIso8601String(),
                 ] : null,
@@ -74,53 +77,103 @@ class ProfessionalChatApiController extends Controller
     public function bookings(Request $request): JsonResponse
     {
         $professional = $this->professional($request);
+        $hasChats = Schema::hasTable('booking_chats');
+        $unreadOnly = $request->query('filter') === 'unread';
+        $notSystem = fn ($q) => $q->where('is_system_message', false)->orWhereNull('is_system_message');
 
         $query = Booking::query()
-            ->with(['timedates', 'service'])
-            ->where('professional_id', $professional->id)
-            ->orderByDesc('id');
+            ->select('bookings.*')
+            ->with(['service', 'user.customerProfile'])
+            ->where('professional_id', $professional->id);
 
-        if ($request->filled('search')) {
-            $search = (string) $request->query('search');
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
             $query->where(function ($inner) use ($search) {
                 $inner->where('customer_name', 'like', "%{$search}%")
-                    ->orWhere('service_name', 'like', "%{$search}%")
-                    ->orWhere('id', $search);
+                    ->orWhere('service_name', 'like', "%{$search}%");
+                if (preg_match('/^#?(\d+)$/', $search, $match)) {
+                    $inner->orWhere('id', (int) $match[1]);
+                }
             });
         }
 
-        $page = $query->paginate(20);
-        $conversations = collect($page->items())->map(function (Booking $booking) {
-            $last = null;
-            $unread = 0;
-            if (Schema::hasTable('booking_chats')) {
-                $last = BookingChat::query()->where('booking_id', $booking->id)->orderByDesc('id')->first();
-                $unread = BookingChat::query()
-                    ->where('booking_id', $booking->id)
+        if ($hasChats) {
+            $query->addSelect([
+                'last_chat_at' => BookingChat::query()
+                    ->selectRaw('max(created_at)')
+                    ->whereColumn('booking_id', 'bookings.id')
+                    ->where($notSystem),
+            ]);
+            if ($unreadOnly) {
+                $query->whereExists(fn ($exists) => $exists->selectRaw('1')
+                    ->from('booking_chats')
+                    ->whereColumn('booking_chats.booking_id', 'bookings.id')
                     ->where('sender_type', 'customer')
-                    ->where('is_read', false)
-                    ->count();
+                    ->where('is_read', false));
             }
+            $query->orderByRaw('last_chat_at IS NULL')->orderByDesc('last_chat_at');
+        } elseif ($unreadOnly) {
+            $query->whereRaw('1 = 0');
+        }
+
+        $page = $query->orderByDesc('bookings.id')->paginate(20);
+        $bookingIds = collect($page->items())->pluck('id');
+
+        $lastMessages = collect();
+        $unreadByBooking = collect();
+        if ($hasChats && $bookingIds->isNotEmpty()) {
+            $lastIds = BookingChat::query()
+                ->whereIn('booking_id', $bookingIds)
+                ->where($notSystem)
+                ->selectRaw('max(id) as id')
+                ->groupBy('booking_id')
+                ->pluck('id');
+            $lastMessages = BookingChat::query()->whereIn('id', $lastIds)->get()->keyBy('booking_id');
+            $unreadByBooking = BookingChat::query()
+                ->whereIn('booking_id', $bookingIds)
+                ->where('sender_type', 'customer')
+                ->where('is_read', false)
+                ->selectRaw('booking_id, count(*) as unread')
+                ->groupBy('booking_id')
+                ->pluck('unread', 'booking_id');
+        }
+
+        $host = $request->getSchemeAndHttpHost();
+        $conversations = collect($page->items())->map(function (Booking $booking) use ($lastMessages, $unreadByBooking, $host) {
+            $last = $lastMessages->get($booking->id);
+            $attachment = $last && filled($last->attachment) ? basename((string) $last->attachment) : null;
 
             return [
                 'booking_id' => $booking->id,
-                'customer_name' => $booking->customer_name,
+                'customer_name' => $booking->customer_name ?: $booking->user?->name,
+                'customer_avatar_url' => $this->customerAvatarUrl($booking, $host),
                 'service_name' => $booking->service_name ?: $booking->service?->name,
                 'status' => $booking->status,
                 'last_message' => $last ? [
                     'id' => $last->id,
                     'message' => $last->message,
                     'sender_type' => $last->sender_type,
-                    'has_attachment' => filled($last->attachment),
+                    'has_attachment' => $attachment !== null,
+                    'attachment_name' => $attachment,
+                    'attachment_is_image' => $attachment !== null
+                        && in_array(strtolower(pathinfo($attachment, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp'], true),
                     'created_at' => $last->created_at?->toIso8601String(),
                 ] : null,
-                'unread_count' => $unread,
+                'unread_count' => (int) ($unreadByBooking->get($booking->id) ?? 0),
             ];
         })->values();
 
+        $totalUnread = $hasChats
+            ? BookingChat::query()
+                ->whereIn('booking_id', Booking::query()->select('id')->where('professional_id', $professional->id))
+                ->where('sender_type', 'customer')
+                ->where('is_read', false)
+                ->count()
+            : 0;
+
         return response()->json([
             'status' => 'success',
-            'total_unread' => $conversations->sum('unread_count'),
+            'total_unread' => $totalUnread,
             'conversations' => $conversations,
             'meta' => [
                 'current_page' => $page->currentPage(),
@@ -168,7 +221,8 @@ class ProfessionalChatApiController extends Controller
             'status' => 'success',
             'booking' => [
                 'id' => $booking->id,
-                'customer_name' => $booking->customer_name,
+                'customer_name' => $booking->customer_name ?: $booking->user?->name,
+                'customer_avatar_url' => $this->customerAvatarUrl($booking, $request->getSchemeAndHttpHost()),
                 'service_name' => $booking->service_name ?: $booking->service?->name,
                 'status' => $booking->status,
             ],
@@ -489,16 +543,22 @@ class ProfessionalChatApiController extends Controller
 
     private function personalInfoError(string $text): ?string
     {
-        if (preg_match('/(\+91|0091|91)[\s\-]?[6-9]\d{9}/', $text) || preg_match('/(?<!\d)[6-9]\d{9}(?!\d)/', $text)) {
-            return 'Phone numbers are not allowed in messages. Please use the platform\'s communication features only.';
+        $check = ChatPersonalInfoGuard::detect($text);
+
+        return ($check['detected'] ?? false) ? (string) $check['message'] : null;
+    }
+
+    private function customerAvatarUrl(Booking $booking, string $host): ?string
+    {
+        $user = $booking->user;
+        if (! $user) {
+            return null;
         }
-        if (preg_match('/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/', $text)) {
-            return 'Email addresses are not allowed in messages. Please use the platform\'s communication features only.';
-        }
-        if (preg_match('/(?:instagram|insta|facebook|fb|twitter|x\.com|telegram|tg)\s*[:@]?\s*[A-Za-z0-9._]+/i', $text)) {
-            return 'Social media handles are not allowed in messages. Please use the platform\'s communication features only.';
+        $url = ImageHelper::customerAvatarUrl($user, $user->customerProfile);
+        if ($url === ImageHelper::publicUrl('frontend/assets/img/avatar.jpg')) {
+            return null;
         }
 
-        return null;
+        return str_starts_with($url, 'http') ? $url : $host.$url;
     }
 }

@@ -5,73 +5,27 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\AdditionalService;
 use App\Models\Booking;
-use App\Models\BookingTimedate;
-use App\Models\McqAnswer;
+use App\Models\BookingChat;
 use App\Models\Professional;
 use App\Models\ProfessionalPlanPurchase;
-use App\Services\ReferAndEarn\ReferralPurchaseQualification;
-use App\Services\YuktiRewards\YuktiCustomerRewardHooks;
+use App\Services\Professional\ProfessionalBookingManager;
+use App\Services\Professional\ProfessionalModuleException;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class ProfessionalWorkspaceApiController extends Controller
 {
     public function bookings(Request $request): JsonResponse
     {
         $professional = $this->professional($request);
-        $query = Booking::query()
-            ->with(['timedates', 'service', 'subService'])
-            ->where('professional_id', $professional->id)
-            ->orderByDesc('id');
-
-        if ($request->filled('search_name')) {
-            $search = (string) $request->query('search_name');
-            $query->where(function ($inner) use ($search) {
-                $inner->where('customer_name', 'like', "%{$search}%")
-                    ->orWhere('customer_email', 'like', "%{$search}%");
-            });
-        }
-        if ($request->filled('plan_type')) {
-            $query->where('plan_type', (string) $request->query('plan_type'));
-        }
-        if ($request->filled('status')) {
-            $query->where('status', (string) $request->query('status'));
-        }
-        if ($request->filled('search_date_from')) {
-            $query->whereDate('booking_date', '>=', (string) $request->query('search_date_from'));
-        }
-        if ($request->filled('search_date_to')) {
-            $query->whereDate('booking_date', '<=', (string) $request->query('search_date_to'));
-        }
-
-        $page = $query->paginate(15);
-        $bookings = collect($page->items())->map(fn (Booking $booking) => $this->bookingListItem($booking))->values();
-        $base = Booking::query()->where('professional_id', $professional->id);
 
         return response()->json([
             'status' => 'success',
-            'bookings' => $bookings,
-            'plan_types' => (clone $base)->whereNotNull('plan_type')->distinct()->pluck('plan_type')->filter()->values(),
-            'statuses' => (clone $base)->whereNotNull('status')->distinct()->pluck('status')->filter()->values(),
-            'has_any_bookings' => (clone $base)->exists(),
-            'counts' => [
-                'total_bookings' => (clone $base)->count(),
-                'pending_sessions' => BookingTimedate::query()
-                    ->whereHas('booking', fn ($q) => $q->where('professional_id', $professional->id))
-                    ->where('status', 'pending')
-                    ->count(),
-            ],
-            'meta' => [
-                'current_page' => $page->currentPage(),
-                'last_page' => $page->lastPage(),
-                'per_page' => $page->perPage(),
-                'total' => $page->total(),
-            ],
+            ...app(ProfessionalBookingManager::class)->listPayload($request, $professional),
         ]);
     }
 
@@ -216,21 +170,16 @@ class ProfessionalWorkspaceApiController extends Controller
             ->first();
     }
 
-    /**
-     * @return list<array{index: int, name: string, available: bool}>
-     */
-    private function customerDocuments(Booking $booking): array
+    private function bookingManager(): ProfessionalBookingManager
     {
-        return collect(explode(',', (string) ($booking->customer_document ?? '')))
-            ->map(fn ($path) => trim($path))
-            ->filter()
-            ->values()
-            ->map(fn (string $path, int $index) => [
-                'index' => $index,
-                'name' => basename($path),
-                'available' => true,
-            ])
-            ->all();
+        return app(ProfessionalBookingManager::class);
+    }
+
+    private function moduleError(ProfessionalModuleException $exception): JsonResponse
+    {
+        $status = in_array($exception->status, [403, 404, 422], true) ? $exception->status : 500;
+
+        return response()->json(['status' => 'error', 'success' => false, 'message' => $exception->getMessage()], $status);
     }
 
     /**
@@ -238,111 +187,33 @@ class ProfessionalWorkspaceApiController extends Controller
      */
     private function bookingDetails(Booking $booking): array
     {
-        $paid = strtolower((string) $booking->payment_status) === 'paid';
-
-        return array_merge($this->bookingListItem($booking), [
-            'customer_phone' => $booking->customer_phone,
-            'booking_status' => $booking->status,
-            'payment' => [
-                'amount' => $booking->amount !== null ? round((float) $booking->amount, 2) : null,
-                'base_amount' => $booking->base_amount !== null ? round((float) $booking->base_amount, 2) : null,
-                'cgst_amount' => $booking->cgst_amount !== null ? round((float) $booking->cgst_amount, 2) : null,
-                'sgst_amount' => $booking->sgst_amount !== null ? round((float) $booking->sgst_amount, 2) : null,
-                'igst_amount' => $booking->igst_amount !== null ? round((float) $booking->igst_amount, 2) : null,
-                'paid_amount' => $booking->getAttribute('paid_amount') !== null ? round((float) $booking->getAttribute('paid_amount'), 2) : null,
-                'payment_status' => $booking->payment_status,
-                'paid_status' => $booking->paid_status,
-                'payment_method' => $booking->payment_method,
-                'transaction_id' => $booking->transaction_id,
-                'payment_id' => $booking->payment_id,
-            ],
-            'history' => [
-                'reschedule_count' => (int) ($booking->reschedule_count ?? 0),
-                'original_date' => $booking->original_date,
-                'original_time_slot' => $booking->original_time_slot,
-                'reschedule_reason' => $booking->reschedule_reason,
-                'remarks_for_professional' => $booking->remarks_for_professional,
-            ],
-            'sessions' => $booking->timedates->map(function (BookingTimedate $slot) use ($paid) {
-                $parts = array_values(array_filter(array_map('trim', explode(',', (string) $slot->time_slot))));
-
-                return [
-                    'id' => $slot->id,
-                    'date' => (string) $slot->date,
-                    'time_slot' => $parts !== [] ? $parts : [(string) $slot->time_slot],
-                    'status' => (string) ($slot->status ?: 'pending'),
-                    'remarks' => $slot->remarks,
-                    'meeting_link' => $slot->meeting_link,
-                    'can_update' => $paid,
-                ];
-            })->values(),
-            'allowed_session_statuses' => ['pending', 'completed'],
-        ]);
-    }
-
-    private function downloadStoredDocument(Request $request, int $bookingId, string $kind, int $index = 0): StreamedResponse|JsonResponse
-    {
-        $professional = $this->professional($request);
-        $booking = $this->ownedBooking($professional, $bookingId);
-        if (! $booking) {
-            return response()->json(['status' => 'error', 'message' => 'Booking not found.'], 404);
-        }
-
-        $path = $kind === 'professional'
-            ? (string) $booking->professional_documents
-            : (collect(explode(',', (string) ($booking->customer_document ?? '')))->map(fn ($item) => trim($item))->filter()->values()->get($index) ?? '');
-
-        if ($path === '' || ! Storage::disk('public')->exists($path)) {
-            return response()->json(['status' => 'error', 'message' => 'Document not found.'], 404);
-        }
-
-        return Storage::disk('public')->download($path, basename($path));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function bookingListItem(Booking $booking): array
-    {
-        $next = $booking->timedates
-            ->sortBy('date')
-            ->first(fn (BookingTimedate $slot) => strtolower((string) $slot->status) === 'pending');
-
-        $status = (string) ($booking->status ?: 'pending');
+        $unread = BookingChat::query()
+            ->where('booking_id', $booking->id)
+            ->where('sender_type', 'customer')
+            ->where('is_read', false)
+            ->count();
 
         return [
-            'id' => $booking->id,
-            'customer_name' => $booking->customer_name,
-            'customer_email' => $booking->customer_email,
-            'service_name' => $booking->service_name ?: $booking->service?->name,
-            'sub_service_name' => $booking->sub_service_name ?: $booking->subService?->name,
-            'plan_type' => $booking->plan_type,
-            'session_type' => $booking->session_type,
-            'booking_date' => $booking->booking_date,
-            'time_slot' => $booking->time_slot,
-            'next_session_date' => $next?->date,
-            'next_session_slot' => $next?->time_slot,
-            'amount' => $booking->amount !== null ? round((float) $booking->amount, 2) : null,
-            'payment_status' => $booking->payment_status,
-            'status' => $status,
-            'status_label' => ucfirst(str_replace('_', ' ', $status)),
-            'meeting_link' => $booking->getAttribute('meeting_link'),
-            'remarks' => $booking->remarks,
-            'professional_document' => [
-                'name' => 'Professional document',
-                'available' => filled($booking->professional_documents),
-            ],
-            'customer_documents' => $this->customerDocuments($booking),
-            'chat_available' => strtolower((string) $booking->payment_status) === 'paid',
+            ...$this->bookingManager()->presentDetails($booking),
+            'chat_unread_count' => $unread,
         ];
+    }
+
+    private function downloadStoredDocument(Request $request, int $bookingId, string $kind, ?int $index = null): BinaryFileResponse|Response|JsonResponse
+    {
+        try {
+            return $this->bookingManager()->downloadDocument($this->professional($request), $bookingId, $kind, $index);
+        } catch (ProfessionalModuleException $exception) {
+            return $this->moduleError($exception);
+        }
     }
 
     public function bookingShow(Request $request, int $bookingId): JsonResponse
     {
-        $professional = $this->professional($request);
-        $booking = $this->ownedBooking($professional, $bookingId);
-        if (! $booking) {
-            return response()->json(['status' => 'error', 'message' => 'Booking not found.'], 404);
+        try {
+            $booking = $this->bookingManager()->findOwned($this->professional($request), $bookingId);
+        } catch (ProfessionalModuleException $exception) {
+            return $this->moduleError($exception);
         }
 
         return response()->json([
@@ -353,172 +224,60 @@ class ProfessionalWorkspaceApiController extends Controller
 
     public function questionnaire(Request $request, int $bookingId): JsonResponse
     {
-        $professional = $this->professional($request);
-        $booking = $this->ownedBooking($professional, $bookingId);
-        if (! $booking) {
-            return response()->json(['status' => 'error', 'success' => false, 'message' => 'Booking not found.'], 404);
+        try {
+            $result = $this->bookingManager()->questionnaire($this->professional($request), $bookingId);
+        } catch (ProfessionalModuleException $exception) {
+            return $this->moduleError($exception);
         }
 
-        $answers = McqAnswer::query()->with('serviceMcq')->where('booking_id', $booking->id)->get();
-        if ($answers->isEmpty() && $booking->service_id) {
-            $answers = McqAnswer::query()
-                ->with('serviceMcq')
-                ->where('user_id', $booking->user_id)
-                ->where('service_id', $booking->service_id)
-                ->orderByDesc('created_at')
-                ->get();
-        }
-
-        $formatted = $answers->map(function (McqAnswer $answer) {
-            $question = $answer->serviceMcq?->question ?: ($answer->question ?: 'Question not found');
-            $value = $answer->selected_answer ?: ($answer->other_answer ?: ($answer->answer ?: 'No answer provided'));
-
-            return [
-                'question' => $question,
-                'answer' => $value,
-                'question_type' => $answer->serviceMcq?->question_type ?: 'text',
-            ];
-        })->values();
-
-        if ($formatted->isEmpty()) {
-            return response()->json([
-                'status' => 'success',
-                'success' => false,
-                'message' => 'No MCQ questionnaire answers found for this booking. The customer may not have filled out the questionnaire yet.',
-                'answers' => [],
-                'booking_details' => [
-                    'customer_name' => $booking->customer_name,
-                    'service_name' => $booking->service_name,
-                    'answers_count' => 0,
-                ],
-            ]);
-        }
-
-        return response()->json([
-            'status' => 'success',
-            'success' => true,
-            'answers' => $formatted,
-            'booking_details' => [
-                'customer_name' => $booking->customer_name,
-                'service_name' => $booking->service_name,
-                'answers_count' => $formatted->count(),
-            ],
-        ]);
+        return response()->json(['status' => 'success', ...$result]);
     }
 
     public function updateBookingStatus(Request $request): JsonResponse
     {
         $professional = $this->professional($request);
-        $validated = $request->validate([
-            'booking_id' => 'required|integer',
-            'date' => 'required|date',
-            'slot' => 'required|string',
-            'remarks' => 'nullable|string',
-            'status' => 'required|in:completed,pending',
-        ]);
-
-        $booking = $this->ownedBooking($professional, (int) $validated['booking_id']);
-        if (! $booking) {
-            return response()->json(['status' => 'error', 'message' => 'Booking not found.'], 404);
-        }
-
-        $timedate = BookingTimedate::query()
-            ->where('booking_id', $booking->id)
-            ->where('date', $validated['date'])
-            ->first();
-        if (! $timedate) {
-            return response()->json(['status' => 'error', 'message' => 'Time slot not found.'], 404);
-        }
-
-        $slots = array_map('trim', explode(',', (string) $timedate->time_slot));
-        if (! in_array($validated['slot'], $slots, true)) {
-            return response()->json(['status' => 'error', 'message' => 'Slot not found in booking.'], 422);
-        }
-
-        $timedate->status = $validated['status'];
-        $timedate->remarks = $validated['remarks'] ?? null;
-        $timedate->save();
-
-        if ($validated['status'] === 'completed') {
-            McqAnswer::query()
-                ->where('user_id', $booking->user_id)
-                ->where('service_id', $booking->service_id)
-                ->whereNull('booking_id')
-                ->update(['booking_id' => $booking->id]);
-
-            try {
-                $booking->load('timedates');
-                $allCompleted = $booking->timedates->isNotEmpty()
-                    && $booking->timedates->every(fn ($td) => (string) $td->status === 'completed');
-                if ($allCompleted && (string) $booking->payment_status === 'paid') {
-                    app(YuktiCustomerRewardHooks::class)->onExpertBookingFullyCompleted((int) $booking->id);
-                }
-            } catch (\Throwable $e) {
-                Log::error('Expert referral hook failed after session completion.', [
-                    'booking_id' => $booking->id,
-                    'exception' => $e->getMessage(),
-                ]);
-            }
-        }
+        $manager = $this->bookingManager();
 
         try {
-            $booking->load('timedates');
-            $allCompleted = $booking->timedates->isNotEmpty()
-                && $booking->timedates->every(fn ($td) => (string) $td->status === 'completed');
-            if ($allCompleted && (string) $booking->payment_status === 'paid') {
-                app(ReferralPurchaseQualification::class)->recordCompletedBooking((int) $booking->id);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Refer & Earn booking completion evidence could not be recorded.', [
-                'booking_id' => $booking->id,
-                'exception_type' => $e::class,
-            ]);
+            $result = $manager->updateStatus($request, $professional);
+            $booking = $manager->findOwned($professional, (int) $request->input('booking_id'));
+        } catch (ProfessionalModuleException $exception) {
+            return $this->moduleError($exception);
         }
-
-        $booking->refresh()->load(['timedates', 'service', 'subService']);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Booking status updated successfully.',
+            'message' => $result['message'],
             'booking' => $this->bookingDetails($booking),
-            'counts' => [
-                'total_bookings' => Booking::query()->where('professional_id', $professional->id)->count(),
-                'pending_sessions' => BookingTimedate::query()
-                    ->whereHas('booking', fn ($q) => $q->where('professional_id', $professional->id))
-                    ->where('status', 'pending')
-                    ->count(),
-            ],
+            'counts' => $result['counts'],
         ]);
     }
 
     public function uploadDocument(Request $request, int $bookingId): JsonResponse
     {
         $professional = $this->professional($request);
-        $booking = $this->ownedBooking($professional, $bookingId);
-        if (! $booking) {
-            return response()->json(['status' => 'error', 'message' => 'Booking not found.'], 404);
-        }
+        $manager = $this->bookingManager();
 
-        $request->validate(['document' => 'required|mimes:pdf|max:2048']);
-        $file = $request->file('document');
-        $filename = time().'_'.uniqid().'_'.str_replace(' ', '_', $file->getClientOriginalName());
-        $path = $file->storeAs('uploads/documents', $filename, 'public');
-        $booking->professional_documents = $path;
-        $booking->save();
+        try {
+            $result = $manager->uploadDocument($request, $professional, $bookingId);
+            $booking = $manager->findOwned($professional, $bookingId);
+        } catch (ProfessionalModuleException $exception) {
+            return $this->moduleError($exception);
+        }
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Document uploaded successfully.',
-            'booking' => $this->bookingDetails($booking->fresh(['timedates', 'service', 'subService'])),
+            'message' => $result['message'],
+            'booking' => $this->bookingDetails($booking),
         ]);
     }
 
-    public function downloadProfessionalDocument(Request $request, int $bookingId): StreamedResponse|JsonResponse
+    public function downloadProfessionalDocument(Request $request, int $bookingId): BinaryFileResponse|Response|JsonResponse
     {
         return $this->downloadStoredDocument($request, $bookingId, 'professional');
     }
 
-    public function downloadCustomerDocument(Request $request, int $bookingId, int $index): StreamedResponse|JsonResponse
+    public function downloadCustomerDocument(Request $request, int $bookingId, int $index): BinaryFileResponse|Response|JsonResponse
     {
         return $this->downloadStoredDocument($request, $bookingId, 'customer', $index);
     }
