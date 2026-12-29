@@ -51,6 +51,11 @@ class ToolsCatalog
         'parenting' => 'mental-wellness',
         'spirituality' => 'mental-wellness',
         'health-wellness' => 'fitness',
+        'nutrition-and-diet' => 'nutrition',
+        'physical-fitness' => 'fitness',
+        'tax-consulting' => 'tax-matters',
+        'finance-and-investments' => 'investments',
+        'tarot-reading' => 'tarot',
     ];
 
     /**

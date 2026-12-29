@@ -23,12 +23,7 @@ class ProfessionalRegistrationController extends Controller
 {
     public function options(): JsonResponse
     {
-        $catalogueSlugs = collect(YuktiOneServiceCatalogue::categories())->pluck('slug');
-        $categories = ExpertCategory::query()
-            ->active()
-            ->ordered()
-            ->get(['id', 'name', 'slug', 'booking_mode'])
-            ->filter(fn (ExpertCategory $row) => $catalogueSlugs->contains($row->slug) || $catalogueSlugs->isEmpty());
+        $categories = app(CategoryCatalog::class)->registrationHubs();
 
         return response()->json([
             'status' => 'success',
@@ -82,22 +77,9 @@ class ProfessionalRegistrationController extends Controller
             ], 404);
         }
 
-        $services = Service::query()
-            ->bookableActive()
-            ->where('expert_category_id', $category->id)
-            ->ordered()
-            ->get(['id', 'name', 'slug'])
-            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
-            ->values()
-            ->map(fn (Service $service) => [
-                'id' => $service->id,
-                'name' => $service->name,
-                'slug' => $service->slug,
-            ]);
-
         return response()->json([
             'status' => 'success',
-            'services' => $services,
+            'services' => app(CategoryCatalog::class)->registrationConsultationOptions($categoryId),
         ]);
     }
 

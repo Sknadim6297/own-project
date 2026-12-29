@@ -188,7 +188,8 @@ class CategoryHub
         $rows = [];
         foreach ($discovery as $slug => $meta) {
             $label = (string) ($meta['label'] ?? self::DISPLAY_LABELS[$slug] ?? $slug);
-            if ($search !== '' && ! str_contains(Str::lower($label.' '.$slug), $search)) {
+            $subNames = collect($catalog->catalogueSubcategoriesForSlug($slug))->pluck('name')->implode(' ');
+            if ($search !== '' && ! str_contains(Str::lower($label.' '.$slug.' '.$subNames), $search)) {
                 continue;
             }
 
@@ -205,6 +206,7 @@ class CategoryHub
 
             $rows[] = [
                 'slug' => $slug,
+                'subcategories' => $catalog->catalogueSubcategoriesForSlug($slug),
                 'label' => $label,
                 'tone' => $meta['tone'] ?? 'mint',
                 'photo_tone' => self::PHOTO_TONES[$slug] ?? self::PHOTO_TONES[$this->exploreKeyForSlug($slug)] ?? 'magenta',
@@ -388,10 +390,10 @@ class CategoryHub
     public function show(string $slug, string $tab = 'tools'): array
     {
         $catalog = app(CategoryCatalog::class);
-        $canonical = $catalog->canonicalizeSlug($slug) ?? $slug;
+        $canonical = $catalog->publicHubSlug($slug);
         $discovery = $catalog->discoveryCategoryMap();
 
-        if (! array_key_exists($canonical, $discovery) && ! array_key_exists($slug, ExploreCatalog::CATEGORIES)) {
+        if ($canonical === null || ! array_key_exists($canonical, $discovery)) {
             abort(404);
         }
 

@@ -25,19 +25,20 @@ class CategoryController extends Controller
 
     public function show(Request $request, string $category, CategoryHub $hub, CategoryCatalog $catalog): View|RedirectResponse
     {
-        $canonical = $catalog->canonicalizeSlug($category) ?? $category;
-        $discovery = $catalog->discoveryCategoryMap();
+        if ($catalog->shouldRedirectPublicCategoryToIndex($category)) {
+            return redirect()->route('categories.index', [], 301);
+        }
 
-        // Permanent redirect from legacy Explore hub slugs to canonical Categories.
-        if ($canonical !== $category && array_key_exists($canonical, $discovery)) {
+        $canonical = $catalog->publicHubSlug($category);
+        if ($canonical === null) {
+            abort(404);
+        }
+
+        if ($canonical !== $category) {
             return redirect()->route('categories.show', [
                 'category' => $canonical,
                 'tab' => $request->query('tab', 'experts'),
             ], 301);
-        }
-
-        if (! array_key_exists($canonical, $discovery) && ! array_key_exists($category, ExploreCatalog::CATEGORIES)) {
-            abort(404);
         }
 
         $tab = (string) $request->query('tab', 'experts');
@@ -62,13 +63,9 @@ class CategoryController extends Controller
             $category = (string) ($browse['filters']['category'] ?? '');
         }
 
-        $canonical = $catalog->canonicalizeSlug($category) ?? $category;
-        $discovery = $catalog->discoveryCategoryMap();
+        $canonical = $catalog->publicHubSlug($category) ?? '';
 
-        if ($canonical !== '' && (
-            array_key_exists($canonical, $discovery)
-            || array_key_exists($category, ExploreCatalog::CATEGORIES)
-        )) {
+        if ($canonical !== '') {
             $tab = (string) $request->query('type', 'tools');
             if ($tab === 'experts') {
                 $tab = 'experts';

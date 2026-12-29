@@ -6,21 +6,7 @@
 
 @section('content')
 @php
-    $expertFilterDefinitions = [
-        'mental-wellness' => [
-            ['key' => 'therapy', 'label' => 'Counselling', 'terms' => ['therap', 'psycholog', 'counsel']],
-            ['key' => 'stress', 'label' => 'Stress & Anxiety', 'terms' => ['stress', 'anxiety', 'anger', 'depression', 'trauma']],
-            ['key' => 'relationships', 'label' => 'Relationships', 'terms' => ['relationship', 'family', 'parent', 'marriage', 'attachment']],
-            ['key' => 'growth', 'label' => 'Personal Growth', 'terms' => ['personal growth', 'self-esteem', 'self-awareness', 'emotional', 'selfgrowth', 'development']],
-        ],
-        'career-counselling' => [
-            ['key' => 'planning', 'label' => 'Career Planning', 'terms' => ['career', 'planning', 'career coaching']],
-            ['key' => 'transition', 'label' => 'Transition', 'terms' => ['transition', 'career change', 'industry switch']],
-            ['key' => 'resume', 'label' => 'Resume & Interview', 'terms' => ['resume', 'interview']],
-            ['key' => 'growth', 'label' => 'Growth & Skills', 'terms' => ['growth', 'skills', 'leadership', 'development']],
-        ],
-    ];
-    $expertFilters = $expertFilterDefinitions[$category['slug']] ?? [];
+    $expertFilters = [];
     $expertHeading = 'Talk to a '.$category['label'].' Expert';
     $expertLead = $category['slug'] === 'mental-wellness'
         ? 'Get 1:1 personalised guidance for a calmer, stronger you.'
@@ -81,6 +67,7 @@
                             <h2>{{ $expertHeading }}</h2>
                             <p>{{ $expertLead }}</p>
                         </div>
+                        @if (! empty($expertFilters))
                         <div class="yk-category-expert-filters" role="group" aria-label="Filter {{ $category['label'] }} experts" data-category-expert-filters>
                             <button type="button" class="yk-pro__pill is-active" data-expert-filter="all" aria-pressed="true">All</button>
                             @foreach ($expertFilters as $filter)
@@ -93,6 +80,7 @@
                                 >{{ $filter['label'] }}</button>
                             @endforeach
                         </div>
+                        @endif
                     </div>
                     <ul class="yk-pro__grid yk-category-expert-results" data-category-expert-results>
                         @foreach ($experts as $expert)

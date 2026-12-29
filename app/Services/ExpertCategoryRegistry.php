@@ -97,10 +97,15 @@ class ExpertCategoryRegistry
      */
     public function customerDefinitions(): array
     {
-        return array_filter(
+        $visible = array_filter(
             $this->definitions(),
             fn (array $meta) => ($meta['show_on_customer'] ?? true) && ($meta['is_active'] ?? true)
         );
+
+        $hubs = \App\Services\CategoryCatalog::catalogueHubSlugs();
+        $filtered = array_intersect_key($visible, array_flip($hubs));
+
+        return $filtered !== [] ? $filtered : $visible;
     }
 
     public function findBySlug(string $slug): ?ExpertCategory
@@ -116,6 +121,11 @@ class ExpertCategoryRegistry
     {
         if ($value === '') {
             return '';
+        }
+
+        $canonical = app(\App\Services\CategoryCatalog::class)->publicHubSlug($value);
+        if ($canonical) {
+            return $canonical;
         }
 
         $definitions = $this->definitions();
@@ -165,6 +175,11 @@ class ExpertCategoryRegistry
 
         if ($consultationIds !== []) {
             return $consultationIds;
+        }
+
+        $mapped = app(\App\Services\CategoryCatalog::class)->bookableServiceIdsForHub($normalized);
+        if ($mapped !== []) {
+            return $mapped;
         }
 
         if ($this->access->consultationCatalogueExists()) {
@@ -252,11 +267,20 @@ class ExpertCategoryRegistry
         }
 
         $offeringKeys = [];
+        foreach (\App\Support\Catalogue\YuktiOneCatalogueProfessionalMapping::rules() as $rule) {
+            if (($rule['category_slug'] ?? '') !== $normalized) {
+                continue;
+            }
+            foreach ($rule['offering_keys'] ?? [] as $key) {
+                $offeringKeys[] = $key;
+            }
+        }
         foreach (ExpertConsultationCatalogue::CONSULTATION_OFFERINGS as $offering) {
             if ($offering['category'] === $normalized) {
                 $offeringKeys[] = $offering['key'];
             }
         }
+        $offeringKeys = array_values(array_unique($offeringKeys));
 
         $query->where(function (Builder $outer) use ($serviceIds, $categoryId, $offeringKeys) {
             if ($serviceIds !== []) {
@@ -299,13 +323,10 @@ class ExpertCategoryRegistry
             }
 
             if ($categoryId !== null && Schema::hasColumn('profiles', 'expert_category_id')) {
-                $outer->orWhere(function (Builder $fallback) use ($categoryId) {
-                    $fallback->whereDoesntHave('professionalServices')
-                        ->whereHas(
-                            'profile',
-                            fn (Builder $profile) => $profile->where('expert_category_id', $categoryId)
-                        );
-                });
+                $outer->orWhereHas(
+                    'profile',
+                    fn (Builder $profile) => $profile->where('expert_category_id', $categoryId)
+                );
             }
         });
 

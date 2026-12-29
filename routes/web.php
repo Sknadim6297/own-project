@@ -408,93 +408,11 @@ Route::get('about', function () {
         : $aboutImage;
 
     $catalog = app(\App\Services\CategoryCatalog::class);
-    $icons = app(\App\Support\CategoryIconResolver::class);
-    $activeServices = Service::query()->active()->ordered()->get();
-    $activeSlugs = $activeServices->pluck('slug')->filter()->all();
-    $normalizeName = static function (?string $name): string {
-        $value = strtolower(trim(preg_replace('/\s+/', ' ', (string) $name) ?? ''));
+    $services = $catalog->publicHubs()->map(function (Service $service) {
+        $service->public_slug = $service->slug;
 
-        return rtrim($value, 's');
-    };
-    $significantTokens = static function (?string $name): array {
-        $stop = ['and', 'the', 'for', 'of', 'online', 'best', 'india', 'top'];
-        $parts = preg_split('/[^a-z0-9]+/', strtolower((string) $name)) ?: [];
-
-        return array_values(array_filter($parts, static function (string $part) use ($stop): bool {
-            return $part !== '' && ! in_array($part, $stop, true) && ! in_array(rtrim($part, 's'), $stop, true);
-        }));
-    };
-    $roleTokens = [
-        'astrology' => ['astrologer', 'astrologers'],
-        'career-counselling' => ['counsellor', 'counselor', 'counselling', 'counseling'],
-        'nutrition' => ['nutritionist', 'nutritionists', 'dietician', 'dieticians', 'dietitian', 'dietitians'],
-        'fitness' => ['trainer', 'trainers', 'physical'],
-        'business-consulting' => ['counsellor', 'counselor', 'consultant', 'consultants'],
-        'tax-matters' => ['tax', 'accounting', 'accountant', 'accountants'],
-        'mental-wellness' => ['psychologist', 'psychologists', 'psychology'],
-    ];
-
-    $candidates = $activeServices
-        ->map(function (Service $service) use ($catalog, $activeSlugs) {
-            $slug = (string) ($service->slug ?? '');
-            if ($slug === '') {
-                return null;
-            }
-
-            $canonical = $catalog->canonicalizeSlug($slug) ?? $slug;
-            if ($canonical !== $slug && in_array($canonical, $activeSlugs, true)) {
-                return null;
-            }
-
-            $service->public_slug = $canonical;
-
-            return $service;
-        })
-        ->filter()
-        ->unique(fn (Service $service) => $normalizeName($service->name))
-        ->unique(fn (Service $service) => (string) $service->public_slug)
-        ->values();
-
-    $homepageByIcon = [];
-    foreach ($candidates as $service) {
-        if (! $service->show_on_homepage) {
-            continue;
-        }
-        $icon = $icons->resolve((string) $service->slug);
-        if ($icon) {
-            $homepageByIcon[$icon] = $service;
-        }
-    }
-
-    $services = $candidates
-        ->reject(function (Service $service) use ($homepageByIcon, $icons, $significantTokens, $roleTokens) {
-            if ($service->show_on_homepage) {
-                return false;
-            }
-
-            $icon = $icons->resolve((string) $service->slug);
-            $home = $icon ? ($homepageByIcon[$icon] ?? null) : null;
-            if (! $home instanceof Service) {
-                return false;
-            }
-
-            $legacyTokens = $significantTokens($service->name);
-            $homeTokens = array_map(static fn (string $token) => rtrim($token, 's'), $significantTokens($home->name));
-            $legacyStems = array_map(static fn (string $token) => rtrim($token, 's'), $legacyTokens);
-            if (array_intersect($legacyStems, $homeTokens) !== []) {
-                return true;
-            }
-
-            $roles = $roleTokens[(string) $home->slug] ?? [];
-
-            return array_intersect($legacyTokens, $roles) !== [];
-        })
-        ->sortBy(fn (Service $service) => [
-            $service->show_on_homepage ? 0 : 1,
-            (int) $service->display_order,
-            strtolower((string) $service->name),
-        ])
-        ->values();
+        return $service;
+    });
 
     $listedProfessionalsQuery = Professional::query();
     app(\App\Support\Experts\ExpertEligibility::class)->constrainPublic($listedProfessionalsQuery);

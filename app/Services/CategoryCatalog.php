@@ -3,8 +3,12 @@
 namespace App\Services;
 
 use App\Models\CategoryTool;
+use App\Models\ExpertCategory;
 use App\Models\Service;
+use App\Models\SubService;
 use App\Models\Tool;
+use App\Support\Catalogue\YuktiOneCatalogueProfessionalMapping;
+use App\Support\Catalogue\YuktiOneServiceCatalogue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -44,6 +48,42 @@ class CategoryCatalog
         'tax-matters' => 'tax-consulting',
         'investments' => 'finance-and-investments',
         'tarot' => 'tarot-reading',
+        'consult-psychologists' => 'mental-wellness',
+        'psychologists' => 'mental-wellness',
+        'psychologist' => 'mental-wellness',
+        'consult-nutritionists' => 'nutrition-and-diet',
+        'nutritionists' => 'nutrition-and-diet',
+        'nutritionist' => 'nutrition-and-diet',
+        'consult-physical-trainers' => 'physical-fitness',
+        'physical-trainers' => 'physical-fitness',
+        'consult-career-counsellor' => 'career-counselling',
+        'career-counsellor' => 'career-counselling',
+        'consult-business-counsellor' => 'business-consulting',
+        'business-counsellor' => 'business-consulting',
+        'consult-accounting-tax' => 'tax-consulting',
+        'consult-financial-experts' => 'finance-and-investments',
+        'financial-experts' => 'finance-and-investments',
+        'consult-estate-will' => 'finance-and-investments',
+        'consult-astrologers' => 'astrology',
+        'astrologers' => 'astrology',
+        'astrologer' => 'astrology',
+    ];
+
+    /**
+     * Legacy public slugs with no catalogue hub — send visitors to All Categories.
+     *
+     * @var list<string>
+     */
+    public const PUBLIC_INDEX_REDIRECT_SLUGS = [
+        'consult-interior-designers',
+        'interior-designers',
+        'interior-designer',
+        'consult-influencers',
+        'influencers',
+        'influencer',
+        'consult-image-consultant',
+        'image-consultant',
+        'image-consultants',
     ];
 
     /**
@@ -135,6 +175,217 @@ class CategoryCatalog
     }
 
     /**
+     * Canonical public hub slugs (9 catalogue categories).
+     *
+     * @return list<string>
+     */
+    public static function catalogueHubSlugs(): array
+    {
+        return collect(YuktiOneServiceCatalogue::categories())->pluck('slug')->all();
+    }
+
+    public function isCatalogueHubSlug(?string $slug): bool
+    {
+        if ($slug === null || $slug === '') {
+            return false;
+        }
+
+        return in_array($slug, self::catalogueHubSlugs(), true);
+    }
+
+    /**
+     * Public category hubs from the services table, in catalogue order.
+     *
+     * @return Collection<int, Service>
+     */
+    public function publicHubs(): Collection
+    {
+        if (! $this->categoriesAvailable()) {
+            return collect();
+        }
+
+        return Cache::remember('yuktione.catalog.public-hubs', 300, function () {
+            $slugs = self::catalogueHubSlugs();
+            $rows = Service::query()
+                ->active()
+                ->whereIn('slug', $slugs)
+                ->get()
+                ->keyBy('slug');
+
+            return collect($slugs)
+                ->map(fn (string $slug) => $rows->get($slug))
+                ->filter()
+                ->values();
+        });
+    }
+
+    /**
+     * Resolve a public category request to a catalogue hub slug.
+     * Returns null when the slug is unknown or should not render a category page.
+     */
+    public function publicHubSlug(?string $slug): ?string
+    {
+        if ($slug === null || $slug === '') {
+            return null;
+        }
+
+        if (in_array($slug, self::PUBLIC_INDEX_REDIRECT_SLUGS, true)) {
+            return null;
+        }
+
+        $canonical = $this->canonicalizeSlug($slug) ?? $slug;
+        if ($this->isCatalogueHubSlug($canonical) && $this->publicHubs()->contains(fn (Service $hub) => $hub->slug === $canonical)) {
+            return $canonical;
+        }
+
+        return null;
+    }
+
+    public function shouldRedirectPublicCategoryToIndex(?string $slug): bool
+    {
+        return is_string($slug) && in_array($slug, self::PUBLIC_INDEX_REDIRECT_SLUGS, true);
+    }
+
+    /**
+     * Active expert categories that match the 9 catalogue hubs (registration).
+     *
+     * @return Collection<int, ExpertCategory>
+     */
+    public function registrationHubs(): Collection
+    {
+        if (! Schema::hasTable('expert_categories')) {
+            return collect();
+        }
+
+        $slugs = self::catalogueHubSlugs();
+        $rows = ExpertCategory::query()
+            ->active()
+            ->whereIn('slug', $slugs)
+            ->ordered()
+            ->get(['id', 'name', 'slug', 'booking_mode']);
+
+        $bySlug = $rows->keyBy('slug');
+
+        return collect($slugs)
+            ->map(fn (string $slug) => $bySlug->get($slug))
+            ->filter()
+            ->values();
+    }
+
+    /**
+     * Catalogue subcategory options for professional registration.
+     *
+     * @return list<array{id: int, name: string, slug: string}>
+     */
+    public function registrationConsultationOptions(int $categoryId): array
+    {
+        $hub = $this->registrationHubs()->firstWhere('id', $categoryId);
+        if (! $hub) {
+            return [];
+        }
+
+        $service = $this->findBySlug($hub->slug);
+        if (! $service || ! Schema::hasTable('sub_services')) {
+            return [];
+        }
+
+        return $service->subServices()
+            ->active()
+            ->ordered()
+            ->get(['id', 'name', 'slug'])
+            ->map(fn (SubService $sub) => [
+                'id' => (int) $sub->id,
+                'name' => (string) $sub->name,
+                'slug' => (string) $sub->slug,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Bookable consultation offering IDs that belong to a catalogue hub.
+     *
+     * @return list<int>
+     */
+    public function bookableServiceIdsForHub(string $hubSlug): array
+    {
+        $keys = [];
+        $slugs = [];
+        $names = [];
+        foreach (YuktiOneCatalogueProfessionalMapping::rules() as $rule) {
+            if (($rule['category_slug'] ?? '') !== $hubSlug) {
+                continue;
+            }
+            foreach ($rule['offering_keys'] ?? [] as $key) {
+                $keys[] = $key;
+            }
+            foreach ($rule['service_slugs'] ?? [] as $slug) {
+                $slugs[] = $slug;
+            }
+            foreach ($rule['service_names'] ?? [] as $name) {
+                $names[] = $name;
+            }
+        }
+
+        $offerings = \App\Support\Experts\ExpertConsultationCatalogue::CONSULTATION_OFFERINGS;
+        foreach ($offerings as $offering) {
+            if (in_array($offering['key'], $keys, true)) {
+                $slugs = array_merge($slugs, $offering['slugs']);
+                $names = array_merge($names, $offering['names']);
+            }
+        }
+
+        $slugs = array_values(array_unique(array_filter($slugs)));
+        $names = array_values(array_unique(array_filter($names)));
+        if ($slugs === [] && $names === []) {
+            return [];
+        }
+
+        return Service::query()
+            ->bookableActive()
+            ->where(function ($query) use ($slugs, $names) {
+                if ($slugs !== []) {
+                    $query->whereIn('slug', $slugs);
+                }
+                if ($names !== []) {
+                    $method = $slugs !== [] ? 'orWhereIn' : 'whereIn';
+                    $query->{$method}('name', $names);
+                }
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Primary bookable offering used when a new applicant picks a catalogue subcategory.
+     */
+    public function primaryBookableOfferingForHub(string $hubSlug): ?Service
+    {
+        $ids = $this->bookableServiceIdsForHub($hubSlug);
+        if ($ids === []) {
+            return null;
+        }
+
+        return Service::query()->bookableActive()->whereIn('id', $ids)->orderBy('display_order')->orderBy('id')->first();
+    }
+
+    public function catalogueSubcategoryForHub(int $subId, string $hubSlug): ?SubService
+    {
+        $hub = $this->findBySlug($hubSlug);
+        if (! $hub || ! Schema::hasTable('sub_services')) {
+            return null;
+        }
+
+        return SubService::query()
+            ->active()
+            ->where('service_id', $hub->id)
+            ->whereKey($subId)
+            ->first();
+    }
+
+    /**
      * @return Collection<int, Service>
      */
     public function allActive(): Collection
@@ -157,9 +408,7 @@ class CategoryCatalog
             return collect();
         }
 
-        return Cache::remember('yuktione.catalog.homepage-categories', 300, function () {
-            return Service::query()->homepage()->get();
-        });
+        return $this->publicHubs();
     }
 
     /**
@@ -224,21 +473,17 @@ class CategoryCatalog
      */
     public function discoveryCategoryMap(): array
     {
-        $rows = $this->allActive();
+        $rows = $this->publicHubs();
         if ($rows->isEmpty()) {
-            // Bridge legacy ExploreCatalog constants until seed runs.
             $legacy = [];
-            foreach (ExploreCatalog::CATEGORIES as $slug => $meta) {
-                $canonical = $this->canonicalizeSlug($slug) ?? $slug;
-                if (! isset($legacy[$canonical])) {
-                    $presentation = self::DEFAULT_PRESENTATION[$canonical] ?? ['tone' => $meta['tone'], 'icon' => $meta['icon']];
-                    $legacy[$canonical] = [
-                        'label' => self::FALLBACK_CATEGORIES[$canonical]['label'] ?? $meta['label'],
-                        'tone' => $presentation['tone'],
-                        'icon' => $presentation['icon'],
-                        'needles' => self::DEFAULT_NEEDLES[$canonical] ?? ($meta['needles'] ?? []),
-                    ];
-                }
+            foreach (self::catalogueHubSlugs() as $slug) {
+                $presentation = self::DEFAULT_PRESENTATION[$slug] ?? ['tone' => 'mint', 'icon' => 'leaf'];
+                $legacy[$slug] = [
+                    'label' => self::FALLBACK_CATEGORIES[$slug]['label'] ?? $slug,
+                    'tone' => $presentation['tone'],
+                    'icon' => $presentation['icon'],
+                    'needles' => self::DEFAULT_NEEDLES[$slug] ?? [],
+                ];
             }
 
             return $legacy;

@@ -352,7 +352,11 @@ class HomeController extends Controller
 
         // Main chips = authoritative expert hubs; specialization chips refine within/without hubs.
         $data['categories'] = $catalog->expertCategoryFilterCards();
-        $data['specializations'] = $catalog->specializationFilterCards();
+        $selectedHub = app(\App\Services\CategoryCatalog::class)->publicHubSlug((string) ($data['filters']['category'] ?? ''));
+        $data['catalogue_subs'] = $selectedHub
+            ? app(\App\Services\CategoryCatalog::class)->catalogueSubcategoriesForSlug($selectedHub)
+            : [];
+        $data['specializations'] = [];
 
         if ($isPartialRequest) {
             return response()

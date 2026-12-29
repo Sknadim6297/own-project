@@ -84,18 +84,8 @@ class ProfessionalController extends Controller
 
         AuthIntent::remember(AuthIntent::PROFESSIONAL);
 
-        $expertCategories = \App\Models\ExpertCategory::query()
-            ->active()
-            ->ordered()
-            ->get(['id', 'name', 'slug']);
-        $catalogue = app(ExpertConsultationCatalogue::class);
-        $bookableServices = Service::query()
-            ->bookableActive()
-            ->whereNotNull('expert_category_id')
-            ->ordered()
-            ->get(['id', 'name', 'slug', 'expert_category_id'])
-            ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
-            ->values();
+        $expertCategories = app(\App\Services\CategoryCatalog::class)->registrationHubs();
+        $bookableServices = collect();
 
         $cities = ProfessionalRegistrationCatalog::cities();
         $cityOther = ProfessionalRegistrationCatalog::CITY_OTHER;
@@ -285,10 +275,7 @@ public function rejectedPage()
             ->latest('created_at')
             ->first();
         $reason = $RejectedUser ? $RejectedUser->reason : null;
-        $expertCategories = \App\Models\ExpertCategory::query()
-            ->active()
-            ->ordered()
-            ->get(['id', 'name', 'slug']);
+        $expertCategories = app(\App\Services\CategoryCatalog::class)->registrationHubs();
         $experiences = ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS;
         $cities = ProfessionalRegistrationCatalog::cities();
         $cityOther = ProfessionalRegistrationCatalog::CITY_OTHER;

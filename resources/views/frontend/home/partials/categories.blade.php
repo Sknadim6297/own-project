@@ -6,23 +6,33 @@
         'mental-wellness' => 'cat-stones.jpg',
         'career-counselling' => 'cat-lotus.jpg',
         'nutrition' => 'cat-fruit.jpg',
+        'nutrition-and-diet' => 'cat-fruit.jpg',
         'fitness' => 'cat-health.jpg',
+        'physical-fitness' => 'cat-health.jpg',
         'astrology' => 'cat-moon.jpg',
         'tarot' => 'cat-moon.jpg',
+        'tarot-reading' => 'cat-moon.jpg',
         'business-consulting' => 'cat-growth.jpg',
         'tax-matters' => 'cat-growth.jpg',
+        'tax-consulting' => 'cat-growth.jpg',
         'investments' => 'cat-growth.jpg',
+        'finance-and-investments' => 'cat-growth.jpg',
     ];
     $toneFallbacks = [
         'mental-wellness' => 'violet',
         'career-counselling' => 'blue',
         'nutrition' => 'green',
+        'nutrition-and-diet' => 'green',
         'fitness' => 'green',
+        'physical-fitness' => 'green',
         'astrology' => 'violet',
         'tarot' => 'violet',
+        'tarot-reading' => 'violet',
         'business-consulting' => 'blue',
         'tax-matters' => 'magenta',
+        'tax-consulting' => 'magenta',
         'investments' => 'magenta',
+        'finance-and-investments' => 'magenta',
     ];
 
     $source = isset($homepageCategories) && $homepageCategories instanceof \Illuminate\Support\Collection

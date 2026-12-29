@@ -90,7 +90,7 @@
                             $icon = (string) ($category['icon'] ?? 'career');
                             $tone = $category['photo_tone'] ?? 'magenta';
                         @endphp
-                        <li>
+                        <li class="yk-cat-hub__item">
                             <a
                                 class="yk-cat-card yk-cat-card--{{ $tone }}{{ $hasImage ? '' : ' yk-cat-card--no-image' }}"
                                 href="{{ $category['url'] }}"
@@ -152,6 +152,13 @@
                                     </svg>
                                 </span>
                             </a>
+                            @if (! empty($category['subcategories']))
+                                <div class="yk-cat-hub__subs" aria-label="{{ $label }} services">
+                                    @foreach ($category['subcategories'] as $sub)
+                                        <a href="{{ $sub['url'] }}">{{ $sub['name'] }}</a>
+                                    @endforeach
+                                </div>
+                            @endif
                         </li>
                     @endforeach
                 </ul>

@@ -25,15 +25,15 @@
         ? route('user.admin-chat.index')
         : ($professional ? route('professional.admin-chat.index') : null);
 
-    $catalogCategories = \App\Services\ExploreCatalog::CATEGORIES;
-    $toolCategories = \App\Services\ToolsCatalog::CATEGORIES;
+    $catalogCategories = app(\App\Services\CategoryCatalog::class)->publicHubs();
+    $toolCategories = $catalogCategories;
     $programmesAvailable = \Illuminate\Support\Facades\Schema::hasTable('all_events')
         && \App\Models\AllEvent::query()->where('status', 'approved')->exists();
 
-    $exploreDropdown = collect($catalogCategories)
-        ->map(fn (array $category, string $slug) => [
-            'label' => $category['label'],
-            'href' => route('categories.show', $slug),
+    $exploreDropdown = $catalogCategories
+        ->map(fn ($category) => [
+            'label' => $category->name,
+            'href' => route('categories.show', $category->slug),
         ])
         ->values()
         ->all();
@@ -43,10 +43,10 @@
             ['label' => 'All Tools', 'href' => route('tools.index')],
             ['label' => 'All Categories', 'href' => route('categories.index')],
         ],
-        collect($toolCategories)
-            ->map(fn (array $category, string $slug) => [
-                'label' => $category['label'],
-                'href' => route('tools.index', ['category' => $slug]),
+        $toolCategories
+            ->map(fn ($category) => [
+                'label' => $category->name,
+                'href' => route('tools.index', ['category' => $category->slug]),
             ])
             ->values()
             ->all()
@@ -56,10 +56,10 @@
         [
             ['label' => 'Browse all experts', 'href' => route('professionals')],
         ],
-        collect($catalogCategories)
-            ->map(fn (array $category, string $slug) => [
-                'label' => $category['label'],
-                'href' => route('professionals', ['category' => $slug]),
+        $catalogCategories
+            ->map(fn ($category) => [
+                'label' => $category->name,
+                'href' => route('professionals', ['category' => $category->slug]),
             ])
             ->values()
             ->all()

@@ -249,7 +249,7 @@ class GlobalSearchService
                 ->pluck('id')
                 ->map(fn ($id) => (int) $id)
                 ->all(),
-            'categories' => $this->categories->allActive()
+            'categories' => $this->categories->publicHubs()
                 ->pluck('id')
                 ->map(fn ($id) => (int) $id)
                 ->all(),
@@ -300,7 +300,7 @@ class GlobalSearchService
     {
         $placement = $this->categories->toolCategoryPlacement();
         $categoryMap = $this->categories->toolsCategoryMap();
-        $categoryNeedles = $this->categories->allActive()
+        $categoryNeedles = $this->categories->publicHubs()
             ->mapWithKeys(function (Service $category) {
                 $needles = is_array($category->discovery_needles) ? implode(' ', $category->discovery_needles) : '';
 
@@ -367,7 +367,7 @@ class GlobalSearchService
      */
     private function categoryItems(): array
     {
-        return $this->categories->allActive()
+        return $this->categories->publicHubs()
             ->map(function (Service $category) {
                 if (! filled($category->slug)) {
                     return null;

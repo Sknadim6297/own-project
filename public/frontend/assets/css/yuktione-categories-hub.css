@@ -1665,6 +1665,37 @@ body.yk-categories-page .yk-cat-hub__lead {
     }
 }
 
+.yk-cat-hub__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.yk-cat-hub__subs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.yk-cat-hub__subs a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--yk-line, #eadfe3);
+    background: #fff;
+    color: var(--yk-navy, #1d1630);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.yk-cat-hub__subs a:hover {
+    background: var(--yk-teal, #a3165c);
+    border-color: var(--yk-teal, #a3165c);
+    color: #fff;
+}
+
 .yk-cat-head__subs {
     display: flex;
     flex-wrap: wrap;

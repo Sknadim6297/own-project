@@ -72,6 +72,7 @@ class Service extends Model
         Cache::forget('yuktione.directory-stats.eligible');
         Cache::forget('yuktione.catalog.categories');
         Cache::forget('yuktione.catalog.homepage-categories');
+        Cache::forget('yuktione.catalog.public-hubs');
         Cache::forget('yuktione.catalog.explore-tool-categories');
         Cache::forget('yuktione.catalog.category-tool-map');
         Cache::forget('yuktione.expert-category-cards');

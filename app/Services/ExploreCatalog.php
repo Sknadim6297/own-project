@@ -511,7 +511,8 @@ class ExploreCatalog
 
         if ($filters['sub_service'] !== '') {
             $name = str_replace('-', ' ', $filters['sub_service']);
-            $subService = SubService::query()->where('name', 'like', $this->like($name))->first();
+            $subService = SubService::query()->where('slug', $filters['sub_service'])->first()
+                ?: SubService::query()->where('name', 'like', $this->like($name))->first();
             if ($subService) {
                 $subServiceId = $subService->id;
                 $subServiceName = strtolower($subService->name);
@@ -783,7 +784,21 @@ class ExploreCatalog
     public function expertCategoryFilterCards(): array
     {
         return Cache::remember('yuktione.expert-category-cards.eligible', 300, function () {
-            $definitions = $this->categoryDefinitions();
+            $catalog = app(CategoryCatalog::class);
+            $definitions = [];
+            foreach ($catalog->publicHubs() as $hub) {
+                $presentation = CategoryCatalog::DEFAULT_PRESENTATION[$hub->slug] ?? ['tone' => 'lilac', 'icon' => 'leaf'];
+                $definitions[$hub->slug] = [
+                    'label' => $hub->name,
+                    'tone' => $hub->tone ?: $presentation['tone'],
+                    'icon' => $hub->icon_name ?: $presentation['icon'],
+                    'needles' => [],
+                    'hide_when_empty' => false,
+                ];
+            }
+            if ($definitions === []) {
+                $definitions = $this->categoryDefinitions();
+            }
             $cards = [];
             foreach ($definitions as $slug => $meta) {
                 $filters = [

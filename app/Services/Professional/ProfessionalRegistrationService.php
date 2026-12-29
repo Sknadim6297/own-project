@@ -34,7 +34,7 @@ class ProfessionalRegistrationService
             'password' => 'required|min:6|confirmed',
             'phone' => 'required|string|max:20',
             'expert_category_id' => 'required|integer|exists:expert_categories,id',
-            'consultation_service_id' => 'required|integer|exists:services,id',
+            'consultation_service_id' => 'required|integer',
             'display_title' => 'nullable|string|max:255',
             'experience' => 'required|string|in:'.implode(',', ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS),
             'address' => 'required|string|max:500',
@@ -103,14 +103,15 @@ class ProfessionalRegistrationService
             [$validationRules, $customMessages] = $this->validationRulesAndMessages($request);
             $request->validate($validationRules, $customMessages);
 
-            $consultationService = $this->validConsultationOffering(
+            $resolved = $this->resolveRegistrationConsultation(
                 (int) $request->consultation_service_id,
                 (int) $request->expert_category_id,
             );
+            $consultationService = $resolved['service'];
 
             $displayTitle = trim((string) $request->input('display_title', ''));
             if ($displayTitle === '') {
-                $displayTitle = $consultationService->name;
+                $displayTitle = $resolved['label'] ?: $consultationService->name;
             }
 
             $resolvedCity = ProfessionalRegistrationCatalog::resolveCityFromRequest($request);
@@ -144,7 +145,7 @@ class ProfessionalRegistrationService
                 'phone' => $request->phone,
                 'email' => $verifiedEmail,
                 'specialization' => $displayTitle,
-                'expert_category_id' => $consultationService->expert_category_id,
+                'expert_category_id' => (int) $request->expert_category_id,
                 'consultation_service_id' => $consultationService->id,
                 'experience' => $request->experience,
                 'starting_price' => null,
@@ -198,7 +199,7 @@ class ProfessionalRegistrationService
                 'specialization' => 'nullable|string|max:255',
                 'display_title' => 'nullable|string|max:255',
                 'expert_category_id' => 'nullable|integer|exists:expert_categories,id',
-                'consultation_service_id' => 'nullable|integer|exists:services,id',
+                'consultation_service_id' => 'nullable|integer',
                 'experience' => 'nullable|string|in:'.implode(',', ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS),
                 'address' => 'nullable|string|max:500',
                 'education' => 'nullable|string|max:255',
@@ -264,7 +265,11 @@ class ProfessionalRegistrationService
             if ($request->filled('consultation_service_id') || $request->filled('expert_category_id')) {
                 $categoryId = (int) ($request->input('expert_category_id') ?: $profile->expert_category_id);
                 $serviceId = (int) ($request->input('consultation_service_id') ?: $profile->consultation_service_id);
-                $consultationService = $this->validConsultationOffering($serviceId, $categoryId);
+                $resolved = $this->resolveRegistrationConsultation($serviceId, $categoryId);
+                $consultationService = $resolved['service'];
+                if ($request->filled('consultation_service_id') && ($resolved['label'] ?? '') !== '' && ! $request->filled('display_title') && ! $request->filled('specialization')) {
+                    $request->merge(['specialization' => $resolved['label']]);
+                }
             }
 
             $qualificationPath = $request->hasFile('qualification_document')
@@ -306,10 +311,10 @@ class ProfessionalRegistrationService
 
             $displayTitle = trim((string) $request->input('display_title', $request->input('specialization', '')));
             if ($consultationService) {
-                $profileUpdates['expert_category_id'] = $consultationService->expert_category_id;
+                $profileUpdates['expert_category_id'] = (int) ($request->input('expert_category_id') ?: $profile->expert_category_id);
                 $profileUpdates['consultation_service_id'] = $consultationService->id;
                 if ($displayTitle === '') {
-                    $displayTitle = $consultationService->name;
+                    $displayTitle = (string) ($request->input('specialization') ?: $consultationService->name);
                 }
             }
             if ($displayTitle !== '') {
@@ -337,19 +342,61 @@ class ProfessionalRegistrationService
 
     public function validConsultationOffering(int $serviceId, int $categoryId): Service
     {
+        return $this->resolveRegistrationConsultation($serviceId, $categoryId)['service'];
+    }
+
+    /**
+     * @return array{service: Service, label: string, subcategory_id: ?int}
+     */
+    public function resolveRegistrationConsultation(int $serviceId, int $categoryId): array
+    {
+        $catalog = app(\App\Services\CategoryCatalog::class);
+        $hub = $catalog->registrationHubs()->firstWhere('id', $categoryId);
+        if (! $hub) {
+            throw ValidationException::withMessages([
+                'expert_category_id' => ['Select a valid category.'],
+            ]);
+        }
+
+        $sub = $catalog->catalogueSubcategoryForHub($serviceId, $hub->slug);
+        if ($sub) {
+            $offering = $catalog->primaryBookableOfferingForHub($hub->slug);
+            if (! $offering) {
+                throw ValidationException::withMessages([
+                    'consultation_service_id' => ['Select a consultation type that belongs to the selected category.'],
+                ]);
+            }
+
+            return [
+                'service' => $offering,
+                'label' => (string) $sub->name,
+                'subcategory_id' => (int) $sub->id,
+            ];
+        }
+
         $consultationService = Service::query()
             ->bookableActive()
             ->whereKey($serviceId)
-            ->where('expert_category_id', $categoryId)
             ->first();
 
-        if (! $consultationService
-            || $this->catalogue->classifyService($consultationService)['role'] !== 'consultation_offering') {
+        $allowedIds = $catalog->bookableServiceIdsForHub($hub->slug);
+        $belongs = $consultationService
+            && $this->catalogue->classifyService($consultationService)['role'] === 'consultation_offering'
+            && (
+                (int) $consultationService->expert_category_id === $categoryId
+                || in_array((int) $consultationService->id, $allowedIds, true)
+            );
+
+        if (! $belongs) {
             throw ValidationException::withMessages([
                 'consultation_service_id' => ['Select a consultation type that belongs to the selected category.'],
             ]);
         }
 
-        return $consultationService;
+        return [
+            'service' => $consultationService,
+            'label' => (string) $consultationService->name,
+            'subcategory_id' => null,
+        ];
     }
 }

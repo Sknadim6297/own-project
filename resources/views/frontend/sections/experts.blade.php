@@ -177,17 +177,22 @@
                     </button>
                 </div>
 
-                @if (! empty($specializations))
+                @if (! empty($catalogue_subs))
                     <div class="yk-pro__cats yk-experts-filterbar__rail yk-experts-filterbar__rail--secondary" data-pro-specs>
-                        <div class="yk-pro__cats-scroll" role="list" aria-label="Browse specialisations">
-                            @foreach ($specializations as $slug => $spec)
-                                @php $isActive = ($filters['specialization'] ?? '') === $slug; @endphp
+                        <div class="yk-pro__cats-scroll" role="list" aria-label="Browse subcategories">
+                            <a
+                                href="{{ $link([], ['sub_service', 'specialization', 'service']) }}"
+                                class="yk-pro__pill yk-pro__pill--ghost{{ ($filters['sub_service'] ?? '') === '' ? ' is-active' : '' }}"
+                                role="listitem"
+                            >All</a>
+                            @foreach ($catalogue_subs as $sub)
+                                @php $isActive = ($filters['sub_service'] ?? '') === ($sub['slug'] ?? ''); @endphp
                                 <a
-                                    href="{{ $link(['specialization' => $slug], ['service', 'sub_service']) }}"
+                                    href="{{ $link(['sub_service' => $sub['slug']], ['specialization', 'service']) }}"
                                     class="yk-pro__pill yk-pro__pill--ghost{{ $isActive ? ' is-active' : '' }}"
                                     role="listitem"
                                     aria-current="{{ $isActive ? 'true' : 'false' }}"
-                                >{{ $spec['label'] }}</a>
+                                >{{ $sub['name'] }}</a>
                             @endforeach
                         </div>
                     </div>

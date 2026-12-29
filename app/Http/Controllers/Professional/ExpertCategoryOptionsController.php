@@ -28,21 +28,10 @@ class ExpertCategoryOptionsController extends Controller
             return response()->json(['services' => []], 404);
         }
 
-        $catalogue = app(ExpertConsultationCatalogue::class);
-        $services = Service::query()
-            ->bookableActive()
-            ->where('expert_category_id', $category->id)
-            ->ordered()
-            ->get(['id', 'name', 'slug'])
-            ->filter(fn (Service $s) => $catalogue->classifyService($s)['role'] === 'consultation_offering')
-            ->values();
+        $options = app(\App\Services\CategoryCatalog::class)->registrationConsultationOptions($categoryId);
 
         return response()->json([
-            'services' => $services->map(fn (Service $s) => [
-                'id' => $s->id,
-                'name' => $s->name,
-                'slug' => $s->slug,
-            ])->values(),
+            'services' => $options,
         ]);
     }
 
