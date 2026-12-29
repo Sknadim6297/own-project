@@ -113,29 +113,44 @@ class YuktiOneCatalogueSync
 
         $mapped = [];
         $unmapped = [];
-        $rules = YuktiOneCatalogueProfessionalMapping::rules();
-
         Professional::query()
             ->with(['profile', 'professionalServices.service', 'professionalServices.subServices'])
             ->orderBy('id')
-            ->chunk(100, function ($chunk) use ($rules, &$mapped, &$unmapped) {
+            ->chunk(100, function ($chunk) use (&$mapped, &$unmapped) {
                 foreach ($chunk as $professional) {
-                    $match = $this->matchProfessionalRule($professional, $rules);
-                    if ($match === null) {
+                    $audit = app(ProfessionalCatalogueMappingService::class)->auditProfessional($professional);
+                    if (($audit['status'] ?? '') === 'mapped' && ($audit['mapping_locked'] ?? false)) {
+                        $mapped[] = [
+                            'professional_id' => $professional->id,
+                            'rule' => 'locked_manual',
+                            'target_category_slug' => $audit['before']['category_slug'],
+                            'target_sub_slugs' => $audit['before']['subcategory_slugs'] ?? [],
+                            'manual_review' => false,
+                            'skipped' => true,
+                        ];
+
+                        continue;
+                    }
+                    if (($audit['after']['category_slug'] ?? null) === null || ($audit['manual_review'] ?? false)) {
                         $unmapped[] = [
                             'professional_id' => $professional->id,
                             'name' => $professional->name,
                             'specialization' => $professional->profile?->specialization,
                             'service' => $professional->professionalServices->first()?->service_name,
+                            'reason' => $audit['reason'] ?? null,
+                            'manual_review' => (bool) ($audit['manual_review'] ?? true),
                         ];
 
                         continue;
                     }
                     $mapped[] = [
                         'professional_id' => $professional->id,
-                        'rule' => $match['label'],
-                        'target_category_slug' => $match['category_slug'],
-                        'target_sub_slugs' => $match['sub_slugs'] ?? [],
+                        'rule' => $audit['reason'],
+                        'target_category_slug' => $audit['after']['category_slug'],
+                        'target_sub_slugs' => $audit['after']['subcategory_slugs'] ?? [],
+                        'manual_review' => false,
+                        'before' => $audit['before'],
+                        'after' => $audit['after'],
                     ];
                 }
             });
@@ -171,6 +186,7 @@ class YuktiOneCatalogueSync
             }
 
             $this->deactivateLegacyExpertCategories();
+            $report['consultation_offerings_activated'] = $this->ensureHubConsultationOfferingsActive();
             if ($mapProfessionals) {
                 $report['professional_mapping'] = $this->applyProfessionalMapping();
             }
@@ -253,6 +269,20 @@ class YuktiOneCatalogueSync
         return ExpertCategory::query()->create($payload + ['hide_when_empty' => true, 'created_at' => now()]);
     }
 
+    /**
+     * @return array<string, int>
+     */
+    private function ensureHubConsultationOfferingsActive(): array
+    {
+        $counts = [];
+        $catalog = app(\App\Services\CategoryCatalog::class);
+        foreach (\App\Services\CategoryCatalog::catalogueHubSlugs() as $hubSlug) {
+            $counts[$hubSlug] = $catalog->ensureActiveConsultationOfferingsForHub($hubSlug);
+        }
+
+        return $counts;
+    }
+
     private function deactivateLegacyExpertCategories(): void
     {
         if (! Schema::hasTable('expert_categories')) {
@@ -305,6 +335,12 @@ class YuktiOneCatalogueSync
         foreach ($plan['mapped'] as $item) {
             $professional = Professional::query()->with('profile', 'professionalServices')->find($item['professional_id']);
             if (! $professional) {
+                continue;
+            }
+            if (Schema::hasColumn('profiles', 'catalogue_mapping_locked') && $professional->profile?->catalogue_mapping_locked) {
+                continue;
+            }
+            if (! empty($item['manual_review'])) {
                 continue;
             }
             $categorySlug = $item['target_category_slug'];

@@ -315,6 +315,9 @@ class ExpertCategoryController extends Controller
 
         $profile->expert_category_id = $service->expert_category_id;
         $profile->consultation_service_id = $service->id;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'catalogue_mapping_locked')) {
+            $profile->catalogue_mapping_locked = true;
+        }
         if (trim((string) $profile->specialization) === '') {
             $profile->specialization = $service->name;
         }

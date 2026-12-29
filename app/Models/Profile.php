@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Storage;
 
 class Profile extends Model
 {
+    protected $casts = [
+        'catalogue_mapping_locked' => 'boolean',
+    ];
+
     protected $fillable = [
         'professional_id',
         'name',
@@ -15,6 +19,7 @@ class Profile extends Model
         'specialization',
         'expert_category_id',
         'consultation_service_id',
+        'catalogue_mapping_locked',
         'experience',
         'languages',
         'consultation_mode',

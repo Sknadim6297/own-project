@@ -3,6 +3,10 @@
 @section('title', 'Rate Management | YuktiOne')
 
 @section('content')
+@php
+    $catLabel = \App\Support\Catalogue\YuktiOneTaxonomy::categoryLabel();
+    $subLabel = \App\Support\Catalogue\YuktiOneTaxonomy::subcategoryLabel();
+@endphp
 <div class="rates-page mx-auto w-full max-w-7xl space-y-5 text-text-primary">
     <div class="rates-shell mx-auto w-full space-y-5">
         <header class="rates-header flex flex-col gap-4 rounded-panel border border-border bg-gradient-to-br from-white to-brand-50 p-5 shadow-card sm:flex-row sm:items-start sm:justify-between sm:p-6">
@@ -16,7 +20,7 @@
                 </nav>
                 <span class="hero-eyebrow inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-700"><i class="fas fa-rupee-sign" aria-hidden="true"></i>Rates</span>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight text-brand-950 sm:text-[1.75rem]">Rate Management</h1>
-                <p class="mt-1 text-sm text-text-secondary">Review and manage pricing for your services and sub-services.</p>
+                <p class="mt-1 text-sm text-text-secondary">Review and manage pricing for your {{ strtolower($catLabel) }} and {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }}.</p>
             </div>
             <a href="{{ route('professional.rate.create') }}" class="btn-pill btn-pill--primary inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-800">
                 <i class="fas fa-plus" aria-hidden="true"></i>
@@ -34,15 +38,15 @@
             <div class="filters-body mt-5 hidden space-y-4" id="filtersBody">
                 <div class="filters-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div class="space-y-2">
-                        <label for="filterService" class="block text-sm font-medium text-text-secondary">Service</label>
+                        <label for="filterService" class="block text-sm font-medium text-text-secondary">{{ $catLabel }}</label>
                         <select id="filterService" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                            <option value="">All Services</option>
+                            <option value="">All {{ \App\Support\Catalogue\YuktiOneTaxonomy::categoriesLabel() }}</option>
                         </select>
                     </div>
                     <div class="space-y-2">
-                        <label for="filterSubService" class="block text-sm font-medium text-text-secondary">Sub-Service</label>
+                        <label for="filterSubService" class="block text-sm font-medium text-text-secondary">{{ $subLabel }}</label>
                         <select id="filterSubService" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                            <option value="">All Sub-Services</option>
+                            <option value="">All {{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }}</option>
                         </select>
                     </div>
                     <div class="space-y-2">
@@ -225,8 +229,8 @@
                 <div class="summary-card rounded-panel border border-border bg-white p-5 shadow-card">
                     <h4 class="mb-3 flex items-center gap-2 text-base font-semibold text-brand-950"><i class="fas fa-chart-bar text-brand-primary" aria-hidden="true"></i> Rate Summary</h4>
                     <p class="text-sm text-text-secondary"><strong class="text-text-primary">Total Rate Entries:</strong> {{ $rates->count() }}</p>
-                    <p class="mt-1 text-sm text-text-secondary"><strong class="text-text-primary">Services with Rates:</strong> {{ $rates->pluck('service_id')->unique()->count() }}</p>
-                    <p class="mt-1 text-sm text-text-secondary"><strong class="text-text-primary">Sub-Services with Rates:</strong> {{ $rates->whereNotNull('sub_service_id')->pluck('sub_service_id')->unique()->count() }}</p>
+                    <p class="mt-1 text-sm text-text-secondary"><strong class="text-text-primary">{{ \App\Support\Catalogue\YuktiOneTaxonomy::categoriesLabel() }} with rates:</strong> {{ $rates->pluck('service_id')->unique()->count() }}</p>
+                    <p class="mt-1 text-sm text-text-secondary"><strong class="text-text-primary">{{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }} with rates:</strong> {{ $rates->whereNotNull('sub_service_id')->pluck('sub_service_id')->unique()->count() }}</p>
                 </div>
                 <div class="summary-card rounded-panel border border-border bg-white p-5 shadow-card">
                     <h4 class="mb-3 flex items-center gap-2 text-base font-semibold text-brand-950"><i class="fas fa-info-circle text-brand-primary" aria-hidden="true"></i> Quick Info</h4>
@@ -310,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         
-        filterService.innerHTML = '<option value="">All Services</option>';
+        filterService.innerHTML = '<option value="">All {{ \App\Support\Catalogue\YuktiOneTaxonomy::categoriesLabel() }}</option>';
         Array.from(services).sort().forEach(service => {
             const option = document.createElement('option');
             option.value = service;
@@ -318,7 +322,7 @@ document.addEventListener('DOMContentLoaded', function() {
             filterService.appendChild(option);
         });
         
-        filterSubService.innerHTML = '<option value="">All Sub-Services</option>';
+        filterSubService.innerHTML = '<option value="">All {{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }}</option>';
         Array.from(subServices).sort().forEach(subService => {
             const option = document.createElement('option');
             option.value = subService;
