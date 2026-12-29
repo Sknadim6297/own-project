@@ -99,6 +99,8 @@
             $creditAvailablePaise = (int) ($creditAvailablePaise ?? 0);
             $creditAvailable = $creditAvailablePaise / 100;
             $planLabel = isset($bookingData['plan_type']) ? ucwords(str_replace('_', ' ', $bookingData['plan_type'])) : 'Consultation';
+            $checkoutRate = !empty($bookingData['rate_id']) ? \App\Models\Rate::find($bookingData['rate_id']) : null;
+            $payOnceCheckout = app(\App\Services\Booking\SessionPlanPurchaseService::class)->checkoutPresentation($checkoutRate, $sessions->count());
             $bookingDateLabel = !empty($firstSession['date']) ? \Carbon\Carbon::parse($firstSession['date'])->format('D j M') : 'Schedule unavailable';
             $bookingTimeLabel = (string) ($firstSession['time_slot'] ?? '');
         @endphp
@@ -120,7 +122,9 @@
                 <div class="yre-expert-details">
                     <strong>{{ $professional->name ?? 'Selected expert' }}</strong>
                     <span>{{ $serviceName }} &#183; {{ $planLabel }} &#183; {{ $bookingDateLabel }}{{ $bookingTimeLabel !== '' ? ', '.$bookingTimeLabel : '' }}</span>
-                    @if($sessions->count() > 1)
+                    @if(!empty($payOnceCheckout['pay_once']))
+                        <span class="yre-more-sessions">Session 1 of {{ $payOnceCheckout['plan_total_sessions'] }} · {{ $payOnceCheckout['remaining_after_this'] }} remaining after payment{{ $payOnceCheckout['validity_label'] ? ' · valid '.$payOnceCheckout['validity_label'] : '' }}</span>
+                    @elseif($sessions->count() > 1)
                         <span class="yre-more-sessions">{{ $sessions->count() }} scheduled sessions</span>
                     @endif
                 </div>
@@ -148,7 +152,7 @@
                 <button class="yre-switch" type="button" aria-pressed="false" aria-label="Credit use is not available yet" disabled></button>
             </div>
 
-            <div class="yre-row"><span>Session fee</span><span>&#8377;{{ number_format((float) $baseAmount, 2) }}</span></div>
+            <div class="yre-row"><span>{{ !empty($payOnceCheckout['pay_once']) ? 'Plan total' : 'Session fee' }}</span><span>&#8377;{{ number_format((float) $baseAmount, 2) }}</span></div>
             <div class="yre-row"><span>CGST (9%)</span><span>&#8377;{{ number_format((float) $cgst, 2) }}</span></div>
             <div class="yre-row"><span>SGST (9%)</span><span>&#8377;{{ number_format((float) $sgst, 2) }}</span></div>
             <div class="yre-row yre-total"><span>You pay</span><span>&#8377;{{ number_format((float) $totalWithGst, 2) }}</span></div>

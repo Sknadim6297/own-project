@@ -463,6 +463,24 @@ class CashfreePaymentReconciler
                 ->lockForUpdate()
                 ->first();
             if ($existingPaid) {
+                $rate = app(\App\Services\Booking\SessionPlanPurchaseService::class)->rateForBooking(
+                    $existingPaid,
+                    isset($bookingData['rate_id']) ? (int) $bookingData['rate_id'] : (int) ($intent['rate_id'] ?? 0)
+                );
+                app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                    $existingPaid,
+                    $rate,
+                    count($bookingData['bookings']),
+                    [
+                        'payment_reference' => $merchantOrderId,
+                        'merchant_order_id' => $merchantOrderId,
+                        'payment_id' => $paymentId,
+                        'paid_amount' => $existingPaid->amount,
+                        'is_sandbox' => (bool) $existingPaid->is_sandbox_payment,
+                        'consultation_checkout_intent_id' => $existingPaid->consultation_checkout_intent_id,
+                    ]
+                );
+
                 return $existingPaid;
             }
 
@@ -483,6 +501,24 @@ class CashfreePaymentReconciler
                     'status' => 'pending',
                 ]);
             }
+
+            $rate = app(\App\Services\Booking\SessionPlanPurchaseService::class)->rateForBooking(
+                $booking,
+                isset($bookingData['rate_id']) ? (int) $bookingData['rate_id'] : (int) ($intent['rate_id'] ?? 0)
+            );
+            app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                $booking,
+                $rate,
+                count($bookingData['bookings']),
+                [
+                    'payment_reference' => $merchantOrderId,
+                    'merchant_order_id' => $merchantOrderId,
+                    'payment_id' => $paymentId,
+                    'paid_amount' => $booking->amount,
+                    'is_sandbox' => (bool) $booking->is_sandbox_payment,
+                    'consultation_checkout_intent_id' => $booking->consultation_checkout_intent_id,
+                ]
+            );
 
             return $booking;
         }, 3);
@@ -548,6 +584,19 @@ class CashfreePaymentReconciler
                 ->lockForUpdate()
                 ->first();
             if ($existing) {
+                app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                    $existing,
+                    $rate,
+                    count($slots),
+                    [
+                        'payment_reference' => $merchantOrderId,
+                        'merchant_order_id' => $merchantOrderId,
+                        'payment_id' => $paymentId,
+                        'paid_amount' => $existing->amount,
+                        'is_sandbox' => (bool) $existing->is_sandbox_payment,
+                    ]
+                );
+
                 return $existing->id;
             }
 
@@ -594,6 +643,19 @@ class CashfreePaymentReconciler
                     'status' => 'pending',
                 ]);
             }
+
+            app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                $booking,
+                $rate,
+                count($slots),
+                [
+                    'payment_reference' => $merchantOrderId,
+                    'merchant_order_id' => $merchantOrderId,
+                    'payment_id' => $paymentId,
+                    'paid_amount' => $booking->amount,
+                    'is_sandbox' => (bool) $booking->is_sandbox_payment,
+                ]
+            );
 
             return $booking->id;
         }, 3);

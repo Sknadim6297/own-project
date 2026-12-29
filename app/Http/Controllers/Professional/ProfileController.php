@@ -152,6 +152,8 @@ class ProfileController extends Controller
             'phone' => 'nullable|string|max:30',
             'specialization' => 'nullable|string|max:255',
             'experience' => 'nullable|string|max:255',
+            'languages' => 'nullable|string|max:255',
+            'consultation_mode' => 'nullable|string|max:64',
             'startingPrice' => 'nullable|string|regex:/^(\d+(\.\d{1,2})?(-\d+(\.\d{1,2})?)?)$/',
             'address' => 'nullable|string|max:1000',
             'education' => 'nullable|string|max:5000',
@@ -304,6 +306,12 @@ class ProfileController extends Controller
         $profile->phone = $data['phone'] ?? null;
         $profile->specialization = $data['specialization'] ?? null;
         $profile->experience = $data['experience'] ?? null;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'languages')) {
+            $profile->languages = $data['languages'] ?? null;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'consultation_mode')) {
+            $profile->consultation_mode = $data['consultation_mode'] ?? null;
+        }
         $profile->starting_price = $data['startingPrice'] ?? null;
         $profile->address = $data['address'] ?? null;
         $profile->education = $data['education'] ?? null;

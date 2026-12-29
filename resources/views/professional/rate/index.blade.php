@@ -52,6 +52,8 @@
                             <option value="One Time">One Time</option>
                             <option value="Monthly">Monthly</option>
                             <option value="Quarterly">Quarterly</option>
+                            <option value="6 Months">6 Months</option>
+                            <option value="Single session">Single session</option>
                             <option value="Free Hand">Free Hand</option>
                         </select>
                     </div>
@@ -144,9 +146,9 @@
                                         <td data-label="Type" class="border-b border-divider px-4 py-4">
                                             <span class="rate-type-badge inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800"><i class="fas fa-briefcase" aria-hidden="true"></i> {{ $serviceName }}</span>
                                         </td>
-                                        <td data-label="Session Type" class="border-b border-divider px-4 py-4 text-text-primary">{{ $rate->session_type }}</td>
-                                        <td data-label="No. of Sessions" class="border-b border-divider px-4 py-4 text-text-secondary">{{ $rate->num_sessions }}</td>
-                                        <td data-label="Rate/Session" class="border-b border-divider px-4 py-4 text-text-secondary">₹{{ number_format($rate->rate_per_session, 2) }}</td>
+                                        <td data-label="Session Type" class="border-b border-divider px-4 py-4 text-text-primary">{{ $rate->session_type }}@if(!($rate->is_active ?? true) || (float) $rate->final_rate <= 0)<span class="ml-2 text-xs text-text-muted">Hidden</span>@endif</td>
+                                        <td data-label="No. of Sessions" class="border-b border-divider px-4 py-4 text-text-secondary">{{ $rate->num_sessions }}@if($validity = \App\Support\Catalogue\YuktiOneSessionPlans::validityLabel($rate->session_type)) · {{ $validity }}@endif</td>
+                                        <td data-label="Rate/Session" class="border-b border-divider px-4 py-4 text-text-secondary">₹{{ number_format(\App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions), 2) }}</td>
                                         <td data-label="Final Rate" class="border-b border-divider px-4 py-4 font-semibold text-brand-950">₹{{ number_format($rate->final_rate, 2) }}</td>
                                         <td data-label="Features" class="border-b border-divider px-4 py-4">
                                             @if($rate->features && count($rate->features) > 0)
@@ -183,9 +185,9 @@
                                             <td data-label="Type" class="border-b border-divider px-4 py-4">
                                                 <span class="rate-type-badge sub inline-flex items-center gap-1.5 rounded-full bg-info-surface px-2.5 py-1 text-xs font-medium text-info"><i class="fas fa-layer-group" aria-hidden="true"></i> {{ $subService->name ?? 'Sub-Service' }}</span>
                                             </td>
-                                            <td data-label="Session Type" class="border-b border-divider px-4 py-4 text-text-primary">{{ $rate->session_type }}</td>
-                                            <td data-label="No. of Sessions" class="border-b border-divider px-4 py-4 text-text-secondary">{{ $rate->num_sessions }}</td>
-                                            <td data-label="Rate/Session" class="border-b border-divider px-4 py-4 text-text-secondary">₹{{ number_format($rate->rate_per_session, 2) }}</td>
+                                            <td data-label="Session Type" class="border-b border-divider px-4 py-4 text-text-primary">{{ $rate->session_type }}@if(!($rate->is_active ?? true) || (float) $rate->final_rate <= 0)<span class="ml-2 text-xs text-text-muted">Hidden</span>@endif</td>
+                                            <td data-label="No. of Sessions" class="border-b border-divider px-4 py-4 text-text-secondary">{{ $rate->num_sessions }}@if($validity = \App\Support\Catalogue\YuktiOneSessionPlans::validityLabel($rate->session_type)) · {{ $validity }}@endif</td>
+                                            <td data-label="Rate/Session" class="border-b border-divider px-4 py-4 text-text-secondary">₹{{ number_format(\App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions), 2) }}</td>
                                             <td data-label="Final Rate" class="border-b border-divider px-4 py-4 font-semibold text-brand-950">₹{{ number_format($rate->final_rate, 2) }}</td>
                                             <td data-label="Features" class="border-b border-divider px-4 py-4">
                                                 @if($rate->features && count($rate->features) > 0)
@@ -228,7 +230,7 @@
                 </div>
                 <div class="summary-card rounded-panel border border-border bg-white p-5 shadow-card">
                     <h4 class="mb-3 flex items-center gap-2 text-base font-semibold text-brand-950"><i class="fas fa-info-circle text-brand-primary" aria-hidden="true"></i> Quick Info</h4>
-                    <p class="text-sm text-text-secondary">Each service can include up to four session types: One Time, Monthly, Quarterly, and Free Hand.</p>
+                    <p class="text-sm text-text-secondary">Each service can include One Time (1), Monthly (4 / 45 days), Quarterly (12 / 4 months), and 6 Months (24 / 7 months). Existing legacy plans stay listed until you change them.</p>
                     <p class="mt-2 text-sm text-text-secondary">Use the filters above to quickly find rates for a specific offering.</p>
                 </div>
             </section>

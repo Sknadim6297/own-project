@@ -2,17 +2,7 @@
     $expertName = trim($profile->name ?? $profile->professional?->name ?? 'Expert');
     $nameParts = collect(preg_split('/\s+/', $expertName))->filter()->take(2);
     $initials = $nameParts->map(fn ($part) => \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($part, 0, 1)))->implode('');
-    $photoPath = $profile->photo ?? null;
-    $blockedPhoto = in_array($photoPath, [
-        'professional_documents/McPqTOLmpLHhukE6ka0DJmmNWTU3qG6segI57ccy.jpg',
-        'uploads/professionals/photo/media_68b52ad01436a.jpg',
-    ], true);
-    $photoUrl = null;
-    if (filled($photoPath) && !$blockedPhoto) {
-        $photoUrl = preg_match('/^https?:\/\//i', $photoPath)
-            ? $photoPath
-            : asset(str_starts_with($photoPath, 'storage/') ? $photoPath : 'storage/' . ltrim($photoPath, '/'));
-    }
+    $photoUrl = \App\Helpers\ImageHelper::professionalPhotoUrl($profile->photo ?? null);
 
     $approvedReviews = collect($profile->professional?->reviews ?? [])->filter(fn ($review) => (int) ($review->is_approved ?? 0) === 1)->values();
     $reviewCount = $approvedReviews->count();
@@ -29,7 +19,10 @@
         return getCurrencySymbol() . number_format((float) $converted, $decimals);
     };
 
-    $lowestRate = $rates->filter(fn ($rate) => is_numeric($rate->rate_per_session))->min('rate_per_session');
+    $lowestRate = $rates
+        ->map(fn ($rate) => \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions))
+        ->filter(fn ($price) => $price > 0)
+        ->min();
     $priceLabel = $formatMoney($lowestRate);
     if (!$priceLabel && filled($profile->starting_price) && is_numeric($profile->starting_price)) {
         $priceLabel = $formatMoney($profile->starting_price);
@@ -40,37 +33,79 @@
         $experience .= str_contains($experience, '-') ? ' years' : ' years of experience';
     }
 
-    $specialization = trim((string) ($profile->specialization ?? ''));
-    $chipSource = collect();
-    if ($specialization !== '') {
-        $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', $specialization));
-    }
-    if ($services && filled($services->tags)) {
-        $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', (string) $services->tags));
-    }
-    if ($services) {
-        $chipSource = $chipSource->merge($services->subServices->pluck('name'));
-    }
-    if ($requestedService && is_array($requestedService->specializations)) {
-        $chipSource = $chipSource->merge($requestedService->specializations);
-    }
-    $chips = $chipSource->map(fn ($chip) => trim((string) $chip))->filter()->unique()->values();
-    if ($specialization !== '') {
-        $specializationParts = collect(preg_split('/\s*,\s*/', $specialization))
-            ->map(fn ($part) => trim((string) $part))
-            ->filter()
-            ->map(fn ($part) => mb_strtolower($part));
-        $chips = $chips->reject(function ($chip) use ($specialization, $specializationParts) {
-            $normalized = mb_strtolower(trim((string) $chip));
-            return $normalized === mb_strtolower($specialization) || $specializationParts->contains($normalized);
-        })->values();
-    }
+    $professionalTitle = trim((string) ($services?->service?->name ?? $services?->service_name ?? $profile->specialization ?? ''));
+
+    $mappedSubs = collect($services?->subServices ?? [])
+        ->pluck('name')
+        ->map(fn ($name) => trim((string) $name))
+        ->filter()
+        ->unique()
+        ->values();
+    $visibleSubs = $mappedSubs->take(4);
+    $hiddenSubs = $mappedSubs->slice(4)->values();
+    $extraSubCount = $hiddenSubs->count();
 
     $bio = trim(strip_tags((string) ($profile->bio ?? '')));
     $quote = trim(strip_tags((string) ($profile->comments ?? '')));
     if (strlen($quote) > 180) {
         $quote = '';
     }
+
+    $languages = trim((string) ($profile->languages ?? ''));
+    if ($languages === '' && preg_match('/Languages(?:\s*\([^)]*\))?:\s*([^.]+)/i', $bio, $languageMatch)) {
+        $languages = trim($languageMatch[1]);
+    }
+
+    $featureLines = collect();
+    $rawFeatures = $services?->features ?? [];
+    if (is_string($rawFeatures)) {
+        $rawFeatures = json_decode($rawFeatures, true) ?: [];
+    }
+    foreach ((array) $rawFeatures as $feature) {
+        $text = trim(strip_tags((string) $feature));
+        if ($text !== '') {
+            $featureLines->push($text);
+        }
+    }
+    $rawRequirements = $services?->requirements ?? [];
+    if (is_string($rawRequirements)) {
+        $rawRequirements = json_decode($rawRequirements, true) ?: preg_split('/\s*,\s*/', $rawRequirements);
+    }
+    foreach ((array) $rawRequirements as $requirement) {
+        if (is_array($requirement) || is_object($requirement)) {
+            continue;
+        }
+        $text = trim(strip_tags((string) $requirement));
+        if ($text !== '') {
+            $featureLines->push($text);
+        }
+    }
+    foreach ($rates as $rate) {
+        foreach ((array) ($rate->features ?? []) as $feature) {
+            $text = trim(strip_tags((string) $feature));
+            if ($text !== '') {
+                $featureLines->push($text);
+            }
+        }
+    }
+    $featureLines = $featureLines->unique()->values();
+
+    $consultationMode = trim((string) ($profile->consultation_mode ?? ''));
+    if ($consultationMode === '') {
+        foreach ($featureLines as $feature) {
+            if (preg_match('/^Consultation mode(?:\s*\([^)]*\))?:\s*(.+)$/i', $feature, $modeMatch)) {
+                $consultationMode = trim($modeMatch[1]);
+                break;
+            }
+        }
+    }
+    if ($consultationMode === '' && preg_match('/Consultation mode(?:\s*\([^)]*\))?:\s*([^.]+)/i', $bio, $modeMatch)) {
+        $consultationMode = trim($modeMatch[1]);
+    }
+
+    $sessionTicks = $featureLines->reject(function ($feature) {
+        return (bool) preg_match('/^(demo only|consultation mode|duration:|fee:|languages)/i', $feature);
+    })->values();
 
     $qualifications = collect();
     $educationPayload = $requestedService?->education;
@@ -94,8 +129,123 @@
     }
     $qualifications = $qualifications->unique('title')->values();
 
-    $durations = $availabilities->pluck('session_duration')->filter(fn ($duration) => filled($duration))->unique()->values();
+    $durations = collect()
+        ->merge($availabilities->pluck('session_duration'))
+        ->merge($rates->pluck('duration'))
+        ->filter(fn ($duration) => filled($duration) && is_numeric($duration) && (int) $duration > 0)
+        ->map(fn ($duration) => (int) $duration)
+        ->unique()
+        ->sort()
+        ->values();
+
+    $bundlePerSession = $rates
+        ->filter(fn ($rate) => (int) $rate->num_sessions > 1)
+        ->map(fn ($rate) => \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions))
+        ->filter(fn ($price) => $price > 0)
+        ->min();
+    $bundleFromLabel = $formatMoney($bundlePerSession);
+
+    $bestValueRateId = null;
+    if ($rates->count() > 1) {
+        $bestValueRateId = optional(
+            $rates->sortBy(fn ($rate) => \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions))->first()
+        )->id;
+    }
+
     $address = trim((string) ($profile->full_address ?? $profile->address ?? ''));
+
+    $availabilityMonthAbbr = function ($availability) {
+        $monthFull = strtolower(trim((string) $availability->month));
+        $monthMap = [
+            'january' => 'jan', 'february' => 'feb', 'march' => 'mar',
+            'april' => 'apr', 'may' => 'may', 'june' => 'jun',
+            'july' => 'jul', 'august' => 'aug', 'september' => 'sep',
+            'october' => 'oct', 'november' => 'nov', 'december' => 'dec',
+            'jan' => 'jan', 'feb' => 'feb', 'mar' => 'mar',
+            'apr' => 'apr', 'jun' => 'jun', 'jul' => 'jul',
+            'aug' => 'aug', 'sep' => 'sep', 'oct' => 'oct',
+            'nov' => 'nov', 'dec' => 'dec',
+        ];
+        if (preg_match('/^\d{4}-(\d{2})$/', $monthFull, $matches)) {
+            $monthNum = (int) $matches[1];
+            $abbrs = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+            return $monthNum >= 1 && $monthNum <= 12 ? $abbrs[$monthNum - 1] : 'jan';
+        }
+        $monthAbbr = $monthMap[$monthFull] ?? 'jan';
+        if ($monthAbbr === 'jan' && $monthFull !== 'jan' && $monthFull !== 'january') {
+            foreach ($monthMap as $full => $abbr) {
+                if (strlen($full) > 3 && str_contains($monthFull, $full)) {
+                    return $abbr;
+                }
+            }
+        }
+        return $monthAbbr;
+    };
+
+    $availabilityMatchesDate = function ($availability, \Carbon\Carbon $date) use ($availabilityMonthAbbr) {
+        $month = trim((string) $availability->month);
+        if (preg_match('/^\d{4}-\d{2}$/', $month)) {
+            return $month === $date->format('Y-m');
+        }
+        return $availabilityMonthAbbr($availability) === strtolower($date->format('M'));
+    };
+
+    $nextAvailableLabel = null;
+    if (!$bookingBlockReason && $hasAvailability) {
+        $nowIst = \Carbon\Carbon::now('Asia/Kolkata');
+        $bookedByDate = $existingBookings ?? [];
+        foreach (collect($enabledDates)->unique()->sort()->values() as $dateStr) {
+            $date = \Carbon\Carbon::parse($dateStr, 'Asia/Kolkata')->startOfDay();
+            $weekday = strtolower($date->format('D'));
+            $openTimes = [];
+            foreach ($availabilities as $availability) {
+                if (!$availabilityMatchesDate($availability, $date)) {
+                    continue;
+                }
+                foreach ($availability->slots as $slot) {
+                    $slotDay = strtolower(trim((string) $slot->weekday));
+                    if ($slotDay !== '' && $slotDay !== $weekday) {
+                        continue;
+                    }
+                    try {
+                        $start = \Carbon\Carbon::createFromFormat('H:i:s', $slot->start_time);
+                        $end = \Carbon\Carbon::createFromFormat('H:i:s', $slot->end_time);
+                    } catch (\Throwable $e) {
+                        continue;
+                    }
+                    $slotValue = $start->format('h:i A') . ' to ' . $end->format('h:i A');
+                    $startAt = $date->copy()->setTimeFromTimeString($slot->start_time);
+                    if ($startAt->lte($nowIst)) {
+                        continue;
+                    }
+                    $booked = collect($bookedByDate[$dateStr] ?? [])->contains(
+                        fn ($bookedTime) => \App\Models\BookingTimedate::timeSlotsMatch($bookedTime, $slotValue)
+                    );
+                    if ($booked) {
+                        continue;
+                    }
+                    $openTimes[] = $start->format('g:i A');
+                }
+            }
+            if ($openTimes !== []) {
+                sort($openTimes);
+                if ($date->isSameDay($nowIst)) {
+                    $dayLabel = 'Today';
+                } elseif ($date->isSameDay($nowIst->copy()->addDay())) {
+                    $dayLabel = 'Tomorrow';
+                } else {
+                    $dayLabel = $date->format('D, j M');
+                }
+                $nextAvailableLabel = $dayLabel . ', ' . $openTimes[0];
+                break;
+            }
+        }
+    }
+
+    $showAbout = $bio !== '';
+    $showSession = $sessionTicks->isNotEmpty();
+    $showQualifications = $qualifications->isNotEmpty() || $experience !== '';
+    $showReviews = true;
 @endphp
 
 <div class="yk-profile">
@@ -111,17 +261,38 @@
         <div class="yk-profile__layout">
             <div>
                 <article class="yk-profile__card yk-profile__hero">
-                    <div class="yk-profile__photo-wrap">
-                        @if ($photoUrl)
-                            <img class="yk-profile__photo" src="{{ $photoUrl }}" alt="{{ $expertName }}" width="640" height="720" onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                            <span class="yk-profile__initials" hidden>{{ $initials }}</span>
-                        @else
-                            <span class="yk-profile__initials">{{ $initials }}</span>
-                        @endif
-                        @if ($hasAvailability && !$bookingBlockReason)
-                            <span class="yk-profile__available"><i></i> Available for sessions</span>
+                    <div class="yk-profile__photo-col">
+                        <div class="yk-profile__photo-wrap">
+                            @if ($photoUrl)
+                                <img class="yk-profile__photo" src="{{ $photoUrl }}" alt="{{ $expertName }}" width="340" height="400" onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                                <span class="yk-profile__initials" hidden>{{ $initials }}</span>
+                            @else
+                                <span class="yk-profile__initials">{{ $initials }}</span>
+                            @endif
+                            @if ($hasAvailability && !$bookingBlockReason)
+                                <span class="yk-profile__available"><i></i> Available for sessions</span>
+                            @endif
+                        </div>
+                        @if ($mappedSubs->isNotEmpty())
+                            <div class="yk-profile__spec">
+                                <b>Specialises in</b>
+                                <ul class="yk-profile__chips">
+                                    @foreach ($visibleSubs as $chip)
+                                        <li>{{ $chip }}</li>
+                                    @endforeach
+                                    @foreach ($hiddenSubs as $chip)
+                                        <li class="yk-profile__chip-extra" hidden>{{ $chip }}</li>
+                                    @endforeach
+                                    @if ($extraSubCount > 0)
+                                        <li>
+                                            <button class="yk-profile__chip-more" type="button" data-yk-more-subs>+{{ $extraSubCount }}</button>
+                                        </li>
+                                    @endif
+                                </ul>
+                            </div>
                         @endif
                     </div>
+
                     <div class="yk-profile__identity">
                         <div class="yk-profile__name-row">
                             <h1 id="professional_name"><x-yuktione.two-tone :text="$expertName" /></h1>
@@ -131,219 +302,173 @@
                                 </span>
                             @endif
                         </div>
-                        @if ($specialization !== '')
-                            <p class="yk-profile__meta">{{ $specialization }}</p>
+                        @if ($professionalTitle !== '')
+                            <p class="yk-profile__meta">{{ $professionalTitle }}</p>
                         @endif
                         <ul class="yk-profile__facts">
-                            @if ($averageRating)
-                                <li>
-                                    <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#e0a106" d="M8 1.4 9.8 5.8l4.7.4-3.6 3.1 1.1 4.6L8 11.6 3.9 14l1.1-4.6L1.5 6.2l4.7-.4Z"></path></svg>
-                                    {{ $averageRating }} ({{ $reviewCount }} {{ \Illuminate\Support\Str::plural('review', $reviewCount) }})
-                                </li>
-                            @endif
                             @if ($experience !== '')
                                 <li>{{ $experience }}</li>
                             @endif
+                            @if ($languages !== '')
+                                <li>{{ $languages }}</li>
+                            @endif
+                            @if ($durations->isNotEmpty())
+                                <li>{{ $durations->first() }} min</li>
+                            @endif
+                            @if ($consultationMode !== '')
+                                <li>{{ $consultationMode }}</li>
+                            @endif
+                            @if ($averageRating)
+                                <li>{{ $averageRating }} ({{ $reviewCount }} {{ \Illuminate\Support\Str::plural('review', $reviewCount) }})</li>
+                            @endif
                         </ul>
-                        @if ($priceLabel)
-                            <p class="yk-profile__price">{{ $priceLabel }} <span>/ session</span></p>
-                        @elseif (filled($profile->starting_price))
-                            <p class="yk-profile__price">{{ $profile->starting_price }} <span>starting price</span></p>
-                        @endif
-                        <div class="yk-profile__actions">
+                        <div class="yk-profile__price-row">
+                            @if ($priceLabel)
+                                <p class="yk-profile__price">{{ $priceLabel }} <span>/ session</span></p>
+                            @elseif (filled($profile->starting_price))
+                                <p class="yk-profile__price">{{ $profile->starting_price }} <span>starting price</span></p>
+                            @endif
                             @if ($bookingBlockReason)
                                 <p class="yk-profile__empty" role="status">{{ $bookingBlockReason }}</p>
                             @else
-                            <a class="yk-profile__book-jump" href="#yk-book">
-                                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2zm12 8H5v10h14V10z"></path></svg>
-                                Book a Session
-                            </a>
+                                <a class="yk-profile__book-jump" href="#yk-book">Book a Session</a>
                             @endif
                         </div>
+                        @if ($bundleFromLabel)
+                            <p class="yk-profile__from">Plans from {{ $bundleFromLabel }}/session</p>
+                        @endif
                         <p id="professional_address" class="yk-profile__sr">{{ $address !== '' ? $address : 'Address not available' }}</p>
                     </div>
-                    <div class="yk-profile__decor" aria-hidden="true">
-                        @if ($quote !== '')
-                            <p>“{{ $quote }}”</p>
+
+                    <div class="yk-profile__rail">
+                        @if ($nextAvailableLabel)
+                            <div class="yk-profile__next">
+                                <b>Next available</b>
+                                <strong>{{ $nextAvailableLabel }}</strong>
+                            </div>
                         @endif
-                        <svg viewBox="0 0 180 140">
-                            <path d="M70 130c10-40 28-74 58-104" fill="none" stroke="#8eae78" stroke-width="2" stroke-linecap="round"></path>
-                            <path d="M122 22c18 16 20 40 4 56-24-6-40-28-36-52 10-2 22-4 32-4Z" fill="#b7d39a"></path>
-                            <path d="M108 58c20 4 36 20 40 42-24 4-42-10-52-28 2-6 6-12 12-14Z" fill="#c3196b" opacity=".8"></path>
-                        </svg>
+                        @if ($isVerified)
+                            <article class="yk-profile__badge">
+                                <span class="yk-profile__trust-icon yk-profile__trust-icon--mint">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 6v6c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6l-8-4zm-1.2 13.2-3-3 1.4-1.4 1.6 1.6 3.8-3.8 1.4 1.4-5.2 5.2z"></path></svg>
+                                </span>
+                                <div>
+                                    <h2>Verified Expert</h2>
+                                    <p>Profile approved</p>
+                                </div>
+                            </article>
+                        @endif
+                        <article class="yk-profile__badge">
+                            <span class="yk-profile__trust-icon yk-profile__trust-icon--blue">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6v12h12V10h-1V7a5 5 0 0 0-5-5zm0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3z"></path></svg>
+                            </span>
+                            <div>
+                                <h2>Safe &amp; Private</h2>
+                                <p>Booked via YuktiOne</p>
+                            </div>
+                        </article>
+                        <article class="yk-profile__badge">
+                            <span class="yk-profile__trust-icon yk-profile__trust-icon--gold">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 3 2.6 5.4 6 .9-4.3 4.2 1 5.9L12 16.8 6.7 19.4l1-5.9L3.4 9.3l6-.9L12 3z"></path></svg>
+                            </span>
+                            <div>
+                                @if ($reviewCount < 5)
+                                    <h2>New on YuktiOne</h2>
+                                    <p>{{ $reviewCount > 0 ? $reviewCount . ' approved ' . \Illuminate\Support\Str::plural('review', $reviewCount) : 'First sessions open' }}</p>
+                                @else
+                                    <h2>{{ $averageRating }} rating</h2>
+                                    <p>From {{ $reviewCount }} approved {{ \Illuminate\Support\Str::plural('review', $reviewCount) }}</p>
+                                @endif
+                            </div>
+                        </article>
                     </div>
                 </article>
 
-                <div class="yk-profile__trust">
-                    @if ($isVerified)
-                        <article class="yk-profile__card">
-                            <span class="yk-profile__trust-icon yk-profile__trust-icon--mint">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 6v6c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6l-8-4zm-1.2 13.2-3-3 1.4-1.4 1.6 1.6 3.8-3.8 1.4 1.4-5.2 5.2z"></path></svg>
-                            </span>
-                            <div>
-                                <h2>Verified Expert</h2>
-                                <p>Profile approved</p>
-                            </div>
-                        </article>
-                    @endif
-                    <article class="yk-profile__card">
-                        <span class="yk-profile__trust-icon yk-profile__trust-icon--blue">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6v12h12V10h-1V7a5 5 0 0 0-5-5zm0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3z"></path></svg>
-                        </span>
-                        <div>
-                            <h2>Safe &amp; Private</h2>
-                            <p>Booked through your YuktiOne account</p>
-                        </div>
-                    </article>
-                    <article class="yk-profile__card">
-                        <span class="yk-profile__trust-icon yk-profile__trust-icon--gold">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 3 2.6 5.4 6 .9-4.3 4.2 1 5.9L12 16.8 6.7 19.4l1-5.9L3.4 9.3l6-.9L12 3z"></path></svg>
-                        </span>
-                        <div>
-                            <h2>{{ $averageRating ? $averageRating . ' rating' : 'No reviews yet' }}</h2>
-                            <p>{{ $reviewCount > 0 ? 'From ' . $reviewCount . ' ' . \Illuminate\Support\Str::plural('approved review', $reviewCount) : 'Approved reviews will appear here' }}</p>
-                        </div>
-                    </article>
-                </div>
-
-                <div class="yk-profile__tabs" role="tablist" aria-label="Profile sections">
-                    <button class="yk-profile__tab is-active" type="button" role="tab" id="yk-tab-about" data-yk-tab aria-selected="true" aria-controls="yk-panel-about">About</button>
-                    <button class="yk-profile__tab" type="button" role="tab" id="yk-tab-services" data-yk-tab aria-selected="false" aria-controls="yk-panel-services">Services</button>
-                    <button class="yk-profile__tab" type="button" role="tab" id="yk-tab-reviews" data-yk-tab aria-selected="false" aria-controls="yk-panel-reviews">Reviews{{ $reviewCount ? ' ('.$reviewCount.')' : '' }}</button>
-                    <button class="yk-profile__tab" type="button" role="tab" id="yk-tab-qualifications" data-yk-tab aria-selected="false" aria-controls="yk-panel-qualifications">Qualifications</button>
-                </div>
-
-                <div id="yk-panel-about" class="yk-profile__panel" role="tabpanel" aria-labelledby="yk-tab-about" data-yk-panel>
-                    <div class="yk-profile__split">
-                        <section class="yk-profile__block">
-                            <h3>About Me</h3>
-                            <p class="yk-profile__bio">{{ $bio !== '' ? $bio : 'This expert has not added a biography yet.' }}</p>
-                            @if ($experience !== '')
-                                <div class="yk-profile__stats">
-                                    <div class="yk-profile__stat"><strong>{{ $experience }}</strong><span>Experience</span></div>
-                                </div>
+                @if ($showAbout || $showSession || $showQualifications || $showReviews)
+                    <div class="yk-profile__card yk-profile__content">
+                        <nav class="yk-profile__snav" aria-label="Profile sections">
+                            @if ($showAbout)
+                                <a href="#s-about">About me</a>
                             @endif
-                        </section>
-                        <section class="yk-profile__block">
-                            <h3>Session plans</h3>
-                            @if ($rates->isEmpty())
-                                <p class="yk-profile__empty">No session plans are published yet.</p>
-                            @else
-                                <ul class="yk-profile__offers">
-                                    @foreach ($rates as $rate)
-                                        <li class="yk-profile__offer">
-                                            <span class="yk-profile__offer-icon" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2zm12 8H5v10h14V10z"></path></svg>
-                                            </span>
-                                            <div>
-                                                <h4>{{ ucfirst($rate->session_type) }}</h4>
-                                                <p>{{ $rate->num_sessions }} {{ \Illuminate\Support\Str::plural('session', (int) $rate->num_sessions) }}@if($formatMoney($rate->rate_per_session)) · {{ $formatMoney($rate->rate_per_session) }} per session @endif</p>
-                                            </div>
-                                        </li>
+                            @if ($showSession)
+                                <a href="#s-first">In your session</a>
+                            @endif
+                            @if ($showQualifications)
+                                <a href="#s-qual">Qualifications</a>
+                            @endif
+                            @if ($showReviews)
+                                <a href="#s-rev">Reviews</a>
+                            @endif
+                        </nav>
+
+                        @if ($showAbout)
+                            <section class="yk-profile__sec" id="s-about">
+                                <h3>About me</h3>
+                                <p class="yk-profile__bio">{{ $bio }}</p>
+                            </section>
+                        @endif
+
+                        @if ($showSession)
+                            <section class="yk-profile__sec" id="s-first">
+                                <h3>In your session</h3>
+                                <ul class="yk-profile__ticks">
+                                    @foreach ($sessionTicks as $tick)
+                                        <li>{{ $tick }}</li>
                                     @endforeach
                                 </ul>
-                            @endif
-                        </section>
-                    </div>
-                    <div class="yk-profile__lower">
-                        <section class="yk-profile__block">
-                            <h3>Specialisations &amp; areas I support</h3>
-                            @if ($chips->isEmpty())
-                                <p class="yk-profile__empty">No specialisations have been added.</p>
-                            @else
-                                <ul class="yk-profile__chips">
-                                    @foreach ($chips as $chip)
-                                        <li>{{ $chip }}</li>
-                                    @endforeach
-                                </ul>
-                            @endif
-                        </section>
-                        <section class="yk-profile__block">
-                            <h3>Qualifications &amp; experience</h3>
-                            @if ($qualifications->isEmpty())
-                                <p class="yk-profile__empty">No qualifications have been added.</p>
-                            @else
-                                <ul class="yk-profile__quals">
+                            </section>
+                        @endif
+
+                        @if ($showQualifications)
+                            <section class="yk-profile__sec" id="s-qual">
+                                <h3>Qualifications &amp; experience</h3>
+                                <div class="yk-profile__qrow">
                                     @foreach ($qualifications as $qualification)
-                                        <li class="yk-profile__qual">
+                                        <div class="yk-profile__q">
                                             <span class="yk-profile__qual-icon" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 3 3 8l9 5 9-5-9-5zm-6 8.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5"></path></svg>
                                             </span>
                                             <div>
-                                                <h4>{{ $qualification['title'] }}</h4>
+                                                <b>{{ $qualification['title'] }}</b>
                                                 @if ($qualification['place'] !== '')
-                                                    <p>{{ $qualification['place'] }}</p>
+                                                    <span>{{ $qualification['place'] }}</span>
                                                 @endif
                                             </div>
-                                        </li>
+                                        </div>
                                     @endforeach
-                                </ul>
-                            @endif
-                        </section>
-                    </div>
-                </div>
+                                    @if ($experience !== '')
+                                        <div class="yk-profile__q">
+                                            <span class="yk-profile__qual-icon" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 .01 20.01A10 10 0 0 0 12 2zm1 11h4v-2h-3V6h-2v7z"></path></svg>
+                                            </span>
+                                            <div>
+                                                <b>{{ $experience }}</b>
+                                                <span>Experience</span>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            </section>
+                        @endif
 
-                <div id="yk-panel-services" class="yk-profile__panel" role="tabpanel" aria-labelledby="yk-tab-services" data-yk-panel hidden>
-                    @if ($services && filled($services->description))
-                        <p class="yk-profile__bio">{{ strip_tags($services->description) }}</p>
-                    @endif
-                    @if ($rates->isEmpty())
-                        <p class="yk-profile__empty">No services are published for booking yet.</p>
-                    @else
-                        <ul class="yk-profile__offers">
-                            @foreach ($rates as $rate)
-                                <li class="yk-profile__offer">
-                                    <span class="yk-profile__offer-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h10v2H4v-2z"></path></svg>
-                                    </span>
-                                    <div>
-                                        <h4>{{ ucfirst($rate->session_type) }}@if($rate->subService) · {{ $rate->subService->name }}@endif</h4>
-                                        <p>
-                                            {{ $rate->num_sessions }} {{ \Illuminate\Support\Str::plural('session', (int) $rate->num_sessions) }}
-                                            @if($formatMoney($rate->final_rate)) · {{ $formatMoney($rate->final_rate) }} total @endif
-                                        </p>
-                                    </div>
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-                </div>
-
-                <div id="yk-panel-reviews" class="yk-profile__panel" role="tabpanel" aria-labelledby="yk-tab-reviews" data-yk-panel hidden>
-                    @forelse ($approvedReviews as $review)
-                        <article class="yk-profile__review">
-                            <strong>{{ number_format((float) $review->rating, 1) }} / 5</strong>
-                            @if (filled($review->review_text))
-                                <p class="yk-profile__bio">{{ $review->review_text }}</p>
-                            @endif
-                        </article>
-                    @empty
-                        <p class="yk-profile__empty">No approved reviews yet.</p>
-                    @endforelse
-                    <button class="yk-profile__review-btn" type="button" data-bs-toggle="modal" data-bs-target="#reviewModal">Leave a review</button>
-                </div>
-
-                <div id="yk-panel-qualifications" class="yk-profile__panel" role="tabpanel" aria-labelledby="yk-tab-qualifications" data-yk-panel hidden>
-                    @if ($qualifications->isEmpty())
-                        <p class="yk-profile__empty">No qualifications have been added.</p>
-                    @else
-                        <ul class="yk-profile__quals">
-                            @foreach ($qualifications as $qualification)
-                                <li class="yk-profile__qual">
-                                    <span class="yk-profile__qual-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 3 3 8l9 5 9-5-9-5zm-6 8.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5"></path></svg>
-                                    </span>
-                                    <div>
-                                        <h4>{{ $qualification['title'] }}</h4>
-                                        @if ($qualification['place'] !== '')
-                                            <p>{{ $qualification['place'] }}</p>
+                        @if ($showReviews)
+                            <section class="yk-profile__sec" id="s-rev">
+                                <h3>Reviews{{ $reviewCount ? ' ('.$reviewCount.')' : '' }}</h3>
+                                @forelse ($approvedReviews as $review)
+                                    <article class="yk-profile__review">
+                                        <strong>{{ number_format((float) $review->rating, 1) }} / 5</strong>
+                                        @if (filled($review->review_text))
+                                            <p class="yk-profile__bio">{{ $review->review_text }}</p>
                                         @endif
-                                    </div>
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-                </div>
+                                    </article>
+                                @empty
+                                    <div class="yk-profile__rev-empty">Reviews from verified sessions will appear here.</div>
+                                @endforelse
+                                <button class="yk-profile__review-btn" type="button" data-bs-toggle="modal" data-bs-target="#reviewModal">Leave a review</button>
+                            </section>
+                        @endif
+                    </div>
+                @endif
             </div>
 
             <aside class="yk-profile__book" id="yk-book" aria-labelledby="yk-book-title">
@@ -353,34 +478,57 @@
                     <a class="yk-profile__continue" href="{{ route('professionals') }}">View other experts</a>
                 @else
                 <div class="yk-profile__book-head">
-                    <span class="yk-profile__book-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2zm12 8H5v10h14V10z"></path></svg>
-                    </span>
                     <div>
-                        <h2 id="yk-book-title"><x-yuktione.two-tone text="Book a Session" /></h2>
-                        <p>Choose a date and time that works for you.</p>
+                        <h2 id="yk-book-title">Book <span>a Session</span></h2>
+                        <p>
+                            @if ($durations->isNotEmpty())
+                                {{ $durations->first() }} min
+                            @endif
+                            @if ($durations->isNotEmpty() && $consultationMode !== '')
+                                ·
+                            @endif
+                            @if ($consultationMode !== '')
+                                {{ $consultationMode }}
+                            @endif
+                        </p>
                     </div>
                 </div>
 
-                <p class="yk-profile__label">Select session plan</p>
+                <p class="yk-profile__label">Choose a plan</p>
                 @if ($rates->isEmpty())
                     <p class="yk-profile__empty">This expert has not published a bookable plan yet.</p>
                 @else
-                    <div class="yk-profile__types">
+                    <div class="yk-profile__plans">
                         @foreach ($rates as $rate)
-                            @php $safeId = strtolower(str_replace(' ', '_', $rate->session_type)); @endphp
+                            @php
+                                $safeId = strtolower(str_replace(' ', '_', $rate->session_type));
+                                $sessions = (int) $rate->num_sessions;
+                                $perSessionAmount = \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, $sessions);
+                                $perSession = $formatMoney($perSessionAmount);
+                                $validityLabel = \App\Support\Catalogue\YuktiOneSessionPlans::validityLabel($rate->session_type);
+                            @endphp
                             <button
-                                class="yk-profile__type select-plan"
+                                class="yk-profile__plan select-plan"
                                 type="button"
                                 data-plan="{{ $safeId }}"
                                 data-rate-id="{{ $rate->id }}"
                                 data-sessions="{{ $rate->num_sessions }}"
+                                data-checkout-slots="{{ \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($rate->session_type) ? 1 : (int) $rate->num_sessions }}"
+                                data-validity="{{ \App\Support\Catalogue\YuktiOneSessionPlans::validityLabel($rate->session_type) }}"
                                 data-rate="{{ $rate->final_rate }}"
                                 data-original-rate="{{ $rate->final_rate }}"
+                                data-plan-label="{{ ucfirst($rate->session_type) }}"
+                                data-duration="{{ $rate->duration }}"
                             >
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2zm12 8H5v10h14V10z"></path></svg>
+                                @if ($bestValueRateId && (int) $rate->id === (int) $bestValueRateId)
+                                    <span class="yk-profile__plan-tag">Best value</span>
+                                @endif
                                 <strong>{{ ucfirst($rate->session_type) }}</strong>
-                                <small>{{ $formatMoney($rate->final_rate) }}</small>
+                                <small>{{ $sessions }} {{ \Illuminate\Support\Str::plural('session', $sessions) }}@if ($validityLabel) · {{ $validityLabel }}@endif</small>
+                                <span class="yk-profile__plan-price">{{ $formatMoney($rate->final_rate) }}</span>
+                                @if ($sessions > 1 && $perSession)
+                                    <span class="yk-profile__plan-unit">{{ $perSession }}/session</span>
+                                @endif
                             </button>
                         @endforeach
                     </div>
@@ -391,69 +539,52 @@
                     <input type="hidden" id="selected_plan" name="selected_plan" value="">
                 </div>
 
-                <p class="yk-profile__label">Session duration</p>
                 @if ($durations->isEmpty())
                     <p class="yk-profile__empty">No session duration is published yet.</p>
+                @elseif ($durations->count() === 1)
+                    <p class="yk-profile__dur-line">{{ $durations->first() }} min per session</p>
                 @else
+                    <p class="yk-profile__label">Session duration</p>
                     <div class="yk-profile__durations">
-                        @foreach ($durations as $duration)
-                            <div class="yk-profile__duration is-current">
-                                <strong>{{ $duration }} mins</strong>
-                                <small>@if($priceLabel) From {{ $priceLabel }} @else Published duration @endif</small>
-                            </div>
+                        @foreach ($durations as $index => $duration)
+                            <button class="yk-profile__duration {{ $index === 0 ? 'is-current' : '' }}" type="button" data-yk-duration data-duration="{{ $duration }}">
+                                <strong>{{ $duration }} min</strong>
+                            </button>
                         @endforeach
                     </div>
                 @endif
 
-                <p class="yk-profile__label">Pick a date</p>
-                <ul class="yk-profile__legend" aria-label="Calendar legend">
-                    <li><span class="yk-legend yk-legend--available"></span> Available</li>
-                    <li><span class="yk-legend yk-legend--selected"></span> Selected</li>
-                    <li><span class="yk-legend yk-legend--booked"></span> Booked</li>
-                    <li><span class="yk-legend yk-legend--unavailable"></span> Unavailable</li>
-                </ul>
-                <input type="text" id="rangeInput" hidden>
-                <div id="calendarDiv"></div>
+                <p class="yk-profile__label yk-profile__label--split">
+                    <span id="yk-date-label">Pick a date</span>
+                    <button class="yk-profile__cal-toggle" type="button" id="yk-full-calendar" aria-expanded="false" aria-controls="yk-calendar-panel">Full calendar</button>
+                </p>
+                <div class="yk-profile__days" id="yk-day-strip" aria-label="Next 7 days"></div>
+                <div class="yk-profile__calendar" id="yk-calendar-panel" hidden>
+                    <ul class="yk-profile__legend" aria-label="Calendar legend">
+                        <li><span class="yk-legend yk-legend--available"></span> Available</li>
+                        <li><span class="yk-legend yk-legend--selected"></span> Selected</li>
+                        <li><span class="yk-legend yk-legend--booked"></span> Booked</li>
+                        <li><span class="yk-legend yk-legend--unavailable"></span> Unavailable</li>
+                    </ul>
+                    <input type="text" id="rangeInput" hidden>
+                    <div id="calendarDiv"></div>
+                </div>
 
-                <p class="yk-profile__label">Available time slots</p>
+                <p class="yk-profile__label yk-profile__label--split">
+                    <span>Time</span>
+                    <span class="yk-profile__tz">All times IST</span>
+                </p>
                 <div class="yk-profile__slots">
                     <div class="radio_select">
                         @foreach($availabilities as $availability)
-                            @php
-                                $monthFull = strtolower(trim((string) $availability->month));
-                                $monthMap = [
-                                    'january' => 'jan', 'february' => 'feb', 'march' => 'mar',
-                                    'april' => 'apr', 'may' => 'may', 'june' => 'jun',
-                                    'july' => 'jul', 'august' => 'aug', 'september' => 'sep',
-                                    'october' => 'oct', 'november' => 'nov', 'december' => 'dec',
-                                    'jan' => 'jan', 'feb' => 'feb', 'mar' => 'mar',
-                                    'apr' => 'apr', 'jun' => 'jun', 'jul' => 'jul',
-                                    'aug' => 'aug', 'sep' => 'sep', 'oct' => 'oct',
-                                    'nov' => 'nov', 'dec' => 'dec',
-                                ];
-                                if (preg_match('/^\d{4}-(\d{2})$/', $monthFull, $matches)) {
-                                    $monthNum = (int) $matches[1];
-                                    $abbrs = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
-                                    $monthAbbr = $monthNum >= 1 && $monthNum <= 12 ? $abbrs[$monthNum - 1] : 'jan';
-                                } else {
-                                    $monthAbbr = $monthMap[$monthFull] ?? 'jan';
-                                    if ($monthAbbr === 'jan' && $monthFull !== 'jan' && $monthFull !== 'january') {
-                                        foreach ($monthMap as $full => $abbr) {
-                                            if (strlen($full) > 3 && str_contains($monthFull, $full)) {
-                                                $monthAbbr = $abbr;
-                                                break;
-                                            }
-                                        }
-                                    }
-                                }
-                            @endphp
+                            @php $monthAbbr = $availabilityMonthAbbr($availability); @endphp
                             @foreach($availability->slots as $slot)
                                 @php
                                     $weekday = strtolower($slot->weekday);
                                     $startTime = \Carbon\Carbon::createFromFormat('H:i:s', $slot->start_time)->format('h:i A');
                                     $endTime = \Carbon\Carbon::createFromFormat('H:i:s', $slot->end_time)->format('h:i A');
                                 @endphp
-                                <div class="slot-box" data-weekday="{{ $weekday }}" data-month="{{ $monthAbbr }}" style="display: none;">
+                                <div class="slot-box" data-weekday="{{ $weekday }}" data-month="{{ $monthAbbr }}" data-duration="{{ $availability->session_duration }}" style="display: none;">
                                     <input type="radio"
                                         id="time_{{ $slot->id }}_{{ $weekday }}_{{ $monthAbbr }}"
                                         name="time"
@@ -469,18 +600,31 @@
                         @endforeach
                     </div>
                 </div>
-                <p class="yk-profile__empty" id="yk-slots-hint">Choose an available date to see times. A plan with more than one session needs one date per session.</p>
+                <p class="yk-profile__empty" id="yk-slots-hint">Choose an available date to see times. Multi-session plans need a date and time for session 1 only.</p>
                 <ul id="selected-time-list" class="yk-profile__chosen"></ul>
 
+                <div class="yk-profile__sum" id="yk-booking-sum">
+                    <div class="yk-profile__sum-row"><span>Plan</span><b id="yk-sum-plan">Select a plan</b></div>
+                    <div class="yk-profile__sum-row"><span>Session</span><b id="yk-sum-session">Pick a date and time</b></div>
+                    <div class="yk-profile__sum-row yk-profile__sum-row--total"><span>Total</span><b id="yk-sum-total">{{ $priceLabel ?: '—' }}</b></div>
+                </div>
+
                 <a href="javascript:void(0);" class="yk-profile__continue booking" id="bookNowBtn" aria-disabled="true">Continue Booking <span aria-hidden="true">→</span></a>
-                <p class="yk-profile__reassure">
-                    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6v12h12V10h-1V7a5 5 0 0 0-5-5zm0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3z"></path></svg>
-                    Booking continues through your YuktiOne account.
-                </p>
+                <p class="yk-profile__reassure">Booking continues through your YuktiOne account.</p>
                 @endif
             </aside>
         </div>
     </div>
+
+    @if (!$bookingBlockReason)
+        <div class="yk-profile__sticky" id="yk-sticky-book">
+            <div>
+                <b id="yk-sticky-price">{{ $priceLabel ?: 'Book' }}</b>
+                <div class="yk-profile__sticky-note" id="yk-sticky-note">{{ $durations->isNotEmpty() ? $durations->first().' min session' : 'Choose a plan to continue' }}</div>
+            </div>
+            <a class="yk-profile__book-jump" href="#yk-book">Book now</a>
+        </div>
+    @endif
 </div>
 
 <div class="modal fade yk-profile-modal" id="reviewModal" tabindex="-1" aria-labelledby="reviewModalLabel" aria-hidden="true">
@@ -519,17 +663,187 @@
 </div>
 
 <script>
-    document.querySelectorAll('[data-yk-tab]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            var panelId = button.getAttribute('aria-controls');
-            document.querySelectorAll('[data-yk-tab]').forEach(function (tab) {
-                var active = tab === button;
-                tab.classList.toggle('is-active', active);
-                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    (function () {
+        var moreBtn = document.querySelector('[data-yk-more-subs]');
+        if (moreBtn) {
+            moreBtn.addEventListener('click', function () {
+                document.querySelectorAll('.yk-profile__chip-extra').forEach(function (chip) {
+                    chip.hidden = false;
+                });
+                moreBtn.parentElement.hidden = true;
             });
-            document.querySelectorAll('[data-yk-panel]').forEach(function (panel) {
-                panel.hidden = panel.id !== panelId;
+        }
+
+        var snav = document.querySelectorAll('.yk-profile__snav a');
+        snav.forEach(function (link) {
+            link.addEventListener('click', function () {
+                snav.forEach(function (item) { item.classList.toggle('is-active', item === link); });
             });
         });
-    });
+
+        function selectedDuration() {
+            var current = document.querySelector('[data-yk-duration].is-current');
+            return current ? String(current.getAttribute('data-duration') || '') : '';
+        }
+
+        function applyDurationFilter() {
+            var duration = selectedDuration();
+            if (!duration) return;
+            document.querySelectorAll('.slot-box[data-current-date]').forEach(function (box) {
+                var boxDuration = String(box.getAttribute('data-duration') || '');
+                if (boxDuration && boxDuration !== duration) {
+                    box.style.display = 'none';
+                }
+            });
+        }
+
+        function formatDayLabel(date) {
+            return date.toLocaleDateString('en-IN', { weekday: 'short' });
+        }
+
+        function monthShort(date) {
+            return date.toLocaleDateString('en-IN', { month: 'short' });
+        }
+
+        function ymd(date) {
+            var offset = date.getTimezoneOffset();
+            return new Date(date.getTime() - offset * 60000).toISOString().split('T')[0];
+        }
+
+        function refreshDayStrip(selectedDates) {
+            var strip = document.getElementById('yk-day-strip');
+            if (!strip) return;
+            var selected = (selectedDates || []).map(function (value) { return String(value); });
+            strip.querySelectorAll('[data-date]').forEach(function (button) {
+                button.classList.toggle('is-selected', selected.indexOf(button.getAttribute('data-date')) !== -1);
+            });
+        }
+
+        function moneyFromRate(rate) {
+            var sample = document.querySelector('.yk-profile__price');
+            var symbol = sample ? (sample.textContent.trim().charAt(0) || '₹') : '₹';
+            var amount = Number(rate);
+            if (!isFinite(amount)) return '—';
+            return symbol + amount.toLocaleString('en-IN', { maximumFractionDigits: amount % 1 ? 2 : 0 });
+        }
+
+        function refreshSummary() {
+            var planBtn = document.querySelector('.select-plan.is-selected');
+            var planEl = document.getElementById('yk-sum-plan');
+            var sessionEl = document.getElementById('yk-sum-session');
+            var totalEl = document.getElementById('yk-sum-total');
+            var stickyPrice = document.getElementById('yk-sticky-price');
+            var stickyNote = document.getElementById('yk-sticky-note');
+            var duration = selectedDuration() || (document.querySelector('.yk-profile__dur-line') || {}).textContent || '';
+            duration = String(duration).replace(/\s*per session\s*/i, '').trim();
+
+            if (planEl) {
+                planEl.textContent = planBtn
+                    ? (planBtn.getAttribute('data-plan-label') + ' · ' + planBtn.getAttribute('data-sessions') + (duration ? ' × ' + duration : ''))
+                    : 'Select a plan';
+            }
+
+            var chosen = Array.from(document.querySelectorAll('#selected-time-list .selected-booking-item > span')).map(function (node) {
+                return node.textContent.trim();
+            });
+            if (sessionEl) {
+                var totalSessions = planBtn ? parseInt(planBtn.getAttribute('data-sessions'), 10) : 1;
+                var validity = planBtn ? (planBtn.getAttribute('data-validity') || '') : '';
+                if (!chosen.length) {
+                    sessionEl.textContent = totalSessions > 1 ? 'Session 1 of ' + totalSessions : 'Pick a date and time';
+                } else if (totalSessions > 1) {
+                    sessionEl.textContent = 'Session 1 of ' + totalSessions + ': ' + chosen.join('; ')
+                        + (validity ? ' · valid ' + validity : '')
+                        + ' · ' + (totalSessions - 1) + ' remaining later';
+                } else {
+                    sessionEl.textContent = chosen.join('; ');
+                }
+            }
+            if (totalEl) {
+                totalEl.textContent = planBtn ? moneyFromRate(planBtn.getAttribute('data-rate')) : (totalEl.textContent || '—');
+            }
+            if (stickyPrice && planBtn) {
+                stickyPrice.textContent = moneyFromRate(planBtn.getAttribute('data-rate'));
+            }
+            if (stickyNote) {
+                stickyNote.textContent = planBtn
+                    ? (planBtn.getAttribute('data-plan-label') + (duration ? ' · ' + duration : ''))
+                    : stickyNote.textContent;
+            }
+        }
+
+        window.ykOnCalendarChange = function () {
+            applyDurationFilter();
+            var picker = document.querySelector('#calendarDiv') && document.querySelector('#calendarDiv')._flatpickr;
+            var selected = picker ? picker.selectedDates.map(ymd) : [];
+            refreshDayStrip(selected);
+            refreshSummary();
+        };
+        window.ykOnPlanChange = refreshSummary;
+        window.ykOnBookingsChange = refreshSummary;
+
+        window.ykInitProfileBookingUi = function (ctx) {
+            var strip = document.getElementById('yk-day-strip');
+            var calendarPanel = document.getElementById('yk-calendar-panel');
+            var calendarToggle = document.getElementById('yk-full-calendar');
+            var pickerEl = document.getElementById('calendarDiv');
+            var picker = pickerEl ? pickerEl._flatpickr : null;
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            if (calendarToggle && calendarPanel) {
+                calendarToggle.addEventListener('click', function () {
+                    var open = calendarPanel.hasAttribute('hidden');
+                    calendarPanel.toggleAttribute('hidden', !open);
+                    calendarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    calendarToggle.textContent = open ? 'Hide calendar' : 'Full calendar';
+                    if (open && picker) picker.redraw();
+                });
+            }
+
+            if (strip) {
+                strip.innerHTML = '';
+                for (var i = 0; i < 7; i++) {
+                    var date = new Date(today.getTime());
+                    date.setDate(today.getDate() + i);
+                    var dateString = ctx.formatLocalDate ? ctx.formatLocalDate(date) : ymd(date);
+                    var enabled = (ctx.enabledDates || []).indexOf(dateString) !== -1;
+                    var fullyBooked = typeof ctx.isDateFullyBooked === 'function' ? ctx.isDateFullyBooked(dateString) : false;
+                    var button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'yk-profile__day';
+                    button.setAttribute('data-date', dateString);
+                    button.disabled = !enabled || fullyBooked;
+                    button.innerHTML = (i === 0 ? 'Today' : formatDayLabel(date)) + '<b>' + date.getDate() + '</b>' + monthShort(date);
+                    button.addEventListener('click', function () {
+                        if (!picker || this.disabled) return;
+                        var chosen = this.getAttribute('data-date');
+                        var current = picker.selectedDates.map(ymd);
+                        var plan = document.querySelector('.select-plan.is-selected');
+                        var sessions = plan ? parseInt(plan.getAttribute('data-checkout-slots') || plan.getAttribute('data-sessions'), 10) : 1;
+                        if (sessions <= 1) {
+                            picker.setDate([chosen], true);
+                        } else if (current.indexOf(chosen) === -1) {
+                            picker.setDate(current.concat([chosen]), true);
+                        } else {
+                            picker.setDate(current.filter(function (item) { return item !== chosen; }), true);
+                        }
+                    });
+                    strip.appendChild(button);
+                }
+            }
+
+            document.querySelectorAll('[data-yk-duration]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    document.querySelectorAll('[data-yk-duration]').forEach(function (item) {
+                        item.classList.toggle('is-current', item === button);
+                    });
+                    applyDurationFilter();
+                    refreshSummary();
+                });
+            });
+
+            refreshSummary();
+        };
+    })();
 </script>

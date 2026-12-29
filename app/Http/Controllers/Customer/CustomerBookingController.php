@@ -1371,6 +1371,27 @@ class CustomerBookingController extends Controller
                         'status' => 'pending',
                     ]);
                 }
+                $rate = app(\App\Services\Booking\SessionPlanPurchaseService::class)->rateForBooking(
+                    $booking,
+                    isset($bookingData['rate_id']) ? (int) $bookingData['rate_id'] : null
+                );
+                $paymentReference = $mock
+                    ? (string) $mock->mock_payment_reference
+                    : (string) ($verifiedOrderRef ?: $verifiedPaymentId);
+                app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                    $booking,
+                    $rate,
+                    count($bookingData['bookings']),
+                    [
+                        'payment_reference' => $paymentReference,
+                        'merchant_order_id' => $mock ? null : $verifiedOrderRef,
+                        'payment_id' => $mock ? $mock->mock_payment_reference : $verifiedPaymentId,
+                        'paid_amount' => $booking->amount,
+                        'is_mock' => (bool) $mock,
+                        'is_sandbox' => (bool) $booking->is_sandbox_payment,
+                        'consultation_checkout_intent_id' => $booking->consultation_checkout_intent_id,
+                    ]
+                );
             }, 3);
 
             if ($mock) {
@@ -1588,7 +1609,7 @@ class CustomerBookingController extends Controller
 
     private function idempotentVerifySuccessResponse(Booking $booking, string $orderRef, string $paymentId): \Illuminate\Http\JsonResponse
     {
-        if (! $booking->is_sandbox_payment && ! $booking->is_mock_payment) {
+        if (! $booking->is_sandbox_payment && ! $booking->is_mock_payment && ! $booking->is_prepaid_session) {
             $this->recordReferralPurchaseEvidence($booking);
         }
         app(ConsultationCheckoutIntents::class)->markConfirmed($orderRef, $paymentId);
@@ -1637,7 +1658,7 @@ class CustomerBookingController extends Controller
 
     private function recordReferralPurchaseEvidence(Booking $booking): void
     {
-        if ($booking->is_mock_payment || $booking->is_sandbox_payment) {
+        if ($booking->is_mock_payment || $booking->is_sandbox_payment || $booking->is_prepaid_session) {
             return;
         }
 

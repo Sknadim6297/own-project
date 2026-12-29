@@ -16,6 +16,8 @@ class Profile extends Model
         'expert_category_id',
         'consultation_service_id',
         'experience',
+        'languages',
+        'consultation_mode',
         'starting_price',
         'address',
         'education',

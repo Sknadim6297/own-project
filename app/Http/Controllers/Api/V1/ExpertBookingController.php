@@ -428,6 +428,23 @@ class ExpertBookingController extends Controller
                     ]);
                 }
 
+                $rate = app(\App\Services\Booking\SessionPlanPurchaseService::class)->rateForBooking(
+                    $booking,
+                    isset($intent['rate_id']) ? (int) $intent['rate_id'] : null
+                );
+                app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                    $booking,
+                    $rate,
+                    count($intent['bookings']),
+                    [
+                        'payment_reference' => $orderRef,
+                        'merchant_order_id' => $isCashfree ? $orderRef : null,
+                        'payment_id' => $verifiedPaymentId,
+                        'paid_amount' => $booking->amount,
+                        'is_sandbox' => (bool) $booking->is_sandbox_payment,
+                    ]
+                );
+
                 try {
                     app(\App\Services\Meetings\MeetingSessionService::class)
                         ->provisionBooking($booking->fresh('timedates'), true);
@@ -721,6 +738,12 @@ class ExpertBookingController extends Controller
             'plan_type' => $this->catalog->planType($rate),
             'plan_label' => ucfirst((string) $rate->session_type),
             'num_sessions' => (int) $rate->num_sessions,
+            'checkout_slots' => app(\App\Services\Booking\SessionPlanPurchaseService::class)->isPayOnceCheckout($rate, count($picks)) ? 1 : (int) $rate->num_sessions,
+            'pay_once' => app(\App\Services\Booking\SessionPlanPurchaseService::class)->isPayOnceCheckout($rate, count($picks)),
+            'validity_label' => \App\Support\Catalogue\YuktiOneSessionPlans::validityLabel($rate->session_type),
+            'remaining_sessions_after_checkout' => app(\App\Services\Booking\SessionPlanPurchaseService::class)->isPayOnceCheckout($rate, count($picks))
+                ? max(0, (int) $rate->num_sessions - 1)
+                : 0,
             'session_mode' => 'online',
             'bookings' => array_map(fn ($pick) => [
                 'date' => $pick['date'],
@@ -760,6 +783,11 @@ class ExpertBookingController extends Controller
                 ],
                 'payment_id' => $booking->payment_id,
                 'has_questions' => $hasQuestions,
+                'plan_purchase' => ($purchase = $booking->session_plan_purchase_id
+                    ? \App\Models\SessionPlanPurchase::query()->with('professional:id,name')->find($booking->session_plan_purchase_id)
+                    : null)
+                    ? app(\App\Services\Booking\SessionPlanPurchaseService::class)->present($purchase)
+                    : null,
             ],
         ]);
     }

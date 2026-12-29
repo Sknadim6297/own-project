@@ -572,14 +572,18 @@ class AdminBookingController extends Controller
             $sessionsQuery->whereNull('sub_service_id');
         }
 
-        $sessions = $sessionsQuery->get();
+        $sessions = $sessionsQuery->get()
+            ->filter(fn (Rate $rate) => \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($rate))
+            ->values();
         
         // If no exact service match found and we're looking for sub-service, try broader search
         if ($sessions->isEmpty() && $subServiceId) {
             // Look for any rate with this sub-service ID for this professional
             $sessions = Rate::where('professional_id', $professional->id)
                 ->where('sub_service_id', $subServiceId)
-                ->get();
+                ->get()
+                ->filter(fn (Rate $rate) => \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($rate))
+                ->values();
         }
 
         return view('admin.admin-booking.select-session', compact('customer', 'professional', 'sessions'));
@@ -593,6 +597,9 @@ class AdminBookingController extends Controller
 
         // Store the selected rate/session
         $selectedRate = Rate::find($request->session_id);
+        if (! $selectedRate || ! \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($selectedRate)) {
+            return back()->with('error', 'This plan is not available for new bookings.');
+        }
         session([
             'admin_booking_session_id' => $request->session_id,
             'admin_booking_session_type' => $selectedRate->session_type,
@@ -612,6 +619,9 @@ class AdminBookingController extends Controller
         $customer = User::find(session('admin_booking_customer_id'));
         $professional = Professional::find(session('admin_booking_professional_id'));
         $selectedRate = Rate::find(session('admin_booking_session_id'));
+        if (! $selectedRate || ! \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($selectedRate)) {
+            return redirect()->route('admin.admin-booking.select-session')->with('error', 'This plan is not available for new bookings.');
+        }
 
         // Get professional's availability - only get future availabilities
         $currentMonth = Carbon::now()->format('Y-m'); // Current month in YYYY-MM format
@@ -779,6 +789,19 @@ class AdminBookingController extends Controller
             }
         }
 
+        $selectedRate = Rate::find(session('admin_booking_session_id'));
+        if (! $selectedRate || ! \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($selectedRate)) {
+            return back()->with('error', 'This plan is not available for new bookings.');
+        }
+        $needed = max(1, (int) $selectedRate->num_sessions);
+        $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($selectedRate->session_type);
+        $allowed = $payOnce ? [1, $needed] : [$needed];
+        if (! in_array(count($bookingDates), $allowed, true)) {
+            return back()->with('error', $payOnce
+                ? 'Select session 1 only, or all plan dates for a legacy series booking.'
+                : 'Select one date and time for each session.');
+        }
+
         session(['admin_booking_datetime_selections' => $bookingDates]);
 
         return redirect()->route('admin.admin-booking.confirm');
@@ -793,6 +816,9 @@ class AdminBookingController extends Controller
         $customer = User::find(session('admin_booking_customer_id'));
         $professional = Professional::find(session('admin_booking_professional_id'));
         $selectedRate = Rate::find(session('admin_booking_session_id'));
+        if (! $selectedRate || ! \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($selectedRate)) {
+            return redirect()->route('admin.admin-booking.select-session')->with('error', 'This plan is not available for new bookings.');
+        }
         $service = Service::find(session('admin_booking_service_id'));
         $subService = session('admin_booking_sub_service_id') ? SubService::find(session('admin_booking_sub_service_id')) : null;
         $datetimeSelections = session('admin_booking_datetime_selections', []);
@@ -822,6 +848,9 @@ class AdminBookingController extends Controller
 
             if (!$customer || !$professional || !$selectedRate || !$service || empty($datetimeSelections)) {
                 throw new \Exception('Missing required booking data');
+            }
+            if (! \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($selectedRate)) {
+                throw new \Exception('This plan is not available for new bookings.');
             }
 
             // For admin bookings, default to paid status unless specified otherwise
@@ -887,6 +916,19 @@ class AdminBookingController extends Controller
                     'time_slot' => $datetime['time_slot'],
                     'status' => 'pending',
                 ]);
+            }
+
+            if ($paymentStatus === 'paid') {
+                app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                    $booking,
+                    $selectedRate,
+                    count($datetimeSelections),
+                    [
+                        'payment_reference' => 'admin-booking-'.$booking->id,
+                        'payment_id' => $request->input('transaction_id'),
+                        'paid_amount' => $booking->amount,
+                    ]
+                );
             }
 
             // Clear session data
@@ -1091,6 +1133,12 @@ class AdminBookingController extends Controller
                     'status' => 'error',
                     'message' => 'Invalid booking data.'
                 ], 400);
+            }
+            if (! \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($selectedRate)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This plan is not available for new bookings.',
+                ], 422);
             }
 
             // Calculate amount with GST
@@ -1385,6 +1433,19 @@ class AdminBookingController extends Controller
                     'status' => 'pending',
                 ]);
             }
+
+            app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                $booking,
+                $selectedRate,
+                count($datetimeSelections),
+                [
+                    'payment_reference' => $orderRef,
+                    'merchant_order_id' => $orderRef,
+                    'payment_id' => $verifiedPaymentId,
+                    'paid_amount' => $booking->amount,
+                    'is_sandbox' => (bool) $booking->is_sandbox_payment,
+                ]
+            );
 
             Log::info('Booking time dates created', ['count' => count($datetimeSelections)]);
 

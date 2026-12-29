@@ -567,6 +567,9 @@
                 <x-tazen-v2.ui.button href="{{ route('user.my-bookings') }}" variant="outline" class="w-full justify-between">
                     My bookings
                 </x-tazen-v2.ui.button>
+                <x-tazen-v2.ui.button href="{{ route('user.my-sessions') }}" variant="outline" class="w-full justify-between">
+                    My sessions
+                </x-tazen-v2.ui.button>
                 @if (config('yuktione.programmes_enabled'))
                     <x-tazen-v2.ui.button href="{{ route('user.customer-event.index') }}" variant="outline" class="w-full justify-between">
                         My events

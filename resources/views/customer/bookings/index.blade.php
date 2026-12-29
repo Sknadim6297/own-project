@@ -17,10 +17,15 @@
                 Review your consultation bookings, payment status and related appointments.
             </p>
         </div>
-        <span class="inline-flex w-fit items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-secondary">
-            <x-tazen-v2.panel.icon name="inbox" class="size-4 text-brand-primary" />
-            {{ $bookings->total() }} {{ Str::plural('booking', $bookings->total()) }}
-        </span>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('user.my-sessions') }}" class="inline-flex min-h-10 items-center justify-center rounded-control border border-brand-primary bg-brand-primary px-3 text-sm font-semibold text-white transition-colors hover:border-brand-800 hover:bg-brand-800">
+                My Sessions
+            </a>
+            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-secondary">
+                <x-tazen-v2.panel.icon name="inbox" class="size-4 text-brand-primary" />
+                {{ $bookings->total() }} {{ Str::plural('booking', $bookings->total()) }}
+            </span>
+        </div>
     </header>
 
     @if($hasSavedConsultation ?? false)

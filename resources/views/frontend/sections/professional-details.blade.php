@@ -72,6 +72,10 @@
                         dayElem.classList.toggle('yk-day-partial', enabled && isDatePartiallyBooked(dateString));
                     },
                     onChange: function (selectedDates, dateStr, instance) {
+                        if (sessionCount <= 1 && selectedDates.length > 1) {
+                            instance.setDate([selectedDates[selectedDates.length - 1]], true);
+                            return;
+                        }
                         const offset = selectedDates.length ? selectedDates[0].getTimezoneOffset() : 0;
                         const selectedDatesLocal = selectedDates.map(d => {
                             return new Date(d.getTime() - offset * 60000).toISOString().split('T')[0];
@@ -210,6 +214,9 @@
                         }
 
                         updateSelectedTimeList(isMobile);
+                        if (typeof window.ykOnCalendarChange === 'function') {
+                            window.ykOnCalendarChange();
+                        }
                     }
                 });
             }
@@ -506,6 +513,9 @@
                         });
                     });
                     syncContinueButton();
+                    if (typeof window.ykOnBookingsChange === 'function') {
+                        window.ykOnBookingsChange();
+                    }
                     const bookingDataInput = document.getElementById('booking_data_json');
                     if (bookingDataInput) {
                         bookingDataInput.value = JSON.stringify(selectedBookings);
@@ -547,7 +557,8 @@
             const selectedPlanDisplay = document.getElementById('selected-plan-display');
             const selectedPlanText = document.getElementById('selected-plan-text');
             const selectedPlanInput = document.getElementById('selected_plan');
-            let sessionCount = 0; 
+            let sessionCount = 0;
+            let planSessionCount = 0;
             let selectedRate = 0;
 
             planButtons.forEach(button => {
@@ -623,7 +634,8 @@
 
             function selectPlan(planButton) {
                 const plan = planButton.getAttribute('data-plan');
-                sessionCount = parseInt(planButton.getAttribute('data-sessions')); 
+                planSessionCount = parseInt(planButton.getAttribute('data-sessions'), 10) || 1;
+                sessionCount = parseInt(planButton.getAttribute('data-checkout-slots') || planButton.getAttribute('data-sessions'), 10) || 1;
                 selectedRate = parseFloat(planButton.getAttribute('data-rate'));
                 selectedRateId = planButton.getAttribute('data-rate-id');
                 selectedPlanInput.value = plan;
@@ -636,11 +648,25 @@
                 document.querySelectorAll('.select-plan').forEach(function (button) {
                     button.classList.toggle('is-selected', button === planButton);
                 });
-                selectedPlanText.textContent = sessionCount === 1
-                    ? `${displayPlan} selected. Choose 1 date and a time.`
-                    : `${displayPlan} selected. Choose ${sessionCount} dates, one for each session.`;
+                const validity = planButton.getAttribute('data-validity') || '';
+                selectedPlanText.textContent = planSessionCount > 1
+                    ? `${displayPlan} selected. Pay once and choose session 1 of ${planSessionCount}.${validity ? ' Valid for ' + validity + '.' : ''}`
+                    : `${displayPlan} selected. Choose 1 date and a time.`;
                 selectedPlanDisplay.style.display = 'block';
+                const dateLabel = document.getElementById('yk-date-label');
+                if (dateLabel) {
+                    dateLabel.textContent = planSessionCount > 1
+                        ? 'Pick session 1'
+                        : 'Pick a date';
+                }
+                Object.keys(selectedBookings).forEach(function (date) { delete selectedBookings[date]; });
+                document.querySelectorAll('#calendarDiv, #mobileCalendarDiv').forEach(function (el) {
+                    if (el._flatpickr) el._flatpickr.clear();
+                });
                 syncContinueButton();
+                if (typeof window.ykOnPlanChange === 'function') {
+                    window.ykOnPlanChange();
+                }
             }
 
             // Handle booking submission for both desktop and mobile
@@ -668,6 +694,13 @@
             // Initialize booking handlers for both desktop and mobile
             initializeBookingHandlers(false);
             syncContinueButton();
+            if (typeof window.ykInitProfileBookingUi === 'function') {
+                window.ykInitProfileBookingUi({
+                    enabledDates: enabledDates,
+                    isDateFullyBooked: isDateFullyBooked,
+                    formatLocalDate: formatLocalDate
+                });
+            }
 
             @if (session('reselect_rate_id') && Auth::guard('user')->check())
                 const previousPlan = document.querySelector('.select-plan[data-rate-id="{{ e(session('reselect_rate_id')) }}"]');
@@ -699,7 +732,9 @@
                 }
 
                 if (selectedDatesCount !== sessionCount) {
-                    const message = `You need to select ${sessionCount} dates for this booking.`;
+                    const message = planSessionCount > 1
+                        ? 'Choose one date and time for session 1. Remaining sessions can be booked later.'
+                        : `You need to select ${sessionCount} dates for this booking.`;
                     if (typeof toastr !== 'undefined') {
                         toastr.error(message);
                     } else {

@@ -213,10 +213,16 @@
                                     @endif
                                     <div class="rate-details">
                                         <span class="rate-badge">{{ $rate->num_sessions }} sessions</span>
-                                        <span class="rate-badge">₹{{ number_format($rate->rate_per_session) }}/session</span>
+                                        @if ($validity = \App\Support\Catalogue\YuktiOneSessionPlans::validityLabel($rate->session_type))
+                                            <span class="rate-badge">{{ $validity }}</span>
+                                        @endif
+                                        <span class="rate-badge">₹{{ number_format(\App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions), 2) }}/session</span>
+                                        @if (!($rate->is_active ?? true) || (float) $rate->final_rate <= 0)
+                                            <span class="rate-badge">Hidden from customers</span>
+                                        @endif
                                     </div>
                                     <div class="rate-per-session">
-                                        {{ $rate->num_sessions }} × ₹{{ number_format($rate->rate_per_session) }} = ₹{{ number_format($rate->final_rate) }}
+                                        Plan price ₹{{ number_format($rate->final_rate, 2) }} · ₹{{ number_format(\App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions), 2) }}/session
                                     </div>
                                 </div>
                                 <div class="d-flex align-items-center">
@@ -314,10 +320,9 @@
                         <label for="session_type">Session Type</label>
                         <select class="form-control" id="session_type" name="session_type" required>
                             <option value="">Select session type</option>
-                            <option value="One Time">One Time</option>
-                            <option value="Monthly">Monthly</option>
-                            <option value="Quarterly">Quarterly</option>
-                            <option value="Free Hand">Free Hand</option>
+                            @foreach (\App\Support\Catalogue\YuktiOneSessionPlans::all() as $plan)
+                                <option value="{{ $plan['name'] }}" data-label="{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}">{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
+                            @endforeach
                         </select>
                         <small id="sessionWarning" class="text-danger" style="display:none;">
                             <strong>Already Added!</strong> A rate with this session type already exists for this service. Please choose another type or edit the existing rate.
@@ -325,16 +330,23 @@
                     </div>
                     <div class="form-group">
                         <label for="num_sessions">Number of Sessions</label>
-                        <input type="number" class="form-control" id="num_sessions" name="num_sessions" required min="1" value="1" onchange="calculateFinalRate('')" oninput="calculateFinalRate('')">
+                        <input type="number" class="form-control" id="num_sessions" name="num_sessions" required min="1" value="1" readonly>
                     </div>
                     <div class="form-group">
-                        <label for="rate_per_session">Rate Per Session (₹)</label>
-                        <input type="number" class="form-control" id="rate_per_session" name="rate_per_session" required min="0" step="100" onchange="calculateFinalRate('')" oninput="calculateFinalRate('')">
+                        <label for="final_rate">Plan Price (₹)</label>
+                        <input type="number" class="form-control" id="final_rate" name="final_rate" required min="0" step="0.01" onchange="calculateFinalRate('')" oninput="calculateFinalRate('')">
+                        <small class="form-text text-muted">YuktiOne sets session count and validity. Per-session price is calculated from this plan price.</small>
                     </div>
                     <div class="form-group">
-                        <label for="final_rate">Final Rate (₹)</label>
-                        <input type="number" class="form-control" id="final_rate" name="final_rate" readonly style="background-color: #f8f9fa;">
-                        <small class="form-text text-muted">Automatically calculated: Number of Sessions × Rate Per Session</small>
+                        <label for="rate_per_session">Per Session (₹)</label>
+                        <input type="number" class="form-control" id="rate_per_session" name="rate_per_session" readonly style="background-color: #f8f9fa;">
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="hidden" name="is_active" value="0">
+                            <input type="checkbox" id="is_active" name="is_active" value="1" checked>
+                            Show this plan to customers
+                        </label>
                     </div>
                     <div class="form-group">
                         <label>Features</label>
@@ -397,25 +409,30 @@
                     <div class="form-group">
                         <label for="edit_session_type">Session Type</label>
                         <select class="form-control" id="edit_session_type" name="session_type" required>
-                            <option value="One Time">One Time</option>
-                            <option value="Monthly">Monthly</option>
-                            <option value="Quarterly">Quarterly</option>
-                            <option value="Free Hand">Free Hand</option>
+                            @foreach (\App\Support\Catalogue\YuktiOneSessionPlans::all() as $plan)
+                                <option value="{{ $plan['name'] }}" data-label="{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}">{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
+                            @endforeach
                         </select>
                         <small id="edit_sessionWarning" class="text-danger" style="display:none;">A rate with this session type already exists. Please choose another type or edit the existing rate.</small>
                     </div>
                     <div class="form-group">
                         <label for="edit_num_sessions">Number of Sessions</label>
-                        <input type="number" class="form-control" id="edit_num_sessions" name="num_sessions" required min="1" onchange="calculateFinalRate('edit_')" oninput="calculateFinalRate('edit_')">
+                        <input type="number" class="form-control" id="edit_num_sessions" name="num_sessions" required min="1" readonly>
                     </div>
                     <div class="form-group">
-                        <label for="edit_rate_per_session">Rate Per Session (₹)</label>
-                        <input type="number" class="form-control" id="edit_rate_per_session" name="rate_per_session" required min="0" step="100" onchange="calculateFinalRate('edit_')" oninput="calculateFinalRate('edit_')">
+                        <label for="edit_final_rate">Plan Price (₹)</label>
+                        <input type="number" class="form-control" id="edit_final_rate" name="final_rate" required min="0" step="0.01" onchange="calculateFinalRate('edit_')" oninput="calculateFinalRate('edit_')">
                     </div>
                     <div class="form-group">
-                        <label for="edit_final_rate">Final Rate (₹)</label>
-                        <input type="number" class="form-control" id="edit_final_rate" name="final_rate" readonly style="background-color: #f8f9fa;">
-                        <small class="form-text text-muted">Automatically calculated: Number of Sessions × Rate Per Session</small>
+                        <label for="edit_rate_per_session">Per Session (₹)</label>
+                        <input type="number" class="form-control" id="edit_rate_per_session" name="rate_per_session" readonly style="background-color: #f8f9fa;">
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="hidden" name="is_active" value="0">
+                            <input type="checkbox" id="edit_is_active" name="is_active" value="1">
+                            Show this plan to customers
+                        </label>
                     </div>
                     <div class="form-group">
                         <label>Features</label>
@@ -473,15 +490,27 @@ function removeFeature(button) {
 }
 
 // Calculate final rate
+const yuktiSessionPlans = @json(\App\Support\Catalogue\YuktiOneSessionPlans::all());
+const yuktiPlanSessions = Object.fromEntries(yuktiSessionPlans.map(plan => [plan.name, plan.sessions]));
+
+function applyPlanSessions(formPrefix = '') {
+    const typeEl = document.getElementById((formPrefix === 'edit_' ? 'edit_session_type' : 'session_type'));
+    const numSessionsEl = document.getElementById(formPrefix + 'num_sessions');
+    if (typeEl && numSessionsEl && yuktiPlanSessions[typeEl.value]) {
+        numSessionsEl.value = yuktiPlanSessions[typeEl.value];
+    }
+}
+
 function calculateFinalRate(formPrefix = '') {
+    applyPlanSessions(formPrefix);
     const numSessionsEl = document.getElementById(formPrefix + 'num_sessions');
     const ratePerSessionEl = document.getElementById(formPrefix + 'rate_per_session');
     const finalRateEl = document.getElementById(formPrefix + 'final_rate');
     
     if (numSessionsEl && ratePerSessionEl && finalRateEl) {
-        const numSessions = parseInt(numSessionsEl.value || 0);
-        const ratePerSession = parseInt(ratePerSessionEl.value || 0);
-        finalRateEl.value = numSessions * ratePerSession;
+        const numSessions = parseInt(numSessionsEl.value || 1);
+        const planPrice = parseFloat(finalRateEl.value || 0);
+        ratePerSessionEl.value = numSessions > 0 ? (Math.round((planPrice / numSessions) * 100) / 100) : 0;
     }
 }
 
@@ -525,17 +554,14 @@ function updateSessionTypeOptions() {
     if (!sessionTypeSel) return;
     
     const currentSubServiceId = subServiceSel ? (subServiceSel.value || null) : null;
-    const sessionTypes = ['One Time', 'Monthly', 'Quarterly', 'Free Hand'];
+    const sessionTypes = yuktiSessionPlans.map(plan => plan.name);
     
     // Reset all options first
     Array.from(sessionTypeSel.options).forEach(option => {
         if (option.value !== '') {
             option.disabled = false;
             option.style.color = '';
-            // Remove any "Already Added" text
-            if (option.textContent.includes(' - Already Added')) {
-                option.textContent = option.value;
-            }
+            option.textContent = option.dataset.label || option.textContent.replace(' - Already Added', '');
         }
     });
     
@@ -546,7 +572,7 @@ function updateSessionTypeOptions() {
             if (option) {
                 option.disabled = true;
                 option.style.color = '#999';
-                option.textContent = sessionType + ' - Already Added';
+                option.textContent = (option.dataset.label || sessionType) + ' - Already Added';
             }
         }
     });
@@ -560,13 +586,18 @@ function editRate(rateId) {
     if (rate) {
         // Set form values with correct field names
         $('#edit_sub_service_id').val(rate.sub_service_id || '');
+        const editSessionSelect = document.getElementById('edit_session_type');
+        if (rate.session_type && !Array.from(editSessionSelect.options).some(opt => opt.value === rate.session_type)) {
+            const legacy = document.createElement('option');
+            legacy.value = rate.session_type;
+            legacy.textContent = rate.session_type + ' (legacy)';
+            editSessionSelect.appendChild(legacy);
+        }
         $('#edit_session_type').val(rate.session_type || '');
         $('#edit_num_sessions').val(rate.num_sessions || 1);
-        $('#edit_rate_per_session').val(rate.rate_per_session || '');
         $('#edit_final_rate').val(rate.final_rate || '');
-        
-    // Calculate final rate to ensure it's displayed correctly
-    calculateFinalRate('edit_');
+        $('#edit_is_active').prop('checked', rate.is_active !== false && rate.is_active !== 0);
+        calculateFinalRate('edit_');
         
         // Clear existing features
         const editFeaturesContainer = document.getElementById('editFeaturesContainer');
@@ -783,7 +814,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // Hook validation for add modal session type
     const addSessionSel = document.getElementById('session_type');
     if (addSessionSel) {
-        addSessionSel.addEventListener('change', validateAddSessionType);
+        addSessionSel.addEventListener('change', function() {
+            calculateFinalRate('');
+            validateAddSessionType();
+        });
         addSessionSel.addEventListener('input', validateAddSessionType);
     }
 
@@ -802,6 +836,7 @@ document.addEventListener('DOMContentLoaded', function() {
         editSessionSel.addEventListener('change', function() {
             // excluding id will be set when edit modal opens (data attribute)
             const excluding = parseInt(editSessionSel.getAttribute('data-excluding-id')) || null;
+            calculateFinalRate('edit_');
             validateEditSessionType(excluding);
         });
         editSessionSel.addEventListener('input', function() {

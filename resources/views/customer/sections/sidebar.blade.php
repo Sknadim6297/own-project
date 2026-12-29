@@ -19,6 +19,12 @@
             'active' => request()->routeIs('user.my-bookings'),
         ],
         [
+            'label' => 'My Sessions',
+            'url' => route('user.my-sessions'),
+            'icon' => 'calendar',
+            'active' => request()->routeIs('user.my-sessions'),
+        ],
+        [
             'label' => 'Additional services',
             'url' => route('user.additional-services.index'),
             'icon' => 'plus',

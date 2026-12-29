@@ -10,6 +10,9 @@
     if ($isSubServiceRate && $professionalService && $professionalService->subServices) {
         $currentSubService = $professionalService->subServices->where('id', $rates->sub_service_id)->first();
     }
+    $canonicalPlans = \App\Support\Catalogue\YuktiOneSessionPlans::all();
+    $isLegacyPlan = ! \App\Support\Catalogue\YuktiOneSessionPlans::isCanonical($rates->session_type);
+    $displayPerSession = \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rates->final_rate, (int) $rates->num_sessions);
 @endphp
 
 <div class="rates-edit-page mx-auto w-full max-w-7xl space-y-5 text-text-primary">
@@ -27,7 +30,7 @@
                 </nav>
                 <span class="pretitle text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">Rates & Packages</span>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight text-brand-950 sm:text-[1.75rem]">Edit Rate</h1>
-                <p class="mt-1 text-sm text-text-secondary">Fine-tune your pricing details to keep your services competitive and clear for clients.</p>
+                <p class="mt-1 text-sm text-text-secondary">Session counts and validity are set by YuktiOne. Update the plan price. Legacy plans stay as they are until you switch them to a YuktiOne plan.</p>
             </div>
             <div class="header-actions">
                 <a href="{{ route('professional.rate.index') }}" class="header-btn btn-pill btn-pill--outline inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-border bg-white px-4 py-2 text-sm font-semibold text-text-secondary transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-800">
@@ -83,28 +86,30 @@
                                                 <tr>
                                                     <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Session Type</th>
                                                     <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">No. of Sessions</th>
-                                                    <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Rate Per Session (₹)</th>
-                                                    <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Final Rate (₹)</th>
+                                                    <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Plan Price (₹)</th>
+                                                    <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Per Session (₹)</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 <tr>
                                                     <td data-label="Session Type" class="border-b border-divider px-4 py-3 align-top">
                                                         <select class="form-control session-type w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="session_type">
-                                                            <option value="One Time" {{ $rates->session_type == 'One Time' ? 'selected' : '' }}>One Time</option>
-                                                            <option value="Monthly" {{ $rates->session_type == 'Monthly' ? 'selected' : '' }}>Monthly</option>
-                                                            <option value="Quarterly" {{ $rates->session_type == 'Quarterly' ? 'selected' : '' }}>Quarterly</option>
-                                                            <option value="Free Hand" {{ $rates->session_type == 'Free Hand' ? 'selected' : '' }}>Free Hand</option>
+                                                            @if ($isLegacyPlan)
+                                                                <option value="{{ $rates->session_type }}" selected>{{ $rates->session_type }} (legacy)</option>
+                                                            @endif
+                                                            @foreach ($canonicalPlans as $plan)
+                                                                <option value="{{ $plan['name'] }}" {{ $rates->session_type == $plan['name'] ? 'selected' : '' }}>{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
+                                                            @endforeach
                                                         </select>
                                                     </td>
                                                     <td data-label="No. of Sessions" class="border-b border-divider px-4 py-3 align-top">
-                                                        <input type="number" class="form-control num-sessions w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="num_sessions" value="{{ $rates->num_sessions }}" min="1">
+                                                        <input type="number" class="form-control num-sessions w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm" name="num_sessions" value="{{ $rates->num_sessions }}" min="1" readonly>
                                                     </td>
-                                                    <td data-label="Rate Per Session (₹)" class="border-b border-divider px-4 py-3 align-top">
-                                                        <input type="number" class="form-control rate-per-session w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="rate_per_session" value="{{ $rates->rate_per_session }}" min="0" step="100">
+                                                    <td data-label="Plan Price (₹)" class="border-b border-divider px-4 py-3 align-top">
+                                                        <input type="number" class="form-control final-rate w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="final_rate" value="{{ $rates->final_rate }}" min="0" step="0.01">
                                                     </td>
-                                                    <td data-label="Final Rate (₹)" class="border-b border-divider px-4 py-3 align-top">
-                                                        <input type="number" class="form-control final-rate w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="final_rate" value="{{ $rates->final_rate }}" readonly>
+                                                    <td data-label="Per Session (₹)" class="border-b border-divider px-4 py-3 align-top">
+                                                        <input type="number" class="form-control rate-per-session w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm" name="rate_per_session" value="{{ $displayPerSession }}" readonly>
                                                     </td>
                                                 </tr>
                                             </tbody>
@@ -138,28 +143,30 @@
                                                 <tr>
                                                     <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Session Type</th>
                                                     <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">No. of Sessions</th>
-                                                    <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Rate Per Session (₹)</th>
-                                                    <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Final Rate (₹)</th>
+                                                    <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Plan Price (₹)</th>
+                                                    <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Per Session (₹)</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 <tr>
                                                     <td data-label="Session Type" class="border-b border-divider px-4 py-3 align-top">
                                                         <select class="form-control session-type w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="session_type">
-                                                            <option value="One Time" {{ $rates->session_type == 'One Time' ? 'selected' : '' }}>One Time</option>
-                                                            <option value="Monthly" {{ $rates->session_type == 'Monthly' ? 'selected' : '' }}>Monthly</option>
-                                                            <option value="Quarterly" {{ $rates->session_type == 'Quarterly' ? 'selected' : '' }}>Quarterly</option>
-                                                            <option value="Free Hand" {{ $rates->session_type == 'Free Hand' ? 'selected' : '' }}>Free Hand</option>
+                                                            @if ($isLegacyPlan)
+                                                                <option value="{{ $rates->session_type }}" selected>{{ $rates->session_type }} (legacy)</option>
+                                                            @endif
+                                                            @foreach ($canonicalPlans as $plan)
+                                                                <option value="{{ $plan['name'] }}" {{ $rates->session_type == $plan['name'] ? 'selected' : '' }}>{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
+                                                            @endforeach
                                                         </select>
                                                     </td>
                                                     <td data-label="No. of Sessions" class="border-b border-divider px-4 py-3 align-top">
-                                                        <input type="number" class="form-control num-sessions w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="num_sessions" value="{{ $rates->num_sessions }}" min="1">
+                                                        <input type="number" class="form-control num-sessions w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm" name="num_sessions" value="{{ $rates->num_sessions }}" min="1" readonly>
                                                     </td>
-                                                    <td data-label="Rate Per Session (₹)" class="border-b border-divider px-4 py-3 align-top">
-                                                        <input type="number" class="form-control rate-per-session w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="rate_per_session" value="{{ $rates->rate_per_session }}" min="0" step="100">
+                                                    <td data-label="Plan Price (₹)" class="border-b border-divider px-4 py-3 align-top">
+                                                        <input type="number" class="form-control final-rate w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="final_rate" value="{{ $rates->final_rate }}" min="0" step="0.01">
                                                     </td>
-                                                    <td data-label="Final Rate (₹)" class="border-b border-divider px-4 py-3 align-top">
-                                                        <input type="number" class="form-control final-rate w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="final_rate" value="{{ $rates->final_rate }}" readonly>
+                                                    <td data-label="Per Session (₹)" class="border-b border-divider px-4 py-3 align-top">
+                                                        <input type="number" class="form-control rate-per-session w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm" name="rate_per_session" value="{{ $displayPerSession }}" readonly>
                                                     </td>
                                                 </tr>
                                             </tbody>
@@ -168,6 +175,14 @@
                                 </div>
                             </div>
                         @endif
+
+                        <div class="space-y-2 rounded-panel border border-border bg-white p-4">
+                            <label class="inline-flex items-center gap-2 text-sm font-medium text-text-secondary">
+                                <input type="hidden" name="is_active" value="0">
+                                <input type="checkbox" name="is_active" value="1" @checked(($rates->is_active ?? true) && (float) $rates->final_rate > 0)>
+                                Show this plan to customers
+                            </label>
+                        </div>
 
                         <div class="features-section space-y-4 rounded-panel border border-border bg-surface-muted p-4 sm:p-5">
                             <div>
@@ -262,17 +277,22 @@
             return;
         }
 
-        const calculateFinalRate = () => {
-            const numSessions = parseInt(row.querySelector('.num-sessions').value || 0);
-            const ratePerSession = parseInt(row.querySelector('.rate-per-session').value || 0);
-            const finalRateInput = row.querySelector('.final-rate');
-            finalRateInput.value = numSessions * ratePerSession;
+        const planSessions = Object.fromEntries(@json(\App\Support\Catalogue\YuktiOneSessionPlans::all()).map(plan => [plan.name, plan.sessions]));
+        const calculatePerSession = () => {
+            const sessions = parseInt(row.querySelector('.num-sessions').value || 1);
+            const planPrice = parseFloat(row.querySelector('.final-rate').value || 0);
+            row.querySelector('.rate-per-session').value = sessions > 0 ? (Math.round((planPrice / sessions) * 100) / 100) : 0;
         };
 
-        row.querySelector('.num-sessions').addEventListener('input', calculateFinalRate);
-        row.querySelector('.rate-per-session').addEventListener('input', calculateFinalRate);
+        row.querySelector('.session-type').addEventListener('change', function () {
+            if (planSessions[this.value]) {
+                row.querySelector('.num-sessions').value = planSessions[this.value];
+            }
+            calculatePerSession();
+        });
+        row.querySelector('.final-rate').addEventListener('input', calculatePerSession);
 
-        calculateFinalRate();
+        calculatePerSession();
     });
 </script>
 
@@ -302,7 +322,9 @@
                     }, 1500);
                 },
                 error: function (xhr) {
-                    if (xhr.status === 422) {
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        toastr.error(xhr.responseJSON.message);
+                    } else if (xhr.status === 422) {
                         const errors = xhr.responseJSON.errors;
                         $.each(errors, function (key, value) {
                             toastr.error(value[0]);

@@ -38,7 +38,7 @@
             </svg>
         </div>
         <h1 id="ykb-title">Booking Confirmed!</h1>
-        <p class="ykb-hero__lead" id="ykb-lead">Your consultation has been successfully scheduled.</p>
+        <p class="ykb-hero__lead" id="ykb-lead">Your consultation has been successfully scheduled.{{ !empty($c['facts']['Remaining prepaid sessions']) ? ' '.$c['facts']['Remaining prepaid sessions'].' prepaid sessions remain on this plan and can be booked later with no extra payment.' : '' }}</p>
         <div class="ykb-chips" role="status">
             @if ($c['reference'])
                 <span class="ykb-chip"><i class="fa-solid fa-ticket" aria-hidden="true"></i> Booking #{{ $c['reference'] }}</span>
@@ -75,8 +75,11 @@
         <section class="ykb-card ykb-next" aria-labelledby="ykb-next-title">
             <h2 class="ykb-card__title" id="ykb-next-title"><i class="fa-solid fa-compass" aria-hidden="true"></i> What's Next</h2>
             <div class="ykb-actions">
-                <a class="ykb-btn ykb-btn--primary" href="{{ route('user.my-bookings') }}">
-                    <i class="fa-regular fa-calendar-check" aria-hidden="true"></i> View My Bookings
+                <a class="ykb-btn ykb-btn--primary" href="{{ route('user.my-sessions') }}">
+                    <i class="fa-regular fa-calendar-check" aria-hidden="true"></i> View My Sessions
+                </a>
+                <a class="ykb-btn ykb-btn--outline" href="{{ route('user.my-bookings') }}">
+                    <i class="fa-regular fa-calendar" aria-hidden="true"></i> View My Bookings
                 </a>
                 @if ($c['invoice_url'])
                     <a class="ykb-btn ykb-btn--outline" href="{{ $c['invoice_url'] }}">

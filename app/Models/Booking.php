@@ -29,6 +29,9 @@ class Booking extends Model
         'service_id',
         'sub_service_id',
         'plan_type',
+        'session_plan_purchase_id',
+        'session_plan_index',
+        'is_prepaid_session',
         'customer_phone',
         'service_name',
         'sub_service_name',
@@ -89,6 +92,11 @@ class Booking extends Model
     public function timedates()
     {
         return $this->hasMany(BookingTimedate::class, 'booking_id');
+    }
+
+    public function sessionPlanPurchase()
+    {
+        return $this->belongsTo(SessionPlanPurchase::class, 'session_plan_purchase_id');
     }
     public function customerProfile()
     {

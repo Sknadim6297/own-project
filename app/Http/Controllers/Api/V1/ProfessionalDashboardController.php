@@ -142,12 +142,20 @@ class ProfessionalDashboardController extends Controller
             'phone' => 'nullable|string|max:30',
             'specialization' => 'nullable|string|max:255',
             'experience' => 'nullable|string|in:0-2,2-4,4-6,6-8,8-10,10+',
+            'languages' => 'nullable|string|max:255',
+            'consultation_mode' => 'nullable|string|max:64',
             'address' => 'nullable|string|max:1000',
             'education' => 'nullable|string|max:5000',
             'education2' => 'nullable|string|max:255',
             'comments' => 'nullable|string|max:5000',
         ]);
 
+        if (! Schema::hasColumn('profiles', 'languages')) {
+            unset($data['languages']);
+        }
+        if (! Schema::hasColumn('profiles', 'consultation_mode')) {
+            unset($data['consultation_mode']);
+        }
         $profile->update(array_filter($data, fn ($value) => $value !== null));
 
         if ($request->filled('phone')) {
@@ -224,9 +232,8 @@ class ProfessionalDashboardController extends Controller
         return response()->json([
             'status' => 'success',
             'rates' => $rates,
-            'session_types' => $rates->pluck('session_type')->filter()->unique()->values()
-                ->whenEmpty(fn () => collect(['One Time', 'Monthly', 'Quarterly', 'Free Hand']))
-                ->values(),
+            'session_types' => \App\Support\Catalogue\YuktiOneSessionPlans::names(),
+            'session_plans' => \App\Support\Catalogue\YuktiOneSessionPlans::all(),
             'services' => $services,
             'can_create' => $services->isNotEmpty(),
             'setup' => $this->setupSlice($professional),
@@ -609,6 +616,8 @@ class ProfessionalDashboardController extends Controller
             'email' => $profile->email,
             'specialization' => $profile->specialization,
             'experience' => $profile->experience,
+            'languages' => Schema::hasColumn('profiles', 'languages') ? $profile->languages : null,
+            'consultation_mode' => Schema::hasColumn('profiles', 'consultation_mode') ? $profile->consultation_mode : null,
             'starting_price' => $profile->starting_price,
             'address' => $profile->address,
             'education' => $profile->education,
@@ -734,11 +743,12 @@ class ProfessionalDashboardController extends Controller
             'sub_service_name' => $rate->subService?->name,
             'session_type' => (string) $rate->session_type,
             'num_sessions' => (int) $rate->num_sessions,
-            'rate_per_session' => round((float) $rate->rate_per_session, 2),
+            'rate_per_session' => \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions),
             'final_rate' => round((float) $rate->final_rate, 2),
             'features' => is_array($features) ? array_values($features) : [],
             'legacy_unlinked' => empty($rate->professional_service_id),
-        ];
+            'duration' => $rate->duration,
+        ] + \App\Support\Catalogue\YuktiOneSessionPlans::present($rate);
     }
 
     /**

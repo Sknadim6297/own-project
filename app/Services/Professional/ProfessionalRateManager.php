@@ -7,15 +7,17 @@ use App\Models\ProfessionalService;
 use App\Models\Rate;
 use App\Services\Dashboard\ProfessionalDashboardStats;
 use App\Services\ExpertCategoryRegistry;
+use App\Support\Catalogue\YuktiOneSessionPlans;
 use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Experts\ExpertEligibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 
 class ProfessionalRateManager
 {
-    public const SESSION_TYPES = ['One Time', 'Monthly', 'Quarterly', 'Free Hand'];
+    public const SESSION_TYPES = ['One Time', 'Monthly', 'Quarterly', '6 Months'];
 
     public function __construct(
         private readonly ExpertConsultationAccess $access,
@@ -42,6 +44,7 @@ class ProfessionalRateManager
         return [
             'rates' => $rates->map(fn (Rate $rate) => $this->present($rate))->values()->all(),
             'session_types' => self::SESSION_TYPES,
+            'session_plans' => YuktiOneSessionPlans::all(),
             'services' => $services->map(fn (ProfessionalService $service) => [
                 'id' => $service->id,
                 'service_id' => $service->service_id,
@@ -103,11 +106,12 @@ class ProfessionalRateManager
         $validated = $request->validate([
             'professional_service_id' => 'required|integer|exists:professional_services,id',
             'rateData' => 'required|array|min:1|max:100',
-            'rateData.*.session_type' => 'required|string|in:One Time,Monthly,Quarterly,Free Hand',
+            'rateData.*.session_type' => 'required|string|max:64',
             'rateData.*.sub_service_id' => 'nullable|exists:sub_services,id',
-            'rateData.*.num_sessions' => 'required|integer|min:1|max:10000',
-            'rateData.*.rate_per_session' => 'required|numeric|min:0|max:999999.99',
-            'rateData.*.final_rate' => 'required|numeric|min:0|max:999999.99',
+            'rateData.*.num_sessions' => 'nullable|integer|min:1|max:10000',
+            'rateData.*.rate_per_session' => 'nullable|numeric|min:0|max:999999.99',
+            'rateData.*.final_rate' => 'nullable|numeric|min:0|max:999999.99',
+            'rateData.*.is_active' => 'nullable|boolean',
             'rateData.*.features' => 'nullable|array',
             'rateData.*.features.*' => 'nullable|string|max:255',
         ]);
@@ -121,10 +125,11 @@ class ProfessionalRateManager
 
         $allowedSubServiceIds = array_map('intval', $professionalService->subServices->modelKeys());
         $combinations = [];
-        foreach ($validated['rateData'] as $rate) {
-            if ($rate['num_sessions'] * $rate['rate_per_session'] > 999999.99) {
-                throw new ProfessionalModuleException('The final rate cannot exceed ₹999,999.99.', 422);
-            }
+        $normalizedRows = [];
+        $ordered = collect($validated['rateData'])->sortBy(function (array $rate) {
+            return YuktiOneSessionPlans::find($rate['session_type'] ?? '')['sessions'] ?? 999;
+        })->values();
+        foreach ($ordered as $rate) {
             if (! empty($rate['sub_service_id']) && ! in_array((int) $rate['sub_service_id'], $allowedSubServiceIds, true)) {
                 throw new ProfessionalModuleException('A selected sub-service does not belong to your service.', 422);
             }
@@ -137,7 +142,9 @@ class ProfessionalRateManager
                 $subServiceMsg = isset($rate['sub_service_id']) ? ' with this sub-service' : '';
                 throw new ProfessionalModuleException('You already have a rate for session type "'.$rate['session_type'].'"'.$subServiceMsg.'.', 422);
             }
+            $normalizedRows[] = $rate;
         }
+        $validated['rateData'] = $normalizedRows;
 
         try {
             return DB::transaction(function () use ($professional, $professionalService, $validated) {
@@ -150,17 +157,21 @@ class ProfessionalRateManager
                     if ($this->combinationExists($professional->id, (int) $professionalService->id, $rate['session_type'], $rate['sub_service_id'] ?? null)) {
                         throw new ProfessionalModuleException('A rate already exists for this session type and service.', 422);
                     }
-                    $created[] = Rate::create([
+                    try {
+                        $normalized = YuktiOneSessionPlans::normalizeWrite($rate, (int) $professional->id, $rate['sub_service_id'] ?? null);
+                    } catch (InvalidArgumentException $exception) {
+                        throw new ProfessionalModuleException($exception->getMessage(), 422);
+                    }
+                    if ($normalized['final_rate'] > 999999.99) {
+                        throw new ProfessionalModuleException('The final rate cannot exceed ₹999,999.99.', 422);
+                    }
+                    $created[] = Rate::create(array_merge([
                         'professional_id' => $professional->id,
                         'professional_service_id' => $professionalService->id,
                         'service_id' => $professionalService->service_id,
-                        'session_type' => $rate['session_type'],
                         'sub_service_id' => $rate['sub_service_id'] ?? null,
-                        'num_sessions' => $rate['num_sessions'],
-                        'rate_per_session' => $rate['rate_per_session'],
-                        'final_rate' => $rate['num_sessions'] * $rate['rate_per_session'],
                         'features' => $this->cleanFeatures($rate['features'] ?? null),
-                    ]);
+                    ], YuktiOneSessionPlans::attributesForSave($normalized)));
                 }
 
                 return $created;
@@ -180,14 +191,22 @@ class ProfessionalRateManager
     {
         $rate = $this->findOwned($professional, $id);
         $validated = $request->validate([
-            'session_type' => 'required|string|in:One Time,Monthly,Quarterly,Free Hand',
-            'num_sessions' => 'required|integer|min:1|max:10000',
-            'rate_per_session' => 'required|numeric|min:0|max:999999.99',
+            'session_type' => 'required|string|max:64',
+            'num_sessions' => 'nullable|integer|min:1|max:10000',
+            'rate_per_session' => 'nullable|numeric|min:0|max:999999.99',
+            'final_rate' => 'nullable|numeric|min:0|max:999999.99',
+            'is_active' => 'nullable|boolean',
             'features' => 'nullable|array',
             'features.*' => 'nullable|string|max:255',
         ]);
 
-        if ($validated['num_sessions'] * $validated['rate_per_session'] > 999999.99) {
+        try {
+            $normalized = YuktiOneSessionPlans::normalizeWrite($validated, (int) $professional->id, $rate->sub_service_id, $rate);
+        } catch (InvalidArgumentException $exception) {
+            throw new ProfessionalModuleException($exception->getMessage(), 422);
+        }
+
+        if ($normalized['final_rate'] > 999999.99) {
             throw new ProfessionalModuleException('The final rate cannot exceed ₹999,999.99.', 422);
         }
 
@@ -196,7 +215,7 @@ class ProfessionalRateManager
                 $query->where('professional_service_id', $rate->professional_service_id)
                     ->orWhereNull('professional_service_id');
             })
-            ->where('session_type', $validated['session_type'])
+            ->where('session_type', $normalized['session_type'])
             ->where('sub_service_id', $rate->sub_service_id)
             ->where('id', '!=', $rate->id)
             ->exists();
@@ -204,13 +223,10 @@ class ProfessionalRateManager
             throw new ProfessionalModuleException('A rate already exists for this session type and service.', 422);
         }
 
-        $rate->update([
-            'session_type' => $validated['session_type'],
-            'num_sessions' => $validated['num_sessions'],
-            'rate_per_session' => $validated['rate_per_session'],
-            'final_rate' => $validated['num_sessions'] * $validated['rate_per_session'],
-            'features' => array_key_exists('features', $validated) ? $this->cleanFeatures($validated['features']) : $rate->features,
-        ]);
+        $rate->update(array_merge(
+            YuktiOneSessionPlans::attributesForSave($normalized),
+            ['features' => array_key_exists('features', $validated) ? $this->cleanFeatures($validated['features']) : $rate->features]
+        ));
 
         return $rate->fresh(['professionalService.service', 'subService']);
     }
@@ -237,11 +253,12 @@ class ProfessionalRateManager
             'sub_service_name' => $rate->subService?->name,
             'session_type' => $rate->session_type,
             'num_sessions' => (int) $rate->num_sessions,
-            'rate_per_session' => (float) $rate->rate_per_session,
+            'rate_per_session' => YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions),
             'final_rate' => (float) $rate->final_rate,
             'features' => is_array($rate->features) ? array_values($rate->features) : [],
             'legacy_unlinked' => $rate->professional_service_id === null,
-        ];
+            'duration' => $rate->duration,
+        ] + YuktiOneSessionPlans::present($rate);
     }
 
     /**
