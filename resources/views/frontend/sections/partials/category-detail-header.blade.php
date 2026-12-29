@@ -56,6 +56,31 @@
             </div>
         </div>
 
+        @php
+            $catalogueSubs = $catalogue_subs ?? [];
+            $activeSub = request()->query('sub');
+        @endphp
+        @if (! empty($catalogueSubs))
+            <div class="yk-cat-head__subs" role="navigation" aria-label="{{ $label }} services">
+                <a
+                    href="{{ route('categories.show', ['category' => $category['slug'] ?? '', 'tab' => $activeTab]) }}"
+                    class="yk-cat-head__sub{{ $activeSub ? '' : ' is-active' }}"
+                >All</a>
+                @foreach ($catalogueSubs as $sub)
+                    @php
+                        $waText = ($sub['whatsapp_code'] ?? null)
+                            ? sprintf("Hi YuktiOne, I'm looking for help with %s – %s. [%s]", $label, $sub['name'], $sub['whatsapp_code'])
+                            : null;
+                    @endphp
+                    <a
+                        href="{{ $sub['url'] ?? '#' }}&tab={{ $activeTab }}"
+                        class="yk-cat-head__sub{{ ($activeSub === ($sub['slug'] ?? '')) ? ' is-active' : '' }}"
+                        @if ($waText) data-wa-prefill="{{ $waText }}" @endif
+                    >{{ $sub['name'] }}</a>
+                @endforeach
+            </div>
+        @endif
+
         @if (! empty($tabs))
             <div class="yk-cat-head__tabs" role="tablist" aria-label="{{ $label }} content">
                 @foreach ($tabs as $key => $tabLabel)

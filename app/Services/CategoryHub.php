@@ -441,6 +441,9 @@ class CategoryHub
             $programmesCount = 0;
         }
 
+        $catalogueSubs = $catalog->catalogueSubcategoriesForSlug($canonical);
+        $bookingMode = $service?->booking_mode;
+
         return [
             'category' => [
                 'slug' => $canonical,
@@ -449,7 +452,9 @@ class CategoryHub
                 'icon' => $meta['icon'] ?? 'leaf',
                 'description' => $description,
                 'tagline' => $description,
+                'booking_mode' => $bookingMode,
             ],
+            'catalogue_subs' => $catalogueSubs,
             'tab' => $tab,
             'tabs' => $this->tabs(),
             'counts' => [

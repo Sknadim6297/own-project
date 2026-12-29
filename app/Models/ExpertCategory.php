@@ -12,6 +12,7 @@ class ExpertCategory extends Model
     protected $fillable = [
         'name',
         'slug',
+        'booking_mode',
         'tone',
         'icon',
         'icon_path',

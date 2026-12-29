@@ -29,6 +29,7 @@
 <main class="yk-cat-detail" data-category-detail data-category-slug="{{ $category['slug'] }}">
     @include('frontend.sections.partials.category-detail-header', [
         'category' => $category,
+        'catalogue_subs' => $catalogue_subs ?? [],
         'tabs' => $tabs,
         'counts' => $counts,
         'tab' => $tab,

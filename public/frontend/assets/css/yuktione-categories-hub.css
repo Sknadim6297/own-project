@@ -1664,3 +1664,30 @@ body.yk-categories-page .yk-cat-hub__lead {
         white-space: normal;
     }
 }
+
+.yk-cat-head__subs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0.25rem;
+}
+
+.yk-cat-head__sub {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--yk-line, #eadfe3);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--yk-ink, #1d1630);
+    text-decoration: none;
+    background: #fff;
+}
+
+.yk-cat-head__sub.is-active,
+.yk-cat-head__sub:hover {
+    background: var(--yk-brand, #a3165c);
+    border-color: var(--yk-brand, #a3165c);
+    color: #fff;
+}

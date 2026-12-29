@@ -32,6 +32,7 @@ class Service extends Model
         'show_on_homepage',
         'show_in_explore_tools',
         'is_bookable',
+        'booking_mode',
         'expert_category_id',
         'discovery_needles',
         'tone',

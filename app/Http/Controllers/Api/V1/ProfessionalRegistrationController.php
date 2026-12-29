@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\ExpertCategory;
 use App\Models\Service;
+use App\Services\CategoryCatalog;
+use App\Support\Catalogue\YuktiOneServiceCatalogue;
 use App\Services\AccountRecovery;
 use App\Services\OtpService;
 use App\Services\Professional\ProfessionalRegistrationCatalog;
@@ -21,14 +23,16 @@ class ProfessionalRegistrationController extends Controller
 {
     public function options(): JsonResponse
     {
+        $catalogueSlugs = collect(YuktiOneServiceCatalogue::categories())->pluck('slug');
         $categories = ExpertCategory::query()
             ->active()
             ->ordered()
-            ->get(['id', 'name', 'slug']);
+            ->get(['id', 'name', 'slug', 'booking_mode'])
+            ->filter(fn (ExpertCategory $row) => $catalogueSlugs->contains($row->slug) || $catalogueSlugs->isEmpty());
 
         return response()->json([
             'status' => 'success',
-            'expert_categories' => $categories,
+            'expert_categories' => $categories->values(),
             'experience_options' => ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS,
             'cities' => ProfessionalRegistrationCatalog::cities(),
             'city_other' => ProfessionalRegistrationCatalog::CITY_OTHER,
@@ -43,6 +47,19 @@ class ProfessionalRegistrationController extends Controller
                     'max_kb' => 5120,
                 ],
             ],
+        ]);
+    }
+
+    public function catalogueSubcategories(Request $request, CategoryCatalog $catalog): JsonResponse
+    {
+        $slug = trim((string) $request->query('category_slug', ''));
+        if ($slug === '') {
+            return response()->json(['status' => 'success', 'subcategories' => []]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'subcategories' => $catalog->catalogueSubcategoriesForSlug($slug),
         ]);
     }
 

@@ -19,6 +19,7 @@ class SubService extends Model
         'service_id',
         'name',
         'slug',
+        'whatsapp_code',
         'description',
         'meta_title',
         'meta_description',

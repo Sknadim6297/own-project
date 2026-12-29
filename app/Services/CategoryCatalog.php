@@ -30,16 +30,20 @@ class CategoryCatalog
     public const SLUG_ALIASES = [
         'mental-health' => 'mental-wellness',
         'career-business' => 'career-counselling',
-        'business-consulting' => 'career-counselling',
-        'money-finance' => 'investments',
+        'money-finance' => 'finance-and-investments',
         'parenting' => 'mental-wellness',
         'spirituality' => 'mental-wellness',
-        'health-wellness' => 'fitness',
+        'health-wellness' => 'physical-fitness',
         'relationships' => 'mental-wellness',
         'lifestyle' => 'mental-wellness',
         'creativity' => 'mental-wellness',
-        'nutrition-fitness' => 'nutrition',
+        'nutrition-fitness' => 'nutrition-and-diet',
         'astrology-tarot' => 'astrology',
+        'nutrition' => 'nutrition-and-diet',
+        'fitness' => 'physical-fitness',
+        'tax-matters' => 'tax-consulting',
+        'investments' => 'finance-and-investments',
+        'tarot' => 'tarot-reading',
     ];
 
     /**
@@ -57,11 +61,16 @@ class CategoryCatalog
     public const DEFAULT_NEEDLES = [
         'mental-wellness' => ['mental', 'psycholog', 'psychiatr', 'mindset', 'therap', 'parent', 'child', 'spirit', 'meditat'],
         'career-counselling' => ['career', 'job', 'coach', 'counsel'],
+        'nutrition-and-diet' => ['nutrition', 'diet', 'food', 'weight'],
+        'physical-fitness' => ['fitness', 'workout', 'trainer', 'yoga', 'zumba'],
+        'astrology' => ['astro', 'horoscope', 'vastu', 'kundli'],
+        'tarot-reading' => ['tarot'],
+        'business-consulting' => ['business', 'consult', 'cfo', 'marketing'],
+        'tax-consulting' => ['tax', 'account', 'gst', 'itr'],
+        'finance-and-investments' => ['finance', 'money', 'invest', 'estate', 'insurance', 'mutual'],
         'nutrition' => ['nutrition', 'diet', 'food'],
         'fitness' => ['fitness', 'workout', 'trainer', 'yoga'],
-        'astrology' => ['astro', 'horoscope', 'vastu'],
         'tarot' => ['tarot'],
-        'business-consulting' => ['business', 'consult'],
         'tax-matters' => ['tax', 'account'],
         'investments' => ['finance', 'money', 'invest', 'estate'],
     ];
@@ -74,14 +83,46 @@ class CategoryCatalog
     public const DEFAULT_PRESENTATION = [
         'mental-wellness' => ['tone' => 'mint', 'icon' => 'lotus'],
         'career-counselling' => ['tone' => 'lilac', 'icon' => 'career'],
+        'nutrition-and-diet' => ['tone' => 'mint', 'icon' => 'nutrition'],
+        'physical-fitness' => ['tone' => 'mint', 'icon' => 'fitness'],
+        'astrology' => ['tone' => 'lavender', 'icon' => 'moon'],
+        'tarot-reading' => ['tone' => 'lavender', 'icon' => 'tarot'],
+        'business-consulting' => ['tone' => 'lilac', 'icon' => 'chart'],
+        'tax-consulting' => ['tone' => 'cream', 'icon' => 'coins'],
+        'finance-and-investments' => ['tone' => 'cream', 'icon' => 'finance'],
         'nutrition' => ['tone' => 'mint', 'icon' => 'nutrition'],
         'fitness' => ['tone' => 'mint', 'icon' => 'fitness'],
-        'astrology' => ['tone' => 'lavender', 'icon' => 'moon'],
         'tarot' => ['tone' => 'lavender', 'icon' => 'tarot'],
-        'business-consulting' => ['tone' => 'lilac', 'icon' => 'chart'],
         'tax-matters' => ['tone' => 'cream', 'icon' => 'coins'],
         'investments' => ['tone' => 'cream', 'icon' => 'finance'],
     ];
+
+    /**
+     * @return list<array{slug: string, name: string, whatsapp_code: ?string, url: string}>
+     */
+    public function catalogueSubcategoriesForSlug(string $slug): array
+    {
+        if (! Schema::hasTable('sub_services') || ! Schema::hasColumn('sub_services', 'whatsapp_code')) {
+            return [];
+        }
+        $service = $this->findBySlug($this->canonicalizeSlug($slug) ?? $slug);
+        if (! $service) {
+            return [];
+        }
+
+        return $service->subServices()
+            ->active()
+            ->ordered()
+            ->get(['slug', 'name', 'whatsapp_code'])
+            ->map(fn ($sub) => [
+                'slug' => (string) $sub->slug,
+                'name' => (string) $sub->name,
+                'whatsapp_code' => $sub->whatsapp_code,
+                'url' => route('categories.show', ['category' => $service->slug, 'sub' => $sub->slug]),
+            ])
+            ->values()
+            ->all();
+    }
 
     private static ?bool $categoriesAvailable = null;
 
