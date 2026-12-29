@@ -29,8 +29,9 @@ return new class extends Migration
                 $table->string('payment_id', 80)->nullable();
                 $table->unsignedBigInteger('consultation_checkout_intent_id')->nullable();
                 $table->unsignedBigInteger('first_booking_id')->nullable();
-                $table->timestamp('valid_from');
-                $table->timestamp('valid_till');
+                // DATETIME (not TIMESTAMP) — MariaDB rejects implicit TIMESTAMP defaults (SQLSTATE 1067).
+                $table->dateTime('valid_from');
+                $table->dateTime('valid_till');
                 $table->string('status', 24)->default('active');
                 $table->boolean('is_mock_payment')->default(false);
                 $table->boolean('is_sandbox_payment')->default(false);
