@@ -30,7 +30,7 @@ final class YuktiOneCatalogueProfessionalMapping
                 'label' => 'Psychologists → Mental Wellness',
                 'offering_keys' => ['psychologists'],
                 'service_slugs' => ['psychologists', 'psychologist', 'consult-psychologists'],
-                'specialization_needles' => ['psycholog', 'therap', 'counsel', 'mental'],
+                'specialization_needles' => ['psycholog', 'psychiatr', 'therap'],
                 'category_slug' => 'mental-wellness',
             ],
             [
@@ -102,9 +102,9 @@ final class YuktiOneCatalogueProfessionalMapping
                 'sub_slugs' => ['general-life-guidance'],
             ],
             [
-                'label' => 'Legacy interior / image / influencer (unchanged service, inactive hub only)',
+                'label' => 'Interior designers / image consultants / influencers — manual review (no 9×45 hub)',
                 'offering_keys' => ['interior-designers', 'image-consultant', 'influencers'],
-                'category_slug' => 'mental-wellness',
+                'manual_review' => true,
             ],
         ];
     }

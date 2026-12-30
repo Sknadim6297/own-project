@@ -8,6 +8,7 @@ use App\Models\ExpertMappingReview;
 use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Service;
+use App\Services\Catalogue\ProfessionalCatalogueMappingService;
 use App\Services\ExpertCategoryRegistry;
 use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Experts\ExpertConsultationCatalogue;
@@ -112,8 +113,10 @@ class ExpertCategoryController extends Controller
             ->with('success', 'Expert category deleted.');
     }
 
-    public function reviews()
+    public function reviews(ProfessionalCatalogueMappingService $mapping)
     {
+        $mapping->syncReviewQueue();
+
         $reviews = ExpertMappingReview::query()
             ->with(['professional.profile', 'existingService', 'proposedCategory', 'proposedService'])
             ->orderByRaw("FIELD(status, 'pending', 'skipped', 'resolved')")
@@ -315,6 +318,9 @@ class ExpertCategoryController extends Controller
 
         $profile->expert_category_id = $service->expert_category_id;
         $profile->consultation_service_id = $service->id;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'catalogue_mapping_locked')) {
+            $profile->catalogue_mapping_locked = true;
+        }
         if (trim((string) $profile->specialization) === '') {
             $profile->specialization = $service->name;
         }

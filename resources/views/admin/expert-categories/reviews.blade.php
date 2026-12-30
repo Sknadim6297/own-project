@@ -56,7 +56,9 @@
                                         @endif
                                     </td>
                                     <td style="min-width: 16rem;">
-                                        @if($review->status === 'pending')
+                                        @if(in_array($review->status, ['pending', 'skipped'], true))
+                                            <a class="btn btn-sm btn-primary-light mb-1" href="{{ route('admin.professional-catalogue-mapping.edit', $review->professional_id) }}">Edit mapping</a>
+                                            @if($review->status === 'pending')
                                             <form method="post" action="{{ route('admin.expert-categories.reviews.resolve', $review) }}" class="d-flex flex-column gap-1">
                                                 @csrf
                                                 <select name="action" class="form-select form-select-sm" required>
@@ -67,6 +69,7 @@
                                                 <input type="text" name="admin_notes" class="form-control form-control-sm" placeholder="Notes (optional)">
                                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                             </form>
+                                            @endif
                                         @else
                                             <span class="text-muted small">{{ $review->admin_notes }}</span>
                                         @endif

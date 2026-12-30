@@ -309,6 +309,70 @@ class CategoryCatalog
      */
     public function bookableServiceIdsForHub(string $hubSlug): array
     {
+        [$slugs, $names] = $this->consultationOfferingMatchKeysForHub($hubSlug);
+        if ($slugs === [] && $names === []) {
+            return [];
+        }
+
+        return Service::query()
+            ->bookableActive()
+            ->where(function ($query) use ($slugs, $names) {
+                if ($slugs !== []) {
+                    $query->whereIn('slug', $slugs);
+                }
+                if ($names !== []) {
+                    $method = $slugs !== [] ? 'orWhereIn' : 'whereIn';
+                    $query->{$method}('name', $names);
+                }
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Activate legacy consultation offering rows for a catalogue hub and attach the hub expert category.
+     */
+    public function ensureActiveConsultationOfferingsForHub(string $hubSlug): int
+    {
+        if (! Schema::hasTable('expert_categories')) {
+            return 0;
+        }
+
+        $expert = ExpertCategory::query()->where('slug', $hubSlug)->first();
+        if (! $expert) {
+            return 0;
+        }
+
+        [$slugs, $names] = $this->consultationOfferingMatchKeysForHub($hubSlug);
+        if ($slugs === [] && $names === []) {
+            return 0;
+        }
+
+        return Service::query()
+            ->bookable()
+            ->where(function ($query) use ($slugs, $names) {
+                if ($slugs !== []) {
+                    $query->whereIn('slug', $slugs);
+                }
+                if ($names !== []) {
+                    $method = $slugs !== [] ? 'orWhereIn' : 'whereIn';
+                    $query->{$method}('name', $names);
+                }
+            })
+            ->update([
+                'status' => 'active',
+                'expert_category_id' => $expert->id,
+                'updated_at' => now(),
+            ]);
+    }
+
+    /**
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function consultationOfferingMatchKeysForHub(string $hubSlug): array
+    {
         $keys = [];
         $slugs = [];
         $names = [];
@@ -335,27 +399,10 @@ class CategoryCatalog
             }
         }
 
-        $slugs = array_values(array_unique(array_filter($slugs)));
-        $names = array_values(array_unique(array_filter($names)));
-        if ($slugs === [] && $names === []) {
-            return [];
-        }
-
-        return Service::query()
-            ->bookableActive()
-            ->where(function ($query) use ($slugs, $names) {
-                if ($slugs !== []) {
-                    $query->whereIn('slug', $slugs);
-                }
-                if ($names !== []) {
-                    $method = $slugs !== [] ? 'orWhereIn' : 'whereIn';
-                    $query->{$method}('name', $names);
-                }
-            })
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->values()
-            ->all();
+        return [
+            array_values(array_unique(array_filter($slugs))),
+            array_values(array_unique(array_filter($names))),
+        ];
     }
 
     /**

@@ -157,15 +157,17 @@ class ExpertCategoryRegistry
             return [];
         }
 
-        $category = $this->findBySlug($normalized);
-        if (! $category) {
-            return [];
+        $categoryIds = $this->expertCategoryIdsForHubSlug($normalized);
+        if ($categoryIds === []) {
+            $mapped = app(\App\Services\CategoryCatalog::class)->bookableServiceIdsForHub($normalized);
+
+            return $mapped !== [] ? array_values(array_unique($mapped)) : [];
         }
 
-        // Customer hubs and booking eligibility require active consultation services.
+        // Customer hubs: catalogue + legacy expert_categories rows may both own bookable offerings.
         $consultationIds = Service::query()
             ->bookableActive()
-            ->where('expert_category_id', $category->id)
+            ->whereIn('expert_category_id', $categoryIds)
             ->get()
             ->filter(fn (Service $service) => $this->catalogue->classifyService($service)['role'] === 'consultation_offering')
             ->pluck('id')
@@ -173,13 +175,11 @@ class ExpertCategoryRegistry
             ->values()
             ->all();
 
-        if ($consultationIds !== []) {
-            return $consultationIds;
-        }
-
         $mapped = app(\App\Services\CategoryCatalog::class)->bookableServiceIdsForHub($normalized);
-        if ($mapped !== []) {
-            return $mapped;
+        $merged = array_values(array_unique(array_merge($consultationIds, $mapped)));
+
+        if ($merged !== []) {
+            return $merged;
         }
 
         if ($this->access->consultationCatalogueExists()) {
@@ -189,10 +189,33 @@ class ExpertCategoryRegistry
         // Pre-restore fallback: production may still only have Explore hub rows.
         return Service::query()
             ->bookableActive()
-            ->where('expert_category_id', $category->id)
+            ->whereIn('expert_category_id', $categoryIds)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
+    }
+
+    /**
+     * Catalogue hub slug plus legacy Explore expert category id(s).
+     *
+     * @return list<int>
+     */
+    private function expertCategoryIdsForHubSlug(string $normalized): array
+    {
+        $ids = [];
+        $direct = $this->findBySlug($normalized);
+        if ($direct) {
+            $ids[] = (int) $direct->id;
+        }
+        $legacy = ExploreCatalog::normalizeToolsSlugToHub($normalized);
+        if ($legacy !== '' && $legacy !== $normalized) {
+            $legacyCat = $this->findBySlug($legacy);
+            if ($legacyCat) {
+                $ids[] = (int) $legacyCat->id;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**
@@ -244,8 +267,9 @@ class ExpertCategoryRegistry
     }
 
     /**
-     * Constrain professionals to an authoritative expert category via linked bookable service
-     * or explicit profile.expert_category_id (when no service row yet).
+     * Constrain professionals to a catalogue hub by explicit admin/profile category only.
+     *
+     * Legacy bookable service links are kept for booking resolution but do not grant hub visibility.
      */
     public function constrainProfessionalsToCategory(Builder $query, string $categorySlug): void
     {
@@ -256,79 +280,23 @@ class ExpertCategoryRegistry
             return;
         }
 
-        $serviceIds = $this->bookableServiceIdsForSlug($normalized);
-        $category = $this->findBySlug($normalized);
-        $categoryId = $category?->id;
-
-        if ($serviceIds === [] && $categoryId === null) {
+        if (! Schema::hasColumn('profiles', 'expert_category_id')) {
             $query->whereRaw('1 = 0');
 
             return;
         }
 
-        $offeringKeys = [];
-        foreach (\App\Support\Catalogue\YuktiOneCatalogueProfessionalMapping::rules() as $rule) {
-            if (($rule['category_slug'] ?? '') !== $normalized) {
-                continue;
-            }
-            foreach ($rule['offering_keys'] ?? [] as $key) {
-                $offeringKeys[] = $key;
-            }
+        $category = $this->findBySlug($normalized);
+        if (! $category) {
+            $query->whereRaw('1 = 0');
+
+            return;
         }
-        foreach (ExpertConsultationCatalogue::CONSULTATION_OFFERINGS as $offering) {
-            if ($offering['category'] === $normalized) {
-                $offeringKeys[] = $offering['key'];
-            }
-        }
-        $offeringKeys = array_values(array_unique($offeringKeys));
 
-        $query->where(function (Builder $outer) use ($serviceIds, $categoryId, $offeringKeys) {
-            if ($serviceIds !== []) {
-                $outer->whereHas(
-                    'professionalServices',
-                    fn (Builder $ps) => $ps->whereIn('service_id', $serviceIds)
-                );
-            }
-
-            // Transition + historical names: service_name/specialization identify the offering
-            // even while professional_services still points at an Explore hub.
-            if ($offeringKeys !== []) {
-                $method = $serviceIds !== [] ? 'orWhere' : 'where';
-                $outer->{$method}(function (Builder $historical) use ($offeringKeys) {
-                    $historical->whereHas('professionalServices', function (Builder $ps) use ($offeringKeys) {
-                        $ps->where(function (Builder $names) use ($offeringKeys) {
-                            foreach ($offeringKeys as $index => $key) {
-                                $needles = $this->historicalNeedlesForOffering($key);
-                                foreach ($needles as $needleIndex => $needle) {
-                                    $clause = ($index === 0 && $needleIndex === 0) ? 'whereRaw' : 'orWhereRaw';
-                                    $names->{$clause}('LOWER(service_name) = ?', [mb_strtolower($needle)]);
-                                }
-                            }
-                        });
-                    })->orWhereHas('profile', function (Builder $profile) use ($offeringKeys) {
-                        $profile->where(function (Builder $specs) use ($offeringKeys) {
-                            foreach ($offeringKeys as $index => $key) {
-                                $needles = $this->historicalNeedlesForOffering($key);
-                                foreach ($needles as $needleIndex => $needle) {
-                                    $clause = ($index === 0 && $needleIndex === 0) ? 'whereRaw' : 'orWhereRaw';
-                                    $specs->{$clause}('LOWER(specialization) = ? OR LOWER(specialization) LIKE ?', [
-                                        mb_strtolower($needle),
-                                        mb_strtolower($needle).',%',
-                                    ]);
-                                }
-                            }
-                        });
-                    });
-                });
-            }
-
-            if ($categoryId !== null && Schema::hasColumn('profiles', 'expert_category_id')) {
-                $outer->orWhereHas(
-                    'profile',
-                    fn (Builder $profile) => $profile->where('expert_category_id', $categoryId)
-                );
-            }
-        });
+        $query->whereHas(
+            'profile',
+            fn (Builder $profile) => $profile->where('expert_category_id', (int) $category->id)
+        );
 
         // Pending / skipped mapping reviews must not appear under a category hub.
         $this->excludeUnresolvedMappingReviews($query);
