@@ -111,6 +111,16 @@
                         <span class="yk-cat-head__tab-label">{{ $displayLabel }}</span>
                     </button>
                 @endforeach
+                @if (! config('yuktione.programmes_enabled'))
+                    <button type="button" class="yk-cat-head__tab is-disabled" role="tab"
+                            aria-selected="false" aria-disabled="true" disabled>
+                        <span class="yk-cat-head__tab-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">{!! $tabIcons['programmes'] !!}</svg>
+                        </span>
+                        <span class="yk-cat-head__tab-label">Programmes</span>
+                        <em class="yk-cat-head__soon">Soon</em>
+                    </button>
+                @endif
             </div>
         @endif
     </div>

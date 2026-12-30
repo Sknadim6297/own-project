@@ -537,10 +537,28 @@ body.yk-categories-page .yk-cat-hub__lead {
 }
 
 .yk-cat-card:hover,
-.yk-cat-card:focus-visible {
+.yk-cat-card:focus-within {
     transform: translateY(-4px);
     box-shadow: 0 22px 44px rgba(88, 24, 52, 0.14);
     outline: none;
+}
+
+.yk-cat-card__overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    cursor: pointer;
+}
+
+.yk-cat-card__overlay:focus-visible {
+    outline: 2px solid var(--yk-cat-card-accent, #8a0f4d);
+    outline-offset: 3px;
+}
+
+.yk-cat-card__top,
+.yk-cat-card__body {
+    pointer-events: none;
 }
 
 .yk-cat-card__glow {
@@ -609,6 +627,80 @@ body.yk-categories-page .yk-cat-hub__lead {
     letter-spacing: 0.01em;
 }
 
+.yk-cat-card__whatsapp {
+    position: relative;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 0.5rem;
+    padding: 0.42rem 0.68rem 0.42rem 0.3rem;
+    border: 1px solid #f2b8d0;
+    border-radius: 999px;
+    background: #fff0f6;
+    color: var(--y1-plum, var(--yk-cat-card-accent, #8a0f4d));
+    font-family: "DM Sans", system-ui, sans-serif;
+    font-size: 0.74rem;
+    font-weight: 650;
+    line-height: 1.2;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(138, 15, 77, 0.08);
+    pointer-events: auto;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
+}
+
+.yk-cat-card__whatsapp:hover,
+.yk-cat-card__whatsapp:focus-visible {
+    background: #ffe8f2;
+    border-color: #e8a4c0;
+    box-shadow: 0 6px 14px rgba(138, 15, 77, 0.11);
+    outline: none;
+    transform: translateY(-1px);
+}
+
+.yk-cat-card__whatsapp-icon {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 999px;
+    background: #fff;
+}
+
+.yk-cat-card__whatsapp-icon svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: #25d366;
+}
+
+.yk-cat-card__whatsapp-label {
+    white-space: nowrap;
+}
+
+.yk-cat-card__whatsapp-arrow {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    color: var(--y1-plum, var(--yk-cat-card-accent, #8a0f4d));
+}
+
+.yk-cat-card__whatsapp-arrow svg {
+    width: 0.82rem;
+    height: 0.82rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 /* The full-card image layer uses the same normalized contour as the wave PNG. */
 .yk-cat-card__visual {
     position: absolute;
@@ -639,7 +731,7 @@ body.yk-categories-page .yk-cat-hub__lead {
 }
 
 .yk-cat-card:hover .yk-cat-card__photo,
-.yk-cat-card:focus-visible .yk-cat-card__photo {
+.yk-cat-card:focus-within .yk-cat-card__photo {
     transform: scale(1.04);
 }
 
@@ -716,7 +808,7 @@ body.yk-categories-page .yk-cat-hub__lead {
 }
 
 .yk-cat-card:hover .yk-cat-card__go,
-.yk-cat-card:focus-visible .yk-cat-card__go {
+.yk-cat-card:focus-within .yk-cat-card__go {
     transform: translateX(3px);
     background: var(--yk-cat-card-accent);
     color: #fff;

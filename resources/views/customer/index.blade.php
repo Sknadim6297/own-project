@@ -346,6 +346,8 @@
                     :href="route('user.customer-event.index')"
                     icon="spark"
                 />
+            @else
+                <x-tazen-v2.panel.metric-card label="Programme bookings" value="Soon" icon="spark" />
             @endif
             <x-tazen-v2.panel.metric-card
                 label="Profile completion"
@@ -571,6 +573,8 @@
                     <x-tazen-v2.ui.button href="{{ route('user.customer-event.index') }}" variant="outline" class="w-full justify-between">
                         My events
                     </x-tazen-v2.ui.button>
+                @else
+                    <button type="button" disabled class="flex w-full justify-between rounded-control border px-3 py-2 text-sm text-text-secondary">My programmes <small>Soon</small></button>
                 @endif
             </div>
         </x-tazen-v2.ui.card>
@@ -664,6 +668,9 @@
                 @endif
             </x-tazen-v2.ui.card>
         @else
+            <x-tazen-v2.ui.card>
+                <h2 class="flex items-center justify-between font-semibold text-brand-secondary">Upcoming programmes <small class="rounded-full border px-2">Soon</small></h2>
+            </x-tazen-v2.ui.card>
             <x-tazen-v2.ui.card>
                 <x-slot:heading>
                     <div class="flex items-center justify-between gap-3">

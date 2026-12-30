@@ -44,6 +44,13 @@
             @endif
             <ul class="grid gap-1">
                 @foreach ($section['links'] as $link)
+                    @if (! empty($link['soon']))
+                        <li class="flex min-h-11 items-center gap-3 px-3 text-sm text-text-secondary" aria-disabled="true">
+                            <x-tazen-v2.panel.icon :name="$link['icon']" class="size-5" />
+                            {{ $link['label'] }} <small class="rounded-full border px-2">Soon</small>
+                        </li>
+                        @continue
+                    @endif
                     <li>
                         <a
                             href="{{ $link['url'] }}"

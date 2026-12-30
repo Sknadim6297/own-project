@@ -102,6 +102,7 @@
                     @if(config('yuktione.programmes_enabled'))
                         <a href="{{ route('event.list') }}" class="btn_1 full-width outline mb_25">Change Booking</a>
                     @else
+                        <p aria-disabled="true">Programmes <small>Soon</small></p>
                         <a href="{{ route('user.dashboard') }}" class="btn_1 full-width outline mb_25">Back to Dashboard</a>
                     @endif
                 </div>

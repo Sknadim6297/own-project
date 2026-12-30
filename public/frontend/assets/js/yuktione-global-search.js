@@ -18,7 +18,7 @@
     const resultsUrl = form.dataset.resultsUrl;
     const scope = form.dataset.searchScope || 'guest';
     const storageKey = `yuktione.search.recent.${scope}`;
-    const catalogKey = 'yuktione.search.catalog';
+    const catalogKey = 'yuktione.search.catalog.' + form.dataset.programmesEnabled;
     const groupOrder = [
         ['tools', 'Tools'],
         ['categories', 'Categories'],

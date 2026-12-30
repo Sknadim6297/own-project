@@ -89,12 +89,17 @@
                             $hasImage = ! empty($category['image_url']);
                             $icon = (string) ($category['icon'] ?? 'career');
                             $tone = $category['photo_tone'] ?? 'magenta';
+                            $waUrl = $categoryEnquiryWhatsApp->urlForCategory($label);
                         @endphp
                         <li class="yk-cat-hub__item">
-                            <a
+                            <div
                                 class="yk-cat-card yk-cat-card--{{ $tone }}{{ $hasImage ? '' : ' yk-cat-card--no-image' }}"
-                                href="{{ $category['url'] }}"
                             >
+                                <a
+                                    class="yk-cat-card__overlay"
+                                    href="{{ $category['url'] }}"
+                                    aria-label="Explore {{ $label }}"
+                                ></a>
                                 <span class="yk-cat-card__glow" aria-hidden="true"></span>
 
                                 <span class="yk-cat-card__top">
@@ -112,6 +117,24 @@
                                         @if ($showBlurb)
                                             <span class="yk-cat-card__blurb">{{ $blurb }}</span>
                                         @endif
+                                        <a
+                                            class="yk-cat-card__whatsapp"
+                                            href="{{ $waUrl }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            <span class="yk-cat-card__whatsapp-icon" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" focusable="false">
+                                                    <path d="M12 2.5a9.3 9.3 0 0 0-8 14l-1.2 4.4 4.5-1.2A9.5 9.5 0 1 0 12 2.5Zm0 17.1a7.6 7.6 0 0 1-3.9-1.1l-.3-.2-2.7.7.7-2.6-.2-.3A7.6 7.6 0 1 1 12 19.6Zm4.2-5.7c-.2-.1-1.3-.7-1.5-.8-.2-.1-.4-.1-.5.1-.2.2-.6.8-.8.9-.1.2-.3.2-.5.1-.2-.1-.9-.3-1.8-1.1-.6-.5-1.1-1.2-1.2-1.4-.1-.2 0-.4.1-.5l.4-.5.2-.4c.1-.2 0-.3 0-.5l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.5c-.2 0-.5.1-.7.3-.2.2-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.7 4.3 3.8.6.3 1.1.4 1.4.5.6.2 1.2.2 1.6.1.5-.1 1.3-.5 1.5-1 .2-.5.2-.9.1-1-.1-.1-.3-.2-.5-.3Z"/>
+                                                </svg>
+                                            </span>
+                                            <span class="yk-cat-card__whatsapp-label">Chat on WhatsApp</span>
+                                            <span class="yk-cat-card__whatsapp-arrow" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" focusable="false">
+                                                    <path d="M9 6l6 6-6 6"/>
+                                                </svg>
+                                            </span>
+                                        </a>
                                     </span>
                                 </span>
 
@@ -151,7 +174,7 @@
                                         <path d="M9 6l6 6-6 6"/>
                                     </svg>
                                 </span>
-                            </a>
+                            </div>
                             @if (! empty($category['subcategories']))
                                 <div class="yk-cat-hub__subs" aria-label="{{ $label }} services">
                                     @foreach ($category['subcategories'] as $sub)

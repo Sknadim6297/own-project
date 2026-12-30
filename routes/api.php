@@ -264,12 +264,14 @@ Route::prefix('v1')->group(function () {
         });
 
         // Expert consultation booking — website flow, priced and verified on the server.
-        Route::prefix('programme-events')->middleware('throttle:30,1')->group(function () {
-            Route::post('/verify', [CustomerProgrammeEventController::class, 'verify']);
-            Route::post('/payment-failed', [CustomerProgrammeEventController::class, 'paymentFailed']);
-            Route::post('/{id}/checkout', [CustomerProgrammeEventController::class, 'checkout'])->whereNumber('id');
-            Route::post('/{id}/order', [CustomerProgrammeEventController::class, 'order'])->whereNumber('id');
-        });
+        if (config('yuktione.programmes_enabled')) {
+            Route::prefix('programme-events')->middleware('throttle:30,1')->group(function () {
+                Route::post('/verify', [CustomerProgrammeEventController::class, 'verify']);
+                Route::post('/payment-failed', [CustomerProgrammeEventController::class, 'paymentFailed']);
+                Route::post('/{id}/checkout', [CustomerProgrammeEventController::class, 'checkout'])->whereNumber('id');
+                Route::post('/{id}/order', [CustomerProgrammeEventController::class, 'order'])->whereNumber('id');
+            });
+        }
 
         Route::prefix('bookings')->middleware('throttle:30,1')->group(function () {
             Route::post('/checkout', [ExpertBookingController::class, 'checkout']);
@@ -307,8 +309,10 @@ Route::prefix('v1')->group(function () {
     Route::get('/experts', [ExpertController::class, 'index']);
     Route::get('/experts/{id}', [ExpertController::class, 'show'])->whereNumber('id');
     Route::get('/experts/{id}/availability', [ExpertController::class, 'availability'])->whereNumber('id');
-    Route::get('/programme-events', [ProgrammeEventController::class, 'index']);
-    Route::get('/programme-events/{id}', [ProgrammeEventController::class, 'show'])->whereNumber('id');
+    if (config('yuktione.programmes_enabled')) {
+        Route::get('/programme-events', [ProgrammeEventController::class, 'index']);
+        Route::get('/programme-events/{id}', [ProgrammeEventController::class, 'show'])->whereNumber('id');
+    }
 
     // Public Tarot catalogue — always 200 with open flag (login still required to draw / save).
     Route::get('/tarot/options', [TarotReflectionController::class, 'options']);

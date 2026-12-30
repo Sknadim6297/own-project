@@ -126,6 +126,7 @@
                         @elseif(config('yuktione.programmes_enabled'))
                             <x-tazen-v2.ui.button href="{{ route('programmes.index') }}" size="sm">Explore Programmes</x-tazen-v2.ui.button>
                         @else
+                            <span aria-disabled="true">Programmes <small>Soon</small></span>
                             <x-tazen-v2.ui.button href="{{ route('user.dashboard') }}" size="sm" variant="outline">Back to Dashboard</x-tazen-v2.ui.button>
                         @endif
                     </x-slot:actions>

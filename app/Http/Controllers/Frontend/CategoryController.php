@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Services\CategoryCatalog;
+use App\Services\CategoryEnquiryWhatsApp;
 use App\Services\CategoryHub;
 use App\Services\ExploreCatalog;
 use Illuminate\Http\RedirectResponse;
@@ -12,7 +13,7 @@ use Illuminate\View\View;
 
 class CategoryController extends Controller
 {
-    public function index(Request $request, CategoryHub $hub): View
+    public function index(Request $request, CategoryHub $hub, CategoryEnquiryWhatsApp $categoryEnquiryWhatsApp): View
     {
         $q = trim(strip_tags((string) $request->query('q', '')));
         $categories = $hub->list($q);
@@ -20,6 +21,7 @@ class CategoryController extends Controller
         return view('frontend.sections.categories-index', [
             'categories' => $categories,
             'q' => $q,
+            'categoryEnquiryWhatsApp' => $categoryEnquiryWhatsApp,
         ]);
     }
 

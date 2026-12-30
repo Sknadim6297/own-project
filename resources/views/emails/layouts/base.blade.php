@@ -77,7 +77,11 @@
                     </tr>
                     <tr>
                         <td>
-                            @include('emails.partials.footer', ['brand' => $brand, 'brandUrl' => $brandUrl, 'supportEmail' => $supportEmail, 'authEmailTheme' => $authEmailTheme])
+                            @hasSection('emailFooter')
+                                @yield('emailFooter')
+                            @else
+                                @include('emails.partials.footer', ['brand' => $brand, 'brandUrl' => $brandUrl, 'supportEmail' => $supportEmail, 'authEmailTheme' => $authEmailTheme])
+                            @endif
                         </td>
                     </tr>
                 </table>

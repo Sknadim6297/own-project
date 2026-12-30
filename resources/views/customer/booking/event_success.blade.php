@@ -99,6 +99,7 @@
                                 <a href="{{ route('user.customer-event.index') }}" class="btn_1 full-width mb_5">View All Bookings</a>
                                 <a href="{{ route('programmes.index') }}" class="btn_1 full-width outline mb_25">Browse More Programmes</a>
                             @else
+                                <p aria-disabled="true">Programmes <small>Soon</small></p>
                                 <a href="{{ route('user.dashboard') }}" class="btn_1 full-width mb_5">Back to Dashboard</a>
                                 <a href="{{ route('home') }}" class="btn_1 full-width outline mb_25">Return to Home</a>
                             @endif
