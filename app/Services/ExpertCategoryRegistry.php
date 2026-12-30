@@ -290,16 +290,18 @@ class ExpertCategoryRegistry
 
         $query->where(function (Builder $outer) use ($serviceIds, $categoryIds) {
             if ($serviceIds !== []) {
-                $outer->whereHas(
-                    'professionalServices',
-                    fn (Builder $ps) => $ps->whereIn('service_id', $serviceIds)
-                );
-                if (Schema::hasColumn('profiles', 'consultation_service_id')) {
-                    $outer->orWhereHas(
-                        'profile',
-                        fn (Builder $profile) => $profile->whereIn('consultation_service_id', $serviceIds)
+                $outer->where(function (Builder $branch) use ($serviceIds) {
+                    $branch->whereHas(
+                        'professionalServices',
+                        fn (Builder $ps) => $ps->whereIn('service_id', $serviceIds)
                     );
-                }
+                    if (Schema::hasColumn('profiles', 'consultation_service_id')) {
+                        $branch->orWhereHas(
+                            'profile',
+                            fn (Builder $profile) => $profile->whereIn('consultation_service_id', $serviceIds)
+                        );
+                    }
+                });
             } elseif ($categoryIds !== [] && Schema::hasColumn('profiles', 'expert_category_id')) {
                 $outer->whereHas('profile', function (Builder $profile) use ($categoryIds) {
                     $profile->whereIn('expert_category_id', $categoryIds);
@@ -312,6 +314,11 @@ class ExpertCategoryRegistry
                 });
             }
         });
+
+        // Catalogue hub visibility requires an active profile category (service links alone are not enough).
+        if (Schema::hasColumn('profiles', 'expert_category_id')) {
+            $query->whereHas('profile', fn (Builder $profile) => $profile->whereNotNull('expert_category_id'));
+        }
 
         // Pending / skipped mapping reviews must not appear under a category hub.
         $this->excludeUnresolvedMappingReviews($query);

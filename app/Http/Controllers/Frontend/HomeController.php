@@ -777,12 +777,19 @@ class HomeController extends Controller
     public function storeInSession(Request $request)
     {
         try {
+            if (! Auth::guard('user')->check()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Please sign in to continue booking.',
+                ], 401);
+            }
+
             $request->validate([
                 'professional_id' => 'required|exists:professionals,id',
                 'plan_type' => 'required|string',
                 'bookings' => 'required|array',
                 'total_amount' => 'nullable|numeric',
-                'rate_id' => 'nullable|integer',
+                'rate_id' => 'required|integer|exists:rates,id',
             ]);
 
             $bookingData = [];

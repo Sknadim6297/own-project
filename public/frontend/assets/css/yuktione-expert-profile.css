@@ -539,8 +539,33 @@ body.yk-profile-page {
 
 .yk-profile__plan.is-selected {
     border: 2px solid var(--yk-md);
-    background: var(--yk-soft);
-    box-shadow: 0 0 0 1px rgba(110, 11, 60, 0.08);
+    background: linear-gradient(145deg, #fff 0%, var(--yk-soft) 100%);
+    box-shadow: 0 4px 14px rgba(110, 11, 60, 0.12);
+}
+
+.yk-profile__plan.is-selected::after,
+.yk-profile__duration.is-selected::after {
+    content: "\f00c";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 1.25rem;
+    height: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--yk-md);
+    color: #fff;
+    font-size: 0.55rem;
+    line-height: 1;
+    box-shadow: 0 2px 6px rgba(110, 11, 60, 0.35);
+}
+
+.yk-profile__duration {
+    position: relative;
 }
 
 .yk-profile__plan strong,
@@ -586,9 +611,153 @@ body.yk-profile-page {
     transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
-.yk-profile__duration.is-current {
+.yk-profile__duration.is-current,
+.yk-profile__duration.is-selected {
     border-color: var(--yk-md);
     background: var(--yk-soft);
+    box-shadow: 0 2px 10px rgba(110, 11, 60, 0.1);
+}
+
+.yk-profile__steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.65rem 0 0.35rem;
+    padding: 0;
+    list-style: none;
+}
+
+.yk-profile__step-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.5rem;
+    border: 1px solid var(--yk-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--yk-mut);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.yk-profile__step-pill i {
+    font-size: 0.62rem;
+    opacity: 0.85;
+}
+
+.yk-profile__step-pill.is-current {
+    border-color: var(--yk-md);
+    background: var(--yk-soft);
+    color: var(--yk-md);
+    transform: translateY(-1px);
+}
+
+.yk-profile__step-pill.is-complete {
+    border-color: #c6e9d4;
+    background: #f2fbf6;
+    color: var(--yk-g);
+}
+
+.yk-profile__step-pill.is-complete::after {
+    content: "\f00c";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    font-size: 0.55rem;
+    margin-left: 0.1rem;
+}
+
+.yk-profile__flow-hint,
+.yk-profile__slots-hint {
+    margin: 0 0 0.65rem;
+    color: var(--yk-mut);
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+
+.yk-profile__step-block.is-locked {
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
+    filter: grayscale(0.15);
+    transition: opacity 0.22s ease, filter 0.22s ease;
+}
+
+.yk-profile__step-block:not(.is-locked) {
+    animation: yk-step-unlock 0.28s ease;
+}
+
+@keyframes yk-step-unlock {
+    from { opacity: 0.65; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.yk-profile__days.is-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.yk-profile__slots.is-disabled {
+    display: none;
+}
+
+.yk-profile__slots:not(.is-disabled) {
+    display: block;
+}
+
+.yk-profile__label-ico {
+    margin-right: 0.15rem;
+    color: var(--yk-md);
+    font-size: 0.82em;
+}
+
+.yk-profile__sum-row span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.yk-profile__sum-row span i {
+    color: var(--yk-mut);
+    font-size: 0.75rem;
+    width: 0.9rem;
+    text-align: center;
+}
+
+.yk-profile__reassure {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+}
+
+.yk-profile__reassure i { color: var(--yk-g); font-size: 0.85rem; }
+
+.yk-profile__continue-ico {
+    margin-right: 0.35rem;
+    font-size: 0.8rem;
+    opacity: 0.9;
+}
+
+.yk-profile__calendar.is-open {
+    animation: yk-cal-open 0.26s ease;
+}
+
+@keyframes yk-cal-open {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.yk-profile .slot-box input:checked + label {
+    box-shadow: 0 0 0 2px rgba(110, 11, 60, 0.12);
+}
+
+.yk-profile .slot-box input:focus-visible + label,
+.yk-profile__plan:focus-visible,
+.yk-profile__duration:focus-visible {
+    outline: 2px solid #8a0f4d;
+    outline-offset: 2px;
 }
 
 .yk-profile__days {
@@ -968,6 +1137,10 @@ body.yk-profile-page {
     .yk-profile__photo-wrap { width: 100%; }
     .yk-profile__photo, .yk-profile__initials { height: 180px; }
     .yk-profile__rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .yk-profile__days { gap: 0.22rem; }
-    .yk-profile__day { font-size: 0.62rem; }
+    .yk-profile__days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; }
+    .yk-profile__day { font-size: 0.58rem; padding: 0.28rem 0.1rem; }
+    .yk-profile__steps { gap: 0.25rem; }
+    .yk-profile__step-pill span { max-width: 4.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .yk-profile__plans { grid-template-columns: 1fr; }
+    .yk-profile .flatpickr-calendar { width: 100% !important; max-width: 100%; }
 }

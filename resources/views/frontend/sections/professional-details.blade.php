@@ -40,10 +40,6 @@
             // Get existing bookings for this professional
             const existingBookings = @json($existingBookings ?? []);
             
-            // Debug: Log the existing bookings data
-            console.log('Existing bookings data:', existingBookings);
-            console.log('Enabled dates:', enabledDates);
-            
             let selectedBookings = {};
             
             // Initialize calendars for both desktop and mobile
@@ -217,6 +213,9 @@
                         if (typeof window.ykOnCalendarChange === 'function') {
                             window.ykOnCalendarChange();
                         }
+                        if (window.ykBookingFlow && typeof window.ykBookingFlow.onDatesChange === 'function') {
+                            window.ykBookingFlow.onDatesChange(selectedDatesLocal);
+                        }
                     }
                 });
             }
@@ -273,42 +272,21 @@
                 });
             }
 
-            function syncContinueButton() {
-                const button = document.getElementById('bookNowBtn');
-                if (!button) return;
-                const ready = Boolean(selectedPlanInput && selectedPlanInput.value)
-                    && Object.keys(selectedBookings).length === sessionCount
-                    && Object.values(selectedBookings).every(times => Array.isArray(times) && times.length > 0);
-                button.setAttribute('aria-disabled', ready ? 'false' : 'true');
-            }
-
             function isTimeSlotBooked(date, timeSlot) {
-                console.log('=== Checking if booked ===');
-                console.log('Requested Date:', date);
-                console.log('Requested TimeSlot:', timeSlot);
-                console.log('All existing bookings:', existingBookings);
-                console.log('Bookings for this specific date:', existingBookings[date]);
-                
                 if (!existingBookings[date]) {
-                    console.log('No bookings found for this date - AVAILABLE');
                     return false;
                 }
-                
-                // Normalize both time slot formats for comparison
+
                 const normalizeTimeSlot = (slot) => {
                     return String(slot || '').replace(/\s+to\s+/i, ' - ').replace(/\s+/g, ' ').trim().toLowerCase();
                 };
-                
+
                 const normalizedTimeSlot = normalizeTimeSlot(timeSlot);
-                console.log('Normalized time slot:', normalizedTimeSlot);
-                
-                const isBooked = existingBookings[date].some(bookedTime => {
+
+                return existingBookings[date].some(bookedTime => {
                     const normalizedBookedTime = normalizeTimeSlot(bookedTime);
                     return normalizedTimeSlot === normalizedBookedTime;
                 });
-                
-                console.log('Is booked result:', isBooked);
-                return isBooked;
             }
             
             // Function to update selected time list for both desktop and mobile
@@ -317,6 +295,9 @@
                 const list = document.getElementById(listId);
                 if (list) {
                     list.innerHTML = '';
+                    const hasItems = Object.keys(selectedBookings).length > 0
+                        && Object.values(selectedBookings).some(times => Array.isArray(times) && times.length > 0);
+                    list.toggleAttribute('hidden', !hasItems);
 
                     // Sort the dates first
                     const sortedDates = Object.keys(selectedBookings).sort();
@@ -343,6 +324,9 @@
                         });
                     });
                     syncContinueButton();
+                    if (typeof window.ykOnBookingsChange === 'function') {
+                        window.ykOnBookingsChange();
+                    }
 
                     // Add event listeners for remove buttons
                     document.querySelectorAll('.remove-booking-item').forEach(button => {
@@ -437,9 +421,13 @@
                     });
                     
                     slot.addEventListener('change', function () {
+                        const slotRegion = document.getElementById('yk-slot-region');
+                        if (slotRegion && slotRegion.classList.contains('is-disabled')) {
+                            this.checked = false;
+                            return;
+                        }
                         // Prevent selection if disabled
                         if (this.disabled) {
-                            console.log('Slot is disabled, preventing selection');
                             this.checked = false;
                             return;
                         }
@@ -554,12 +542,214 @@
 
             // Handle plan selection
             const planButtons = document.querySelectorAll('.select-plan');
-            const selectedPlanDisplay = document.getElementById('selected-plan-display');
-            const selectedPlanText = document.getElementById('selected-plan-text');
             const selectedPlanInput = document.getElementById('selected_plan');
+            const bookingWidget = document.querySelector('[data-yk-booking-widget]');
+            const bookingMultiDuration = bookingWidget ? bookingWidget.dataset.ykMultiDuration === '1' : false;
+
+            function isBookingSignedIn() {
+                const widget = document.querySelector('[data-yk-booking-widget]');
+                return widget ? widget.dataset.ykSignedIn === '1' : false;
+            }
             let sessionCount = 0;
             let planSessionCount = 0;
             let selectedRate = 0;
+
+            function bookingDurationSelected() {
+                if (!bookingMultiDuration) {
+                    const single = document.querySelector('[data-yk-single-duration]');
+                    return single ? String(single.getAttribute('data-yk-single-duration') || '') : '';
+                }
+                const current = document.querySelector('[data-yk-duration].is-current');
+                return current ? String(current.getAttribute('data-duration') || '') : '';
+            }
+
+            function calendarSelectedDates() {
+                const picker = document.querySelector('#calendarDiv')?._flatpickr;
+                if (!picker || !picker.selectedDates.length) {
+                    return [];
+                }
+                const offset = picker.selectedDates[0].getTimezoneOffset();
+                return picker.selectedDates.map(d => new Date(d.getTime() - offset * 60000).toISOString().split('T')[0]);
+            }
+
+            function setStepLocked(step, locked) {
+                const block = document.querySelector(`[data-yk-step="${step}"]`);
+                if (block) {
+                    block.classList.toggle('is-locked', locked);
+                    block.setAttribute('aria-disabled', locked ? 'true' : 'false');
+                }
+                if (step === 'date') {
+                    document.getElementById('yk-day-strip')?.classList.toggle('is-disabled', locked);
+                    const toggle = document.getElementById('yk-full-calendar');
+                    if (toggle) {
+                        toggle.disabled = locked;
+                    }
+                }
+                if (step === 'time') {
+                    const region = document.getElementById('yk-slot-region');
+                    region?.classList.toggle('is-disabled', locked);
+                    if (region) {
+                        region.toggleAttribute('hidden', locked);
+                    }
+                    if (locked) {
+                        document.querySelectorAll('.slot-box').forEach(box => {
+                            box.style.display = 'none';
+                            box.removeAttribute('data-current-date');
+                        });
+                    }
+                }
+            }
+
+            function setFlowHint(text) {
+                const hint = document.getElementById('yk-flow-hint');
+                if (hint && text) {
+                    hint.textContent = text;
+                }
+            }
+
+            function setSlotsHint(text) {
+                const hint = document.getElementById('yk-slots-hint');
+                if (hint && text) {
+                    hint.textContent = text;
+                }
+            }
+
+            function clearBookingsAndSlots() {
+                Object.keys(selectedBookings).forEach(date => {
+                    delete selectedBookings[date];
+                });
+                document.querySelectorAll('.time-slot, .mobile-time-slot').forEach(input => {
+                    input.checked = false;
+                });
+                document.querySelectorAll('.slot-box').forEach(box => {
+                    box.style.display = 'none';
+                    box.removeAttribute('data-current-date');
+                });
+                updateSelectedTimeList(false);
+            }
+
+            function bookingsReady() {
+                return Boolean(selectedPlanInput && selectedPlanInput.value)
+                    && bookingDurationSelected() !== ''
+                    && Object.keys(selectedBookings).length === sessionCount
+                    && Object.values(selectedBookings).every(times => Array.isArray(times) && times.length > 0);
+            }
+
+            function refreshBookingFlowUi() {
+                const hasPlan = Boolean(selectedPlanInput && selectedPlanInput.value);
+                const durationOk = bookingDurationSelected() !== '';
+                const dates = calendarSelectedDates();
+                const hasDate = dates.length > 0;
+                const bookingsOk = bookingsReady();
+
+                if (isBookingSignedIn()) {
+                    bookingWidget?.classList.remove('yk-book--guest');
+                }
+
+                if (bookingMultiDuration) {
+                    setStepLocked('duration', !hasPlan);
+                }
+                setStepLocked('date', !hasPlan || (bookingMultiDuration && !durationOk));
+                setStepLocked('time', !hasPlan || (bookingMultiDuration && !durationOk) || !hasDate);
+
+                const pills = document.querySelectorAll('#yk-booking-steps .yk-profile__step-pill');
+                const states = {
+                    signin: isBookingSignedIn(),
+                    plan: hasPlan,
+                    duration: !bookingMultiDuration || durationOk,
+                    date: hasDate,
+                    time: bookingsOk,
+                };
+                let currentStep = 'time';
+                const order = ['signin', 'plan', 'duration', 'date', 'time'].filter(step => {
+                    if (step === 'duration' && !bookingMultiDuration) return false;
+                    return true;
+                });
+                let allDone = true;
+                for (const step of order) {
+                    if (!states[step]) {
+                        currentStep = step;
+                        allDone = false;
+                        break;
+                    }
+                }
+                if (allDone) {
+                    currentStep = '';
+                }
+
+                pills.forEach(pill => {
+                    const step = pill.getAttribute('data-step');
+                    const done = states[step];
+                    pill.classList.toggle('is-complete', Boolean(done));
+                    pill.classList.toggle('is-current', Boolean(currentStep) && step === currentStep && !done);
+                    pill.classList.toggle('is-upcoming', !done && step !== currentStep);
+                });
+
+                if (!isBookingSignedIn()) {
+                    setFlowHint('Sign in to choose a plan and continue.');
+                } else if (!hasPlan) {
+                    setFlowHint('Choose a plan to start booking.');
+                } else if (bookingMultiDuration && !durationOk) {
+                    setFlowHint('Select a session duration.');
+                } else if (!hasDate) {
+                    setFlowHint(planSessionCount > 1 ? 'Pick session 1 date on the calendar.' : 'Pick an available date.');
+                } else if (!bookingsOk) {
+                    setFlowHint('Choose an available time for your session.');
+                    setSlotsHint('Tap an available slot below.');
+                } else {
+                    setFlowHint('Review your selection and continue to checkout.');
+                    setSlotsHint('');
+                }
+
+                if (!hasPlan || (bookingMultiDuration && !durationOk) || !hasDate) {
+                    setSlotsHint('Select a plan and date to see available times.');
+                }
+            }
+
+            function syncContinueButton() {
+                const button = document.getElementById('bookNowBtn');
+                if (!button) return;
+                const ready = isBookingSignedIn() && bookingsReady();
+                button.setAttribute('aria-disabled', ready ? 'false' : 'true');
+                const lockIco = button.querySelector('.yk-profile__continue-ico');
+                if (lockIco) {
+                    lockIco.classList.toggle('fa-lock', !ready);
+                    lockIco.classList.toggle('fa-lock-open', ready);
+                }
+                refreshBookingFlowUi();
+            }
+
+            window.ykBookingFlow = {
+                canPickDate() {
+                    const hasPlan = Boolean(selectedPlanInput && selectedPlanInput.value);
+                    const durationOk = bookingDurationSelected() !== '';
+                    return isBookingSignedIn() && hasPlan && durationOk;
+                },
+                onDurationPick() {
+                    document.querySelectorAll('#calendarDiv, #mobileCalendarDiv').forEach(el => {
+                        if (el._flatpickr) el._flatpickr.clear();
+                    });
+                    clearBookingsAndSlots();
+                    setStepLocked('date', false);
+                    setStepLocked('time', true);
+                    syncContinueButton();
+                },
+                onDatesChange(selectedDatesLocal) {
+                    const hasDate = Array.isArray(selectedDatesLocal) && selectedDatesLocal.length > 0;
+                    if (!hasDate) {
+                        clearBookingsAndSlots();
+                    } else {
+                        Object.keys(selectedBookings).forEach(date => {
+                            if (!selectedDatesLocal.includes(date)) {
+                                delete selectedBookings[date];
+                            }
+                        });
+                        updateSelectedTimeList(false);
+                    }
+                    setStepLocked('time', !hasDate);
+                    syncContinueButton();
+                },
+            };
 
             planButtons.forEach(button => {
                 button.addEventListener('click', function () {
@@ -570,8 +760,6 @@
 
             // Function to check authentication before plan selection
             function checkAuthenticationBeforePlanSelection(planButton) {
-                console.log('Checking authentication for plan selection...');
-                
                 fetch('/check-login', {
                     method: 'POST',
                     headers: {
@@ -582,27 +770,18 @@
                         check: true
                     })
                 })
-                .then(response => {
-                    console.log('Authentication response status:', response.status);
-                    return response.json();
-                })
+                .then(response => response.json())
                 .then(data => {
-                    console.log('Authentication response data:', data);
                     if (data.logged_in) {
-                        // User is logged in, proceed with plan selection
-                        console.log('User is authenticated, selecting plan...');
+                        if (bookingWidget) {
+                            bookingWidget.dataset.ykSignedIn = '1';
+                        }
                         selectPlan(planButton);
                     } else {
-                        // User is not logged in, show login popup
-                        console.log('User is not authenticated, showing login popup...');
-                        console.log('Swal object available:', typeof Swal);
                         showLoginPopupForPlanSelection(planButton);
                     }
                 })
-                .catch(error => {
-                    console.error('Error checking login status:', error);
-                    // On error, show login popup (safer fallback)
-                    console.log('Error occurred, showing login popup as fallback...');
+                .catch(() => {
                     showLoginPopupForPlanSelection(planButton);
                 });
             }
@@ -648,21 +827,26 @@
                 document.querySelectorAll('.select-plan').forEach(function (button) {
                     button.classList.toggle('is-selected', button === planButton);
                 });
-                const validity = planButton.getAttribute('data-validity') || '';
-                selectedPlanText.textContent = planSessionCount > 1
-                    ? `${displayPlan} selected. Pay once and choose session 1 of ${planSessionCount}.${validity ? ' Valid for ' + validity + '.' : ''}`
-                    : `${displayPlan} selected. Choose 1 date and a time.`;
-                selectedPlanDisplay.style.display = 'block';
-                const dateLabel = document.getElementById('yk-date-label');
-                if (dateLabel) {
-                    dateLabel.textContent = planSessionCount > 1
-                        ? 'Pick session 1'
-                        : 'Pick a date';
+                const dateLabelText = document.getElementById('yk-date-label-text');
+                if (dateLabelText) {
+                    dateLabelText.textContent = planSessionCount > 1 ? 'Pick session 1' : 'Pick a date';
                 }
-                Object.keys(selectedBookings).forEach(function (date) { delete selectedBookings[date]; });
+                if (bookingMultiDuration) {
+                    document.querySelectorAll('[data-yk-duration]').forEach(btn => {
+                        btn.classList.remove('is-current', 'is-selected');
+                    });
+                }
                 document.querySelectorAll('#calendarDiv, #mobileCalendarDiv').forEach(function (el) {
                     if (el._flatpickr) el._flatpickr.clear();
                 });
+                clearBookingsAndSlots();
+                if (bookingMultiDuration) {
+                    setStepLocked('duration', false);
+                    setStepLocked('date', true);
+                } else {
+                    setStepLocked('date', false);
+                }
+                setStepLocked('time', true);
                 syncContinueButton();
                 if (typeof window.ykOnPlanChange === 'function') {
                     window.ykOnPlanChange();
@@ -710,8 +894,12 @@
             function unlockSelection(button) {
                 savingSelection = false;
                 button.removeAttribute('aria-busy');
-                button.removeAttribute('aria-disabled');
+                syncContinueButton();
             }
+
+            setStepLocked('duration', bookingMultiDuration);
+            setStepLocked('date', true);
+            setStepLocked('time', true);
 
             // Function to proceed with booking (for authenticated users)
             function proceedWithBooking(bookingButton) {

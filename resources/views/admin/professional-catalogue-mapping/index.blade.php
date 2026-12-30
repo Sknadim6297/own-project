@@ -7,8 +7,13 @@
                 <h1 class="page-title fw-medium fs-18 mb-2">Professional catalogue mapping</h1>
                 <p class="text-muted mb-0">Map experts to the approved 9 {{ \App\Support\Catalogue\YuktiOneTaxonomy::categoriesLabel() }} and 45 {{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }}.</p>
             </div>
-            <div class="d-flex gap-2">
-                <a href="{{ route('admin.expert-categories.reviews') }}" class="btn btn-sm btn-outline-warning">Mapping reviews</a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{{ route('admin.expert-categories.reviews') }}" class="btn btn-sm btn-outline-warning">
+                    Mapping reviews
+                    @if(($openReviews ?? 0) > 0)
+                        <span class="badge bg-warning ms-1">{{ $openReviews }}</span>
+                    @endif
+                </a>
                 <a href="{{ route('admin.expert-categories.index') }}" class="btn btn-sm btn-outline-secondary">Expert categories</a>
             </div>
         </div>
@@ -16,10 +21,23 @@
         @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
         @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
 
+        @php
+            $shapeOk = $catalogueShape['ok'] ?? false;
+        @endphp
+        <div class="alert alert-{{ $shapeOk ? 'success' : 'warning' }}-transparent mb-3">
+            Catalogue shape:
+            <strong>{{ $catalogueShape['catalogue_categories'] ?? 0 }}</strong> categories,
+            <strong>{{ $catalogueShape['catalogue_subcategories'] ?? 0 }}</strong> expected subs,
+            <strong>{{ $catalogueShape['subs_in_db'] ?? 0 }}</strong> active subs in database
+            @unless($shapeOk)
+                — sync catalogue before relying on selectors.
+            @endunless
+        </div>
+
         <div class="row g-3 mb-4">
             @foreach([
                 ['mapped', $counts['mapped'] ?? 0, 'success'],
-                ['unmapped', $counts['unmapped'] ?? 0, 'secondary'],
+                ['proposed', $counts['proposed'] ?? 0, 'primary'],
                 ['manual_review', $counts['manual_review'] ?? 0, 'warning'],
                 ['locked', $counts['locked'] ?? 0, 'info'],
             ] as [$label, $n, $tone])
@@ -34,6 +52,76 @@
             @endforeach
         </div>
 
+        <div class="row g-3 mb-4">
+            <div class="col-lg-5">
+                <div class="card custom-card">
+                    <div class="card-header"><h6 class="mb-0">Mapped experts by category</h6></div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Category</th>
+                                        <th class="text-end">Mapped</th>
+                                        <th class="text-end">Subs</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($categoryCounts as $row)
+                                        <tr>
+                                            <td>
+                                                <a href="{{ route('admin.professional-catalogue-mapping.index', ['category' => $row['slug']]) }}">{{ $row['name'] }}</a>
+                                            </td>
+                                            <td class="text-end">{{ $row['mapped'] }}</td>
+                                            <td class="text-end">{{ $row['subs_in_catalogue'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="card custom-card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">Dry-run mapping preview</h6>
+                        <span class="text-muted fs-12">Rule-based before / after (sample)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0 align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Expert</th>
+                                        <th>Before</th>
+                                        <th>After</th>
+                                        <th>Status</th>
+                                        <th>Conf.</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($dryRunPreview as $row)
+                                        <tr>
+                                            <td>
+                                                <a href="{{ route('admin.professional-catalogue-mapping.edit', $row['professional_id']) }}">{{ $row['name'] }}</a>
+                                            </td>
+                                            <td class="text-muted fs-12">{{ $row['before']['category_label'] ?? '—' }}</td>
+                                            <td class="fs-12">{{ $row['after']['category_label'] ?? '—' }}</td>
+                                            <td><span class="badge bg-light text-dark">{{ $row['status'] }}</span></td>
+                                            <td class="fs-12">{{ $row['confidence'] ?? '—' }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="5" class="text-center text-muted py-3">No preview rows.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="card custom-card">
             <div class="card-body">
                 <form method="get" class="row g-2 align-items-end mb-3">
@@ -45,7 +133,7 @@
                         <label class="form-label">Status</label>
                         <select name="status" class="form-select">
                             <option value="">All</option>
-                            @foreach(['mapped','unmapped','pending_review','locked'] as $st)
+                            @foreach(['mapped','proposed','manual_review','locked'] as $st)
                                 <option value="{{ $st }}" @selected(($filters['status'] ?? '') === $st)>{{ ucwords(str_replace('_', ' ', $st)) }}</option>
                             @endforeach
                         </select>
@@ -81,9 +169,17 @@
                             </thead>
                             <tbody>
                                 @forelse($professionals as $row)
+                                    @php
+                                        $statusTone = match($row['status'] ?? '') {
+                                            'mapped' => 'success',
+                                            'proposed' => 'primary',
+                                            'manual_review' => 'warning',
+                                            default => 'secondary',
+                                        };
+                                    @endphp
                                     <tr>
                                         <td>
-                                            @if(!($row['mapping_locked'] ?? false) && ($row['confidence'] ?? '') === 'high')
+                                            @if(!($row['mapping_locked'] ?? false) && ($row['confidence'] ?? '') === 'high' && ($row['status'] ?? '') === 'proposed')
                                                 <input type="checkbox" name="professional_ids[]" value="{{ $row['professional_id'] }}" class="row-chk">
                                             @endif
                                         </td>
@@ -94,7 +190,7 @@
                                         <td>{{ $row['before']['category_label'] ?? '—' }}</td>
                                         <td>{{ $row['after']['category_label'] ?? '—' }}</td>
                                         <td>
-                                            <span class="badge bg-light text-dark">{{ $row['status'] }}</span>
+                                            <span class="badge bg-{{ $statusTone }}-transparent">{{ $row['status'] }}</span>
                                             @if($row['mapping_locked'] ?? false)
                                                 <span class="badge bg-info-transparent">Locked</span>
                                             @endif
@@ -110,8 +206,9 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center mt-2">
-                        <button type="submit" class="btn btn-sm btn-outline-primary">Bulk apply (high confidence)</button>
+                    <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Bulk apply (high confidence, unlocked)</button>
+                        <span class="text-muted fs-12">Only proposed rows with high confidence and no lock are selectable.</span>
                         {{ $professionals->links() }}
                     </div>
                 </form>

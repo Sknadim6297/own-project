@@ -32,35 +32,141 @@ class ProfessionalCatalogueMappingService
     ) {}
 
     /**
-     * @return array{mapped: int, unmapped: int, manual_review: int, locked: int}
+     * @return array{mapped: int, proposed: int, manual_review: int, unmapped: int, locked: int}
      */
     public function summaryCounts(): array
     {
         $mapped = 0;
+        $proposed = 0;
         $unmapped = 0;
         $manual_review = 0;
         $locked = 0;
 
         Professional::query()
-            ->with(['profile', 'professionalServices.service', 'professionalServices.subServices'])
+            ->with(['profile', 'professionalServices.service', 'professionalServices.subServices', 'expertMappingReview'])
             ->where('status', 'accepted')
-            ->chunk(100, function ($chunk) use (&$mapped, &$unmapped, &$manual_review, &$locked) {
+            ->chunk(100, function ($chunk) use (&$mapped, &$proposed, &$unmapped, &$manual_review, &$locked) {
                 foreach ($chunk as $professional) {
                     if ($this->isMappingLocked($professional)) {
                         $locked++;
                     }
                     $row = $this->auditProfessional($professional);
-                    if ($row['status'] === 'mapped') {
-                        $mapped++;
-                    } elseif ($row['status'] === 'manual_review') {
-                        $manual_review++;
-                    } else {
-                        $unmapped++;
+                    match ($row['status']) {
+                        'mapped' => $mapped++,
+                        'proposed' => $proposed++,
+                        'manual_review' => $manual_review++,
+                        default => $unmapped++,
+                    };
+                }
+            });
+
+        return compact('mapped', 'proposed', 'unmapped', 'manual_review', 'locked');
+    }
+
+    /**
+     * @return list<array{slug: string, name: string, mapped: int, subs_in_catalogue: int}>
+     */
+    public function categoryWiseMappedCounts(): array
+    {
+        $rows = [];
+        foreach ($this->hubOptions() as $hub) {
+            $category = ExpertCategory::query()->where('slug', $hub['slug'])->first();
+            $mapped = 0;
+            if ($category) {
+                $mapped = Professional::query()
+                    ->where('status', 'accepted')
+                    ->whereHas('profile', fn (Builder $p) => $p->where('expert_category_id', $category->id))
+                    ->count();
+            }
+            $rows[] = [
+                'slug' => $hub['slug'],
+                'name' => $hub['name'],
+                'mapped' => $mapped,
+                'subs_in_catalogue' => $this->catalogueSubcategoriesForHub($hub['slug'])->count(),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return array{catalogue_categories: int, catalogue_subcategories: int, subs_in_db: int, ok: bool}
+     */
+    public function catalogueShapeCheck(): array
+    {
+        $categories = YuktiOneServiceCatalogue::categories();
+        $expectedSubs = collect($categories)->sum(fn (array $c) => count($c['subcategories'] ?? []));
+        $subsInDb = SubService::query()->where('status', 1)->count();
+
+        return [
+            'catalogue_categories' => count($categories),
+            'catalogue_subcategories' => $expectedSubs,
+            'subs_in_db' => $subsInDb,
+            'ok' => count($categories) === 9 && $expectedSubs === 45 && $subsInDb === 45,
+        ];
+    }
+
+    /**
+     * Ensure open review rows exist for every non-mapped accepted professional.
+     */
+    public function syncReviewQueue(): int
+    {
+        if (! Schema::hasTable('expert_mapping_reviews')) {
+            return 0;
+        }
+
+        $queued = 0;
+        Professional::query()
+            ->with(['profile', 'professionalServices.service', 'professionalServices.subServices', 'expertMappingReview'])
+            ->where('status', 'accepted')
+            ->orderBy('id')
+            ->chunk(100, function ($chunk) use (&$queued) {
+                foreach ($chunk as $professional) {
+                    $audit = $this->auditProfessional($professional);
+                    if ($audit['status'] === 'mapped') {
+                        ExpertMappingReview::query()
+                            ->where('professional_id', $professional->id)
+                            ->whereIn('status', ['pending', 'skipped'])
+                            ->update([
+                                'status' => 'resolved',
+                                'admin_notes' => 'Auto-resolved: catalogue mapping is consistent',
+                            ]);
+
+                        continue;
+                    }
+
+                    $this->queueManualReview($professional, $audit);
+                    $queued++;
+                }
+            });
+
+        return $queued;
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function professionalIdsForAuditStatus(string $status): array
+    {
+        $status = strtolower(trim($status));
+        if ($status === '' || $status === 'locked') {
+            return [];
+        }
+
+        $ids = [];
+        Professional::query()
+            ->with(['profile.expertCategory', 'professionalServices.service', 'professionalServices.subServices', 'expertMappingReview'])
+            ->where('status', 'accepted')
+            ->orderBy('id')
+            ->chunk(100, function ($chunk) use (&$ids, $status) {
+                foreach ($chunk as $professional) {
+                    if ($this->auditProfessional($professional)['status'] === $status) {
+                        $ids[] = (int) $professional->id;
                     }
                 }
             });
 
-        return compact('mapped', 'unmapped', 'manual_review', 'locked');
+        return $ids;
     }
 
   /**
@@ -85,15 +191,9 @@ class ProfessionalCatalogueMappingService
         $status = (string) ($filters['status'] ?? '');
         if ($status === 'locked' && Schema::hasColumn('profiles', 'catalogue_mapping_locked')) {
             $query->whereHas('profile', fn (Builder $p) => $p->where('catalogue_mapping_locked', true));
-        } elseif ($status === 'pending_review') {
-            $query->whereHas('expertMappingReview', fn (Builder $r) => $r->whereIn('status', ['pending', 'skipped']));
-        } elseif ($status === 'mapped') {
-            $query->whereHas('profile', fn (Builder $p) => $p->whereNotNull('expert_category_id'));
-        } elseif ($status === 'unmapped') {
-            $query->where(function (Builder $q) {
-                $q->whereDoesntHave('profile')
-                    ->orWhereHas('profile', fn (Builder $p) => $p->whereNull('expert_category_id'));
-            });
+        } elseif (in_array($status, ['mapped', 'proposed', 'manual_review', 'unmapped'], true)) {
+            $ids = $this->professionalIdsForAuditStatus($status);
+            $query->whereIn('id', $ids === [] ? [-1] : $ids);
         }
 
         if ($categorySlug = trim((string) ($filters['category'] ?? ''))) {
@@ -234,14 +334,25 @@ class ProfessionalCatalogueMappingService
             return false;
         }
 
-        $service = $consultationServiceId
-            ? Service::query()->bookable()->find($consultationServiceId)
-            : ($this->categoryCatalog->primaryBookableOfferingForHub($hubSlug)
-                ?? $this->resolveConsultationServiceForCategory($hubSlug));
-        if (! $service || $this->consultationCatalogue->classifyService($service)['role'] !== 'consultation_offering') {
+        $allowedOfferingIds = $this->allowedConsultationServiceIdsForHub($hubSlug);
+        if ($allowedOfferingIds === []) {
             return false;
         }
-        if ((int) $service->expert_category_id !== (int) $category->id) {
+
+        $service = null;
+        if ($consultationServiceId) {
+            $service = Service::query()->bookable()->find($consultationServiceId);
+        } else {
+            $existingLinkId = (int) ($this->access->canonicalProfessionalService($professional)?->service_id ?? 0);
+            if ($existingLinkId > 0 && in_array($existingLinkId, $allowedOfferingIds, true)) {
+                $service = Service::query()->bookable()->find($existingLinkId);
+            }
+        }
+        if (! $service) {
+            $service = $this->categoryCatalog->primaryBookableOfferingForHub($hubSlug)
+                ?? $this->resolveConsultationServiceForCategory($hubSlug);
+        }
+        if (! $service || ! $this->consultationServiceAllowedForHub($service, $hubSlug)) {
             return false;
         }
 
@@ -253,8 +364,8 @@ class ProfessionalCatalogueMappingService
             if ($profile) {
                 $profile->expert_category_id = $category->id;
                 $profile->consultation_service_id = $service->id;
-                if ($lock && Schema::hasColumn('profiles', 'catalogue_mapping_locked')) {
-                    $profile->catalogue_mapping_locked = true;
+                if (Schema::hasColumn('profiles', 'catalogue_mapping_locked')) {
+                    $profile->catalogue_mapping_locked = $lock;
                 }
                 if (trim((string) $profile->specialization) === '') {
                     $profile->specialization = $service->name;
@@ -268,9 +379,7 @@ class ProfessionalCatalogueMappingService
                     'service_id' => $service->id,
                     'service_name' => $service->name,
                 ]);
-                if ($subIds !== []) {
-                    $ps->subServices()->sync($subIds);
-                }
+                $ps->subServices()->sync($subIds);
             } else {
                 $ps = ProfessionalService::create([
                     'professional_id' => $professional->id,
@@ -281,9 +390,7 @@ class ProfessionalCatalogueMappingService
                     'description' => 'Online session service',
                     'features' => ['online'],
                 ]);
-                if ($subIds !== []) {
-                    $ps->subServices()->sync($subIds);
-                }
+                $ps->subServices()->sync($subIds);
             }
 
             ExpertMappingReview::query()->where('professional_id', $professional->id)->update([
@@ -312,6 +419,14 @@ class ProfessionalCatalogueMappingService
                 $ps->subServices()->detach();
             }
         });
+
+        $professional->refresh();
+        $professional->load(['profile', 'professionalServices.service', 'professionalServices.subServices', 'expertMappingReview']);
+        $audit = $this->auditProfessional($professional);
+        $audit['reason'] = 'Catalogue mapping removed in admin (historical service link preserved)';
+        $audit['manual_review'] = true;
+        $this->queueManualReview($professional, $audit);
+
         ExpertCategory::clearCaches();
     }
 
@@ -451,14 +566,37 @@ class ProfessionalCatalogueMappingService
         return 'medium';
     }
 
-  private function resolveConsultationServiceForCategory(string $categorySlug): ?Service
+    /**
+     * @return list<int>
+     */
+    private function allowedConsultationServiceIdsForHub(string $hubSlug): array
     {
-        $ids = $this->registry->bookableServiceIdsForSlug($categorySlug);
+        $hubSlug = $this->canonicalHubSlug($hubSlug) ?? $hubSlug;
+        $ids = $this->registry->bookableServiceIdsForSlug($hubSlug);
+        if ($ids !== []) {
+            return $ids;
+        }
+
+        return $this->categoryCatalog->bookableServiceIdsForHub($hubSlug);
+    }
+
+    private function consultationServiceAllowedForHub(Service $service, string $hubSlug): bool
+    {
+        if ($this->consultationCatalogue->classifyService($service)['role'] !== 'consultation_offering') {
+            return false;
+        }
+
+        return in_array((int) $service->id, $this->allowedConsultationServiceIdsForHub($hubSlug), true);
+    }
+
+    private function resolveConsultationServiceForCategory(string $categorySlug): ?Service
+    {
+        $ids = $this->allowedConsultationServiceIdsForHub($categorySlug);
         if ($ids === []) {
             return null;
         }
 
-        return Service::query()->whereIn('id', $ids)->orderBy('id')->first();
+        return Service::query()->bookable()->whereIn('id', $ids)->orderBy('id')->first();
     }
 
     /**
@@ -544,6 +682,12 @@ class ProfessionalCatalogueMappingService
             return;
         }
         $category = ExpertCategory::query()->where('slug', $audit['after']['category_slug'] ?? '')->first();
+        $conflict = match ($audit['status'] ?? '') {
+            'proposed' => 'Rule-based mapping proposed — confirm or edit',
+            'unmapped' => 'No catalogue mapping — assign category and subs',
+            default => $audit['manual_review'] ? 'Requires manual catalogue mapping' : 'Low confidence auto-map',
+        };
+
         ExpertMappingReview::query()->updateOrCreate(
             ['professional_id' => $professional->id],
             [
@@ -553,7 +697,7 @@ class ProfessionalCatalogueMappingService
                 'proposed_category_id' => $category?->id,
                 'proposed_service_id' => null,
                 'evidence' => $audit['reason'] ?? 'catalogue_mapping',
-                'conflict_reason' => $audit['manual_review'] ? 'Requires manual catalogue mapping' : 'Low confidence auto-map',
+                'conflict_reason' => $conflict,
             ]
         );
     }

@@ -471,7 +471,19 @@
                 @endif
             </div>
 
-            <aside class="yk-profile__book" id="yk-book" aria-labelledby="yk-book-title">
+            @php
+                $bookingSignedIn = Auth::guard('user')->check();
+                $multipleDurations = $durations->count() > 1;
+            @endphp
+            <aside
+                class="yk-profile__book{{ $bookingSignedIn ? '' : ' yk-book--guest' }}"
+                id="yk-book"
+                aria-labelledby="yk-book-title"
+                data-yk-booking-widget
+                data-yk-signed-in="{{ $bookingSignedIn ? '1' : '0' }}"
+                data-yk-multi-duration="{{ $multipleDurations ? '1' : '0' }}"
+                data-yk-sticky-fallback="{{ $priceLabel ?: 'Book' }}"
+            >
                 @if ($bookingBlockReason)
                     <h2 id="yk-book-title">Booking unavailable</h2>
                     <p class="yk-profile__empty">{{ $bookingBlockReason }}</p>
@@ -494,7 +506,21 @@
                     </div>
                 </div>
 
-                <p class="yk-profile__label">Choose a plan</p>
+                <ol class="yk-profile__steps" id="yk-booking-steps" aria-label="Booking progress">
+                    <li class="yk-profile__step-pill" data-step="signin"><i class="fa-regular fa-user" aria-hidden="true"></i><span>Sign in</span></li>
+                    <li class="yk-profile__step-pill" data-step="plan"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Plan</span></li>
+                    @if ($multipleDurations)
+                        <li class="yk-profile__step-pill" data-step="duration"><i class="fa-regular fa-hourglass" aria-hidden="true"></i><span>Duration</span></li>
+                    @endif
+                    <li class="yk-profile__step-pill" data-step="date"><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>Date</span></li>
+                    <li class="yk-profile__step-pill" data-step="time"><i class="fa-regular fa-clock" aria-hidden="true"></i><span>Time</span></li>
+                </ol>
+                <p class="yk-profile__flow-hint" id="yk-flow-hint" data-default-hint="{{ $bookingSignedIn ? 'Choose a plan to start booking.' : 'Sign in to choose a plan and continue.' }}">
+                    {{ $bookingSignedIn ? 'Choose a plan to start booking.' : 'Sign in to choose a plan and continue.' }}
+                </p>
+
+                <div class="yk-profile__step-block" data-yk-step="plan">
+                <p class="yk-profile__label"><i class="fa-solid fa-layer-group yk-profile__label-ico" aria-hidden="true"></i> Choose a plan</p>
                 @if ($rates->isEmpty())
                     <p class="yk-profile__empty">This expert has not published a bookable plan yet.</p>
                 @else
@@ -534,31 +560,34 @@
                     </div>
                 @endif
 
-                <div id="selected-plan-display" class="yk-profile__plan-note" style="display:none;">
-                    <span id="selected-plan-text">None</span>
-                    <input type="hidden" id="selected_plan" name="selected_plan" value="">
-                </div>
+                <input type="hidden" id="selected_plan" name="selected_plan" value="">
 
                 @if ($durations->isEmpty())
                     <p class="yk-profile__empty">No session duration is published yet.</p>
                 @elseif ($durations->count() === 1)
-                    <p class="yk-profile__dur-line">{{ $durations->first() }} min per session</p>
-                @else
-                    <p class="yk-profile__label">Session duration</p>
+                    <p class="yk-profile__dur-line" data-yk-single-duration="{{ $durations->first() }}">{{ $durations->first() }} min per session</p>
+                @endif
+                </div>
+
+                @if ($multipleDurations)
+                <div class="yk-profile__step-block is-locked" data-yk-step="duration" aria-disabled="true">
+                    <p class="yk-profile__label"><i class="fa-regular fa-hourglass yk-profile__label-ico" aria-hidden="true"></i> Session duration</p>
                     <div class="yk-profile__durations">
-                        @foreach ($durations as $index => $duration)
-                            <button class="yk-profile__duration {{ $index === 0 ? 'is-current' : '' }}" type="button" data-yk-duration data-duration="{{ $duration }}">
+                        @foreach ($durations as $duration)
+                            <button class="yk-profile__duration" type="button" data-yk-duration data-duration="{{ $duration }}">
                                 <strong>{{ $duration }} min</strong>
                             </button>
                         @endforeach
                     </div>
+                </div>
                 @endif
 
+                <div class="yk-profile__step-block is-locked" data-yk-step="date" aria-disabled="true">
                 <p class="yk-profile__label yk-profile__label--split">
-                    <span id="yk-date-label">Pick a date</span>
-                    <button class="yk-profile__cal-toggle" type="button" id="yk-full-calendar" aria-expanded="false" aria-controls="yk-calendar-panel">Full calendar</button>
+                    <span id="yk-date-label"><i class="fa-regular fa-calendar yk-profile__label-ico" aria-hidden="true"></i> <span id="yk-date-label-text">Pick a date</span></span>
+                    <button class="yk-profile__cal-toggle" type="button" id="yk-full-calendar" aria-expanded="false" aria-controls="yk-calendar-panel" disabled>Full calendar</button>
                 </p>
-                <div class="yk-profile__days" id="yk-day-strip" aria-label="Next 7 days"></div>
+                <div class="yk-profile__days is-disabled" id="yk-day-strip" aria-label="Next 7 days"></div>
                 <div class="yk-profile__calendar" id="yk-calendar-panel" hidden>
                     <ul class="yk-profile__legend" aria-label="Calendar legend">
                         <li><span class="yk-legend yk-legend--available"></span> Available</li>
@@ -569,12 +598,15 @@
                     <input type="text" id="rangeInput" hidden>
                     <div id="calendarDiv"></div>
                 </div>
+                </div>
 
+                <div class="yk-profile__step-block is-locked" data-yk-step="time" aria-disabled="true">
                 <p class="yk-profile__label yk-profile__label--split">
-                    <span>Time</span>
+                    <span><i class="fa-regular fa-clock yk-profile__label-ico" aria-hidden="true"></i> Time</span>
                     <span class="yk-profile__tz">All times IST</span>
                 </p>
-                <div class="yk-profile__slots">
+                <p class="yk-profile__slots-hint" id="yk-slots-hint">Select a plan and date to see available times.</p>
+                <div class="yk-profile__slots is-disabled" id="yk-slot-region">
                     <div class="radio_select">
                         @foreach($availabilities as $availability)
                             @php $monthAbbr = $availabilityMonthAbbr($availability); @endphp
@@ -600,17 +632,17 @@
                         @endforeach
                     </div>
                 </div>
-                <p class="yk-profile__empty" id="yk-slots-hint">Choose an available date to see times. Multi-session plans need a date and time for session 1 only.</p>
-                <ul id="selected-time-list" class="yk-profile__chosen"></ul>
-
-                <div class="yk-profile__sum" id="yk-booking-sum">
-                    <div class="yk-profile__sum-row"><span>Plan</span><b id="yk-sum-plan">Select a plan</b></div>
-                    <div class="yk-profile__sum-row"><span>Session</span><b id="yk-sum-session">Pick a date and time</b></div>
-                    <div class="yk-profile__sum-row yk-profile__sum-row--total"><span>Total</span><b id="yk-sum-total">{{ $priceLabel ?: '—' }}</b></div>
+                <ul id="selected-time-list" class="yk-profile__chosen" hidden></ul>
                 </div>
 
-                <a href="javascript:void(0);" class="yk-profile__continue booking" id="bookNowBtn" aria-disabled="true">Continue Booking <span aria-hidden="true">→</span></a>
-                <p class="yk-profile__reassure">Booking continues through your YuktiOne account.</p>
+                <div class="yk-profile__sum" id="yk-booking-sum">
+                    <div class="yk-profile__sum-row"><span><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Plan</span><b id="yk-sum-plan">—</b></div>
+                    <div class="yk-profile__sum-row"><span><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Session</span><b id="yk-sum-session">—</b></div>
+                    <div class="yk-profile__sum-row yk-profile__sum-row--total"><span><i class="fa-solid fa-indian-rupee-sign" aria-hidden="true"></i> Total</span><b id="yk-sum-total">—</b></div>
+                </div>
+
+                <a href="javascript:void(0);" class="yk-profile__continue booking" id="bookNowBtn" aria-disabled="true"><i class="fa-solid fa-lock yk-profile__continue-ico" aria-hidden="true"></i> Continue Booking <span aria-hidden="true">→</span></a>
+                <p class="yk-profile__reassure"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Secure booking through your YuktiOne account.</p>
                 @endif
             </aside>
         </div>
@@ -683,7 +715,11 @@
 
         function selectedDuration() {
             var current = document.querySelector('[data-yk-duration].is-current');
-            return current ? String(current.getAttribute('data-duration') || '') : '';
+            if (current) {
+                return String(current.getAttribute('data-duration') || '');
+            }
+            var single = document.querySelector('[data-yk-single-duration]');
+            return single ? String(single.getAttribute('data-yk-single-duration') || '') : '';
         }
 
         function applyDurationFilter() {
@@ -734,41 +770,52 @@
             var totalEl = document.getElementById('yk-sum-total');
             var stickyPrice = document.getElementById('yk-sticky-price');
             var stickyNote = document.getElementById('yk-sticky-note');
-            var duration = selectedDuration() || (document.querySelector('.yk-profile__dur-line') || {}).textContent || '';
-            duration = String(duration).replace(/\s*per session\s*/i, '').trim();
+            var widget = document.querySelector('[data-yk-booking-widget]');
+            var fallbackSticky = widget ? (widget.getAttribute('data-yk-sticky-fallback') || 'Book') : 'Book';
+            var duration = selectedDuration();
+            if (!duration) {
+                var singleDur = document.querySelector('[data-yk-single-duration]');
+                duration = singleDur ? String(singleDur.getAttribute('data-yk-single-duration') || '') : '';
+            }
+            duration = String(duration).replace(/\s*min\s*/gi, ' min').trim();
 
             if (planEl) {
                 planEl.textContent = planBtn
-                    ? (planBtn.getAttribute('data-plan-label') + ' · ' + planBtn.getAttribute('data-sessions') + (duration ? ' × ' + duration : ''))
-                    : 'Select a plan';
+                    ? (planBtn.getAttribute('data-plan-label') + ' · ' + planBtn.getAttribute('data-sessions') + (duration ? ' × ' + duration + ' min' : ''))
+                    : '—';
             }
 
-            var chosen = Array.from(document.querySelectorAll('#selected-time-list .selected-booking-item > span')).map(function (node) {
+            var chosen = planBtn ? Array.from(document.querySelectorAll('#selected-time-list .selected-booking-item > span')).map(function (node) {
                 return node.textContent.trim();
-            });
+            }) : [];
+
             if (sessionEl) {
-                var totalSessions = planBtn ? parseInt(planBtn.getAttribute('data-sessions'), 10) : 1;
-                var validity = planBtn ? (planBtn.getAttribute('data-validity') || '') : '';
-                if (!chosen.length) {
-                    sessionEl.textContent = totalSessions > 1 ? 'Session 1 of ' + totalSessions : 'Pick a date and time';
-                } else if (totalSessions > 1) {
-                    sessionEl.textContent = 'Session 1 of ' + totalSessions + ': ' + chosen.join('; ')
-                        + (validity ? ' · valid ' + validity : '')
-                        + ' · ' + (totalSessions - 1) + ' remaining later';
+                if (!planBtn) {
+                    sessionEl.textContent = '—';
                 } else {
-                    sessionEl.textContent = chosen.join('; ');
+                    var totalSessions = parseInt(planBtn.getAttribute('data-sessions'), 10) || 1;
+                    var validity = planBtn.getAttribute('data-validity') || '';
+                    if (!chosen.length) {
+                        sessionEl.textContent = totalSessions > 1 ? 'Choose session 1 date & time' : 'Choose date & time';
+                    } else if (totalSessions > 1) {
+                        sessionEl.textContent = 'Session 1 of ' + totalSessions + ': ' + chosen.join('; ')
+                            + (validity ? ' · valid ' + validity : '')
+                            + ' · ' + (totalSessions - 1) + ' remaining later';
+                    } else {
+                        sessionEl.textContent = chosen.join('; ');
+                    }
                 }
             }
             if (totalEl) {
-                totalEl.textContent = planBtn ? moneyFromRate(planBtn.getAttribute('data-rate')) : (totalEl.textContent || '—');
+                totalEl.textContent = planBtn ? moneyFromRate(planBtn.getAttribute('data-rate')) : '—';
             }
-            if (stickyPrice && planBtn) {
-                stickyPrice.textContent = moneyFromRate(planBtn.getAttribute('data-rate'));
+            if (stickyPrice) {
+                stickyPrice.textContent = planBtn ? moneyFromRate(planBtn.getAttribute('data-rate')) : fallbackSticky;
             }
             if (stickyNote) {
                 stickyNote.textContent = planBtn
-                    ? (planBtn.getAttribute('data-plan-label') + (duration ? ' · ' + duration : ''))
-                    : stickyNote.textContent;
+                    ? (planBtn.getAttribute('data-plan-label') + (duration ? ' · ' + duration + ' min' : ''))
+                    : (widget && widget.dataset.ykSignedIn === '1' ? 'Choose a plan to start booking.' : 'Sign in to choose a plan and continue.');
             }
         }
 
@@ -793,8 +840,10 @@
 
             if (calendarToggle && calendarPanel) {
                 calendarToggle.addEventListener('click', function () {
+                    if (calendarToggle.disabled) return;
                     var open = calendarPanel.hasAttribute('hidden');
                     calendarPanel.toggleAttribute('hidden', !open);
+                    calendarPanel.classList.toggle('is-open', open);
                     calendarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
                     calendarToggle.textContent = open ? 'Hide calendar' : 'Full calendar';
                     if (open && picker) picker.redraw();
@@ -816,7 +865,8 @@
                     button.disabled = !enabled || fullyBooked;
                     button.innerHTML = (i === 0 ? 'Today' : formatDayLabel(date)) + '<b>' + date.getDate() + '</b>' + monthShort(date);
                     button.addEventListener('click', function () {
-                        if (!picker || this.disabled) return;
+                        if (!picker || this.disabled || strip.classList.contains('is-disabled')) return;
+                        if (typeof window.ykBookingFlow !== 'undefined' && window.ykBookingFlow.canPickDate && !window.ykBookingFlow.canPickDate()) return;
                         var chosen = this.getAttribute('data-date');
                         var current = picker.selectedDates.map(ymd);
                         var plan = document.querySelector('.select-plan.is-selected');
@@ -835,11 +885,16 @@
 
             document.querySelectorAll('[data-yk-duration]').forEach(function (button) {
                 button.addEventListener('click', function () {
+                    if (button.closest('.is-locked')) return;
                     document.querySelectorAll('[data-yk-duration]').forEach(function (item) {
                         item.classList.toggle('is-current', item === button);
+                        item.classList.toggle('is-selected', item === button);
                     });
                     applyDurationFilter();
                     refreshSummary();
+                    if (window.ykBookingFlow && typeof window.ykBookingFlow.onDurationPick === 'function') {
+                        window.ykBookingFlow.onDurationPick();
+                    }
                 });
             });
 

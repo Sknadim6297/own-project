@@ -24,6 +24,10 @@
                             @endif
                         </p>
                         <p><strong>Proposed (rule):</strong> {{ $audit['after']['category_label'] ?? '—' }}</p>
+                        <p><strong>Audit status:</strong> {{ $audit['status'] }} · {{ $audit['confidence'] ?? '—' }}</p>
+                        @if($audit['mapping_locked'] ?? false)
+                            <p><span class="badge bg-info-transparent">Locked</span> Protected from catalogue sync overwrites.</p>
+                        @endif
                         <p class="text-muted mb-0">{{ $audit['reason'] }}</p>
                     </div>
                 </div>
@@ -63,15 +67,17 @@
                                 </select>
                                 <div class="form-text">Hold Ctrl/Cmd to select multiple.</div>
                             </div>
+                            <input type="hidden" name="lock" value="0">
                             <div class="form-check mb-3">
-                                <input class="form-check-input" type="checkbox" name="lock" value="1" id="lock" checked>
-                                <label class="form-check-label" for="lock">Preserve this mapping during catalogue sync (manual override)</label>
+                                <input class="form-check-input" type="checkbox" name="lock" value="1" id="lock" @checked($audit['mapping_locked'] ?? true)>
+                                <label class="form-check-label" for="lock">Lock mapping (prevents catalogue sync from overwriting this expert)</label>
                             </div>
                             <div class="d-flex gap-2">
                                 <button type="submit" class="btn btn-primary">Save mapping</button>
                             </div>
                         </form>
-                        <form method="post" action="{{ route('admin.professional-catalogue-mapping.destroy', $professional) }}" class="mt-3" onsubmit="return confirm('Clear mapping for this expert?');">
+                        <p class="text-muted fs-12 mt-3 mb-2">Remove hub visibility only — historical booking service rows are not deleted.</p>
+                        <form method="post" action="{{ route('admin.professional-catalogue-mapping.destroy', $professional) }}" onsubmit="return confirm('Clear mapping for this expert?');">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-sm btn-outline-danger">Remove mapping</button>

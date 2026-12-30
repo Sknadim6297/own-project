@@ -10,20 +10,41 @@ use App\Services\Catalogue\ProfessionalCatalogueMappingService;
 use App\Services\ExpertCategoryRegistry;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ProfessionalCatalogueMappingController extends Controller
 {
     public function index(Request $request, ProfessionalCatalogueMappingService $mapping)
     {
+        $mapping->syncReviewQueue();
+
         $professionals = $mapping->paginateForAdmin($request->only(['q', 'status', 'category']));
         $counts = $mapping->summaryCounts();
         $hubs = $mapping->hubOptions();
+        $categoryCounts = $mapping->categoryWiseMappedCounts();
+        $catalogueShape = $mapping->catalogueShapeCheck();
+        $dryRunPreview = collect($mapping->buildDryRunReport())
+            ->when($request->filled('q'), function ($rows) use ($request) {
+                $needle = Str::lower(trim((string) $request->input('q')));
+
+                return $rows->filter(function (array $row) use ($needle) {
+                    return str_contains(Str::lower((string) $row['name']), $needle)
+                        || str_contains(Str::lower((string) ($row['email'] ?? '')), $needle);
+                });
+            })
+            ->take(20)
+            ->values()
+            ->all();
 
         return view('admin.professional-catalogue-mapping.index', [
             'professionals' => $professionals,
             'counts' => $counts,
             'hubs' => $hubs,
             'filters' => $request->only(['q', 'status', 'category']),
+            'categoryCounts' => $categoryCounts,
+            'catalogueShape' => $catalogueShape,
+            'dryRunPreview' => $dryRunPreview,
+            'openReviews' => \App\Models\ExpertMappingReview::query()->whereIn('status', ['pending', 'skipped'])->count(),
         ]);
     }
 
@@ -74,7 +95,7 @@ class ProfessionalCatalogueMappingController extends Controller
             $data['category_slug'],
             array_values(array_filter((array) ($data['sub_slugs'] ?? []))),
             isset($data['consultation_service_id']) ? (int) $data['consultation_service_id'] : null,
-            $request->boolean('lock', true)
+            $request->boolean('lock')
         );
 
         if (! $ok) {
