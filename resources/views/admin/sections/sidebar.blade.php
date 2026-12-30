@@ -329,10 +329,13 @@
                                         <a href="{{ route('admin.expert-categories.index') }}" class="side-menu__item">Expert Categories</a>
                                     </li>
                                     <li class="slide">
-                                        <a href="{{ route('admin.service.index') }}" class="side-menu__item">Categories</a>
+                                        <a href="{{ route('admin.professional-catalogue-mapping.index') }}" class="side-menu__item">Professional mapping</a>
                                     </li>
                                     <li class="slide">
-                                        <a href="{{ route('admin.sub-service.index') }}" class="side-menu__item">Services</a>
+                                        <a href="{{ route('admin.service.index') }}" class="side-menu__item">Categories (catalogue)</a>
+                                    </li>
+                                    <li class="slide">
+                                        <a href="{{ route('admin.sub-service.index') }}" class="side-menu__item">Subcategories</a>
                                     </li>
                                     <li class="slide">
                                         <a href="{{ route('admin.service-details.index') }}" class="side-menu__item">Service Details </a>

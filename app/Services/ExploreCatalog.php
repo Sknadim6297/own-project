@@ -485,7 +485,12 @@ class ExploreCatalog
             if ($hubCategory === '') {
                 $hubCategory = $this->normalizeExpertCategory($filters['category']);
             }
-            if ($hubCategory !== '' && (array_key_exists($hubCategory, $this->categoryDefinitions()) || array_key_exists($hubCategory, self::CATEGORIES))) {
+            $catalogueHub = app(CategoryCatalog::class)->isCatalogueHubSlug($hubCategory);
+            if ($hubCategory !== '' && (
+                array_key_exists($hubCategory, $this->categoryDefinitions())
+                || array_key_exists($hubCategory, self::CATEGORIES)
+                || $catalogueHub
+            )) {
                 $this->whereExpertCategory($query, $hubCategory);
             } elseif ($this->looksLikeSpecializationSlug($filters['category'])) {
                 $this->whereExpertSpecialization($query, $filters['category']);
@@ -883,11 +888,16 @@ class ExploreCatalog
      */
     public const TOOLS_SLUG_TO_HUB = [
         'mental-wellness' => 'mental-health',
+        'nutrition-and-diet' => 'nutrition-fitness',
+        'physical-fitness' => 'nutrition-fitness',
         'career-counselling' => 'career-business',
         'business-consulting' => 'career-business',
+        'tax-consulting' => 'money-finance',
+        'finance-and-investments' => 'money-finance',
         'nutrition' => 'nutrition-fitness',
         'fitness' => 'nutrition-fitness',
         'astrology' => 'astrology-tarot',
+        'tarot-reading' => 'astrology-tarot',
         'tarot' => 'astrology-tarot',
         'investments' => 'money-finance',
         'tax-matters' => 'money-finance',
@@ -1483,7 +1493,8 @@ class ExploreCatalog
             $fallbackHaystack[] = $row->slug ?? null;
         }
 
-        return $this->categoryKeyForText(implode(' ', array_filter($fallbackHaystack)));
+        // Do not guess category from broad needle text — avoids unrelated experts in facet counts.
+        return null;
     }
 
     private function selectedKinds(array $filters): array

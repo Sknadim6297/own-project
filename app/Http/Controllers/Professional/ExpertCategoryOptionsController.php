@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ExpertCategory;
 use App\Models\Service;
 use App\Models\SubService;
+use App\Support\Catalogue\YuktiOneTaxonomy;
 use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,13 @@ class ExpertCategoryOptionsController extends Controller
 
         return response()->json([
             'services' => $options,
+            'consultation_offerings' => $options,
+            'labels' => [
+                'category' => YuktiOneTaxonomy::categoryLabel(),
+                'categories' => YuktiOneTaxonomy::categoriesLabel(),
+                'subcategory' => YuktiOneTaxonomy::subcategoryLabel(),
+                'subcategories' => YuktiOneTaxonomy::subcategoriesLabel(),
+            ],
         ]);
     }
 
@@ -53,12 +61,19 @@ class ExpertCategoryOptionsController extends Controller
             ->where('status', 1)
             ->values();
 
+        $items = $subs->map(fn (SubService $s) => [
+            'id' => $s->id,
+            'name' => $s->name,
+            'slug' => $s->slug,
+        ])->values();
+
         return response()->json([
-            'sub_services' => $subs->map(fn (SubService $s) => [
-                'id' => $s->id,
-                'name' => $s->name,
-                'slug' => $s->slug,
-            ])->values(),
+            'sub_services' => $items,
+            'subcategories' => $items,
+            'labels' => [
+                'subcategory' => YuktiOneTaxonomy::subcategoryLabel(),
+                'subcategories' => YuktiOneTaxonomy::subcategoriesLabel(),
+            ],
         ]);
     }
 }
