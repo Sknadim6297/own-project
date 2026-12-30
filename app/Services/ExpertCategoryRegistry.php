@@ -267,8 +267,9 @@ class ExpertCategoryRegistry
     }
 
     /**
-     * Constrain professionals to an authoritative expert category via linked bookable service
-     * or explicit profile.expert_category_id (when no service row yet).
+     * Constrain professionals to a catalogue hub by explicit admin/profile category only.
+     *
+     * Legacy bookable service links are kept for booking resolution but do not grant hub visibility.
      */
     public function constrainProfessionalsToCategory(Builder $query, string $categorySlug): void
     {
@@ -279,46 +280,23 @@ class ExpertCategoryRegistry
             return;
         }
 
-        $serviceIds = $this->bookableServiceIdsForSlug($normalized);
-        $categoryIds = $this->expertCategoryIdsForHubSlug($normalized);
-
-        if ($serviceIds === [] && $categoryIds === []) {
+        if (! Schema::hasColumn('profiles', 'expert_category_id')) {
             $query->whereRaw('1 = 0');
 
             return;
         }
 
-        $query->where(function (Builder $outer) use ($serviceIds, $categoryIds) {
-            if ($serviceIds !== []) {
-                $outer->where(function (Builder $branch) use ($serviceIds) {
-                    $branch->whereHas(
-                        'professionalServices',
-                        fn (Builder $ps) => $ps->whereIn('service_id', $serviceIds)
-                    );
-                    if (Schema::hasColumn('profiles', 'consultation_service_id')) {
-                        $branch->orWhereHas(
-                            'profile',
-                            fn (Builder $profile) => $profile->whereIn('consultation_service_id', $serviceIds)
-                        );
-                    }
-                });
-            } elseif ($categoryIds !== [] && Schema::hasColumn('profiles', 'expert_category_id')) {
-                $outer->whereHas('profile', function (Builder $profile) use ($categoryIds) {
-                    $profile->whereIn('expert_category_id', $categoryIds);
-                    if (Schema::hasColumn('profiles', 'catalogue_mapping_locked')) {
-                        $profile->where('catalogue_mapping_locked', true);
-                    }
-                    if (Schema::hasColumn('profiles', 'consultation_service_id')) {
-                        $profile->whereNotNull('consultation_service_id');
-                    }
-                });
-            }
-        });
+        $category = $this->findBySlug($normalized);
+        if (! $category) {
+            $query->whereRaw('1 = 0');
 
-        // Catalogue hub visibility requires an active profile category (service links alone are not enough).
-        if (Schema::hasColumn('profiles', 'expert_category_id')) {
-            $query->whereHas('profile', fn (Builder $profile) => $profile->whereNotNull('expert_category_id'));
+            return;
         }
+
+        $query->whereHas(
+            'profile',
+            fn (Builder $profile) => $profile->where('expert_category_id', (int) $category->id)
+        );
 
         // Pending / skipped mapping reviews must not appear under a category hub.
         $this->excludeUnresolvedMappingReviews($query);
