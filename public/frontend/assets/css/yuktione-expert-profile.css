@@ -1115,6 +1115,16 @@ body.yk-profile-page {
 
 @media (max-width: 1023px) {
     .yk-profile { padding-bottom: 6.5rem; }
+
+    #yk-book {
+        scroll-margin-top: 5.5rem;
+        scroll-margin-bottom: 1rem;
+    }
+
+    .yk-profile__book {
+        padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    }
+
     .yk-profile__sticky {
         display: flex;
         position: fixed;
@@ -1127,7 +1137,18 @@ body.yk-profile-page {
         padding: 0.65rem 0.9rem calc(0.65rem + env(safe-area-inset-bottom));
         border-top: 1px solid var(--yk-line);
         background: #fff;
+        transition: transform 0.22s ease, opacity 0.22s ease, visibility 0.22s ease;
+        will-change: transform;
     }
+
+    /* Hide bottom CTA while the booking panel is on screen so day/time taps are not covered. */
+    .yk-profile__sticky.is-hidden-for-booking {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(100%);
+    }
+
     .yk-profile__sticky .yk-profile__book-jump { margin-left: auto; }
     .yk-profile__sticky-note { color: var(--yk-mut); font-size: 0.75rem; }
 }

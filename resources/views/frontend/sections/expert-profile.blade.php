@@ -713,6 +713,57 @@
             });
         });
 
+        function bindStickyBookingCoordination() {
+            var sticky = document.getElementById('yk-sticky-book');
+            var book = document.getElementById('yk-book');
+            if (!sticky || !book) {
+                return;
+            }
+            var mq = window.matchMedia('(max-width: 1023px)');
+            var observer = null;
+
+            function syncStickyVisibility() {
+                if (!mq.matches) {
+                    sticky.classList.remove('is-hidden-for-booking');
+                    return;
+                }
+                var stickyHeight = sticky.getBoundingClientRect().height || 72;
+                var bookRect = book.getBoundingClientRect();
+                var viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+                var overlapsBooking = bookRect.top < viewportHeight - stickyHeight && bookRect.bottom > viewportHeight - stickyHeight;
+                sticky.classList.toggle('is-hidden-for-booking', overlapsBooking);
+            }
+
+            function setup() {
+                if (observer) {
+                    observer.disconnect();
+                    observer = null;
+                }
+                sticky.classList.remove('is-hidden-for-booking');
+                if (!mq.matches || typeof IntersectionObserver === 'undefined') {
+                    window.removeEventListener('scroll', syncStickyVisibility, true);
+                    window.removeEventListener('resize', syncStickyVisibility);
+                    return;
+                }
+                observer = new IntersectionObserver(function () {
+                    syncStickyVisibility();
+                }, { root: null, threshold: [0, 0.05, 0.2, 0.5] });
+                observer.observe(book);
+                window.addEventListener('scroll', syncStickyVisibility, { passive: true, capture: true });
+                window.addEventListener('resize', syncStickyVisibility);
+                syncStickyVisibility();
+            }
+
+            setup();
+            if (mq.addEventListener) {
+                mq.addEventListener('change', setup);
+            } else if (mq.addListener) {
+                mq.addListener(setup);
+            }
+        }
+
+        bindStickyBookingCoordination();
+
         function selectedDuration() {
             var current = document.querySelector('[data-yk-duration].is-current');
             if (current) {

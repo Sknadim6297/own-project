@@ -489,13 +489,6 @@ class ExpertBookingController extends Controller
             return response()->json(['status' => 'error', 'message' => 'No upcoming appointment to cancel.'], 404);
         }
 
-        $meetings = app(\App\Services\Meetings\MeetingSessionService::class);
-        foreach ($upcoming as $timedate) {
-            $timedate->status = 'cancelled';
-            $timedate->save();
-            $meetings->cancelRemindersForTimedate($timedate);
-        }
-
         if ($request->filled('reason')) {
             Log::info('API customer cancelled booking', [
                 'booking_id' => $row->id,
@@ -504,11 +497,21 @@ class ExpertBookingController extends Controller
             ]);
         }
 
+        $coordinator = app(\App\Services\Booking\ConsultationCancellationCoordinator::class);
+        $result = $coordinator->cancelUpcoming($row, $today, $request->input('reason'));
+        $message = 'Appointment cancelled successfully.';
+        if (($result['entitlement']['outcome'] ?? null) === 'restored') {
+            $message = 'Appointment cancelled. This session was returned to your prepaid plan. No refund is issued.';
+        } elseif (($result['entitlement']['outcome'] ?? null) === 'forfeited' && \App\Support\Booking\PrepaidEntitlementPolicy::enabled()) {
+            $message = 'Appointment cancelled. This session is used up under the late-cancellation policy.';
+        }
+
         return response()->json([
             'status' => 'success',
-            'message' => 'Appointment cancelled successfully.',
+            'message' => $message,
             'booking_id' => $row->id,
-            'released_slots' => $upcoming->count(),
+            'released_slots' => $result['released_slots'],
+            'entitlement' => $result['entitlement'],
         ]);
     }
 

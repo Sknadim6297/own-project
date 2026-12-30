@@ -10,6 +10,7 @@ use App\Models\Rate;
 use App\Models\SessionPlanPurchase;
 use App\Models\User;
 use App\Services\Mobile\ExpertBookingCatalog;
+use App\Support\Booking\PrepaidEntitlementPolicy;
 use App\Support\Catalogue\YuktiOneSessionPlans;
 use App\Support\Experts\ExpertEligibility;
 use Carbon\Carbon;
@@ -23,8 +24,10 @@ use RuntimeException;
  */
 class SessionPlanPurchaseService
 {
-    public function __construct(private readonly ExpertBookingCatalog $catalog)
-    {
+    public function __construct(
+        private readonly ExpertBookingCatalog $catalog,
+        private readonly PrepaidSessionEntitlementService $entitlements,
+    ) {
     }
 
     public function tableReady(): bool
@@ -188,17 +191,18 @@ class SessionPlanPurchaseService
      */
     public function present(SessionPlanPurchase $purchase): array
     {
+        $purchase->loadMissing(['professional.profile', 'bookings.timedates']);
         $expired = $purchase->valid_till && $purchase->valid_till->lt(now());
-        $remaining = $purchase->remainingSessions();
+        $counts = $this->entitlements->countSessions($purchase);
+        $remaining = $counts['sessions_remaining'];
         $canSchedule = ! $expired && $remaining > 0 && $purchase->status === 'active';
         $sessions = array_map(function (array $row) use ($canSchedule) {
-            $row['can_book'] = $canSchedule && $row['status'] === 'unscheduled';
+            $row['can_book'] = $canSchedule && ($row['status'] === 'unscheduled');
+            $row['can_cancel'] = in_array($row['status'], ['booked'], true) && filled($row['booking_id'] ?? null);
+            $row['can_reschedule'] = $row['can_cancel'];
 
             return $row;
         }, $this->sessionRows($purchase));
-        $completed = collect($sessions)->where('status', 'completed')->count();
-        $booked = collect($sessions)->where('status', 'booked')->count();
-        $purchase->loadMissing(['professional.profile', 'bookings.timedates']);
 
         return [
             'id' => $purchase->id,
@@ -211,18 +215,25 @@ class SessionPlanPurchaseService
             'plan_code' => $purchase->plan_code,
             'duration' => $purchase->duration,
             'session_count' => (int) $purchase->session_count,
-            'sessions_used' => (int) $purchase->sessions_used,
-            'sessions_booked' => $booked,
-            'sessions_completed' => $completed,
+            'sessions_used' => max(0, (int) $purchase->session_count - $remaining),
+            'sessions_booked' => $counts['sessions_booked'],
+            'sessions_completed' => $counts['sessions_completed'],
+            'sessions_cancelled' => $counts['sessions_cancelled'],
+            'sessions_forfeited' => $counts['sessions_forfeited'],
+            'sessions_restored' => $counts['sessions_restored'],
             'remaining_sessions' => $remaining,
             'purchased_at' => optional($purchase->created_at)->toDateString(),
             'valid_from' => optional($purchase->valid_from)->toDateString(),
             'valid_till' => optional($purchase->valid_till)->toDateString(),
             'validity_label' => YuktiOneSessionPlans::validityLabel($purchase->plan_name),
-            'status' => $expired ? 'expired' : ($remaining < 1 ? 'exhausted' : $purchase->status),
+            'status' => $expired ? 'expired' : ($remaining < 1 && $counts['sessions_booked'] < 1 ? 'exhausted' : $purchase->status),
             'bucket' => ($expired || $purchase->status === 'cancelled') ? 'past' : 'active',
             'can_schedule' => $canSchedule,
             'sessions' => $sessions,
+            'policy' => PrepaidEntitlementPolicy::copy() + [
+                'pro_admin_enabled' => PrepaidEntitlementPolicy::proAdminEnabled(),
+            ],
+            'plan_valid_till' => optional($purchase->valid_till)->toDateString(),
         ];
     }
 
@@ -245,49 +256,37 @@ class SessionPlanPurchaseService
     private function sessionRows(SessionPlanPurchase $purchase): array
     {
         $purchase->loadMissing('bookings.timedates');
-        $byIndex = $purchase->bookings->keyBy(fn (Booking $booking) => (int) $booking->session_plan_index);
-        if (! $byIndex->has(1) && $purchase->first_booking_id) {
+        if ($purchase->first_booking_id && ! $this->entitlements->activeBookingForIndex($purchase, 1)) {
             $first = $purchase->bookings->firstWhere('id', $purchase->first_booking_id)
                 ?? Booking::query()->with('timedates')->find($purchase->first_booking_id);
-            if ($first) {
-                $byIndex->put(1, $first);
+            if ($first && ! $purchase->bookings->contains('id', $first->id)) {
+                $purchase->setRelation('bookings', $purchase->bookings->push($first));
             }
         }
 
         $rows = [];
         for ($index = 1; $index <= (int) $purchase->session_count; $index++) {
-            $booking = $byIndex->get($index);
+            $state = $this->entitlements->resolveIndexState($purchase, $index);
+            $booking = $state['booking_id']
+                ? $purchase->bookings->firstWhere('id', $state['booking_id'])
+                : null;
             $slot = $booking?->timedates?->sortBy('date')->first();
-            $status = $this->sessionStatus($booking, $slot);
+            $status = $state['status'];
+            $history = $this->entitlements->latestBookingForIndex($purchase, $index);
             $rows[] = [
                 'index' => $index,
                 'status' => $status,
                 'label' => ucfirst($status),
-                'booking_id' => $booking?->id,
+                'booking_id' => $state['booking_id'] ?? $booking?->id,
                 'date' => $slot?->date ? substr((string) $slot->date, 0, 10) : null,
                 'time_slot' => $slot?->time_slot ? BookingTimedate::normalizeTimeSlot($slot->time_slot) : null,
-                'can_book' => $status === 'unscheduled',
+                'can_book' => false,
+                'entitlement' => $this->entitlements->entitlementPresentation($history),
+                'plan_valid_till' => optional($purchase->valid_till)->toDateString(),
             ];
         }
 
         return $rows;
-    }
-
-    private function sessionStatus(?Booking $booking, mixed $slot): string
-    {
-        if (! $booking) {
-            return 'unscheduled';
-        }
-        $slotStatus = strtolower((string) ($slot->status ?? ''));
-        $bookingStatus = strtolower((string) $booking->status);
-        if (BookingTimedate::isReleasedStatus($slotStatus) || in_array($bookingStatus, ['cancelled', 'canceled'], true)) {
-            return 'cancelled';
-        }
-        if (in_array($slotStatus, ['completed', 'complete', 'done'], true) || $bookingStatus === 'completed') {
-            return 'completed';
-        }
-
-        return 'booked';
     }
 
     public function scheduleRemaining(User $user, int $purchaseId, string $date, string $timeSlot): Booking
@@ -309,7 +308,9 @@ class SessionPlanPurchaseService
                 $purchase->save();
                 throw ValidationException::withMessages(['purchase' => 'This session plan has expired.']);
             }
-            if ($purchase->remainingSessions() < 1) {
+            $purchase->loadMissing('bookings.timedates');
+            $index = $this->entitlements->firstAvailableIndex($purchase);
+            if ($index === null) {
                 $purchase->status = 'exhausted';
                 $purchase->save();
                 throw ValidationException::withMessages(['purchase' => 'All sessions on this plan are already booked.']);
@@ -348,7 +349,6 @@ class SessionPlanPurchaseService
                 throw ValidationException::withMessages(['slots' => 'That time is no longer available.']);
             }
 
-            $index = (int) $purchase->sessions_used + 1;
             $first = Booking::query()->find($purchase->first_booking_id);
             $booking = new Booking();
             $booking->user_id = $user->id;
@@ -370,8 +370,8 @@ class SessionPlanPurchaseService
             $booking->cgst_amount = 0;
             $booking->sgst_amount = 0;
             $booking->igst_amount = 0;
-            $booking->payment_status = 'prepaid';
-            $booking->paid_status = 'prepaid';
+            $booking->payment_status = 'paid';
+            $booking->paid_status = 'paid';
             $booking->payment_method = 'prepaid_plan';
             $booking->month = Carbon::parse($pick['date'])->format('M');
             $booking->booking_date = $pick['date'];
@@ -389,11 +389,7 @@ class SessionPlanPurchaseService
                 'status' => 'pending',
             ]);
 
-            $purchase->sessions_used = $index;
-            if ($purchase->remainingSessions() < 1) {
-                $purchase->status = 'exhausted';
-            }
-            $purchase->save();
+            $this->entitlements->recomputePurchaseOccupancy($purchase->fresh('bookings.timedates'));
 
             return $booking->fresh('timedates');
         }, 3);

@@ -701,7 +701,10 @@
                     }
 
                     html += `</tbody></table></div>`;
-                    $('#detailsModalBody').html(html);
+                    $('#detailsModalBody').html('<div id="adminPrepaidLifecycle" style="display:none"></div>' + html);
+                    if (typeof renderAdminPrepaidLifecyclePanel === 'function') {
+                        renderAdminPrepaidLifecyclePanel(bookingId, response.prepaid, '#adminPrepaidLifecycle');
+                    }
                 } else {
                     $('#detailsModalBody').html('<p>No booking dates available.</p>');
                 }
@@ -754,4 +757,5 @@
     }
 });
     </script>
+    @include('admin.booking.partials.prepaid-lifecycle-panel')
 @endsection

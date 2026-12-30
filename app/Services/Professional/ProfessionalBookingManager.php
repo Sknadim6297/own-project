@@ -213,6 +213,34 @@ class ProfessionalBookingManager
                 ];
             })->values()->all(),
             'allowed_session_statuses' => ['pending', 'completed'],
+            'prepaid' => $this->prepaidLifecyclePayload($booking),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function prepaidLifecyclePayload(Booking $booking): array
+    {
+        $entitlements = app(\App\Services\Booking\PrepaidSessionEntitlementService::class);
+        $enabled = \App\Support\Booking\PrepaidEntitlementPolicy::proAdminEnabled();
+        $slot = $booking->timedates?->sortBy('date')->first();
+        $windowEnded = $slot
+            ? now(\App\Support\Booking\PrepaidEntitlementPolicy::timezone())->gte(
+                $entitlements->sessionEndsAt((string) $slot->date, (string) $slot->time_slot)
+            )
+            : false;
+        $processed = filled($booking->plan_cancel_outcome) || $booking->plan_no_show_recorded_at !== null;
+
+        return [
+            'enabled' => $enabled,
+            'is_plan_session' => (bool) $booking->session_plan_purchase_id,
+            'session_plan_index' => $booking->session_plan_index,
+            'entitlement' => $entitlements->entitlementPresentation($booking),
+            'can_cancel_session' => $enabled && $booking->session_plan_purchase_id && ! $processed
+                && $slot && ! \App\Models\BookingTimedate::isReleasedStatus($slot->status),
+            'can_record_no_show' => $enabled && $booking->session_plan_purchase_id && ! $processed
+                && $slot && ! \App\Models\BookingTimedate::isReleasedStatus($slot->status) && $windowEnded,
         ];
     }
 
@@ -398,7 +426,9 @@ class ProfessionalBookingManager
 
         $allCompleted = $booking->timedates->isNotEmpty()
             && $booking->timedates->every(fn ($td) => strtolower((string) $td->status) === 'completed');
-        if ($newlyCompleted && $allCompleted && (string) $booking->payment_status === 'paid') {
+        $entitlements = app(\App\Services\Booking\PrepaidSessionEntitlementService::class);
+        if ($newlyCompleted && $allCompleted && (string) $booking->payment_status === 'paid'
+            && ! $entitlements->shouldSkipCompletionRewards($booking)) {
             try {
                 $this->rewards->onExpertBookingFullyCompleted((int) $booking->id);
             } catch (\Throwable $exception) {

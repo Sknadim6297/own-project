@@ -32,6 +32,12 @@ class Booking extends Model
         'session_plan_purchase_id',
         'session_plan_index',
         'is_prepaid_session',
+        'plan_entitlement_released_at',
+        'plan_cancel_outcome',
+        'plan_cancel_actor',
+        'plan_cancel_reason',
+        'plan_no_show_recorded_at',
+        'plan_no_show_actor',
         'customer_phone',
         'service_name',
         'sub_service_name',
@@ -139,6 +145,11 @@ class Booking extends Model
     /**
      * Check if this booking can be rescheduled
      */
+    protected $casts = [
+        'plan_entitlement_released_at' => 'datetime',
+        'plan_no_show_recorded_at' => 'datetime',
+    ];
+
     public function canBeRescheduled()
     {
         return $this->reschedule_count < $this->max_reschedules_allowed;

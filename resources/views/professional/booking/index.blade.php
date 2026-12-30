@@ -382,6 +382,7 @@
             <button type="button" class="close-booking-modal grid size-9 place-items-center rounded-lg text-text-muted hover:bg-surface-muted hover:text-text-primary" aria-label="Close booking details">&times;</button>
         </header>
         <div id="bookingDetailContent" class="overflow-x-auto p-4 sm:p-5">
+            <div id="prepaid-lifecycle-panel" class="mb-4 hidden rounded-control border border-border bg-surface-muted p-3 text-sm text-text-secondary"></div>
             <table class="w-full min-w-[620px] border-collapse text-left text-sm" id="details-table">
                 <thead class="bg-surface-muted text-xs font-semibold text-text-secondary">
                     <tr>
@@ -442,6 +443,52 @@ document.addEventListener('DOMContentLoaded', () => {
     const questionnaireModal = document.getElementById('questionnaireModal');
     const uploadModal = document.getElementById('uploadModal');
     const detailBody = document.querySelector('#details-table tbody');
+    const prepaidPanel = document.getElementById('prepaid-lifecycle-panel');
+    let activeDetailBookingId = null;
+
+    function renderPrepaidPanel(bookingId, prepaid) {
+        if (!prepaid || !prepaid.is_plan_session) {
+            prepaidPanel.classList.add('hidden');
+            prepaidPanel.innerHTML = '';
+            return;
+        }
+        const e = prepaid.entitlement || {};
+        prepaidPanel.classList.remove('hidden');
+        prepaidPanel.innerHTML = `
+            <p class="font-semibold text-text-primary">Prepaid session ${prepaid.session_plan_index ? '· #' + escapeHtml(String(prepaid.session_plan_index)) : ''}</p>
+            <p class="mt-1">Valid till: ${escapeHtml(e.plan_valid_till || '—')} · Status: ${escapeHtml(e.outcome_label || 'Scheduled')}</p>
+            ${e.reason ? '<p class="mt-1">Reason: ' + escapeHtml(e.reason) + '</p>' : ''}
+            ${prepaid.enabled ? `
+                <div class="mt-2 flex flex-wrap gap-2">
+                    ${prepaid.can_cancel_session ? '<button type="button" class="prepaid-cancel rounded-control border border-border px-3 py-1 text-xs font-semibold">Cancel session (restore plan)</button>' : ''}
+                    ${prepaid.can_record_no_show ? '<button type="button" class="prepaid-noshow rounded-control border border-border px-3 py-1 text-xs font-semibold">Record customer no-show</button>' : ''}
+                </div>` : '<p class="mt-1 text-xs">Pro/admin prepaid actions are not enabled.</p>'}
+        `;
+        prepaidPanel.querySelector('.prepaid-cancel')?.addEventListener('click', async () => {
+            const reason = window.prompt('Cancellation reason (required):');
+            if (!reason || !reason.trim()) return;
+            const response = await fetch(`/professional/bookings/${bookingId}/prepaid-cancel`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, Accept: 'application/json' },
+                body: JSON.stringify({ reason: reason.trim() }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) { toast('error', result.message || 'Could not cancel.'); return; }
+            toast('success', result.message || 'Session cancelled.');
+            hideModal(detailModal);
+        });
+        prepaidPanel.querySelector('.prepaid-noshow')?.addEventListener('click', async () => {
+            if (!window.confirm('Record customer no-show? This uses up the session on their plan.')) return;
+            const response = await fetch(`/professional/bookings/${bookingId}/prepaid-no-show`, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrfToken, Accept: 'application/json' },
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) { toast('error', result.message || 'Could not record no-show.'); return; }
+            toast('success', result.message || 'No-show recorded.');
+            hideModal(detailModal);
+        });
+    }
     const questionnaireContent = document.getElementById('questionnaireContent');
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
 
@@ -502,12 +549,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const detailsButton = event.target.closest('.view-details');
         if (detailsButton) {
             const bookingId = detailsButton.dataset.bookingId;
+            activeDetailBookingId = bookingId;
             detailBody.innerHTML = '<tr><td colspan="4" class="px-3 py-8 text-center text-sm text-text-muted">Loading booking details…</td></tr>';
             showModal(detailModal);
             try {
                 const response = await fetch(`/professional/bookings/${bookingId}/details`, { headers: { Accept: 'application/json' } });
                 if (!response.ok) throw new Error(`Booking details request failed (${response.status}).`);
                 const data = await response.json();
+                renderPrepaidPanel(bookingId, data.prepaid);
                 detailBody.innerHTML = '';
                 (data.dates || []).forEach(item => {
                     (item.time_slot || []).forEach(slot => {

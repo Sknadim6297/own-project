@@ -12,7 +12,9 @@
      data-schedule-url="{{ url('/user/plan-purchases') }}"
      data-availability-url="{{ url('/api/v1/experts') }}"
      data-bookings-url="{{ route('user.my-bookings') }}"
-     data-experts-url="{{ route('professionals') }}">
+     data-experts-url="{{ route('professionals') }}"
+     data-cancel-url="{{ route('user.upcoming-appointment.cancel') }}"
+     data-reschedule-url="{{ url('/user/upcoming-appointment') }}">
     <x-tazen-v2.panel.breadcrumbs :items="[
         ['label' => 'Dashboard', 'url' => route('user.dashboard')],
         ['label' => 'My Sessions'],
@@ -22,7 +24,7 @@
         <div>
             <p class="ykms-kicker">Consultations</p>
             <h1 class="ykms-title">My Sessions</h1>
-            <p class="ykms-lead">Prepaid plans stay here. Book remaining sessions with the same expert and no extra payment. Single-session and older bookings stay in My Bookings.</p>
+            <p class="ykms-lead">Prepaid plans stay here. Book remaining sessions with the same expert and no extra payment. Single-session and older bookings stay in My Bookings. Session numbers are plan order (1…N); you can schedule remaining sessions on any dates before the plan expires.</p>
         </div>
         <div class="ykms-tabs" role="tablist" aria-label="Plan purchases">
             <button type="button" class="ykms-tab is-on" data-bucket="active" role="tab" aria-selected="true">Active</button>
@@ -41,10 +43,13 @@
     <div class="ykms-modal" role="dialog" aria-modal="true" aria-labelledby="ykms-modal-title">
         <h2 id="ykms-modal-title">Book a remaining session</h2>
         <p class="ykms-meta" id="ykms-modal-lead">Choose a date and time. This session is already paid.</p>
+        <label class="ykms-meta" id="ykms-reason-wrap" hidden>Reason for reschedule
+            <textarea id="ykms-reason" class="ykms-btn" style="width:100%;min-height:72px;margin-top:6px;font-weight:500" maxlength="500">Customer reschedule from My Sessions</textarea>
+        </label>
         <div id="ykms-calendar"></div>
         <p class="ykms-error" id="ykms-modal-error" hidden></p>
         <div class="ykms-actions">
-            <button type="button" class="ykms-btn" id="ykms-cancel">Cancel</button>
+            <button type="button" class="ykms-btn" id="ykms-cancel">Close</button>
             <button type="button" class="ykms-btn ykms-btn--primary" id="ykms-confirm" disabled>Confirm session</button>
         </div>
     </div>
@@ -64,11 +69,15 @@
     const modalLead = document.getElementById('ykms-modal-lead');
     const modalError = document.getElementById('ykms-modal-error');
     const confirmBtn = document.getElementById('ykms-confirm');
+    const reasonWrap = document.getElementById('ykms-reason-wrap');
+    const reasonField = document.getElementById('ykms-reason');
+    const modalTitle = document.getElementById('ykms-modal-title');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     let purchases = [];
     let bucket = 'active';
     let booking = null;
+    let modalMode = 'book';
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, function (char) {
@@ -99,25 +108,40 @@
     }
 
     function statusLabel(status) {
-        return ({ booked: 'Booked', completed: 'Completed', cancelled: 'Cancelled', unscheduled: 'Unscheduled' })[status] || status;
+        return ({ booked: 'Booked', completed: 'Completed', cancelled: 'Cancelled', forfeited: 'Forfeited', unscheduled: 'Unscheduled' })[status] || status;
     }
 
     function card(purchase) {
-        const used = Number(purchase.sessions_used || 0);
+        const bookedCount = Number((purchase.sessions_booked != null ? purchase.sessions_booked : purchase.sessions_used) || 0);
+        const completedCount = Number(purchase.sessions_completed || 0);
         const total = Number(purchase.session_count || 0);
         const remaining = Number(purchase.remaining_sessions || 0);
-        const width = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+        const width = total > 0 ? Math.min(100, Math.round((bookedCount / total) * 100)) : 0;
         const name = purchase.professional?.name || 'YuktiOne professional';
         const photo = purchase.professional?.photo_url;
         const photoHtml = photo
             ? '<img class="ykms-photo" src="' + escapeHtml(photo) + '" alt="">'
             : '<div class="ykms-photo" aria-hidden="true">' + escapeHtml(initials(name)) + '</div>';
+        const policy = purchase.policy || {};
+        const policyNote = policy.lead ? '<p class="ykms-policy">' + escapeHtml(policy.lead) + '</p>' : '';
         const rows = (purchase.sessions || []).map(function (session) {
             const when = [session.date ? formatDate(session.date) : null, session.time_slot].filter(Boolean).join(' · ');
-            const action = session.can_book
-                ? '<button type="button" class="ykms-book" data-book="' + purchase.id + '">Book Session</button>'
-                : '<span class="ykms-status is-' + escapeHtml(session.status) + '">' + escapeHtml(statusLabel(session.status)) + '</span>';
-            return '<div class="ykms-row"><span>Session ' + session.index + (when ? ' · ' + escapeHtml(when) : '') + '</span>' + action + '</div>';
+            let action = '';
+            if (session.can_book) {
+                action = '<button type="button" class="ykms-book" data-book="' + purchase.id + '">Book Session</button>';
+            } else if (session.can_cancel && session.booking_id) {
+                action = '<div class="ykms-row-actions">' +
+                    '<button type="button" class="ykms-link" data-reschedule="' + session.booking_id + '" data-purchase="' + purchase.id + '">Reschedule</button>' +
+                    '<button type="button" class="ykms-link" data-cancel="' + session.booking_id + '" data-purchase="' + purchase.id + '">Cancel</button>' +
+                    '</div>';
+            } else {
+                action = '<span class="ykms-status is-' + escapeHtml(session.status) + '">' + escapeHtml(statusLabel(session.status)) + '</span>';
+            }
+            const ent = session.entitlement;
+            const entNote = ent && (ent.reason || ent.outcome_label)
+                ? '<p class="ykms-meta">' + escapeHtml(ent.outcome_label || '') + (ent.reason ? ' · ' + escapeHtml(ent.reason) : '') + (ent.plan_valid_till ? ' · Valid till ' + escapeHtml(ent.plan_valid_till) : '') + '</p>'
+                : (session.plan_valid_till ? '<p class="ykms-meta">Plan valid till ' + escapeHtml(session.plan_valid_till) + '</p>' : '');
+            return '<div class="ykms-row"><div><span>Session ' + session.index + (when ? ' · ' + escapeHtml(when) : '') + '</span>' + entNote + '</div>' + action + '</div>';
         }).join('');
         const disabledNote = purchase.can_schedule
             ? ''
@@ -135,12 +159,17 @@
             '<div class="ykms-fact"><dt>Duration</dt><dd>' + escapeHtml(purchase.duration || '—') + '</dd></div>' +
             '</dl>' +
             '<div class="ykms-bar" aria-hidden="true"><i style="width:' + width + '%"></i></div>' +
-            '<p class="ykms-progress">' + used + ' of ' + total + ' used · valid till ' + escapeHtml(formatDate(purchase.valid_till)) + '</p>' +
+            '<p class="ykms-progress">' + bookedCount + ' of ' + total + ' scheduled' +
+            (completedCount > 0 ? ' · ' + completedCount + ' completed' : '') +
+            ' · valid till ' + escapeHtml(formatDate(purchase.valid_till)) + '</p>' +
             '<div class="ykms-counts">' +
             '<span class="ykms-count">Booked ' + Number(purchase.sessions_booked || 0) + '</span>' +
             '<span class="ykms-count">Completed ' + Number(purchase.sessions_completed || 0) + '</span>' +
             '<span class="ykms-count">Remaining ' + remaining + '</span>' +
+            (Number(purchase.sessions_cancelled || 0) ? '<span class="ykms-count">Cancelled ' + Number(purchase.sessions_cancelled) + '</span>' : '') +
+            (Number(purchase.sessions_forfeited || 0) ? '<span class="ykms-count">Forfeited ' + Number(purchase.sessions_forfeited) + '</span>' : '') +
             '</div>' +
+            policyNote +
             '<div class="ykms-rows">' + rows + '</div>' +
             disabledNote +
             '</article>';
@@ -192,8 +221,12 @@
         mask.hidden = true;
         mask.setAttribute('aria-hidden', 'true');
         booking = null;
+        modalMode = 'book';
         confirmBtn.disabled = true;
         modalError.hidden = true;
+        reasonWrap.hidden = true;
+        modalTitle.textContent = 'Book a remaining session';
+        confirmBtn.textContent = 'Confirm session';
     }
 
     function renderCalendar() {
@@ -214,14 +247,21 @@
         confirmBtn.disabled = !(booking.date && booking.slot);
     }
 
-    async function openBooking(purchaseId) {
+    async function openBooking(purchaseId, rescheduleBookingId) {
         const purchase = purchases.find(function (item) { return Number(item.id) === Number(purchaseId); });
-        if (!purchase || !purchase.can_schedule) return;
-        booking = { purchase: purchase, dates: [], date: null, slot: null };
+        if (!purchase || (!purchase.can_schedule && !rescheduleBookingId)) return;
+        modalMode = rescheduleBookingId ? 'reschedule' : 'book';
+        booking = { purchase: purchase, dates: [], date: null, slot: null, bookingId: rescheduleBookingId || null };
+        modalTitle.textContent = modalMode === 'reschedule' ? 'Reschedule session' : 'Book a remaining session';
+        confirmBtn.textContent = modalMode === 'reschedule' ? 'Confirm reschedule' : 'Confirm session';
+        reasonWrap.hidden = modalMode !== 'reschedule';
         mask.hidden = false;
         mask.setAttribute('aria-hidden', 'false');
         mask.classList.add('is-on');
-        modalLead.textContent = (purchase.plan_name || 'Plan') + ' with ' + (purchase.professional?.name || 'your expert') + '. No additional payment is due.';
+        const policy = purchase.policy || {};
+        modalLead.textContent = modalMode === 'reschedule'
+            ? (policy.reschedule || 'Pick a new time before your plan expires.')
+            : ((purchase.plan_name || 'Plan') + ' with ' + (purchase.professional?.name || 'your expert') + '. No additional payment is due.');
         calendar.innerHTML = '<p class="ykms-note">Loading this expert’s calendar…</p>';
         confirmBtn.disabled = true;
         modalError.hidden = true;
@@ -248,7 +288,57 @@
         confirmBtn.disabled = true;
         modalError.hidden = true;
         try {
-            const response = await fetch(root.dataset.scheduleUrl + '/' + booking.purchase.id + '/sessions', {
+            let response;
+            if (modalMode === 'reschedule' && booking.bookingId) {
+                response = await fetch(root.dataset.rescheduleUrl + '/' + booking.bookingId + '/reschedule', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        new_date: booking.date,
+                        new_time_slot: booking.slot,
+                        reschedule_reason: (reasonField && reasonField.value) || 'Customer reschedule from My Sessions'
+                    })
+                });
+            } else {
+                response = await fetch(root.dataset.scheduleUrl + '/' + booking.purchase.id + '/sessions', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({ date: booking.date, time_slot: booking.slot })
+                });
+            }
+            const data = await response.json();
+            const ok = modalMode === 'reschedule' ? response.ok && data.success : response.ok && data.status === 'success';
+            if (!ok) {
+                throw new Error(data.message || (modalMode === 'reschedule' ? 'This session could not be rescheduled.' : 'This session could not be booked.'));
+            }
+            closeModal();
+            showBanner('success', data.message || (modalMode === 'reschedule' ? 'Session rescheduled.' : 'Session booked from your prepaid plan. No additional payment is due.'));
+            await loadPurchases();
+        } catch (error) {
+            modalError.hidden = false;
+            modalError.textContent = error.message || 'This session could not be booked.';
+            confirmBtn.disabled = false;
+        }
+    }
+
+    async function cancelSession(bookingId, purchase) {
+        const policy = (purchase && purchase.policy) || {};
+        const msg = policy.cancel || 'Cancel this appointment? No cash refund is issued.';
+        if (!window.confirm(msg)) return;
+        try {
+            const response = await fetch(root.dataset.cancelUrl, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
@@ -257,19 +347,16 @@
                     'X-CSRF-TOKEN': csrf,
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: JSON.stringify({ date: booking.date, time_slot: booking.slot })
+                body: JSON.stringify({ booking_id: bookingId })
             });
             const data = await response.json();
-            if (!response.ok || data.status !== 'success') {
-                throw new Error(data.message || 'This session could not be booked.');
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'This session could not be cancelled.');
             }
-            closeModal();
-            showBanner('success', data.message || 'Session booked from your prepaid plan. No additional payment is due.');
+            showBanner('success', data.message || 'Appointment cancelled.');
             await loadPurchases();
         } catch (error) {
-            modalError.hidden = false;
-            modalError.textContent = error.message || 'This session could not be booked.';
-            confirmBtn.disabled = false;
+            showBanner('error', error.message || 'Could not cancel this session.');
         }
     }
 
@@ -287,6 +374,13 @@
         }
         const book = event.target.closest('[data-book]');
         if (book) openBooking(book.getAttribute('data-book'));
+        const reschedule = event.target.closest('[data-reschedule]');
+        if (reschedule) openBooking(reschedule.getAttribute('data-purchase'), reschedule.getAttribute('data-reschedule'));
+        const cancel = event.target.closest('[data-cancel]');
+        if (cancel) {
+            const purchase = purchases.find(function (p) { return Number(p.id) === Number(cancel.getAttribute('data-purchase')); });
+            cancelSession(cancel.getAttribute('data-cancel'), purchase);
+        }
         if (event.target.id === 'ykms-retry') loadPurchases();
     });
 

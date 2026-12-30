@@ -94,9 +94,41 @@ class BookingController extends Controller
 
             return response()->json([
                 'dates' => $this->bookings->websiteDates($booking),
+                'prepaid' => $this->bookings->prepaidLifecyclePayload($booking->loadMissing('timedates')),
             ]);
         } catch (ProfessionalModuleException $exception) {
             return response()->json(['error' => 'Booking not found'], 404);
+        }
+    }
+
+    public function cancelPrepaidSession(Request $request, int $booking)
+    {
+        $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        try {
+            $owned = $this->bookings->findOwned($this->professional(), $booking);
+            $result = app(\App\Services\Booking\PrepaidPlanSessionLifecycleActions::class)
+                ->cancelByProfessionalOrAdmin($owned, $request->input('reason'), 'professional', (int) $this->professional()->id);
+
+            return response()->json(['success' => true, 'message' => 'Session cancelled. Entitlement returned to the customer plan.', 'result' => $result]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first()], 422);
+        } catch (ProfessionalModuleException $exception) {
+            return response()->json(['success' => false, 'message' => $exception->getMessage()], $exception->status);
+        }
+    }
+
+    public function recordPrepaidNoShow(int $booking)
+    {
+        try {
+            $owned = $this->bookings->findOwned($this->professional(), $booking);
+            $result = app(\App\Services\Booking\PrepaidPlanSessionLifecycleActions::class)
+                ->recordCustomerNoShow($owned, 'professional', (int) $this->professional()->id);
+
+            return response()->json(['success' => true, 'message' => 'Customer no-show recorded. This session is used up.', 'result' => $result]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first()], 422);
+        } catch (ProfessionalModuleException $exception) {
+            return response()->json(['success' => false, 'message' => $exception->getMessage()], $exception->status);
         }
     }
 
