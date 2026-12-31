@@ -777,12 +777,19 @@ class HomeController extends Controller
     public function storeInSession(Request $request)
     {
         try {
+            if (! Auth::guard('user')->check()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Please sign in to continue booking.',
+                ], 401);
+            }
+
             $request->validate([
                 'professional_id' => 'required|exists:professionals,id',
                 'plan_type' => 'required|string',
                 'bookings' => 'required|array',
                 'total_amount' => 'nullable|numeric',
-                'rate_id' => 'nullable|integer',
+                'rate_id' => 'required|integer|exists:rates,id',
             ]);
 
             $bookingData = [];
@@ -850,16 +857,20 @@ class HomeController extends Controller
             }
 
             $expectedSessions = max(1, (int) $rate->num_sessions);
+            $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($rate->session_type);
             $uniqueDates = [];
             foreach ($bookingData as $entry) {
                 $uniqueDates[$entry['date']] = true;
             }
-            if (count($bookingData) !== $expectedSessions || count($uniqueDates) !== $expectedSessions) {
+            $allowedCounts = $payOnce ? [1, $expectedSessions] : [$expectedSessions];
+            if (! in_array(count($bookingData), $allowedCounts, true) || count($uniqueDates) !== count($bookingData)) {
                 return response()->json([
                     'status' => 'error',
                     'message' => $expectedSessions === 1
                         ? 'Please choose one date and time for this plan.'
-                        : "Please choose {$expectedSessions} different dates, one time for each session.",
+                        : ($payOnce
+                            ? 'Please choose one date and time for session 1. Remaining sessions can be booked later.'
+                            : "Please choose {$expectedSessions} different dates, one time for each session."),
                 ], 422);
             }
 

@@ -312,7 +312,7 @@ class ExploreCatalog
             ->withAvg(['reviews as average_rating' => fn ($query) => $query->where('is_approved', 1)], 'rating')
             ->withCount(['reviews as review_count' => fn ($query) => $query->where('is_approved', 1)])
             // Session price uses rate_per_session (profile page); final_rate is package total.
-            ->withMin('rates as min_rate', 'rate_per_session')
+            ->withMin(['rates as min_rate' => fn ($rate) => \App\Support\Catalogue\YuktiOneSessionPlans::constrainCustomerVisible($rate)], 'rate_per_session')
             ->whereIn('id', $expertIds)
             ->get()
             ->keyBy('id');
@@ -537,8 +537,7 @@ class ExploreCatalog
                         ->where('starting_price', '<=', 0)
                         ->where('starting_price', '!=', '');
                 })->whereDoesntHave('rates', function (Builder $rate) {
-                    $rate->where('rate_per_session', '>', 0)
-                        ->orWhere('final_rate', '>', 0);
+                    \App\Support\Catalogue\YuktiOneSessionPlans::constrainCustomerVisible($rate);
                 });
             });
         }
@@ -546,8 +545,7 @@ class ExploreCatalog
             $query->where(function (Builder $inner) {
                 $inner->whereHas('profile', fn (Builder $profile) => $profile->where('starting_price', '>', 0))
                     ->orWhereHas('rates', function (Builder $rate) {
-                        $rate->where('rate_per_session', '>', 0)
-                            ->orWhere('final_rate', '>', 0);
+                        \App\Support\Catalogue\YuktiOneSessionPlans::constrainCustomerVisible($rate);
                     });
             });
         }
@@ -1106,6 +1104,12 @@ class ExploreCatalog
                 'professional_id',
                 DB::raw('MIN(CASE WHEN rate_per_session > 0 THEN rate_per_session END) as min_session_rate')
             )
+            ->where('final_rate', '>', 0)
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('rates', 'is_active'), function ($query) {
+                $query->where(function ($inner) {
+                    $inner->where('is_active', true)->orWhereNull('is_active');
+                });
+            })
             ->groupBy('professional_id');
         $ratings = DB::table('reviews')
             ->select('professional_id', DB::raw('AVG(rating) as rating_avg'))

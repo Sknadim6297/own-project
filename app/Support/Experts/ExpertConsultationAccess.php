@@ -131,6 +131,7 @@ class ExpertConsultationAccess
         }
 
         $this->constrainProfessionalServiceOrLegacyNull($query, $professionalId, $professionalServiceId);
+        \App\Support\Catalogue\YuktiOneSessionPlans::constrainCustomerVisible($query);
 
         return $query;
     }

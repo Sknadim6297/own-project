@@ -420,6 +420,12 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
         Route::post('/set-password', [App\Http\Controllers\Admin\AdminBookingController::class, 'setPassword'])->name('set-password');
     });
 
+    Route::prefix('prepaid-plans')->name('prepaid-plans.')->group(function () {
+        Route::get('/settlement-reviews', [App\Http\Controllers\Admin\PrepaidPlanLifecycleController::class, 'settlementReviews'])->name('settlement-reviews');
+        Route::post('/bookings/{booking}/cancel-session', [App\Http\Controllers\Admin\PrepaidPlanLifecycleController::class, 'cancelPrepaidSession'])->whereNumber('booking')->name('cancel-session');
+        Route::post('/bookings/{booking}/record-no-show', [App\Http\Controllers\Admin\PrepaidPlanLifecycleController::class, 'recordPrepaidNoShow'])->whereNumber('booking')->name('record-no-show');
+    });
+
     Route::prefix('payment-recovery')->name('payment-recovery.')->group(function () {
         Route::get('/', [App\Http\Controllers\Admin\PaymentRecoveryController::class, 'index'])->name('index');
         Route::get('/{order}', [App\Http\Controllers\Admin\PaymentRecoveryController::class, 'show'])->name('show');

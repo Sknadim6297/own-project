@@ -237,6 +237,22 @@
                                 <label for="startingPrice" class="block text-sm font-medium text-text-secondary">Starting Price (e.g., 5000 or 5000-8000)</label>
                                 <input type="text" id="startingPrice" name="startingPrice" value="{{ old('startingPrice', $profile->starting_price) }}" placeholder="Price per session (e.g., 1000, 1000-2000, 1500)" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
                             </div>
+                            <div>
+                                <label for="languages" class="block text-sm font-medium text-text-secondary">Languages</label>
+                                <input type="text" id="languages" name="languages" value="{{ old('languages', $profile->languages) }}" placeholder="English, Hindi, Tamil" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                            </div>
+                            <div>
+                                <label for="consultation_mode" class="block text-sm font-medium text-text-secondary">Consultation mode</label>
+                                <select id="consultation_mode" name="consultation_mode" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                                    <option value="">Select mode</option>
+                                    @foreach (['Video', 'Call', 'Video or call', 'In person'] as $mode)
+                                        <option value="{{ $mode }}" @selected(old('consultation_mode', $profile->consultation_mode) === $mode)>{{ $mode }}</option>
+                                    @endforeach
+                                    @if (filled($profile->consultation_mode) && ! in_array($profile->consultation_mode, ['Video', 'Call', 'Video or call', 'In person'], true))
+                                        <option value="{{ $profile->consultation_mode }}" selected>{{ $profile->consultation_mode }}</option>
+                                    @endif
+                                </select>
+                            </div>
                         </div>
                         <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
                             <label for="address" class="block text-sm font-medium text-text-secondary">Address</label>

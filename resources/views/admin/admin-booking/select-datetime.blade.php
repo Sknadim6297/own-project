@@ -215,7 +215,11 @@
                             <div class="mt-2">
                                 <small class="text-info" id="session-counter">
                                     <i class="ri-information-line"></i> 
-                                    You can select <span id="remaining-sessions">{{ $selectedRate->num_sessions ?? 1 }}</span> session(s)
+                                    @if (\App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($selectedRate->session_type ?? null))
+                                        Select session 1 only, or all {{ $selectedRate->num_sessions }} dates for a legacy series booking
+                                    @else
+                                        You can select <span id="remaining-sessions">{{ $selectedRate->num_sessions ?? 1 }}</span> session(s)
+                                    @endif
                                 </small>
                             </div>
                         </div>

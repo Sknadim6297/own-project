@@ -19,11 +19,25 @@ class Rate extends Model
         'final_rate',
         'sub_service_id',
         'features',
+        'duration',
+        'is_active',
+        'plan_code',
     ];
 
     protected $casts = [
         'features' => 'array',
+        'is_active' => 'boolean',
     ];
+
+    public function scopeCustomerVisible($query)
+    {
+        return \App\Support\Catalogue\YuktiOneSessionPlans::constrainCustomerVisible($query);
+    }
+
+    public function displayPerSession(): float
+    {
+        return \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($this->final_rate, (int) $this->num_sessions);
+    }
 
     public function professional()
     {

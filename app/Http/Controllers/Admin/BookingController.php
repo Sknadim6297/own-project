@@ -343,7 +343,10 @@ public function freeHandBooking(Request $request)
 
         $today = now()->startOfDay();
 
+        $manager = app(\App\Services\Professional\ProfessionalBookingManager::class);
+
         return response()->json([
+            'prepaid' => $manager->prepaidLifecyclePayload($booking),
             'dates' => $booking->timedates->map(function ($td) use ($today) {
                 $dateObj = \Carbon\Carbon::parse($td->date);
                 $isExpired = $dateObj->lt($today);

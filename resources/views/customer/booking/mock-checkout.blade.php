@@ -122,6 +122,7 @@
                 ? ucwords((string) $rate->session_type)
                 : ucwords(str_replace('_', ' ', (string) ($bookingData['plan_type'] ?? 'Consultation')));
             $sessionCount = max(1, (int) ($rate?->num_sessions ?: count($bookingData['bookings'])));
+            $payOnceCheckout = app(\App\Services\Booking\SessionPlanPurchaseService::class)->checkoutPresentation($rate, count($bookingData['bookings'] ?? []));
             $timezone = \App\Services\Mobile\ExpertBookingCatalog::SLOT_TIMEZONE;
             $tzLabel = \Carbon\Carbon::now($timezone)->format('T').' (GMT'.\Carbon\Carbon::now($timezone)->format('P').')';
             $sessions = collect($bookingData['bookings'])->map(function ($entry) use ($timezone) {
@@ -181,6 +182,13 @@
                         <dl class="ykc-facts">
                             <div class="ykc-fact"><dt>Consultation plan</dt><dd>{{ $planLabel }}</dd></div>
                             <div class="ykc-fact"><dt>Session type</dt><dd>{{ $sessionCount }} {{ \Illuminate\Support\Str::plural('session', $sessionCount) }}</dd></div>
+                            @if (!empty($payOnceCheckout['pay_once']))
+                                <div class="ykc-fact"><dt>This checkout</dt><dd>Session 1 of {{ $payOnceCheckout['plan_total_sessions'] }}</dd></div>
+                                <div class="ykc-fact"><dt>Remaining sessions</dt><dd>{{ $payOnceCheckout['remaining_after_this'] }} bookable later, no extra payment</dd></div>
+                                @if ($payOnceCheckout['validity_label'])
+                                    <div class="ykc-fact"><dt>Plan validity</dt><dd>{{ $payOnceCheckout['validity_label'] }} from payment</dd></div>
+                                @endif
+                            @endif
                             @if ($durationLabel)
                                 <div class="ykc-fact"><dt>Duration</dt><dd>{{ $durationLabel }}{{ $sessionCount > 1 ? ' each' : '' }}</dd></div>
                             @endif

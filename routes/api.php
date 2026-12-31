@@ -272,6 +272,8 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::prefix('bookings')->middleware('throttle:30,1')->group(function () {
+            Route::get('/plan-purchases', [\App\Http\Controllers\Api\V1\SessionPlanPurchaseApiController::class, 'index']);
+            Route::post('/plan-purchases/{purchase}/sessions', [\App\Http\Controllers\Api\V1\SessionPlanPurchaseApiController::class, 'schedule'])->whereNumber('purchase');
             Route::post('/checkout', [ExpertBookingController::class, 'checkout']);
             Route::post('/order', [ExpertBookingController::class, 'order']);
             Route::post('/verify', [ExpertBookingController::class, 'verify']);

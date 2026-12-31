@@ -339,14 +339,7 @@ class UpcomingAppointmentController extends Controller
                 ], 404);
             }
 
-            $meetings = app(\App\Services\Meetings\MeetingSessionService::class);
-            foreach ($upcoming as $timedate) {
-                $timedate->status = 'cancelled';
-                $timedate->save();
-                $meetings->cancelRemindersForTimedate($timedate);
-            }
-
-            // Product policy: cancel releases slots; refund rules are not invented here.
+            $coordinator = app(\App\Services\Booking\ConsultationCancellationCoordinator::class);
             if ($request->filled('reason')) {
                 Log::info('Customer cancelled booking', [
                     'booking_id' => $booking->id,
@@ -355,11 +348,21 @@ class UpcomingAppointmentController extends Controller
                 ]);
             }
 
+            $result = $coordinator->cancelUpcoming($booking, $today, $request->input('reason'));
+
+            $message = 'Appointment cancelled successfully';
+            if (($result['entitlement']['outcome'] ?? null) === 'restored') {
+                $message = 'Appointment cancelled. This session was returned to your prepaid plan. No refund is issued.';
+            } elseif (($result['entitlement']['outcome'] ?? null) === 'forfeited' && \App\Support\Booking\PrepaidEntitlementPolicy::enabled()) {
+                $message = 'Appointment cancelled. This session is used up under the late-cancellation policy.';
+            }
+
             return response()->json([
                 'success' => true,
-                'message' => 'Appointment cancelled successfully',
+                'message' => $message,
                 'booking_id' => $booking->id,
-                'released_slots' => $upcoming->count(),
+                'released_slots' => $result['released_slots'],
+                'entitlement' => $result['entitlement'],
             ]);
         } catch (\Exception $e) {
             Log::error('Error canceling appointment: ' . $e->getMessage());
@@ -493,6 +496,16 @@ class UpcomingAppointmentController extends Controller
 
             $newDate = Carbon::parse($request->new_date);
             $newTimeSlot = $request->new_time_slot;
+
+            try {
+                app(\App\Services\Booking\PrepaidSessionEntitlementService::class)
+                    ->assertRescheduleAllowed($booking->loadMissing('timedates'), $newDate->format('Y-m-d'));
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => collect($e->errors())->flatten()->first(),
+                ], 422);
+            }
 
             // Check if the new slot is available
             $conflictingTimedate = BookingTimedate::where('booking_id', '!=', $booking->id)

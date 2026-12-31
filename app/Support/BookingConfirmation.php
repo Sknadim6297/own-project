@@ -174,12 +174,23 @@ class BookingConfirmation
         $durations = $sessions->pluck('minutes')->filter()->unique();
         $sessionCount = $sessions->count();
 
+        $purchase = null;
+        if ($booking && \Illuminate\Support\Facades\Schema::hasColumn('bookings', 'session_plan_purchase_id') && $booking->session_plan_purchase_id) {
+            $purchase = \App\Models\SessionPlanPurchase::query()->find($booking->session_plan_purchase_id);
+        }
+        $planSessions = $purchase?->session_count ?: max(1, (int) ($rate?->num_sessions ?: $sessionCount));
+        $remaining = $purchase ? $purchase->remainingSessions() : 0;
+
         $facts = array_filter([
             'Sub-service' => $booking?->sub_service_name,
             'Consultation plan' => $rate?->session_type
                 ? ucwords((string) $rate->session_type)
                 : ($source['plan_type'] ? ucwords(str_replace('_', ' ', (string) $source['plan_type'])) : null),
-            'Sessions' => $sessionCount ? $sessionCount.' '.Str::plural('session', $sessionCount) : null,
+            'Sessions' => $purchase
+                ? 'Session '.((int) ($booking->session_plan_index ?: 1)).' of '.$planSessions
+                : ($sessionCount ? $sessionCount.' '.Str::plural('session', $sessionCount) : null),
+            'Remaining prepaid sessions' => $purchase ? (string) $remaining : null,
+            'Plan valid till' => $purchase?->valid_till?->format('j M Y'),
             'Duration' => $durations->count() === 1 ? $durations->first().' minutes'.($sessionCount > 1 ? ' each' : '') : null,
             'Consultation mode' => $booking?->session_type ? ucwords(str_replace('_', ' ', (string) $booking->session_type)) : null,
         ]);

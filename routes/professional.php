@@ -65,6 +65,8 @@ Route::middleware(['auth:professional', 'professional.status'])->group(function 
 
     Route::post('/bookings/{booking}/upload-documents', [BookingController::class, 'uploadDocuments'])->name('doc.upload');
     Route::post('/bookings/update-status', [BookingController::class, 'updateStatus']);
+    Route::post('/bookings/{booking}/prepaid-cancel', [BookingController::class, 'cancelPrepaidSession'])->whereNumber('booking');
+    Route::post('/bookings/{booking}/prepaid-no-show', [BookingController::class, 'recordPrepaidNoShow'])->whereNumber('booking');
 
     // Add route for getting questionnaire answers
     Route::get('/bookings/{booking}/questionnaire', [App\Http\Controllers\Professional\BookingController::class, 'getQuestionnaireAnswers'])->name('booking.questionnaire');

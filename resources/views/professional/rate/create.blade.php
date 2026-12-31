@@ -31,7 +31,7 @@
         <section class="rates-card overflow-hidden rounded-panel border border-border bg-white shadow-card">
             <div class="rates-card__head border-b border-divider bg-surface-muted p-5 sm:p-7">
                 <h2 class="text-base font-semibold text-brand-950 sm:text-lg">Create Rate Packages</h2>
-                <p class="subtitle mt-1 text-sm text-text-secondary">Configure pricing for your service and any sub-services. Add multiple session bundles as needed.</p>
+                <p class="subtitle mt-1 text-sm text-text-secondary">YuktiOne sets session counts and validity. Enter the plan price. Multi-session prices cannot exceed the one-time price × sessions. Unpriced plans stay hidden from customers.</p>
             </div>
 
             <div class="rates-card__body space-y-6 p-5 sm:p-7">
@@ -85,8 +85,8 @@
                                             <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Select Service</th>
                                             <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Session Type</th>
                                             <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">No of Sessions</th>
-                                            <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Rate Per Session</th>
-                                            <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Final Rate</th>
+                                            <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Plan Price</th>
+                                            <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Per Session</th>
                                             <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Action</th>
                                         </tr>
                                     </thead>
@@ -130,7 +130,9 @@
 @section('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const sessionTypes = ['One Time', 'Monthly', 'Quarterly', 'Free Hand']; 
+    const sessionPlans = @json(\App\Support\Catalogue\YuktiOneSessionPlans::all());
+    const sessionTypes = sessionPlans.map(plan => plan.name);
+    const planSessions = Object.fromEntries(sessionPlans.map(plan => [plan.name, plan.sessions]));
     let currentServiceId = null;
     let currentService = null;
     let serviceRateCounter = 0;
@@ -229,8 +231,8 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Select Sub-service</th>
                                 <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Session Type</th>
                                 <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">No of Sessions</th>
-                                <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Rate Per Session</th>
-                                <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Final Rate</th>
+                                <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Plan Price</th>
+                                <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Per Session</th>
                                 <th class="border-b border-divider px-4 py-3 align-top bg-brand-50 text-xs font-semibold uppercase tracking-wide text-text-secondary">Action</th>
                             </tr>
                         </thead>
@@ -327,13 +329,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 </select>
             </td>
             <td data-label="No of Sessions" class="border-b border-divider px-4 py-3 align-top">
-                <input type="number" class="form-control num-sessions w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="service_rates[${serviceRateCounter}][num_sessions]" value="1" min="1" >
+                <input type="number" class="form-control num-sessions w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm" name="service_rates[${serviceRateCounter}][num_sessions]" value="1" min="1" readonly>
             </td>
-            <td data-label="Rate Per Session" class="border-b border-divider px-4 py-3 align-top">
-                <input type="number" class="form-control rate-per-session w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="service_rates[${serviceRateCounter}][rate_per_session]" value="0" min="0" step="100" >
+            <td data-label="Plan Price" class="border-b border-divider px-4 py-3 align-top">
+                <input type="number" class="form-control final-rate w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="service_rates[${serviceRateCounter}][final_rate]" value="" min="0" step="0.01">
             </td>
-            <td data-label="Final Rate" class="border-b border-divider px-4 py-3 align-top">
-                <input type="number" class="form-control final-rate w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="service_rates[${serviceRateCounter}][final_rate]" readonly>
+            <td data-label="Per Session" class="border-b border-divider px-4 py-3 align-top">
+                <input type="number" class="form-control rate-per-session w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm" name="service_rates[${serviceRateCounter}][rate_per_session]" readonly>
             </td>
             <td data-label="Action" class="border-b border-divider px-4 py-3 align-top">
                 <button type="button" class="btn btn-danger btn-sm delete-row inline-flex items-center justify-center gap-2 rounded-control bg-error px-3 py-2 text-sm font-semibold text-white hover:bg-red-800" title="Remove rate">
@@ -372,13 +374,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 </select>
             </td>
             <td data-label="No of Sessions" class="border-b border-divider px-4 py-3 align-top">
-                <input type="number" class="form-control num-sessions w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="subservice_rates[${subServiceId}][${counter}][num_sessions]" value="1" min="1">
+                <input type="number" class="form-control num-sessions w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm" name="subservice_rates[${subServiceId}][${counter}][num_sessions]" value="1" min="1" readonly>
             </td>
-            <td data-label="Rate Per Session" class="border-b border-divider px-4 py-3 align-top">
-                <input type="number" class="form-control rate-per-session w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="subservice_rates[${subServiceId}][${counter}][rate_per_session]" value="0" min="0" step="100">
+            <td data-label="Plan Price" class="border-b border-divider px-4 py-3 align-top">
+                <input type="number" class="form-control final-rate w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="subservice_rates[${subServiceId}][${counter}][final_rate]" value="" min="0" step="0.01">
             </td>
-            <td data-label="Final Rate" class="border-b border-divider px-4 py-3 align-top">
-                <input type="number" class="form-control final-rate w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="subservice_rates[${subServiceId}][${counter}][final_rate]" readonly>
+            <td data-label="Per Session" class="border-b border-divider px-4 py-3 align-top">
+                <input type="number" class="form-control rate-per-session w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm" name="subservice_rates[${subServiceId}][${counter}][rate_per_session]" readonly>
             </td>
             <td data-label="Action" class="border-b border-divider px-4 py-3 align-top">
                 <button type="button" class="btn btn-danger btn-sm delete-row inline-flex items-center justify-center gap-2 rounded-control bg-error px-3 py-2 text-sm font-semibold text-white hover:bg-red-800" title="Remove rate">
@@ -458,27 +460,26 @@ document.addEventListener('DOMContentLoaded', function() {
     // When any session-type select changes, recompute used state
     document.addEventListener('change', function(e) {
         if (e.target && e.target.classList && e.target.classList.contains('session-type')) {
+            const row = e.target.closest('tr');
+            const sessions = planSessions[e.target.value] || 1;
+            if (row) {
+                row.querySelector('.num-sessions').value = sessions;
+                calculatePerSession(row);
+            }
             updateUsedState();
         }
     });
+
+    function calculatePerSession(row) {
+        const sessions = parseInt(row.querySelector('.num-sessions').value) || 1;
+        const planPrice = parseFloat(row.querySelector('.final-rate').value) || 0;
+        row.querySelector('.rate-per-session').value = sessions > 0 ? (Math.round((planPrice / sessions) * 100) / 100) : 0;
+    }
     
     // Attach calculation events to a row
     function attachRateCalculationEvents(row) {
-        const numSessionsInput = row.querySelector('.num-sessions');
-        const ratePerSessionInput = row.querySelector('.rate-per-session');
-        const finalRateInput = row.querySelector('.final-rate');
-        
-        function calculateFinalRate() {
-            const numSessions = parseInt(numSessionsInput.value) || 0;
-            const ratePerSession = parseInt(ratePerSessionInput.value) || 0;
-            finalRateInput.value = numSessions * ratePerSession;
-        }
-        
-        numSessionsInput.addEventListener('input', calculateFinalRate);
-        ratePerSessionInput.addEventListener('input', calculateFinalRate);
-        
-        // Initial calculation
-        calculateFinalRate();
+        row.querySelector('.final-rate').addEventListener('input', () => calculatePerSession(row));
+        calculatePerSession(row);
     }
     
     // Add service rate button event listener
@@ -541,6 +542,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     num_sessions: row.querySelector('.num-sessions').value,
                     rate_per_session: row.querySelector('.rate-per-session').value,
                     final_rate: row.querySelector('.final-rate').value,
+                    is_active: 1,
                     sub_service_id: null
                 });
             }
@@ -557,6 +559,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         num_sessions: row.querySelector('.num-sessions').value,
                         rate_per_session: row.querySelector('.rate-per-session').value,
                         final_rate: row.querySelector('.final-rate').value,
+                        is_active: 1,
                         sub_service_id: subServiceId
                     });
                 }
@@ -604,6 +607,7 @@ document.addEventListener('DOMContentLoaded', function() {
             formData.append(`rateData[${idx}][num_sessions]`, r.num_sessions);
             formData.append(`rateData[${idx}][rate_per_session]`, r.rate_per_session);
             formData.append(`rateData[${idx}][final_rate]`, r.final_rate);
+            formData.append(`rateData[${idx}][is_active]`, r.is_active);
             if (r.sub_service_id !== null) {
                 formData.append(`rateData[${idx}][sub_service_id]`, r.sub_service_id);
             }

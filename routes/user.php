@@ -54,6 +54,11 @@ Route::middleware(['auth:user'])->group(function () {
 
     // My Bookings with Chat
     Route::get('my-bookings', [App\Http\Controllers\Customer\MyBookingController::class, 'index'])->name('my-bookings');
+    Route::get('my-sessions', [App\Http\Controllers\Customer\SessionPlanPurchaseController::class, 'page'])->name('my-sessions');
+    Route::get('/plan-purchases', [App\Http\Controllers\Customer\SessionPlanPurchaseController::class, 'index'])->name('plan-purchases.index');
+    Route::post('/plan-purchases/{purchase}/sessions', [App\Http\Controllers\Customer\SessionPlanPurchaseController::class, 'schedule'])
+        ->whereNumber('purchase')
+        ->name('plan-purchases.sessions');
 
     Route::resource('all-appointment', AppointmentController::class);
     Route::resource('upcoming-appointment', UpcomingAppointmentController::class);

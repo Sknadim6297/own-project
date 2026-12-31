@@ -19,7 +19,10 @@ use App\Models\Rate;
 use App\Models\Review;
 use App\Models\Service;
 use App\Services\ExpertCategoryRegistry;
+use App\Services\Professional\ProfessionalModuleException;
 use App\Services\Professional\ProfessionalPlanManager;
+use App\Services\Professional\ProfessionalRateManager;
+use App\Support\Catalogue\YuktiOneSessionPlans;
 use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -1068,85 +1071,38 @@ class ProfessionalCatalogApiController extends Controller
         return response()->json(['status' => 'success', 'rates' => $rates]);
     }
 
-    public function rateStore(Request $request): JsonResponse
+    public function rateStore(Request $request, ProfessionalRateManager $rates): JsonResponse
     {
         $professional = $this->professional($request);
-        $validated = $request->validate([
-            'professional_service_id' => 'required|integer',
-            'rateData' => 'required|array|min:1|max:100',
-            'rateData.*.session_type' => 'required|string|in:One Time,Monthly,Quarterly,Free Hand',
-            'rateData.*.sub_service_id' => 'nullable|integer',
-            'rateData.*.num_sessions' => 'required|integer|min:1|max:10000',
-            'rateData.*.rate_per_session' => 'required|numeric|min:0|max:999999.99',
-            'rateData.*.final_rate' => 'required|numeric|min:0|max:999999.99',
-            'rateData.*.features' => 'nullable|array',
-        ]);
-        $service = ProfessionalService::query()
-            ->with('subServices')
-            ->where('professional_id', $professional->id)
-            ->where('id', $validated['professional_service_id'])
-            ->first();
-        if (! $service) {
-            return response()->json(['status' => 'error', 'message' => 'Service not found.'], 404);
-        }
-
-        $created = [];
-        foreach ($validated['rateData'] as $rate) {
-            $exists = Rate::query()
-                ->where('professional_id', $professional->id)
-                ->where('session_type', $rate['session_type'])
-                ->where('sub_service_id', $rate['sub_service_id'] ?? null)
-                ->exists();
-            if ($exists) {
-                return response()->json(['status' => 'error', 'message' => 'You already have a rate for this session type.'], 422);
-            }
-            $created[] = Rate::query()->create([
-                'professional_id' => $professional->id,
-                'professional_service_id' => $service->id,
-                'service_id' => $service->service_id,
-                'session_type' => $rate['session_type'],
-                'num_sessions' => $rate['num_sessions'],
-                'rate_per_session' => $rate['rate_per_session'],
-                'final_rate' => $rate['final_rate'],
-                'sub_service_id' => $rate['sub_service_id'] ?? null,
-                'features' => $rate['features'] ?? [],
-            ]);
+        try {
+            $created = $rates->store($request, $professional);
+        } catch (ProfessionalModuleException $exception) {
+            return response()->json(['status' => 'error', 'message' => $exception->getMessage()], $exception->status);
         }
 
         return response()->json([
             'status' => 'success',
             'message' => 'Rates saved.',
             'rates' => collect($created)->map(fn (Rate $rate) => $this->ratePayload($rate->fresh(['professionalService.service', 'subService'])))->values(),
+            'session_plans' => YuktiOneSessionPlans::all(),
             'setup' => $this->setupSlice($professional),
             'eligibility' => $this->eligibilitySlice($professional),
         ], 201);
     }
 
-    public function rateUpdate(Request $request, int $id): JsonResponse
+    public function rateUpdate(Request $request, int $id, ProfessionalRateManager $rates): JsonResponse
     {
         $professional = $this->professional($request);
-        $rate = Rate::query()->where('professional_id', $professional->id)->where('id', $id)->first();
-        if (! $rate) {
-            return response()->json(['status' => 'error', 'message' => 'Rate not found.'], 404);
+        try {
+            $rate = $rates->update($request, $professional, $id);
+        } catch (ProfessionalModuleException $exception) {
+            return response()->json(['status' => 'error', 'message' => $exception->getMessage()], $exception->status);
         }
-        $validated = $request->validate([
-            'session_type' => 'required|string|in:One Time,Monthly,Quarterly,Free Hand',
-            'num_sessions' => 'required|integer|min:1|max:10000',
-            'rate_per_session' => 'required|numeric|min:0|max:999999.99',
-            'features' => 'nullable|array',
-        ]);
-        $rate->update([
-            'session_type' => $validated['session_type'],
-            'num_sessions' => $validated['num_sessions'],
-            'rate_per_session' => $validated['rate_per_session'],
-            'final_rate' => round(((float) $validated['num_sessions']) * ((float) $validated['rate_per_session']), 2),
-            'features' => $validated['features'] ?? [],
-        ]);
 
         return response()->json([
             'status' => 'success',
             'message' => 'Rate updated.',
-            'rate' => $this->ratePayload($rate->fresh(['professionalService.service', 'subService'])),
+            'rate' => $this->ratePayload($rate),
         ]);
     }
 
@@ -1727,11 +1683,12 @@ class ProfessionalCatalogApiController extends Controller
             'sub_service_name' => $rate->subService?->name,
             'session_type' => (string) $rate->session_type,
             'num_sessions' => (int) $rate->num_sessions,
-            'rate_per_session' => round((float) $rate->rate_per_session, 2),
+            'rate_per_session' => YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions),
             'final_rate' => round((float) $rate->final_rate, 2),
             'features' => is_array($rate->features) ? array_values($rate->features) : [],
             'legacy_unlinked' => empty($rate->professional_service_id),
-        ];
+            'duration' => $rate->duration,
+        ] + YuktiOneSessionPlans::present($rate);
     }
 
     private function setupSlice(Professional $professional): array

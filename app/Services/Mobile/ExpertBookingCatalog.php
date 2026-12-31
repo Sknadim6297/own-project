@@ -29,10 +29,11 @@ class ExpertBookingCatalog
     /** Plans shown on the website profile without a sub-service in the URL. */
     public function rates(int $professionalId): Collection
     {
-        return Rate::where('professional_id', $professionalId)
-            ->whereNull('sub_service_id')
-            ->orderBy('final_rate')
-            ->get();
+        $query = Rate::where('professional_id', $professionalId)
+            ->whereNull('sub_service_id');
+        \App\Support\Catalogue\YuktiOneSessionPlans::constrainCustomerVisible($query);
+
+        return $query->orderBy('final_rate')->get();
     }
 
     public function availabilities(int $professionalId): Collection
@@ -90,11 +91,15 @@ class ExpertBookingCatalog
     public function validatePicks(int $professionalId, Rate $rate, array $picks): array
     {
         $sessions = max(1, (int) $rate->num_sessions);
-        if (count($picks) !== $sessions) {
+        $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($rate->session_type);
+        $allowed = $payOnce ? [1, $sessions] : [$sessions];
+        if (! in_array(count($picks), $allowed, true)) {
             throw ValidationException::withMessages([
                 'slots' => $sessions === 1
                     ? 'Please choose one date and time.'
-                    : "Please choose {$sessions} dates, one time for each session.",
+                    : ($payOnce
+                        ? 'Choose a date and time for session 1. Remaining sessions can be booked later.'
+                        : "Please choose {$sessions} dates, one time for each session."),
             ]);
         }
 

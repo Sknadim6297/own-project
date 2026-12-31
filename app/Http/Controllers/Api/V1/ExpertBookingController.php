@@ -428,6 +428,23 @@ class ExpertBookingController extends Controller
                     ]);
                 }
 
+                $rate = app(\App\Services\Booking\SessionPlanPurchaseService::class)->rateForBooking(
+                    $booking,
+                    isset($intent['rate_id']) ? (int) $intent['rate_id'] : null
+                );
+                app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
+                    $booking,
+                    $rate,
+                    count($intent['bookings']),
+                    [
+                        'payment_reference' => $orderRef,
+                        'merchant_order_id' => $isCashfree ? $orderRef : null,
+                        'payment_id' => $verifiedPaymentId,
+                        'paid_amount' => $booking->amount,
+                        'is_sandbox' => (bool) $booking->is_sandbox_payment,
+                    ]
+                );
+
                 try {
                     app(\App\Services\Meetings\MeetingSessionService::class)
                         ->provisionBooking($booking->fresh('timedates'), true);
@@ -472,13 +489,6 @@ class ExpertBookingController extends Controller
             return response()->json(['status' => 'error', 'message' => 'No upcoming appointment to cancel.'], 404);
         }
 
-        $meetings = app(\App\Services\Meetings\MeetingSessionService::class);
-        foreach ($upcoming as $timedate) {
-            $timedate->status = 'cancelled';
-            $timedate->save();
-            $meetings->cancelRemindersForTimedate($timedate);
-        }
-
         if ($request->filled('reason')) {
             Log::info('API customer cancelled booking', [
                 'booking_id' => $row->id,
@@ -487,11 +497,21 @@ class ExpertBookingController extends Controller
             ]);
         }
 
+        $coordinator = app(\App\Services\Booking\ConsultationCancellationCoordinator::class);
+        $result = $coordinator->cancelUpcoming($row, $today, $request->input('reason'));
+        $message = 'Appointment cancelled successfully.';
+        if (($result['entitlement']['outcome'] ?? null) === 'restored') {
+            $message = 'Appointment cancelled. This session was returned to your prepaid plan. No refund is issued.';
+        } elseif (($result['entitlement']['outcome'] ?? null) === 'forfeited' && \App\Support\Booking\PrepaidEntitlementPolicy::enabled()) {
+            $message = 'Appointment cancelled. This session is used up under the late-cancellation policy.';
+        }
+
         return response()->json([
             'status' => 'success',
-            'message' => 'Appointment cancelled successfully.',
+            'message' => $message,
             'booking_id' => $row->id,
-            'released_slots' => $upcoming->count(),
+            'released_slots' => $result['released_slots'],
+            'entitlement' => $result['entitlement'],
         ]);
     }
 
@@ -721,6 +741,12 @@ class ExpertBookingController extends Controller
             'plan_type' => $this->catalog->planType($rate),
             'plan_label' => ucfirst((string) $rate->session_type),
             'num_sessions' => (int) $rate->num_sessions,
+            'checkout_slots' => app(\App\Services\Booking\SessionPlanPurchaseService::class)->isPayOnceCheckout($rate, count($picks)) ? 1 : (int) $rate->num_sessions,
+            'pay_once' => app(\App\Services\Booking\SessionPlanPurchaseService::class)->isPayOnceCheckout($rate, count($picks)),
+            'validity_label' => \App\Support\Catalogue\YuktiOneSessionPlans::validityLabel($rate->session_type),
+            'remaining_sessions_after_checkout' => app(\App\Services\Booking\SessionPlanPurchaseService::class)->isPayOnceCheckout($rate, count($picks))
+                ? max(0, (int) $rate->num_sessions - 1)
+                : 0,
             'session_mode' => 'online',
             'bookings' => array_map(fn ($pick) => [
                 'date' => $pick['date'],
@@ -760,6 +786,11 @@ class ExpertBookingController extends Controller
                 ],
                 'payment_id' => $booking->payment_id,
                 'has_questions' => $hasQuestions,
+                'plan_purchase' => ($purchase = $booking->session_plan_purchase_id
+                    ? \App\Models\SessionPlanPurchase::query()->with('professional:id,name')->find($booking->session_plan_purchase_id)
+                    : null)
+                    ? app(\App\Services\Booking\SessionPlanPurchaseService::class)->present($purchase)
+                    : null,
             ],
         ]);
     }

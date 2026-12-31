@@ -10,6 +10,7 @@ use App\Services\CategoryCatalog;
 use App\Services\CategoryHub;
 use App\Services\ExploreCatalog;
 use App\Services\Mobile\ExpertBookingCatalog;
+use App\Support\Catalogue\YuktiOneSessionPlans;
 use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Experts\ExpertEligibility;
 use App\Support\Explore\CategoryImages;
@@ -39,7 +40,7 @@ class ExpertController extends Controller
             ->with(['profile', 'professionalServices.service'])
             ->withAvg(['reviews as average_rating' => fn ($builder) => $builder->where('is_approved', 1)], 'rating')
             ->withCount(['reviews as review_count' => fn ($builder) => $builder->where('is_approved', 1)])
-            ->withMin('rates as min_rate', 'final_rate');
+            ->withMin(['rates as min_rate' => fn ($rate) => YuktiOneSessionPlans::constrainCustomerVisible($rate)], 'final_rate');
         app(ExpertEligibility::class)->constrainPublic($query);
 
         if ($q !== '') {
@@ -121,7 +122,7 @@ class ExpertController extends Controller
             ->with(['profile', 'professionalServices.service', 'professionalServices.subServices', 'rates'])
             ->withAvg(['reviews as average_rating' => fn ($builder) => $builder->where('is_approved', 1)], 'rating')
             ->withCount(['reviews as review_count' => fn ($builder) => $builder->where('is_approved', 1)])
-            ->withMin('rates as min_rate', 'final_rate')
+            ->withMin(['rates as min_rate' => fn ($rate) => YuktiOneSessionPlans::constrainCustomerVisible($rate)], 'final_rate')
             ->find($id);
 
         if (! $expert || ! app(ExpertEligibility::class)->isPubliclyVisible($expert)) {
@@ -219,18 +220,24 @@ class ExpertController extends Controller
             // Website profile shows (and books) the service-level plans only.
             $payload['session_rates'] = $expert->rates
                 ->whereNull('sub_service_id')
+                ->filter(fn (Rate $rate) => YuktiOneSessionPlans::isCustomerVisible($rate))
                 ->sortBy('final_rate')
                 ->map(fn (Rate $rate) => [
                     'id' => $rate->id,
                     'session_type' => $rate->session_type,
                     'num_sessions' => (int) $rate->num_sessions,
-                    'rate_per_session' => (float) $rate->rate_per_session,
+                    'rate_per_session' => YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions),
                     'final_rate' => (float) $rate->final_rate,
                     'duration' => $rate->duration,
                     'features' => is_array($rate->features) ? array_values(array_filter($rate->features, 'is_string')) : [],
+                    'validity_label' => YuktiOneSessionPlans::validityLabel($rate->session_type),
+                    'checkout_slots' => YuktiOneSessionPlans::isMultiSession($rate->session_type) ? 1 : (int) $rate->num_sessions,
+                    'pay_once' => YuktiOneSessionPlans::isMultiSession($rate->session_type),
                 ])
                 ->values()
                 ->all();
+            $payload['languages'] = $this->profileLanguages($profile);
+            $payload['consultation_mode'] = $this->profileConsultationMode($profile);
             $payload += $this->profileDetails($expert);
         }
 
@@ -304,8 +311,10 @@ class ExpertController extends Controller
             ->all();
 
         $lowest = $expert->rates->whereNull('sub_service_id')
-            ->filter(fn (Rate $rate) => is_numeric($rate->rate_per_session))
-            ->min('rate_per_session');
+            ->filter(fn (Rate $rate) => YuktiOneSessionPlans::isCustomerVisible($rate))
+            ->map(fn (Rate $rate) => YuktiOneSessionPlans::perSessionPrice($rate->final_rate, (int) $rate->num_sessions))
+            ->filter(fn ($price) => $price > 0)
+            ->min();
 
         return [
             'quote' => $quote,
@@ -315,6 +324,32 @@ class ExpertController extends Controller
             'lowest_session_price' => is_numeric($lowest) ? (float) $lowest : null,
             'reviews' => $reviews,
         ];
+    }
+
+    private function profileLanguages($profile): ?string
+    {
+        if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'languages') && filled($profile->languages)) {
+            return $this->plain((string) $profile->languages);
+        }
+        $bio = (string) ($profile->bio ?? '');
+        if (preg_match('/Languages(?:\s*\([^)]*\))?:\s*([^.]+)/i', $bio, $match)) {
+            return $this->plain($match[1]);
+        }
+
+        return null;
+    }
+
+    private function profileConsultationMode($profile): ?string
+    {
+        if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'consultation_mode') && filled($profile->consultation_mode)) {
+            return $this->plain((string) $profile->consultation_mode);
+        }
+        $bio = (string) ($profile->bio ?? '');
+        if (preg_match('/Consultation mode(?:\s*\([^)]*\))?:\s*([^.]+)/i', $bio, $match)) {
+            return $this->plain($match[1]);
+        }
+
+        return null;
     }
 
     private function plain(?string $value): ?string

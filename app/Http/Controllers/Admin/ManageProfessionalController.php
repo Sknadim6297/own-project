@@ -16,8 +16,10 @@ use Illuminate\Support\Facades\Mail;
 use App\Mail\ProfessionalDeactivated;
 use Illuminate\Support\Facades\DB;
 use App\Services\Professional\ProfessionalDocumentAccess;
+use App\Support\Catalogue\YuktiOneSessionPlans;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class ManageProfessionalController extends Controller
@@ -390,6 +392,8 @@ class ManageProfessionalController extends Controller
             'phone' => 'nullable|string|max:20',
             'specialization' => 'nullable|string|max:255',
             'experience' => 'nullable|string|max:255',
+            'languages' => 'nullable|string|max:255',
+            'consultation_mode' => 'nullable|string|max:64',
             'starting_price' => 'nullable|numeric|min:0',
             'address' => 'nullable|string',
             'gst_number' => 'nullable|string|max:15',
@@ -495,6 +499,12 @@ class ManageProfessionalController extends Controller
             $profile->phone = $request->phone;
             $profile->specialization = $request->specialization;
             $profile->experience = $request->experience;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'languages')) {
+                $profile->languages = $request->languages;
+            }
+            if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'consultation_mode')) {
+                $profile->consultation_mode = $request->consultation_mode;
+            }
             $profile->starting_price = $request->starting_price;
             $profile->address = $request->address;
             
@@ -954,16 +964,22 @@ class ManageProfessionalController extends Controller
     public function storeRate(Request $request, $professionalId)
     {
         $request->validate([
-            'session_type' => 'required|in:One Time,Monthly,Quarterly,Free Hand',
-            'num_sessions' => 'required|integer|min:1',
-            'rate_per_session' => 'required|numeric|min:0',
-            'final_rate' => 'required|numeric|min:0',
+            'session_type' => 'required|string|max:64',
+            'num_sessions' => 'nullable|integer|min:1',
+            'rate_per_session' => 'nullable|numeric|min:0',
+            'final_rate' => 'nullable|numeric|min:0',
+            'is_active' => 'nullable|boolean',
             'sub_service_id' => 'nullable|exists:sub_services,id',
             'features' => 'nullable|array',
             'features.*' => 'nullable|string'
         ]);
 
         $professional = Professional::findOrFail($professionalId);
+        try {
+            $normalized = YuktiOneSessionPlans::normalizeWrite($request->all(), (int) $professionalId, $request->sub_service_id);
+        } catch (InvalidArgumentException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         // Determine service_id
         $serviceId = null;
@@ -981,7 +997,7 @@ class ManageProfessionalController extends Controller
 
         // Check for duplicate session type for this professional and sub-service combination
         $existingRate = Rate::where('professional_id', $professionalId)
-            ->where('session_type', $request->session_type)
+            ->where('session_type', $normalized['session_type'])
             ->where('sub_service_id', $request->sub_service_id)
             ->exists();
 
@@ -995,16 +1011,12 @@ class ManageProfessionalController extends Controller
             return !empty(trim($feature));
         });
 
-        Rate::create([
+        Rate::create(array_merge([
             'professional_id' => $professionalId,
             'service_id' => $serviceId,
-            'session_type' => $request->session_type,
-            'num_sessions' => $request->num_sessions,
-            'rate_per_session' => $request->rate_per_session,
-            'final_rate' => $request->final_rate,
             'sub_service_id' => $request->sub_service_id,
             'features' => $features
-        ]);
+        ], YuktiOneSessionPlans::attributesForSave($normalized)));
 
         return back()->with('success', 'Rate added successfully!');
     }
@@ -1015,10 +1027,11 @@ class ManageProfessionalController extends Controller
     public function updateRate(Request $request, $professionalId, $rateId)
     {
         $request->validate([
-            'session_type' => 'required|in:One Time,Monthly,Quarterly,Free Hand',
-            'num_sessions' => 'required|integer|min:1',
-            'rate_per_session' => 'required|numeric|min:0',
-            'final_rate' => 'required|numeric|min:0',
+            'session_type' => 'required|string|max:64',
+            'num_sessions' => 'nullable|integer|min:1',
+            'rate_per_session' => 'nullable|numeric|min:0',
+            'final_rate' => 'nullable|numeric|min:0',
+            'is_active' => 'nullable|boolean',
             'sub_service_id' => 'nullable|exists:sub_services,id',
             'features' => 'nullable|array',
             'features.*' => 'nullable|string'
@@ -1027,6 +1040,11 @@ class ManageProfessionalController extends Controller
         $rate = Rate::where('professional_id', $professionalId)
                     ->where('id', $rateId)
                     ->firstOrFail();
+        try {
+            $normalized = YuktiOneSessionPlans::normalizeWrite($request->all(), (int) $professionalId, $request->sub_service_id ?? $rate->sub_service_id, $rate);
+        } catch (InvalidArgumentException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         // Determine service_id
         $serviceId = null;
@@ -1044,7 +1062,7 @@ class ManageProfessionalController extends Controller
 
         // Check for duplicate session type (excluding current rate)
         $existingRate = Rate::where('professional_id', $professionalId)
-            ->where('session_type', $request->session_type)
+            ->where('session_type', $normalized['session_type'])
             ->where('sub_service_id', $request->sub_service_id)
             ->where('id', '!=', $rateId)
             ->exists();
@@ -1059,15 +1077,11 @@ class ManageProfessionalController extends Controller
             return !empty(trim($feature));
         });
 
-        $rate->update([
+        $rate->update(array_merge([
             'service_id' => $serviceId,
-            'session_type' => $request->session_type,
-            'num_sessions' => $request->num_sessions,
-            'rate_per_session' => $request->rate_per_session,
-            'final_rate' => $request->final_rate,
             'sub_service_id' => $request->sub_service_id,
             'features' => $features
-        ]);
+        ], YuktiOneSessionPlans::attributesForSave($normalized)));
 
         return back()->with('success', 'Rate updated successfully!');
     }

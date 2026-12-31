@@ -474,6 +474,27 @@
                         <input type="number" class="form-control" id="starting_price" name="starting_price" 
                                value="{{ old('starting_price', optional($professional->profile)->starting_price) }}">
                     </div>
+
+                    <div class="form-group">
+                        <label for="languages" class="form-label">Languages</label>
+                        <input type="text" class="form-control" id="languages" name="languages"
+                               placeholder="English, Hindi, Tamil"
+                               value="{{ old('languages', optional($professional->profile)->languages) }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="consultation_mode" class="form-label">Consultation mode</label>
+                        <select class="form-control" id="consultation_mode" name="consultation_mode">
+                            <option value="">Select mode</option>
+                            @foreach (['Video', 'Call', 'Video or call', 'In person'] as $mode)
+                                <option value="{{ $mode }}" @selected(old('consultation_mode', optional($professional->profile)->consultation_mode) === $mode)>{{ $mode }}</option>
+                            @endforeach
+                            @php $currentMode = old('consultation_mode', optional($professional->profile)->consultation_mode); @endphp
+                            @if (filled($currentMode) && ! in_array($currentMode, ['Video', 'Call', 'Video or call', 'In person'], true))
+                                <option value="{{ $currentMode }}" selected>{{ $currentMode }}</option>
+                            @endif
+                        </select>
+                    </div>
                 </div>
 
                 <div class="form-group">

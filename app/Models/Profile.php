@@ -21,6 +21,8 @@ class Profile extends Model
         'consultation_service_id',
         'catalogue_mapping_locked',
         'experience',
+        'languages',
+        'consultation_mode',
         'starting_price',
         'address',
         'education',
