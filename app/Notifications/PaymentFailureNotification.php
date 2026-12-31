@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use App\Support\EmailBranding;
 
 class PaymentFailureNotification extends Notification implements ShouldQueue
 {
@@ -29,22 +30,18 @@ class PaymentFailureNotification extends Notification implements ShouldQueue
 
     public function toMail($notifiable)
     {
-        $subject = $this->userType === 'professional'
-            ? 'Payment Failed - Customer Booking Alert'
-            : 'Payment Failure Alert - Immediate Attention Required';
-
         $isAppointment = ($this->paymentData['booking_type'] ?? '') === 'appointment'
             || isset($this->paymentData['service_name']);
 
-        return (new MailMessage)
-            ->subject($subject)
+        return EmailBranding::applyFrom((new MailMessage)
+            ->subject(EmailBranding::paymentFailureSubject($this->userType))
             ->view('emails.payment-failure', [
                 'paymentData' => $this->paymentData,
                 'userDetails' => $this->userDetails ?? ['name' => 'N/A', 'email' => 'N/A'],
                 'recipientType' => $this->userType,
                 'isAppointment' => $isAppointment,
-                'isEvent' => !$isAppointment,
-            ]);
+                'isEvent' => ! $isAppointment,
+            ]));
     }
 
     public function toArray($notifiable)

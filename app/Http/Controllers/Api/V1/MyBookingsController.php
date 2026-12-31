@@ -122,6 +122,9 @@ class MyBookingsController extends Controller
             'meeting_link' => $this->plain($slot->getAttribute('meeting_link')),
         ])->values();
 
+        $entitlements = app(\App\Services\Booking\PrepaidSessionEntitlementService::class);
+        $entitlement = $entitlements->entitlementPresentation($booking);
+
         $next = $sessions->first(fn ($slot) => $slot['status'] === 'pending' && $slot['date'] !== null && $slot['date'] >= $today);
         $bookingDate = $this->date($booking->booking_date);
         if (! $next && $sessions->isEmpty() && $bookingDate !== null && $bookingDate >= $today) {
@@ -174,6 +177,10 @@ class MyBookingsController extends Controller
             'sessions_total' => $sessions->count(),
             'sessions_completed' => $sessions->where('status', 'completed')->count(),
             'next_session' => $next ? ['date' => $next['date'], 'time_slot' => $next['time_slot']] : null,
+            'can_cancel' => $next !== null
+                && in_array($next['status'] ?? 'pending', ['pending', 'confirmed', 'active'], true),
+            'cancellation' => $entitlement,
+            'is_prepaid_session' => (bool) $booking->session_plan_purchase_id,
         ];
     }
 

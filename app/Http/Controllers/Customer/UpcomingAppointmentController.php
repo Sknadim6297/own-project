@@ -329,17 +329,8 @@ class UpcomingAppointmentController extends Controller
             }
 
             $today = Carbon::today('Asia/Kolkata')->toDateString();
-            $upcoming = $booking->timedates
-                ->filter(fn ($timedate) => $timedate->date >= $today && ! BookingTimedate::isReleasedStatus($timedate->status));
-
-            if ($upcoming->isEmpty()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No upcoming appointment found for this booking',
-                ], 404);
-            }
-
             $coordinator = app(\App\Services\Booking\ConsultationCancellationCoordinator::class);
+
             if ($request->filled('reason')) {
                 Log::info('Customer cancelled booking', [
                     'booking_id' => $booking->id,
@@ -349,6 +340,21 @@ class UpcomingAppointmentController extends Controller
             }
 
             $result = $coordinator->cancelUpcoming($booking, $today, $request->input('reason'));
+
+            if ($result['duplicate'] ?? false) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This appointment was already cancelled.',
+                    'entitlement' => $result['entitlement'],
+                ], 409);
+            }
+
+            if (($result['released_slots'] ?? 0) < 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No upcoming appointment found for this booking',
+                ], 404);
+            }
 
             $message = 'Appointment cancelled successfully';
             if (($result['entitlement']['outcome'] ?? null) === 'restored') {

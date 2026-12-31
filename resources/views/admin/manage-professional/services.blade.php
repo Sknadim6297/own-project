@@ -304,9 +304,9 @@
                         <div class="service-card">
                             <div class="service-header">
                                 <div>
-                                    <h3 class="service-name">{{ $service->service->name ?? $service->service_name }}</h3>
+                                    <h3 class="service-name">{{ app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService($professional, $service) }}</h3>
                                     <div class="service-meta">
-                                        <span class="service-badge">{{ $service->service->name ?? 'General' }}</span>
+                                        <span class="service-badge">{{ app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService($professional, $service) }}</span>
                                         @if($service->price)
                                             <span class="service-badge price-badge">₹{{ number_format($service->price, 2) }}</span>
                                         @endif
@@ -400,16 +400,16 @@
                 @csrf
                 <div class="modal-body" style="padding:26px 28px;background:#ffffff;">
                     <div class="form-group" style="margin-bottom:18px;">
-                        <label for="service_id" style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Service Category</label>
-                        <select class="form-control" id="service_id" name="service_id" required onchange="updateServiceFeatures('add'); loadSubServices(this.value, 'add');" style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;box-shadow:none;">
-                            <option value="">Select a service</option>
-                            @foreach(\App\Models\Service::query()->bookable()->whereNotNull('expert_category_id')->orderBy('name')->get()->filter(fn ($service) => app(\App\Support\Experts\ExpertConsultationCatalogue::class)->classifyService($service)['role'] === 'consultation_offering') as $service)
-                                <option value="{{ $service->id }}" data-features='@json($service->features ?? [])'>
-                                    {{ $service->name }}{{ $service->status !== 'active' ? ' ('.$service->status.')' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Choose a service category to see relevant features</small>
+                        <label for="service_id" style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Catalogue category</label>
+                        @if ($bookableOfferingId && ($mappedHub ?? null))
+                            <input type="hidden" name="service_id" id="service_id" value="{{ $bookableOfferingId }}">
+                            <select class="form-control" disabled style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;box-shadow:none;background:#f3f4f6;">
+                                <option selected>{{ $catalogueHubLabel }}</option>
+                            </select>
+                            <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Internal bookable offering is linked automatically for this hub.</small>
+                        @else
+                            <div class="alert alert-warning mb-0">Mapping required — set catalogue mapping before adding a service.</div>
+                        @endif
                     </div>
                     <div class="form-group" style="margin-bottom:18px;">
                         <label style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Service Features</label>
@@ -460,16 +460,16 @@
                 @method('PUT')
                 <div class="modal-body" style="padding:26px 28px;background:#ffffff;">
                     <div class="form-group" style="margin-bottom:18px;">
-                        <label for="edit_service_id" style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Service Category *</label>
-                        <select class="form-control" id="edit_service_id" name="service_id" required onchange="updateServiceFeatures('edit'); loadSubServices(this.value, 'edit');" style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;box-shadow:none;">
-                            <option value="">Select a service</option>
-                            @foreach(\App\Models\Service::query()->bookable()->whereNotNull('expert_category_id')->orderBy('name')->get()->filter(fn ($service) => app(\App\Support\Experts\ExpertConsultationCatalogue::class)->classifyService($service)['role'] === 'consultation_offering') as $service)
-                                <option value="{{ $service->id }}" data-features='@json($service->features ?? [])'>
-                                    {{ $service->name }}{{ $service->status !== 'active' ? ' ('.$service->status.')' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Choose a service category to see relevant features and sub-services</small>
+                        <label for="edit_service_id" style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Catalogue category *</label>
+                        @if ($bookableOfferingId && ($mappedHub ?? null))
+                            <input type="hidden" name="service_id" id="edit_service_id" value="{{ $bookableOfferingId }}">
+                            <select class="form-control" disabled style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;box-shadow:none;background:#f3f4f6;">
+                                <option selected>{{ $catalogueHubLabel }}</option>
+                            </select>
+                        @else
+                            <div class="alert alert-warning mb-0">Mapping required</div>
+                        @endif
+                        <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Change hub mapping from Professional catalogue mapping, not here.</small>
                     </div>
                     
                     <!-- Sub-Service Selection -->
@@ -682,6 +682,10 @@ function showAddServiceModal() {
         return;
     @endif
     $('#addServiceModal').modal('show');
+    @if(!empty($bookableOfferingId))
+    loadSubServices({{ (int) $bookableOfferingId }}, 'add');
+    updateServiceFeatures('add');
+    @endif
 }
 
 function editService(serviceId) {

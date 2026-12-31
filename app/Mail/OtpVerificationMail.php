@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
 
 class OtpVerificationMail extends Mailable
 {
@@ -32,15 +33,9 @@ class OtpVerificationMail extends Mailable
      */
     public function build()
     {
-        $brand = config('yuktione.name', 'YuktiOne');
-        $message = $this->subject($brand.' Verification Code')
-            ->view('emails.otp-verification');
-
-        $fromAddress = config('mail.from.address');
-        if (filled($fromAddress)) {
-            $message->from($fromAddress, $brand);
-        }
-
-        return $message;
+        return EmailBranding::applyFrom(
+            $this->subject(EmailBranding::subject('Verification code'))
+                ->view('emails.otp-verification')
+        );
     }
 }

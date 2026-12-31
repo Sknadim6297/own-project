@@ -13,6 +13,9 @@
     $canonicalPlans = \App\Support\Catalogue\YuktiOneSessionPlans::all();
     $isLegacyPlan = ! \App\Support\Catalogue\YuktiOneSessionPlans::isCanonical($rates->session_type);
     $displayPerSession = \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rates->final_rate, (int) $rates->num_sessions);
+    $rateCatalogueLabel = $professionalService
+        ? app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService(auth('professional')->user(), $professionalService)
+        : \App\Services\CategoryCatalog::MAPPING_REQUIRED_LABEL;
 @endphp
 
 <div class="rates-edit-page mx-auto w-full max-w-7xl space-y-5 text-text-primary">
@@ -45,7 +48,7 @@
                 <h2 class="text-base font-semibold text-brand-950 sm:text-lg">Update Rate Information</h2>
                 <p class="subtitle mt-1 text-sm text-text-secondary">
                     @if($professionalService)
-                        Editing <strong class="text-text-primary">{{ $professionalService->service_name }}</strong>
+                        Editing <strong class="text-text-primary">{{ $rateCatalogueLabel }}</strong>
                         @if($isSubServiceRate && $currentSubService)
                             <span class="dot-divider mx-1 text-border" aria-hidden="true">·</span>
                             <span>Sub-service: <strong class="text-text-primary">{{ $currentSubService->name }}</strong></span>
@@ -71,10 +74,7 @@
                             <div class="rate-section service-section space-y-4 rounded-panel border border-border bg-surface-muted p-4 sm:p-5">
                                 <div class="section-heading flex flex-col gap-3 border-b border-divider pb-4 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
-                                        <h3 class="text-base font-semibold text-brand-950">{{ $professionalService->service_name }}</h3>
-                                        @if($professionalService->service_type)
-                                            <small class="text-sm text-text-muted">{{ $professionalService->service_type }}</small>
-                                        @endif
+                                        <h3 class="text-base font-semibold text-brand-950">{{ $rateCatalogueLabel }}</h3>
                                     </div>
                                     <span class="section-badge inline-flex rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-800">Service level</span>
                                 </div>
@@ -121,10 +121,7 @@
                             <div class="rate-section sub-service-section space-y-4 rounded-panel border border-border bg-surface-muted p-4 sm:p-5">
                                 <div class="section-heading flex flex-col gap-3 border-b border-divider pb-4 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
-                                        <h3 class="text-base font-semibold text-brand-950">{{ $professionalService->service_name }}</h3>
-                                        @if($professionalService->service_type)
-                                            <small class="text-sm text-text-muted">{{ $professionalService->service_type }}</small>
-                                        @endif
+                                        <h3 class="text-base font-semibold text-brand-950">{{ $rateCatalogueLabel }}</h3>
                                     </div>
                                     <span class="section-badge inline-flex rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-800">Sub-service level</span>
                                 </div>

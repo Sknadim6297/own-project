@@ -4,8 +4,13 @@
 <div class="main-content app-content">
     <div class="container-fluid">
         <div class="my-4 page-header-breadcrumb">
-            <h1 class="page-title fw-medium fs-18 mb-2">Tool Categories</h1>
-            <p class="text-muted mb-0">These categories belong to the tools registry. They are separate from service categories.</p>
+            <h1 class="page-title fw-medium fs-18 mb-2">Tool registry categories</h1>
+            <p class="text-muted mb-0">
+                Groupings for the tools admin registry (<code>tool_categories</code>). They are <strong>not</strong> the nine expert consultation catalogue hubs
+                (Mental Wellness, Nutrition &amp; Diet, … — managed under Services).
+                Each registry category often aligns with one tool pack; see “Related catalogue hub(s)” for the nearest consultation hub names.
+                Public <code>/tools</code> placement is per tool and may differ — check <a href="{{ route('admin.tools.index') }}">All Tools</a> → Explore catalogue hub.
+            </p>
         </div>
 
         @if (session('success'))
@@ -61,6 +66,7 @@
                             <tr>
                                 <th>Name</th>
                                 <th>Slug</th>
+                                <th>Related catalogue hub(s)</th>
                                 <th>Tools</th>
                                 <th>Status</th>
                                 <th>Order</th>
@@ -70,12 +76,13 @@
                         <tbody>
                             @forelse ($categories as $category)
                                 <tr>
-                                    <td colspan="6">
+                                    <td colspan="7">
                                         <form method="post" action="{{ route('admin.tool-categories.update', $category) }}" class="row g-2 align-items-center">
                                             @csrf
                                             @method('PUT')
                                             <div class="col-md-3"><input class="form-control" name="name" value="{{ $category->name }}" required maxlength="120"></div>
                                             <div class="col-md-2"><input class="form-control" name="slug" value="{{ $category->slug }}" maxlength="120"></div>
+                                            <div class="col-md-2 small text-muted">{{ \App\Support\Tools\ToolAdminTerminology::formatCatalogueHubHints($category->slug) }}</div>
                                             <div class="col-md-1">{{ $category->tools_count }}</div>
                                             <div class="col-md-2">
                                                 <input type="hidden" name="is_active" value="0">
@@ -99,7 +106,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="text-center py-4">No tool categories yet.</td></tr>
+                                <tr><td colspan="7" class="text-center py-4">No tool categories yet.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

@@ -9,6 +9,8 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
+use Illuminate\Mail\Mailables\Address;
 
 class MeetingLinkMail extends Mailable
 {
@@ -24,14 +26,18 @@ class MeetingLinkMail extends Mailable
 
     public function envelope(): Envelope
     {
-        $brand = config('yuktione.name', 'YuktiOne');
         $subject = match ($this->recipientType) {
-            'professional' => 'Meeting link ready — '.$brand,
-            'admin' => 'Meeting link issued — '.$brand.' Admin',
-            default => 'Your meeting link — '.$brand,
+            'professional' => EmailBranding::subject('Meeting link ready'),
+            'admin' => EmailBranding::subject('Meeting link issued'),
+            default => EmailBranding::subject('Your meeting link'),
         };
 
-        return new Envelope(subject: $subject);
+        $from = EmailBranding::fromAddress();
+
+        return new Envelope(
+            subject: $subject,
+            from: $from ? new Address($from, EmailBranding::fromName()) : null,
+        );
     }
 
     public function content(): Content

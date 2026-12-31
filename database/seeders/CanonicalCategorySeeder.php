@@ -21,14 +21,14 @@ class CanonicalCategorySeeder extends Seeder
      */
     public const CANONICAL = [
         ['order' => 1, 'name' => 'Mental Wellness', 'slug' => 'mental-wellness'],
-        ['order' => 2, 'name' => 'Career Counselling', 'slug' => 'career-counselling'],
-        ['order' => 3, 'name' => 'Nutrition', 'slug' => 'nutrition'],
-        ['order' => 4, 'name' => 'Fitness', 'slug' => 'fitness'],
-        ['order' => 5, 'name' => 'Astrology', 'slug' => 'astrology'],
-        ['order' => 6, 'name' => 'Tarot', 'slug' => 'tarot'],
-        ['order' => 7, 'name' => 'Business Consulting', 'slug' => 'business-consulting'],
-        ['order' => 8, 'name' => 'Tax Matters', 'slug' => 'tax-matters'],
-        ['order' => 9, 'name' => 'Investments', 'slug' => 'investments'],
+        ['order' => 2, 'name' => 'Nutrition & Diet', 'slug' => 'nutrition-and-diet'],
+        ['order' => 3, 'name' => 'Physical Fitness', 'slug' => 'physical-fitness'],
+        ['order' => 4, 'name' => 'Career Counselling', 'slug' => 'career-counselling'],
+        ['order' => 5, 'name' => 'Business Consulting', 'slug' => 'business-consulting'],
+        ['order' => 6, 'name' => 'Tax Consulting', 'slug' => 'tax-consulting'],
+        ['order' => 7, 'name' => 'Finance & Investments', 'slug' => 'finance-and-investments'],
+        ['order' => 8, 'name' => 'Astrology', 'slug' => 'astrology'],
+        ['order' => 9, 'name' => 'Tarot Reading', 'slug' => 'tarot-reading'],
     ];
 
     public function run(): void
@@ -152,8 +152,9 @@ class CanonicalCategorySeeder extends Seeder
 
         $orderByCategory = [];
 
+        $catalog = app(CategoryCatalog::class);
         foreach (ToolsCatalog::legacyToolPlacement() as $toolSlug => $meta) {
-            $categorySlug = $meta['tools'];
+            $categorySlug = $catalog->canonicalizeSlug($meta['tools']) ?? $meta['tools'];
             $categoryId = $categoriesBySlug[$categorySlug] ?? null;
             $toolId = $toolsBySlug[$toolSlug] ?? null;
 

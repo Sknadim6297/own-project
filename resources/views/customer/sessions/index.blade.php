@@ -139,7 +139,10 @@
             }
             const ent = session.entitlement;
             const entNote = ent && (ent.reason || ent.outcome_label)
-                ? '<p class="ykms-meta">' + escapeHtml(ent.outcome_label || '') + (ent.reason ? ' · ' + escapeHtml(ent.reason) : '') + (ent.plan_valid_till ? ' · Valid till ' + escapeHtml(ent.plan_valid_till) : '') + '</p>'
+                ? '<p class="ykms-meta">' + escapeHtml(ent.outcome_label || '') +
+                    (ent.processed_at ? ' · ' + escapeHtml(ent.processed_at) : '') +
+                    (ent.reason ? ' · ' + escapeHtml(ent.reason) : '') +
+                    (ent.plan_valid_till ? ' · Valid till ' + escapeHtml(ent.plan_valid_till) : '') + '</p>'
                 : (session.plan_valid_till ? '<p class="ykms-meta">Plan valid till ' + escapeHtml(session.plan_valid_till) + '</p>' : '');
             return '<div class="ykms-row"><div><span>Session ' + session.index + (when ? ' · ' + escapeHtml(when) : '') + '</span>' + entNote + '</div>' + action + '</div>';
         }).join('');

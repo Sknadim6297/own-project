@@ -249,6 +249,22 @@
                         </div>
 
                         <div class="mb-3">
+                            <label class="form-label fw-semibold">Admin approval:</label>
+                            <p class="mb-0">
+                                @if($additionalService->admin_status === 'pending')
+                                    <span class="badge bg-warning text-dark">Pending review</span>
+                                @elseif($additionalService->admin_status === 'approved')
+                                    <span class="badge bg-success">Approved</span>
+                                @elseif($additionalService->admin_status === 'rejected')
+                                    <span class="badge bg-danger">Rejected</span>
+                                @endif
+                            </p>
+                            @if($additionalService->admin_reason)
+                                <small class="text-muted d-block mt-1"><strong>Note:</strong> {{ $additionalService->admin_reason }}</small>
+                            @endif
+                        </div>
+
+                        <div class="mb-3">
                             <label class="form-label fw-semibold">Payment Status:</label>
                             <p class="mb-0">
                                 @if($additionalService->payment_status === 'pending')
@@ -515,6 +531,16 @@
                         <div class="card-title">Quick Actions</div>
                     </div>
                     <div class="card-body d-grid gap-2">
+                        @if($additionalService->admin_status === 'pending')
+                            <button type="button" class="btn btn-success btn-sm approve-service" data-id="{{ $additionalService->id }}">
+                                <i class="fe fe-check"></i> Approve request
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm reject-service" data-id="{{ $additionalService->id }}">
+                                <i class="fe fe-x"></i> Reject request
+                            </button>
+                            <hr class="my-2">
+                        @endif
+
                         {{-- Only show price modification if consultation is not completed --}}
                         @if($additionalService->consulting_status !== 'done')
                         <button class="btn btn-warning btn-sm modify-price" data-id="{{ $additionalService->id }}">
@@ -796,6 +822,49 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="approveModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Approve Additional Service</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="approveForm">
+                <div class="modal-body">
+                    <p>Approve this request so the customer can pay and the professional can proceed.</p>
+                    <label class="form-label" for="approve_reason">Approval note (optional)</label>
+                    <textarea class="form-control" id="approve_reason" name="reason" rows="3" placeholder="Optional note for the customer and professional"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">Approve</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Reject Additional Service</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="rejectForm">
+                <div class="modal-body">
+                    <label class="form-label" for="reject_reason">Reason for rejection *</label>
+                    <textarea class="form-control" id="reject_reason" name="reason" rows="4" required placeholder="Explain why this request cannot be approved"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Reject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 @section('scripts')
@@ -803,9 +872,66 @@
 $(document).ready(function() {
     let currentServiceId = {{ $additionalService->id }};
 
+    function showBsModal(id) {
+        const el = document.getElementById(id);
+        if (el && window.bootstrap) {
+            bootstrap.Modal.getOrCreateInstance(el).show();
+        }
+    }
+
+    function hideBsModal(id) {
+        const el = document.getElementById(id);
+        if (el && window.bootstrap) {
+            const instance = bootstrap.Modal.getInstance(el);
+            if (instance) {
+                instance.hide();
+            }
+        }
+    }
+
+    $('.approve-service').on('click', function() {
+        currentServiceId = $(this).data('id');
+        showBsModal('approveModal');
+    });
+
+    $('.reject-service').on('click', function() {
+        currentServiceId = $(this).data('id');
+        showBsModal('rejectModal');
+    });
+
+    function submitReviewAction(action, data) {
+        $.ajax({
+            url: `/admin/additional-services/${currentServiceId}/${action}`,
+            type: 'POST',
+            data: data + '&_token={{ csrf_token() }}',
+            success: function(response) {
+                if (response.success) {
+                    toastr.success(response.message);
+                    window.location.reload();
+                } else {
+                    toastr.error(response.message);
+                }
+            },
+            error: function(xhr) {
+                const message = xhr.responseJSON?.message || 'An error occurred. Please try again.';
+                toastr.error(message);
+            }
+        });
+    }
+
+    $('#approveForm').on('submit', function(e) {
+        e.preventDefault();
+        submitReviewAction('approve', $(this).serialize());
+    });
+
+    $('#rejectForm').on('submit', function(e) {
+        e.preventDefault();
+        submitReviewAction('reject', $(this).serialize());
+    });
+
     // Modify Price
     $('.modify-price').click(function() {
-        $('#modifyPriceModal').modal('show');
+        showBsModal('modifyPriceModal');
     });
 
     // Price preview calculation
@@ -833,7 +959,7 @@ $(document).ready(function() {
             },
             success: function(response) {
                 if (response.success) {
-                    $('#modifyPriceModal').modal('hide');
+                    hideBsModal('modifyPriceModal');
                     toastr.success(response.message);
                     location.reload();
                 } else {
@@ -855,7 +981,7 @@ $(document).ready(function() {
 
     // Respond to Negotiation
     $('.respond-negotiation').click(function() {
-        $('#respondNegotiationModal').modal('show');
+        showBsModal('respondNegotiationModal');
     });
 
     $('#respondNegotiationForm').submit(function(e) {
@@ -871,7 +997,7 @@ $(document).ready(function() {
             },
             success: function(response) {
                 if (response.success) {
-                    $('#respondNegotiationModal').modal('hide');
+                    hideBsModal('respondNegotiationModal');
                     toastr.success(response.message);
                     location.reload();
                 } else {
@@ -893,7 +1019,7 @@ $(document).ready(function() {
 
     // Update Delivery Date
     $('.update-delivery-date').click(function() {
-        $('#updateDeliveryModal').modal('show');
+        showBsModal('updateDeliveryModal');
     });
 
     $('#updateDeliveryForm').submit(function(e) {
@@ -909,7 +1035,7 @@ $(document).ready(function() {
             },
             success: function(response) {
                 if (response.success) {
-                    $('#updateDeliveryModal').modal('hide');
+                    hideBsModal('updateDeliveryModal');
                     toastr.success(response.message);
                     location.reload();
                 } else {
@@ -931,7 +1057,7 @@ $(document).ready(function() {
 
     // Release Payment
     $('.release-payment').click(function() {
-        $('#releasePaymentModal').modal('show');
+        showBsModal('releasePaymentModal');
     });
 
     $('#releasePaymentForm').submit(function(e) {
@@ -967,7 +1093,7 @@ $(document).ready(function() {
             },
             success: function(response) {
                 if (response.success) {
-                    $('#releasePaymentModal').modal('hide');
+                    hideBsModal('releasePaymentModal');
                     toastr.success(response.message);
                     setTimeout(() => location.reload(), 1500);
                 } else {
@@ -998,7 +1124,7 @@ $(document).ready(function() {
     // Mark as Completed
     $('.mark-completed').click(function() {
         console.log('Mark completed button clicked');
-        $('#markCompletedModal').modal('show');
+        showBsModal('markCompletedModal');
     });
 
     $('#confirmMarkCompleted').click(function() {
@@ -1018,7 +1144,7 @@ $(document).ready(function() {
             success: function(response) {
                 console.log('Success response:', response);
                 if (response.success) {
-                    $('#markCompletedModal').modal('hide');
+                    hideBsModal('markCompletedModal');
                     toastr.success(response.message);
                     setTimeout(() => location.reload(), 1500);
                 } else {

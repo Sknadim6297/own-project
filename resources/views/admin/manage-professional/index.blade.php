@@ -751,13 +751,10 @@
                                                     <i class="ri-mail-send-line"></i> Email
                                                 </button>
                                             </td>
-                                            <td>
-                                                <!-- Specialization Column -->
-                                                @if($professional->profile && $professional->profile->specialization)
-                                                    <span class="specialization-badge">{{ $professional->profile->specialization }}</span>
-                                                @else
-                                                    <span class="text-muted">Not specified</span>
-                                                @endif
+                                            <td class="service-offered-col">
+                                                @include('admin.manage-professional.partials.service-offered-cell', [
+                                                    'serviceOffered' => $serviceOfferedSummaries[$professional->id] ?? null,
+                                                ])
                                             </td>
                                             {{-- <td>
                                                 <!-- Subscription Plan Column -->
@@ -1021,6 +1018,21 @@
             }
         });
 
+        function renderServiceOfferedCell(offered) {
+            if (!offered || typeof offered !== 'object') {
+                return '<span class="text-muted">—</span>';
+            }
+            const primaryClass = offered.mapping_required
+                ? 'text-warning fw-semibold mb-1'
+                : 'text-dark fw-semibold mb-1';
+            let html = `<div class="service-offered-col"><div class="${primaryClass}">${offered.primary || '—'}</div>`;
+            (offered.lines || []).forEach(function (line) {
+                html += `<small class="text-muted d-block">${line}</small>`;
+            });
+            html += '</div>';
+            return html;
+        }
+
         // Function to fetch data based on filters
         function filterData(startDate = '', endDate = '', searchTerm = '', specializationFilter = '', statusFilter = '', page = 1) {
             // Show loading indicator
@@ -1068,29 +1080,7 @@
                         professionalsHtml = '<tr><td colspan="13" class="text-center">No professionals found matching your criteria</td></tr>';
                     } else {
                         $.each(response.professionals.data, function(index, professional) {
-                            // Generate specialization HTML
-                            let specializationHtml = '';
-                            if (professional.profile && professional.profile.specialization) {
-                                // Clean specialization - extract first part if comma-separated
-                                let cleanSpec = professional.profile.specialization;
-                                if (cleanSpec.includes(',')) {
-                                    cleanSpec = cleanSpec.split(',')[0].trim();
-                                }
-                                
-                                // Limit length to 40 characters for display
-                                if (cleanSpec.length > 40) {
-                                    cleanSpec = cleanSpec.substring(0, 40) + '...';
-                                }
-                                
-                                // Standardize Dietician to Dietitian
-                                if (cleanSpec.toLowerCase() === 'dietician') {
-                                    cleanSpec = 'Dietitian';
-                                }
-                                
-                                specializationHtml = `<span class="specialization-badge">${cleanSpec}</span>`;
-                            } else {
-                                specializationHtml = '<span class="text-muted">Not specified</span>';
-                            }
+                            const specializationHtml = renderServiceOfferedCell(professional.service_offered);
 
                             // Generate margin HTML
                             const marginHtml = professional.status === 'accepted' ? 

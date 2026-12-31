@@ -39,7 +39,7 @@
                                             <td>
                                                 <input type="hidden" name="tools[{{ $index }}][id]" value="{{ $tool->id }}">
                                                 {{ $tool->name }}
-                                                <div class="text-muted small">{{ $tool->module_key }}</div>
+                                                <div class="text-muted small">Module key: <code>{{ $tool->module_key }}</code></div>
                                             </td>
                                             <td style="max-width: 8rem;">
                                                 <input class="form-control" type="number" name="tools[{{ $index }}][display_order]" value="{{ $tool->display_order }}" min="0" max="9999" required>

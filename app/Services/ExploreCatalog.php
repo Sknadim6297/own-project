@@ -365,10 +365,11 @@ class ExploreCatalog
             $expert->min_rate ?? null
         );
         $reviewCount = (int) $expert->review_count;
-        $specialization = $this->plain($expert->profile?->specialization);
-        $role = $specialization !== null && $specialization !== ''
-            ? trim(explode(',', $specialization)[0])
-            : '';
+        $expert->loadMissing(['profile', 'professionalServices.service', 'professionalServices.subServices']);
+        $catalog = app(CategoryCatalog::class);
+        $hub = $catalog->resolveCatalogueHubForProfessional($expert);
+        $categoryLabel = $catalog->categoryLabelForHub($hub);
+        $role = $categoryLabel;
         $chips = $this->expertChipSet($expert, $role);
         [$priceLabel, $priceSuffix] = $this->priceParts($price, true);
         $experienceKey = is_string($expert->profile?->experience) ? $expert->profile->experience : null;
@@ -381,8 +382,10 @@ class ExploreCatalog
             'booking_block_reason' => app(ExpertEligibility::class)->bookingBlockReason($expert),
             'kicker' => 'Expert',
             'title' => $expert->name,
-            'subtitle' => $role !== '' ? $role : $specialization,
-            'role' => $role !== '' ? $role : $specialization,
+            'subtitle' => $categoryLabel,
+            'role' => $categoryLabel,
+            'catalogue_category' => $categoryLabel,
+            'mapping_required' => $hub === null,
             'excerpt' => null,
             'image' => $this->professionalPhoto($expert->profile?->photo),
             'initials' => $this->initials($expert->name),
@@ -728,6 +731,8 @@ class ExploreCatalog
     public function specializationFilterCards(): array
     {
         return Cache::remember('yuktione.expert-specialization-cards.eligible', 300, function () {
+            return [];
+
             $definitions = $this->specializationDefinitions();
             if ($definitions === []) {
                 return [];
@@ -792,7 +797,7 @@ class ExploreCatalog
             foreach ($catalog->publicHubs() as $hub) {
                 $presentation = CategoryCatalog::DEFAULT_PRESENTATION[$hub->slug] ?? ['tone' => 'lilac', 'icon' => 'leaf'];
                 $definitions[$hub->slug] = [
-                    'label' => $hub->name,
+                    'label' => $catalog->canonicalHubLabel($hub->slug) ?? $hub->name,
                     'tone' => $hub->tone ?: $presentation['tone'],
                     'icon' => $hub->icon_name ?: $presentation['icon'],
                     'needles' => [],
@@ -1652,14 +1657,6 @@ class ExploreCatalog
                 $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', (string) $professionalService->tags));
             }
             $chipSource = $chipSource->merge($professionalService->subServices->pluck('name'));
-            $serviceName = $professionalService->service?->name ?: $professionalService->service_name;
-            if (filled($serviceName)) {
-                $chipSource->push($serviceName);
-            }
-        }
-
-        if (filled($expert->profile?->specialization)) {
-            $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', (string) $expert->profile->specialization));
         }
 
         $roleLower = mb_strtolower($role);
@@ -1691,6 +1688,23 @@ class ExploreCatalog
             getCurrencySymbol().number_format($converted, $decimals),
             $perSession ? '/session' : null,
         ];
+    }
+
+    /**
+     * Lowest session price for admin / directory display when profile starting_price may be empty.
+     *
+     * @param  iterable<int, \App\Models\Rate>  $rates
+     */
+    public function profileDisplayStartingPrice(mixed $startingPrice, iterable $rates): ?float
+    {
+        $minSessionRate = collect($rates)
+            ->filter(fn ($rate) => $rate instanceof \App\Models\Rate
+                && \App\Support\Catalogue\YuktiOneSessionPlans::isCustomerVisible($rate))
+            ->map(fn (\App\Models\Rate $rate) => $rate->rate_per_session)
+            ->filter(fn ($price) => is_numeric($price) && (float) $price > 0)
+            ->min();
+
+        return $this->effectiveSessionPrice($startingPrice, $minSessionRate);
     }
 
     /**

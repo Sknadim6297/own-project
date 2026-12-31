@@ -1,12 +1,20 @@
 <?php
 
 return [
-    'name' => 'YuktiOne',
+    'name' => env('YUKTIONE_NAME', 'YuktiOne'),
 
     /*
     | Official public inbox for the contact page.
     */
-    'email' => 'info@yuktione.in',
+    'email' => env('YUKTIONE_SUPPORT_EMAIL', 'info@yuktione.in'),
+
+    /*
+    | Outbound email presentation (subjects use yuktione.name; SMTP from uses mail.php).
+    */
+    'mail' => [
+        'public_url' => env('YUKTIONE_PUBLIC_URL', 'https://yuktione.in'),
+        'logo' => 'frontend/assets/Yuktione_logo.png',
+    ],
 
     /*
     | Phone and hours are the values stored on the contact details record.

@@ -4,11 +4,8 @@ namespace App\Http\Controllers\Professional;
 
 use App\Http\Controllers\Controller;
 use App\Models\ExpertCategory;
-use App\Models\Service;
-use App\Models\SubService;
+use App\Services\CategoryCatalog;
 use App\Support\Catalogue\YuktiOneTaxonomy;
-use App\Support\Experts\ExpertConsultationAccess;
-use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -29,11 +26,11 @@ class ExpertCategoryOptionsController extends Controller
             return response()->json(['services' => []], 404);
         }
 
-        $options = app(\App\Services\CategoryCatalog::class)->registrationConsultationOptions($categoryId);
+        $options = app(CategoryCatalog::class)->registrationConsultationOptions($categoryId);
 
         return response()->json([
             'services' => $options,
-            'consultation_offerings' => $options,
+            'subcategories' => $options,
             'labels' => [
                 'category' => YuktiOneTaxonomy::categoryLabel(),
                 'categories' => YuktiOneTaxonomy::categoriesLabel(),
@@ -45,27 +42,24 @@ class ExpertCategoryOptionsController extends Controller
 
     public function subServices(Request $request): JsonResponse
     {
-        $serviceId = (int) $request->query('service_id', 0);
-        if ($serviceId <= 0) {
-            return response()->json(['sub_services' => []]);
+        $catalog = app(CategoryCatalog::class);
+        $categoryId = (int) $request->query('category_id', 0)
+            ?: (int) $request->query('expert_category_id', 0);
+        $serviceOrSubId = (int) $request->query('service_id', 0);
+
+        if ($categoryId <= 0 && $serviceOrSubId > 0) {
+            $categoryId = (int) ($catalog->expertCategoryIdForSubcategoryOptions(0, $serviceOrSubId) ?? 0);
         }
 
-        $service = Service::query()->bookable()->find($serviceId);
-        $catalogue = app(ExpertConsultationCatalogue::class);
-        if (! $service || $catalogue->classifyService($service)['role'] !== 'consultation_offering') {
-            return response()->json(['sub_services' => []], 404);
+        if ($categoryId <= 0) {
+            return response()->json(['sub_services' => [], 'subcategories' => []]);
         }
 
-        $subs = app(ExpertConsultationAccess::class)
-            ->consultationSubServices($service)
-            ->where('status', 1)
-            ->values();
+        if (! $catalog->resolveCanonicalHubExpertCategoryById($categoryId)) {
+            return response()->json(['sub_services' => [], 'subcategories' => []], 404);
+        }
 
-        $items = $subs->map(fn (SubService $s) => [
-            'id' => $s->id,
-            'name' => $s->name,
-            'slug' => $s->slug,
-        ])->values();
+        $items = $catalog->registrationConsultationOptions($categoryId);
 
         return response()->json([
             'sub_services' => $items,

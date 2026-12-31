@@ -66,7 +66,12 @@
                             <tbody>
                                 @foreach($services as $service)
                                     <tr class="align-top">
-                                        <td data-label="Service Category" class="border-b border-divider px-4 py-4 font-medium text-text-primary">{{ $service->service?->name ?? $service->service_name ?? 'Service' }}</td>
+                                        <td data-label="Service Category" class="border-b border-divider px-4 py-4 font-medium text-text-primary">
+                                            @php
+                                                $pro = auth('professional')->user();
+                                                echo e(app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService($pro, $service));
+                                            @endphp
+                                        </td>
                                         <td data-label="Sub-Services" class="border-b border-divider px-4 py-4">
                                             @if($service->subServices->count() > 0)
                                                 <div class="flex flex-wrap gap-1.5">

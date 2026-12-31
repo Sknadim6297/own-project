@@ -251,6 +251,30 @@ class AdditionalServiceController extends Controller
             ], 400);
         }
 
+        if ($additionalService->isAdminRejected()) {
+            return response()->json([
+                'success' => false,
+                'can_pay' => false,
+                'message' => 'This additional service was not approved by admin.',
+            ], 403);
+        }
+
+        if (! $additionalService->isAdminApproved()) {
+            return response()->json([
+                'success' => false,
+                'can_pay' => false,
+                'message' => 'Payment is available only after an authorized admin approves this request.',
+            ], 403);
+        }
+
+        if (! $additionalService->customerCanPayOnline()) {
+            return response()->json([
+                'success' => false,
+                'can_pay' => false,
+                'message' => 'This service cannot be paid online yet.',
+            ], 422);
+        }
+
         $capturedReview = \App\Services\Payments\CashfreePaymentStatus::capturedUnresolvedFor('additional_service_id', (int) $additionalService->id);
         if ($capturedReview) {
             $state = \App\Services\Payments\CashfreePaymentStatus::present($capturedReview->status);

@@ -328,8 +328,12 @@ class GlobalSearchService
                     return null;
                 }
 
+                if (! isset($placement[$tool->slug])) {
+                    return null;
+                }
+
                 $category = $this->toolCategoryLabel($tool, $placement, $categoryMap);
-                $categorySlug = $placement[$tool->slug] ?? 'mental-wellness';
+                $categorySlug = $placement[$tool->slug];
                 $icon = $this->tools->iconKey($tool);
                 $image = $this->relativeImage(ToolIllustration::resolveSrc(
                     is_string($tool->card_image) ? $tool->card_image : null,

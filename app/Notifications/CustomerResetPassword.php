@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
+use App\Support\EmailBranding;
 
 class CustomerResetPassword extends ResetPassword
 {
@@ -20,13 +21,13 @@ class CustomerResetPassword extends ResetPassword
             'email' => $notifiable->getEmailForPasswordReset(),
         ], false));
 
-        $brand = config('yuktione.name', 'YuktiOne');
-        $fromAddress = config('mail.from.address');
+        $brand = EmailBranding::name();
+        $layout = EmailBranding::layoutVariables();
         $message = (new MailMessage)
-            ->subject($brand.' Password Reset')
+            ->subject(EmailBranding::subject('Password reset'))
             ->view('emails.password-reset', [
                 'brand' => $brand,
-                'logoUrl' => asset('frontend/assets/Yuktione_logo.png'),
+                'logoUrl' => $layout['logoUrl'],
                 'messageIntroLines' => [
                     'Hello,',
                     'We received a request to reset your account password.',
@@ -39,15 +40,11 @@ class CustomerResetPassword extends ResetPassword
                 'messageOutroLines' => [
                     'If you did not request a password reset, you can safely ignore this email.',
                     'Regards,',
-                    'Support Team',
+                    $brand.' Support',
                 ],
                 'outro' => 'If you did not request a password reset, you can safely ignore this email.',
             ]);
 
-        if (filled($fromAddress)) {
-            $message->from($fromAddress, $brand);
-        }
-
-        return $message;
+        return EmailBranding::applyFrom($message);
     }
 }

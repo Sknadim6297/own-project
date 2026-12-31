@@ -903,6 +903,14 @@ Route::get('/check-auth-status', function () {
 
 if (app()->environment('local')) {
     Route::post('/force-login', [App\Http\Controllers\Frontend\LoginController::class, 'forceLogin'])->middleware('throttle:5,1')->name('force.login');
+
+    Route::prefix('dev/email-previews')
+        ->name('dev.email-previews.')
+        ->group(function () {
+            Route::get('/', [App\Http\Controllers\Dev\EmailTemplatePreviewController::class, 'index'])->name('index');
+            Route::get('/capture', [App\Http\Controllers\Dev\EmailTemplatePreviewController::class, 'captureLog'])->name('capture');
+            Route::get('/{slug}', [App\Http\Controllers\Dev\EmailTemplatePreviewController::class, 'show'])->name('show');
+        });
 }
 
 Route::middleware(['auth:user', 'terms.accepted', 'check.active.session'])->group(function () {

@@ -9,6 +9,8 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use App\Models\ReRequestedService;
+use App\Support\EmailBranding;
+use Illuminate\Mail\Mailables\Address;
 
 class ReRequestedServiceRejected extends Mailable
 {
@@ -31,8 +33,11 @@ class ReRequestedServiceRejected extends Mailable
      */
     public function envelope(): Envelope
     {
+        $from = EmailBranding::fromAddress();
+
         return new Envelope(
-            subject: 'Re-requested Service Rejected - ' . $this->reRequestedService->service_name,
+            subject: EmailBranding::subject('Re-requested service declined — '.$this->reRequestedService->service_name),
+            from: $from ? new Address($from, EmailBranding::fromName()) : null,
         );
     }
 

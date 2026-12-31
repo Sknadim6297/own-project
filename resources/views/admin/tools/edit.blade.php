@@ -25,6 +25,12 @@
             <div class="alert alert-danger">{{ $errors->first() }}</div>
         @endif
 
+        @php
+            $toolsCatalog = app(\App\Services\ToolsCatalog::class);
+            $exploreHubLabel = $toolsCatalog->exploreHubLabelFor($tool);
+            $registryHints = \App\Support\Tools\ToolAdminTerminology::formatCatalogueHubHints($tool->category?->slug);
+        @endphp
+
         <div class="card custom-card">
             <div class="card-body">
                 @unless ($tool->is_implemented)
@@ -42,17 +48,29 @@
                         <input id="slug" class="form-control" name="slug" value="{{ old('slug', $tool->slug) }}" required maxlength="120">
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label" for="module_key">Module</label>
-                        <input id="module_key" class="form-control" name="module_key" value="{{ old('module_key', $tool->module_key) }}" required maxlength="60">
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label" for="tool_category_id">Category</label>
+                        <label class="form-label" for="tool_category_id">Registry category</label>
                         <select id="tool_category_id" class="form-select" name="tool_category_id">
                             <option value="">None</option>
                             @foreach ($categories as $category)
                                 <option value="{{ $category->id }}" @selected(old('tool_category_id', $tool->tool_category_id) == $category->id)>{{ $category->name }}</option>
                             @endforeach
                         </select>
+                        <div class="form-text">
+                            Groups this tool in the admin registry.
+                            @if ($registryHints !== '—')
+                                Often related to catalogue hub(s): {{ $registryHints }}.
+                            @endif
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="module_key">Module key</label>
+                        <input id="module_key" class="form-control font-monospace" name="module_key" value="{{ old('module_key', $tool->module_key) }}" required maxlength="60">
+                        <div class="form-text">Stable integration id (routes, code). Not a product “module” name — usually matches the owning tool pack (e.g. <code>psychology</code>, <code>money-finance</code>).</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="explore_catalogue_hub">Explore catalogue hub</label>
+                        <input id="explore_catalogue_hub" class="form-control" value="{{ $exploreHubLabel }}" readonly tabindex="-1" aria-readonly="true">
+                        <div class="form-text">Where this tool is listed on public <code>/tools</code>. Set via category–tool mapping in Services, not this form.</div>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="icon">Icon class</label>

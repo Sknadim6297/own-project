@@ -769,7 +769,7 @@ if (form) {
             });
             const data = await response.json();
             const services = Array.isArray(data.services) ? data.services : [];
-            serviceSelect.innerHTML = '<option value="">Select professional type</option>';
+            serviceSelect.innerHTML = '<option value="">Select a subcategory</option>';
             services.forEach((service) => {
                 const option = document.createElement('option');
                 option.value = String(service.id);

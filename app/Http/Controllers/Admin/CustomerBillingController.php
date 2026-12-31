@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
-use Illuminate\Http\Request;
+use App\Services\Dashboard\AdminCapturedRevenueMetrics;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class CustomerBillingController extends Controller
 {
     public function index(Request $request)
     {
+        $liveCapturedLedger = null;
+
         $serviceOptions = Booking::select('service_name')
             ->distinct()
             ->whereNotNull('service_name')
@@ -40,17 +44,29 @@ class CustomerBillingController extends Controller
             })
             ->when($request->filled('service'), function ($query) use ($request) {
                 $query->where('service_name', $request->service);
+            })
+            ->when($request->boolean('live_captured'), function ($query) {
+                app(AdminCapturedRevenueMetrics::class)->scopeLiveCapturedBookings($query);
             });
 
         try {
-            $billings = $query->latest()->paginate(10);
+            if ($request->boolean('live_captured')) {
+                $metrics = app(AdminCapturedRevenueMetrics::class);
+                $liveCapturedLedger = $metrics->transactionLedger();
+                $billings = new LengthAwarePaginator([], 0, 10, 1, [
+                    'path' => $request->url(),
+                    'query' => $request->query(),
+                ]);
+            } else {
+                $billings = $query->latest()->paginate(10);
+            }
         } catch (\Exception $e) {
-            $billings = collect(); 
+            $billings = collect();
 
-            return view('admin.billing.customer-billing', compact('billings', 'serviceOptions'))
+            return view('admin.billing.customer-billing', compact('billings', 'serviceOptions', 'liveCapturedLedger'))
                 ->with('error', 'An error occurred while loading the billing data.');
         }
 
-        return view('admin.billing.customer-billing', compact('billings', 'serviceOptions'));
+        return view('admin.billing.customer-billing', compact('billings', 'serviceOptions', 'liveCapturedLedger'));
     }
 }

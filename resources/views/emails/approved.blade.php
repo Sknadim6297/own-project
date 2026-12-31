@@ -4,7 +4,7 @@
 @section('title', 'Application approved')
 @section('preheader', 'Complete your profile to go live and start receiving bookings.')
 @section('heading', 'Application approved 🎉')
-@section('subtitle', 'Welcome to the YuktiOne expert network')
+@section('subtitle', 'Welcome to the '.$brand.' expert network')
 
 @section('content')
     <p style="margin:0 0 16px;">Hi {{ $firstName }},<br>Your application is approved for:</p>
@@ -31,9 +31,10 @@
 @endsection
 
 @section('emailFooter')
+    @php($emailBrand = \App\Support\EmailBranding::layoutVariables())
     <div style="background:#fff1f6;padding:22px 28px;text-align:center;font-size:12px;line-height:1.7;color:#626270;">
-        <strong style="color:#1f1f1f;">YuktiOne</strong><br>
-        <a href="https://yuktione.in" style="color:#8a0f4d;">yuktione.in</a><br>
+        <strong style="color:#1f1f1f;">{{ $emailBrand['brand'] }}</strong><br>
+        <a href="{{ $emailBrand['brandUrl'] }}" style="color:#8a0f4d;">{{ parse_url($emailBrand['brandUrl'], PHP_URL_HOST) ?: $emailBrand['brandUrl'] }}</a><br>
         This is an automated message. Please do not reply to this email.
     </div>
 @endsection

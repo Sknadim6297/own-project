@@ -205,13 +205,25 @@
                             Payment Received, Booking Under Review
                         </button>
                         <p class="text-center text-xs text-text-muted">Payment was received. Please do not pay again.</p>
+                    @elseif($additionalService->admin_status === 'rejected')
+                        <div class="rounded-control border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                            This request was not approved by admin.
+                            @if($additionalService->admin_reason)
+                                <p class="mt-1 text-xs text-red-700"><strong>Reason:</strong> {{ $additionalService->admin_reason }}</p>
+                            @endif
+                        </div>
+                    @elseif($additionalService->admin_status === 'pending')
+                        <button class="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-surface-muted px-3 text-sm font-semibold text-text-muted" disabled>
+                            Awaiting admin approval
+                        </button>
+                        <p class="text-center text-xs text-text-muted">You can pay after an authorized admin approves this request.</p>
                     @elseif($additionalService->payment_status === 'pending')
                         @if($additionalService->negotiation_status === 'user_negotiated')
                             <button class="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-surface-muted px-3 text-sm font-semibold text-text-muted" disabled>
                                 Payment pending review
                             </button>
                             <p class="text-center text-xs text-text-muted">Payment unlocks after the negotiation response.</p>
-                        @else
+                        @elseif($additionalService->customerCanPayOnline())
                             @include('components.yuktione.cashfree-sandbox-notice')
                             <button class="btn btn-success pay-now-btn" data-id="{{ $additionalService->id }}">
                                 <i class="fas fa-credit-card" aria-hidden="true"></i>

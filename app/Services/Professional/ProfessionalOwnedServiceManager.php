@@ -5,6 +5,7 @@ namespace App\Services\Professional;
 use App\Models\Availability;
 use App\Models\ExpertCategory;
 use App\Models\Professional;
+use App\Services\CategoryCatalog;
 use App\Models\ProfessionalService;
 use App\Models\Rate;
 use App\Models\Service;
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\Storage;
 class ProfessionalOwnedServiceManager
 {
     use ImageUploadTraits;
+
+    public const CATALOGUE_MAPPING_REQUIRED = 'Your profile must be mapped to a YuktiOne catalogue category by an administrator before you can add or update services. Please contact YuktiOne support or wait for catalogue mapping review to complete.';
 
     public function __construct(
         private readonly ExpertConsultationCatalogue $catalogue,
@@ -42,7 +45,7 @@ class ProfessionalOwnedServiceManager
         $services->load(['service', 'subServices']);
 
         return [
-            'services' => $services->map(fn (ProfessionalService $service) => $this->present($service))->values()->all(),
+            'services' => $services->map(fn (ProfessionalService $service) => $this->present($service, $professional))->values()->all(),
             'can_create' => ProfessionalService::where('professional_id', $professional->id)->doesntExist(),
             'one_service_limit' => true,
             'max_sub_services' => 2,
@@ -59,37 +62,50 @@ class ProfessionalOwnedServiceManager
         $context = $this->createContext($professional);
         $profile = $professional->profile;
 
+        $catalog = app(CategoryCatalog::class);
+        $mappedHub = $context['mappedHub'];
+        $hubLabel = $catalog->categoryLabelForHub($mappedHub);
+
         return [
             'specialization' => $profile?->specialization,
-            'expert_category_id' => $profile?->expert_category_id,
+            'expert_category_id' => $mappedHub?->id,
             'consultation_service_id' => $profile?->consultation_service_id,
             'matching_service_id' => $context['matchingServiceId'],
             'can_create' => $context['can_create'],
             'block_reason' => $context['error'],
-            'expert_categories' => ExpertCategory::query()
-                ->active()
-                ->orderBy('display_order')
-                ->orderBy('name')
-                ->get(['id', 'name', 'slug'])
-                ->map(fn (ExpertCategory $category) => [
-                    'id' => $category->id,
-                    'name' => $category->name,
-                    'slug' => $category->slug,
-                ])
-                ->values()
-                ->all(),
+            'requires_catalogue_mapping' => (bool) ($context['requiresCatalogueMapping'] ?? false),
+            'mapped_hub' => $mappedHub ? [
+                'id' => $mappedHub->id,
+                'name' => $hubLabel,
+                'slug' => $mappedHub->slug,
+            ] : null,
+            'expert_categories' => $catalog->catalogueHubOptionsForUi(),
             'consultation_offerings' => $context['services']->map(fn (Service $service) => [
                 'id' => $service->id,
-                'name' => $service->name,
-                'expert_category_id' => $service->expert_category_id,
+                'expert_category_id' => $mappedHub?->id,
+                'catalogue_category' => $hubLabel,
             ])->values()->all(),
             'max_sub_services' => 2,
         ];
     }
 
     /**
-     * @return array{error: ?string, can_create: bool, services: \Illuminate\Support\Collection<int, Service>, specialization: ?string, matchingServiceId: ?int}
+     * @return array{
+     *     error: ?string,
+     *     can_create: bool,
+     *     services: \Illuminate\Support\Collection<int, Service>,
+     *     specialization: ?string,
+     *     matchingServiceId: ?int,
+     *     mappedHub: ?ExpertCategory,
+     *     catalogueMappingLocked: bool,
+     *     requiresCatalogueMapping: bool,
+     * }
      */
+    public function mappedHubCategory(Professional $professional): ?ExpertCategory
+    {
+        return $this->resolveMappedHubCategory($professional);
+    }
+
     public function createContext(Professional $professional): array
     {
         $professional->loadMissing(['profile', 'professionalServices.service']);
@@ -99,53 +115,47 @@ class ProfessionalOwnedServiceManager
         $services = collect();
         $matchingServiceId = null;
         $error = null;
+        $mappedHub = $this->resolveMappedHubCategory($professional);
+        $requiresCatalogueMapping = $mappedHub === null;
 
         if ($existing) {
             $error = 'You can only add one service. Please edit your existing service instead.';
         }
 
-        $intended = $profile?->consultation_service_id
-            ? Service::query()->bookable()->find($profile->consultation_service_id)
-            : null;
-        if ($intended && $this->catalogue->classifyService($intended)['role'] !== 'consultation_offering') {
-            $intended = null;
-        }
-
-        if (! $intended && $profile?->expert_category_id) {
-            $services = Service::query()
-                ->bookableActive()
-                ->where('expert_category_id', $profile->expert_category_id)
-                ->ordered()
-                ->get()
-                ->filter(fn (Service $service) => $this->catalogue->classifyService($service)['role'] === 'consultation_offering')
-                ->values();
-        } elseif ($intended) {
-            $matchingServiceId = $intended->id;
-            $services = collect([$intended]);
-        } elseif ($specialization) {
-            $exact = $this->registry->resolveConsultationServiceDeterministic((string) $specialization);
-            if ($exact) {
-                $matchingServiceId = $exact->id;
-                $services = collect([$exact]);
+        if ($mappedHub) {
+            $intended = $profile?->consultation_service_id
+                ? Service::query()->bookable()->find($profile->consultation_service_id)
+                : null;
+            if ($intended && $this->catalogue->classifyService($intended)['role'] !== 'consultation_offering') {
+                $intended = null;
             }
-        }
 
-        if ($services->isEmpty()) {
-            $services = $this->offeringsForLinkedExploreHub($professional);
-        }
+            $matchingServiceId = $intended?->id ?? $this->resolveConsultationOfferingId($professional, $mappedHub);
+            if ($matchingServiceId) {
+                $resolved = Service::query()->bookable()->find($matchingServiceId);
+                if ($resolved && $this->professionalMayUseOffering($professional, $resolved, $mappedHub)) {
+                    $services = collect([$resolved]);
+                } else {
+                    $matchingServiceId = null;
+                }
+            }
 
-        if (! $error && ! $profile?->expert_category_id && ! $profile?->consultation_service_id && ! $specialization) {
-            $error = 'Please complete your profile category before creating services.';
-        } elseif (! $error && $services->isEmpty()) {
-            $error = 'No bookable consultation type is linked to your profile. Please contact support.';
+            if (! $error && ($matchingServiceId === null || $services->isEmpty())) {
+                $error = 'No bookable consultation offering is linked to your mapped catalogue category. Please contact YuktiOne support.';
+            }
+        } elseif (! $error) {
+            $error = self::CATALOGUE_MAPPING_REQUIRED;
         }
 
         return [
             'error' => $error,
-            'can_create' => ! $existing && $error === null,
+            'can_create' => ! $existing && $error === null && $mappedHub !== null,
             'services' => $services,
             'specialization' => $specialization,
             'matchingServiceId' => $matchingServiceId,
+            'mappedHub' => $mappedHub,
+            'catalogueMappingLocked' => (bool) ($profile?->catalogue_mapping_locked),
+            'requiresCatalogueMapping' => $requiresCatalogueMapping,
         ];
     }
 
@@ -154,17 +164,28 @@ class ProfessionalOwnedServiceManager
      */
     public function subServicesFor(Professional $professional, int $serviceId): array
     {
+        $mappedHub = $this->requireMappedHub($professional);
         $service = Service::find($serviceId);
-        $specialization = $professional->profile?->specialization;
-        if (! $service || ! $specialization || ! $this->matchesSpecialization($professional, $service, $specialization)) {
-            throw new ProfessionalModuleException('The selected service is not available for your specialization.', 403);
+        if (! $service || ! $this->professionalMayUseOffering($professional, $service, $mappedHub)) {
+            throw new ProfessionalModuleException('The selected category is not available for your profile.', 403);
         }
 
-        return $this->access->consultationSubServices($service)
-            ->filter(fn ($sub) => $this->subServiceIsActive($sub))
-            ->values()
-            ->map(fn ($sub) => ['id' => (int) $sub->id, 'name' => (string) $sub->name])
-            ->all();
+        return $this->catalogueSubcategoryOptions($mappedHub);
+    }
+
+    /**
+     * @return list<array{id: int, name: string, slug: string}>
+     */
+    public function subcategoriesForExpertCategory(Professional $professional, int $expertCategoryId): array
+    {
+        $mappedHub = $this->resolveMappedHubCategory($professional);
+        $catalog = app(CategoryCatalog::class);
+        $requestedHub = $catalog->resolveCanonicalHubExpertCategoryById($expertCategoryId);
+        if (! $mappedHub || ! $requestedHub || $mappedHub->slug !== $requestedHub->slug) {
+            throw new ProfessionalModuleException('This category is not linked to your profile.', 403);
+        }
+
+        return $this->catalogueSubcategoryOptions($mappedHub);
     }
 
     public function findOwned(Professional $professional, int $id): ProfessionalService
@@ -187,15 +208,16 @@ class ProfessionalOwnedServiceManager
             throw new ProfessionalModuleException('You can only add one service. Please edit your existing service instead.', 409);
         }
 
+        $this->requireMappedHub($professional);
+
         $validated = $this->validateService($request);
         $selectedService = Service::findOrFail($validated['serviceId']);
-        $specialization = $professional->profile?->specialization;
-        if (! $specialization || ! $this->matchesSpecialization($professional, $selectedService, $specialization)) {
-            throw new ProfessionalModuleException('You can only create services in your registered specialization.', 422);
+        if (! $this->professionalMayUseOffering($professional, $selectedService)) {
+            throw new ProfessionalModuleException('You can only create services in your registered category.', 422);
         }
 
         $subServiceIds = $validated['subServices'] ?? [];
-        $this->assertSubServices($selectedService, $subServiceIds);
+        $this->assertSubServices($professional, $selectedService, $subServiceIds);
 
         $service = new ProfessionalService();
         $service->professional_id = $professional->id;
@@ -242,6 +264,8 @@ class ProfessionalOwnedServiceManager
 
     public function update(Request $request, Professional $professional, int $id): ProfessionalService
     {
+        $this->requireMappedHub($professional);
+
         $validated = $this->validateService($request);
         $service = $this->findOwned($professional, $id);
 
@@ -250,13 +274,12 @@ class ProfessionalOwnedServiceManager
         }
 
         $serviceCategory = Service::findOrFail($validated['serviceId']);
-        $specialization = $professional->profile?->specialization;
-        if (! $specialization || ! $this->matchesSpecialization($professional, $serviceCategory, $specialization)) {
-            throw new ProfessionalModuleException('You can only use a service category matching your registered specialization.', 422);
+        if (! $this->professionalMayUseOffering($professional, $serviceCategory)) {
+            throw new ProfessionalModuleException('You can only use a category matching your registered profile mapping.', 422);
         }
 
         $subServiceIds = $validated['subServices'] ?? [];
-        $this->assertSubServices($serviceCategory, $subServiceIds, 'One or more selected sub-services do not belong to your service.');
+        $this->assertSubServices($professional, $serviceCategory, $subServiceIds, 'One or more selected subcategories do not belong to your category.');
 
         if (! $service->service_id) {
             $service->service_id = $serviceCategory->id;
@@ -324,12 +347,17 @@ class ProfessionalOwnedServiceManager
     /**
      * @return array<string, mixed>
      */
-    public function present(ProfessionalService $service): array
+    public function present(ProfessionalService $service, ?Professional $professional = null): array
     {
+        $catalog = app(CategoryCatalog::class);
+        $categoryLabel = $catalog->displayCategoryLabelForProfessionalService($professional, $service);
+
         return [
             'id' => $service->id,
             'service_id' => $service->service_id,
-            'service_name' => $service->service?->name ?? $service->service_name,
+            'catalogue_category' => $categoryLabel,
+            'service_name' => $categoryLabel,
+            'mapping_required' => $categoryLabel === CategoryCatalog::MAPPING_REQUIRED_LABEL,
             'duration' => $service->duration,
             'features' => is_array($service->features) ? array_values($service->features) : [],
             'tags' => $service->tags,
@@ -378,11 +406,78 @@ class ProfessionalOwnedServiceManager
     /**
      * @param  list<int|string>  $subServiceIds
      */
-    private function assertSubServices(Service $service, array $subServiceIds, string $message = 'One or more selected services do not belong to the selected category.'): void
+    private function assertSubServices(Professional $professional, Service $service, array $subServiceIds, string $message = 'One or more selected subcategories do not belong to the selected category.'): void
     {
-        if ($subServiceIds && collect($subServiceIds)->contains(fn ($id) => ! $this->access->subServiceBelongsToConsultation((int) $id, $service))) {
-            throw new ProfessionalModuleException($message, 422);
+        if ($subServiceIds === []) {
+            return;
         }
+
+        $mappedHub = $this->requireMappedHub($professional);
+        $catalog = app(CategoryCatalog::class);
+        foreach ($subServiceIds as $id) {
+            if (! $catalog->catalogueSubcategoryForHub((int) $id, $mappedHub->slug)) {
+                throw new ProfessionalModuleException($message, 422);
+            }
+        }
+    }
+
+    private function professionalMayUseOffering(Professional $professional, Service $service, ?ExpertCategory $mappedHub = null): bool
+    {
+        if (! $service->is_bookable) {
+            return false;
+        }
+
+        $mappedHub ??= $this->resolveMappedHubCategory($professional);
+        $profile = $professional->profile;
+
+        if ($mappedHub) {
+            $allowed = app(CategoryCatalog::class)->bookableServiceIdsForHub($mappedHub->slug);
+            if (in_array((int) $service->id, $allowed, true)) {
+                return true;
+            }
+        }
+
+        if ($profile?->consultation_service_id) {
+            return (int) $profile->consultation_service_id === (int) $service->id;
+        }
+
+        return false;
+    }
+
+    private function requireMappedHub(Professional $professional): ExpertCategory
+    {
+        $mappedHub = $this->resolveMappedHubCategory($professional);
+        if (! $mappedHub) {
+            throw new ProfessionalModuleException(self::CATALOGUE_MAPPING_REQUIRED, 422);
+        }
+
+        return $mappedHub;
+    }
+
+    private function resolveMappedHubCategory(Professional $professional): ?ExpertCategory
+    {
+        return app(CategoryCatalog::class)->resolveCatalogueHubForProfessional($professional);
+    }
+
+    private function resolveConsultationOfferingId(Professional $professional, ExpertCategory $mappedHub): ?int
+    {
+        $profile = $professional->profile;
+        if ($profile?->consultation_service_id) {
+            $offering = Service::query()->bookable()->find($profile->consultation_service_id);
+            if ($offering && $this->professionalMayUseOffering($professional, $offering, $mappedHub)) {
+                return (int) $offering->id;
+            }
+        }
+
+        return app(CategoryCatalog::class)->primaryBookableOfferingForHub($mappedHub->slug)?->id;
+    }
+
+    /**
+     * @return list<array{id: int, name: string, slug: string}>
+     */
+    private function catalogueSubcategoryOptions(ExpertCategory $mappedHub): array
+    {
+        return app(CategoryCatalog::class)->registrationConsultationOptions((int) $mappedHub->id);
     }
 
     private function matchesSpecialization(Professional $professional, Service $service, string $specialization): bool

@@ -10,6 +10,8 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
+use Illuminate\Mail\Mailables\Address;
 
 class EventBookingSummaryMail extends Mailable
 {
@@ -38,13 +40,11 @@ class EventBookingSummaryMail extends Mailable
      */
     public function envelope(): Envelope
     {
-        $subject = match($this->emailType) {
-            'admin' => 'New Event Booking Alert - YuktiOne Admin',
-            default => 'Event Booking Confirmation - YuktiOne'
-        };
+        $from = EmailBranding::fromAddress();
 
         return new Envelope(
-            subject: $subject,
+            subject: EmailBranding::eventBookingSummarySubject($this->emailType),
+            from: $from ? new Address($from, EmailBranding::fromName()) : null,
         );
     }
 

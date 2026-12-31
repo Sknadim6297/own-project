@@ -457,6 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
         prepaidPanel.innerHTML = `
             <p class="font-semibold text-text-primary">Prepaid session ${prepaid.session_plan_index ? '· #' + escapeHtml(String(prepaid.session_plan_index)) : ''}</p>
             <p class="mt-1">Valid till: ${escapeHtml(e.plan_valid_till || '—')} · Status: ${escapeHtml(e.outcome_label || 'Scheduled')}</p>
+            ${e.processed_at ? '<p class="mt-1">Recorded: ' + escapeHtml(e.processed_at) + '</p>' : ''}
             ${e.reason ? '<p class="mt-1">Reason: ' + escapeHtml(e.reason) + '</p>' : ''}
             ${prepaid.enabled ? `
                 <div class="mt-2 flex flex-wrap gap-2">

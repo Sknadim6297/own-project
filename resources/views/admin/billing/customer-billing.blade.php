@@ -412,8 +412,74 @@
             <input type="hidden" name="end_date" id="export-end-date">
         </form>
 
+        @if(request()->boolean('live_captured') && !empty($liveCapturedLedger))
+        <div class="alert alert-info border-0 shadow-sm mb-3">
+            <div class="fw-semibold mb-1">Live gateway captured revenue</div>
+            <p class="mb-0 small">
+                Matches the admin dashboard Captured Revenue card. Each Cashfree merchant order is counted once;
+                linked bookings and session plan purchases are not double-counted. Sandbox, mock, failed, and pending payments are excluded.
+            </p>
+        </div>
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Live captured transactions</span>
+                <span class="fs-5 fw-bold text-success">{{ $liveCapturedLedger['formatted_total'] }}</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered text-nowrap mb-0">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Type</th>
+                                <th>Description</th>
+                                <th>Customer</th>
+                                <th>Gateway order</th>
+                                <th>Amount</th>
+                                <th>Captured</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($liveCapturedLedger['lines'] as $index => $line)
+                            <tr>
+                                <td>{{ $index + 1 }}</td>
+                                <td>
+                                    @if($line['kind'] === 'cashfree_order')
+                                        Cashfree
+                                    @elseif($line['kind'] === 'session_plan')
+                                        Session plan
+                                    @else
+                                        Booking
+                                    @endif
+                                </td>
+                                <td>{{ $line['label'] }}</td>
+                                <td>{{ $line['customer'] }}</td>
+                                <td><code class="small">{{ $line['merchant_order_id'] ?? '—' }}</code></td>
+                                <td>₹{{ number_format($line['amount'], 2) }}</td>
+                                <td>{{ $line['occurred_at'] ? \Carbon\Carbon::parse($line['occurred_at'])->format('d M Y H:i') : '—' }}</td>
+                            </tr>
+                            @empty
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">No live captured transactions in this database.</td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                        @if(count($liveCapturedLedger['lines']) > 0)
+                        <tfoot>
+                            <tr class="table-light fw-semibold">
+                                <td colspan="5" class="text-end">Total (dashboard parity)</td>
+                                <td colspan="2">{{ $liveCapturedLedger['formatted_total'] }}</td>
+                            </tr>
+                        </tfoot>
+                        @endif
+                    </table>
+                </div>
+            </div>
+        </div>
+        @endif
+
         <!-- Billing Table -->
-        <div class="card">
+        <div class="card" @if(request()->boolean('live_captured')) style="display:none;" @endif>
             <div class="card-body">
                 <div class="table-responsive">
                     <table class="table table-bordered text-nowrap">

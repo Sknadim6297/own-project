@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\NutritionFood;
 use App\Models\Tool;
+use App\Support\Catalogue\YuktiOneServiceCatalogue;
 use App\Support\Tools\ToolsCatalogReturn;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -29,11 +30,16 @@ class ToolsCatalog
     public const CATEGORIES = [
         'mental-wellness' => ['label' => 'Mental Wellness', 'tone' => 'mint', 'icon' => 'lotus'],
         'career-counselling' => ['label' => 'Career Counselling', 'tone' => 'lilac', 'icon' => 'career'],
+        'nutrition-and-diet' => ['label' => 'Nutrition & Diet', 'tone' => 'mint', 'icon' => 'nutrition'],
+        'physical-fitness' => ['label' => 'Physical Fitness', 'tone' => 'mint', 'icon' => 'fitness'],
+        'astrology' => ['label' => 'Astrology', 'tone' => 'lavender', 'icon' => 'moon'],
+        'tarot-reading' => ['label' => 'Tarot Reading', 'tone' => 'lavender', 'icon' => 'tarot'],
+        'business-consulting' => ['label' => 'Business Consulting', 'tone' => 'lilac', 'icon' => 'chart'],
+        'tax-consulting' => ['label' => 'Tax Consulting', 'tone' => 'cream', 'icon' => 'coins'],
+        'finance-and-investments' => ['label' => 'Finance & Investments', 'tone' => 'cream', 'icon' => 'finance'],
         'nutrition' => ['label' => 'Nutrition', 'tone' => 'mint', 'icon' => 'nutrition'],
         'fitness' => ['label' => 'Fitness', 'tone' => 'mint', 'icon' => 'fitness'],
-        'astrology' => ['label' => 'Astrology', 'tone' => 'lavender', 'icon' => 'moon'],
         'tarot' => ['label' => 'Tarot', 'tone' => 'lavender', 'icon' => 'tarot'],
-        'business-consulting' => ['label' => 'Business Consulting', 'tone' => 'lilac', 'icon' => 'chart'],
         'tax-matters' => ['label' => 'Tax Matters', 'tone' => 'cream', 'icon' => 'coins'],
         'investments' => ['label' => 'Investments', 'tone' => 'cream', 'icon' => 'finance'],
     ];
@@ -91,19 +97,19 @@ class ToolsCatalog
         'parent-child-conversation-guide' => ['tools' => 'mental-wellness', 'hub' => 'parenting'],
         'career-interest-test' => ['tools' => 'career-counselling', 'hub' => 'career-business'],
         'skills-strengths-assessment' => ['tools' => 'career-counselling', 'hub' => 'career-business'],
-        'water-intake-tracker' => ['tools' => 'nutrition', 'hub' => 'nutrition-fitness'],
-        'calorie-nutrition-tracker' => ['tools' => 'nutrition', 'hub' => 'nutrition-fitness'],
-        'bmi-bmr-calculator' => ['tools' => 'fitness', 'hub' => 'nutrition-fitness'],
-        'weight-journey' => ['tools' => 'fitness', 'hub' => 'nutrition-fitness'],
-        'tarot-reflection' => ['tools' => 'tarot', 'hub' => 'astrology-tarot'],
-        'monthly-money-planner' => ['tools' => 'investments', 'hub' => 'money-finance'],
-        'net-worth-calculator' => ['tools' => 'investments', 'hub' => 'money-finance'],
-        'emergency-fund-calculator' => ['tools' => 'investments', 'hub' => 'money-finance'],
-        'financial-goal-calculator' => ['tools' => 'investments', 'hub' => 'money-finance'],
-        'debt-emi-calculator' => ['tools' => 'investments', 'hub' => 'money-finance'],
-        'retirement-calculator' => ['tools' => 'investments', 'hub' => 'money-finance'],
-        'inflation-calculator' => ['tools' => 'investments', 'hub' => 'money-finance'],
-        'savings-investment-calculator' => ['tools' => 'investments', 'hub' => 'money-finance'],
+        'water-intake-tracker' => ['tools' => 'nutrition-and-diet', 'hub' => 'nutrition-fitness'],
+        'calorie-nutrition-tracker' => ['tools' => 'nutrition-and-diet', 'hub' => 'nutrition-fitness'],
+        'bmi-bmr-calculator' => ['tools' => 'physical-fitness', 'hub' => 'nutrition-fitness'],
+        'weight-journey' => ['tools' => 'physical-fitness', 'hub' => 'nutrition-fitness'],
+        'tarot-reflection' => ['tools' => 'tarot-reading', 'hub' => 'astrology-tarot'],
+        'monthly-money-planner' => ['tools' => 'finance-and-investments', 'hub' => 'money-finance'],
+        'net-worth-calculator' => ['tools' => 'finance-and-investments', 'hub' => 'money-finance'],
+        'emergency-fund-calculator' => ['tools' => 'finance-and-investments', 'hub' => 'money-finance'],
+        'financial-goal-calculator' => ['tools' => 'finance-and-investments', 'hub' => 'money-finance'],
+        'debt-emi-calculator' => ['tools' => 'finance-and-investments', 'hub' => 'money-finance'],
+        'retirement-calculator' => ['tools' => 'finance-and-investments', 'hub' => 'money-finance'],
+        'inflation-calculator' => ['tools' => 'finance-and-investments', 'hub' => 'money-finance'],
+        'savings-investment-calculator' => ['tools' => 'finance-and-investments', 'hub' => 'money-finance'],
     ];
 
     /**
@@ -342,6 +348,9 @@ class ToolsCatalog
         }
 
         $placement = $this->placementFor($tool);
+        if ($placement === null) {
+            return null;
+        }
         $category = $placement['tools'];
         $description = str_replace("\0", '', strip_tags((string) $tool->description));
         $cataloguePending = $tool->slug === 'calorie-nutrition-tracker'
@@ -375,36 +384,77 @@ class ToolsCatalog
     }
 
     /**
-     * @return array{tools: string, hub: string}
+     * Public Explore hub name where this tool is listed (read-only; from placement map, not tool_category_id).
      */
-    private function placementFor(Tool $tool): array
+    public function exploreHubLabelFor(Tool $tool): string
+    {
+        $placement = $this->placementFor($tool);
+        if ($placement === null) {
+            return '—';
+        }
+        $slug = $placement['tools'];
+        $map = app(CategoryCatalog::class)->toolsCategoryMap();
+
+        if (isset($map[$slug]['label']) && $map[$slug]['label'] !== '') {
+            return (string) $map[$slug]['label'];
+        }
+
+        if (isset(self::CATEGORIES[$slug]['label'])) {
+            return (string) self::CATEGORIES[$slug]['label'];
+        }
+
+        foreach (YuktiOneServiceCatalogue::categories() as $category) {
+            if ($category['slug'] === $slug) {
+                return $category['name'];
+            }
+        }
+
+        $aliased = YuktiOneServiceCatalogue::legacyHubSlugAliases()[$slug] ?? null;
+        if ($aliased !== null) {
+            foreach (YuktiOneServiceCatalogue::categories() as $category) {
+                if ($category['slug'] === $aliased) {
+                    return $category['name'];
+                }
+            }
+        }
+
+        return Str::headline(str_replace('-', ' ', $slug));
+    }
+
+    /**
+     * Approved Explore catalogue placement, or null when the tool must not appear on /tools or mobile APIs.
+     *
+     * @return array{tools: string, hub: string}|null
+     */
+    private function placementFor(Tool $tool): ?array
     {
         $catalog = app(CategoryCatalog::class);
         $dbMap = $catalog->toolCategoryPlacement();
 
         if (isset($dbMap[$tool->slug])) {
-            $toolsSlug = $dbMap[$tool->slug];
+            $toolsSlug = $catalog->canonicalizeSlug($dbMap[$tool->slug]) ?? $dbMap[$tool->slug];
+            $legacy = self::TOOL_PLACEMENT[$tool->slug] ?? null;
+            $hub = $legacy
+                ? ($catalog->canonicalizeSlug($legacy['hub']) ?? $legacy['hub'])
+                : $toolsSlug;
 
             return [
                 'tools' => $toolsSlug,
-                'hub' => $toolsSlug,
+                'hub' => $hub,
             ];
         }
 
         if (isset(self::TOOL_PLACEMENT[$tool->slug])) {
             $legacy = self::TOOL_PLACEMENT[$tool->slug];
+            $toolsSlug = $catalog->canonicalizeSlug($legacy['tools']) ?? $legacy['tools'];
 
             return [
-                'tools' => $legacy['tools'],
-                'hub' => $catalog->canonicalizeSlug($legacy['hub']) ?? $legacy['tools'],
+                'tools' => $toolsSlug,
+                'hub' => $catalog->canonicalizeSlug($legacy['hub']) ?? $toolsSlug,
             ];
         }
 
-        // Unknown tools stay visible under Mental Wellness until mapped explicitly.
-        return [
-            'tools' => 'mental-wellness',
-            'hub' => 'mental-wellness',
-        ];
+        return null;
     }
 
     /**

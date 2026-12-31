@@ -250,6 +250,34 @@ class AdditionalService extends Model
     }
 
     // Helper methods
+    public function isAdminReviewPending(): bool
+    {
+        return $this->admin_status === 'pending';
+    }
+
+    public function isAdminApproved(): bool
+    {
+        return $this->admin_status === 'approved';
+    }
+
+    public function isAdminRejected(): bool
+    {
+        return $this->admin_status === 'rejected';
+    }
+
+    public function customerCanPayOnline(): bool
+    {
+        if (! $this->isAdminApproved() || $this->payment_status === 'paid') {
+            return false;
+        }
+
+        if ($this->negotiation_status === 'user_negotiated') {
+            return false;
+        }
+
+        return true;
+    }
+
     public function canBeNegotiated()
     {
         return $this->negotiation_status === 'none' && 
@@ -481,6 +509,14 @@ class AdditionalService extends Model
 
     public function getStatusTextAttribute()
     {
+        if ($this->admin_status === 'rejected') {
+            return 'Not approved by admin';
+        }
+
+        if ($this->admin_status === 'pending') {
+            return 'Awaiting admin approval';
+        }
+
         if ($this->user_status === 'paid' && $this->consulting_status === 'done' && $this->customer_confirmed_at) {
             return 'Completed';
         }

@@ -5,7 +5,7 @@
         <div class="my-4">
             <a href="{{ route('admin.professional-catalogue-mapping.index') }}" class="text-muted">← Back to mapping list</a>
             <h1 class="page-title fw-medium fs-18 mt-2">{{ $professional->name }}</h1>
-            <p class="text-muted">Specialization: {{ $audit['specialization'] ?? '—' }} · Linked: {{ $audit['linked_service'] ?? '—' }}</p>
+            <p class="text-muted">Registration title: {{ $audit['specialization'] ?? '—' }} · Catalogue hub: {{ $audit['linked_service'] ?? '—' }}</p>
         </div>
 
         @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
@@ -48,15 +48,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label">Consultation offering (bookable)</label>
-                                <select name="consultation_service_id" id="consultation_service_id" class="form-select">
-                                    <option value="">Auto (first in category)</option>
-                                    @foreach($consultationServices as $svc)
-                                        <option value="{{ $svc['id'] }}" @selected((int)($audit['before']['consultation_service_id'] ?? 0) === (int)$svc['id'])>{{ $svc['name'] }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            <p class="text-muted fs-12">Legacy consultation service IDs are assigned automatically when you save (not shown here).</p>
                             <div class="mb-3">
                                 <label class="form-label">{{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }}</label>
                                 <select name="sub_slugs[]" id="sub_slugs" class="form-select" multiple size="8">
@@ -92,7 +84,6 @@
 (function () {
     const hubSel = document.getElementById('category_slug');
     const subSel = document.getElementById('sub_slugs');
-    const svcSel = document.getElementById('consultation_service_id');
     if (!hubSel) return;
     hubSel.addEventListener('change', function () {
         const slug = this.value;
@@ -105,13 +96,6 @@
                     o.value = s.slug;
                     o.textContent = s.name;
                     subSel.appendChild(o);
-                });
-                svcSel.innerHTML = '<option value="">Auto (first in category)</option>';
-                (data.consultation_services || []).forEach(s => {
-                    const o = document.createElement('option');
-                    o.value = s.id;
-                    o.textContent = s.name;
-                    svcSel.appendChild(o);
                 });
             });
     });

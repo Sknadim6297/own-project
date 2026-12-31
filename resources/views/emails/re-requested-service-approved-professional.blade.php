@@ -1,13 +1,13 @@
 @extends('emails.layouts.base')
 
 @section('title', 'Service request approved')
-@section('preheader', 'Your re-requested service was approved by YuktiOne admin.')
+@section('preheader', 'Your re-requested service was approved by '.$brand.' admin.')
 @section('heading', 'Service request approved')
 @section('subtitle', 'The customer has been notified about payment')
 
 @section('content')
     <p style="margin:0 0 16px;">Hello {{ $reRequestedService->professional->name }},</p>
-    <p style="margin:0 0 14px;">Your re-requested service has been approved by the YuktiOne admin team.</p>
+    <p style="margin:0 0 14px;">Your re-requested service has been approved by the {{ $brand }} admin team.</p>
 
     @include('emails.partials.info-card', [
         'title' => 'Request details',

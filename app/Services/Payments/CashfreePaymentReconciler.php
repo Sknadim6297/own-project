@@ -733,6 +733,10 @@ class CashfreePaymentReconciler
                 return $service->id;
             }
 
+            if ($service->admin_status !== 'approved') {
+                throw new RuntimeException('additional_service_not_admin_approved');
+            }
+
             $service->update([
                 'payment_status' => 'paid',
                 'payment_id' => $paymentId,

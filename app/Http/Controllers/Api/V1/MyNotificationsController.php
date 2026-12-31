@@ -18,7 +18,10 @@ class MyNotificationsController extends Controller
 {
     private const TIMEZONE = 'Asia/Kolkata';
 
-    private const TYPES = [AdditionalServiceNotification::class];
+    private const TYPES = [
+        AdditionalServiceNotification::class,
+        \App\Notifications\AppointmentCancelled::class,
+    ];
 
     public function index(Request $request): JsonResponse
     {

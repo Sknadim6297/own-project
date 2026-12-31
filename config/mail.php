@@ -111,7 +111,7 @@ return [
         // Display name defaults to YuktiOne. Do not invent a production sending address here.
         // Set MAIL_FROM_ADDRESS to an authorized YuktiOne-domain mailbox (never a legacy Tazen mailbox).
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', 'YuktiOne'),
+        'name' => env('MAIL_FROM_NAME', env('YUKTIONE_NAME', 'YuktiOne')),
     ],
 
     /*

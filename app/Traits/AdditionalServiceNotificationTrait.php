@@ -125,8 +125,8 @@ trait AdditionalServiceNotificationTrait
                 break;
 
             case 'admin_review_required':
-                // System requires admin review -> notify Admin only
-                $recipients = [$admin];
+                // System requires admin review -> notify all admins with access visibility
+                $recipients = Admin::query()->get()->all();
                 break;
 
             case 'service_completed':

@@ -413,6 +413,20 @@
                                                     <i class="fa fa-eye"></i> View Details
                                                 </a>
                                             </li>
+
+                                            @if($service->admin_status === 'pending')
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li>
+                                                <button type="button" class="dropdown-item text-success approve-service" data-id="{{ $service->id }}">
+                                                    <i class="fa fa-check"></i> Approve
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <button type="button" class="dropdown-item text-danger reject-service" data-id="{{ $service->id }}">
+                                                    <i class="fa fa-times"></i> Reject
+                                                </button>
+                                            </li>
+                                            @endif
                                             
                                             @if($service->consulting_status === 'done' && $service->payment_status === 'paid')
                                             <li><hr class="dropdown-divider"></li>
@@ -707,6 +721,23 @@ $(document).ready(function() {
     @endif
     
     let currentServiceId = null;
+
+    function showBsModal(id) {
+        const el = document.getElementById(id);
+        if (el && window.bootstrap) {
+            bootstrap.Modal.getOrCreateInstance(el).show();
+        }
+    }
+
+    function hideBsModal(id) {
+        const el = document.getElementById(id);
+        if (el && window.bootstrap) {
+            const instance = bootstrap.Modal.getInstance(el);
+            if (instance) {
+                instance.hide();
+            }
+        }
+    }
     
     // Load statistics
     function loadStatistics() {
@@ -778,28 +809,28 @@ $(document).ready(function() {
     // Modal handlers
     $(document).on('click', '.approve-service', function() {
         currentServiceId = $(this).data('id');
-        $('#approveModal').modal('show');
+        showBsModal('approveModal');
     });
     
     $(document).on('click', '.reject-service', function() {
         currentServiceId = $(this).data('id');
-        $('#rejectModal').modal('show');
+        showBsModal('rejectModal');
     });
     
     $(document).on('click', '.modify-price', function() {
         currentServiceId = $(this).data('id');
-        $('#modifyPriceModal').modal('show');
+        showBsModal('modifyPriceModal');
     });
     
     $(document).on('click', '.respond-negotiation', function() {
         currentServiceId = $(this).data('id');
         // You would need to fetch the negotiation details here
-        $('#negotiationResponseModal').modal('show');
+        showBsModal('negotiationResponseModal');
     });
     
     $(document).on('click', '.update-delivery-date', function() {
         currentServiceId = $(this).data('id');
-        $('#deliveryDateModal').modal('show');
+        showBsModal('deliveryDateModal');
     });
     
     $(document).on('click', '.release-payment', function() {
@@ -877,7 +908,7 @@ $(document).ready(function() {
             }
         });
         
-        $('.modal').modal('hide');
+        ['approveModal', 'rejectModal', 'modifyPriceModal', 'negotiationResponseModal', 'deliveryDateModal'].forEach(hideBsModal);
     }
     
 
