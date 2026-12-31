@@ -166,6 +166,15 @@ class ExpertConsultationAccess
             return $query->where('service_id', $service->id)->get();
         }
 
+        $categoryCatalog = app(\App\Services\CategoryCatalog::class);
+        $hubSlug = $categoryCatalog->canonicalHubSlugForOfferingKey((string) ($class['key'] ?? ''));
+        if ($hubSlug && $categoryCatalog->isCatalogueHubSlug($hubSlug)) {
+            $hubService = $categoryCatalog->findBySlug($hubSlug);
+            if ($hubService) {
+                return $query->active()->where('service_id', $hubService->id)->ordered()->get();
+            }
+        }
+
         $hubIds = $this->relatedHubServiceIds($class['category']);
 
         return $query

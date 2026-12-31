@@ -38,13 +38,13 @@ class PrepaidSessionEntitlementService
     /**
      * After customer cancel released timedates (booking row locked in caller transaction optional).
      */
-    public function handleCustomerCancelledBooking(Booking $booking): ?array
+    public function handleCustomerCancelledBooking(Booking $booking, ?string $reason = null): ?array
     {
         if (! $booking->session_plan_purchase_id || ! $this->columnsReady() || ! PrepaidEntitlementPolicy::enabled()) {
             return null;
         }
 
-        return DB::transaction(function () use ($booking) {
+        return DB::transaction(function () use ($booking, $reason) {
             $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->first();
             if (! $locked || ! $locked->session_plan_purchase_id) {
                 return null;
@@ -63,6 +63,10 @@ class PrepaidSessionEntitlementService
             $eligibleRestore = PrepaidEntitlementPolicy::enabled()
                 && PrepaidEntitlementPolicy::isBeforeCutoff($sessionStart);
 
+            $locked->plan_cancel_actor = 'customer';
+            if ($reason !== null && trim($reason) !== '') {
+                $locked->plan_cancel_reason = trim($reason);
+            }
             if ($eligibleRestore) {
                 $locked->plan_entitlement_released_at = now();
                 $locked->plan_cancel_outcome = 'restored';
@@ -253,12 +257,16 @@ class PrepaidSessionEntitlementService
             return null;
         }
 
+        $processedAt = $booking->plan_entitlement_released_at
+            ?? ($booking->plan_cancel_outcome ? $booking->updated_at : null);
+
         return [
             'outcome' => $booking->plan_cancel_outcome,
             'outcome_label' => $this->outcomeLabel((string) $booking->plan_cancel_outcome),
             'actor' => $booking->plan_cancel_actor ?: $booking->plan_no_show_actor,
             'reason' => $booking->plan_cancel_reason,
             'released_at' => optional($booking->plan_entitlement_released_at)->toDateTimeString(),
+            'processed_at' => optional($processedAt)->toDateTimeString(),
             'no_show_at' => optional($booking->plan_no_show_recorded_at)->toDateTimeString(),
             'plan_valid_till' => optional(
                 SessionPlanPurchase::query()->find($booking->session_plan_purchase_id)?->valid_till

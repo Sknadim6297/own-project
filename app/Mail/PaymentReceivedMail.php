@@ -8,6 +8,8 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
+use Illuminate\Mail\Mailables\Address;
 
 class PaymentReceivedMail extends Mailable
 {
@@ -26,8 +28,11 @@ class PaymentReceivedMail extends Mailable
      */
     public function envelope(): Envelope
     {
+        $from = EmailBranding::fromAddress();
+
         return new Envelope(
-            subject: 'Payment Received Mail',
+            subject: EmailBranding::subject('Payment received'),
+            from: $from ? new Address($from, EmailBranding::fromName()) : null,
         );
     }
 

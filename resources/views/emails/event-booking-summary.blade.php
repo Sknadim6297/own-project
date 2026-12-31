@@ -1,13 +1,13 @@
 @extends('emails.layouts.base')
 
 @section('title', 'Event booking confirmed')
-@section('preheader', 'Your YuktiOne event registration is confirmed.')
+@section('preheader', 'Your '.$brand.' event registration is confirmed.')
 @section('heading', 'Event booking confirmed')
 @section('subtitle', 'Your registration details are below')
 
 @section('content')
     <p style="margin:0 0 16px;">Dear {{ $bookingDetails['user_name'] }},</p>
-    <p style="margin:0 0 14px;">Thank you for booking with YuktiOne. Your event registration is confirmed.</p>
+    <p style="margin:0 0 14px;">Thank you for booking with {{ $brand }}. Your event registration is confirmed.</p>
 
     @if (isset($event->image) && $event->image)
         <img src="{{ asset('storage/'.$event->image) }}" alt="{{ $event->heading }}" width="536" style="display:block;width:100%;max-width:536px;height:auto;border-radius:10px;margin:0 0 18px;">

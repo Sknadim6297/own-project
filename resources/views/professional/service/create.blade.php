@@ -34,41 +34,53 @@
                 <div class="form-section space-y-5 border-b border-divider pb-6">
                     <header>
                         <h2 class="text-base font-semibold text-brand-950 sm:text-lg">Service Details</h2>
-                        <p class="mt-1 text-sm text-text-secondary">Your category is limited to the specialization on your registration.</p>
+                        <p class="mt-1 text-sm text-text-secondary">Your {{ \App\Support\Catalogue\YuktiOneTaxonomy::categoryLabel() }} comes from your registration or admin catalogue mapping.</p>
                     </header>
                     <div class="form-grid grid gap-5 md:grid-cols-2">
+                        @if (($requiresCatalogueMapping ?? false) || ! ($matchingServiceId ?? null))
+                            @include('professional.service.partials.catalogue-mapping-required')
+                        @else
                         <div class="form-group space-y-2 md:col-span-2 lg:col-span-1">
-                            <label for="serviceCategory" class="block text-sm font-medium text-text-secondary">
-                                Service Category *
-                                <span class="ml-1 inline-flex rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-800">Based on Your Registration</span>
+                            <label for="expertCategory" class="block text-sm font-medium text-text-secondary">
+                                {{ \App\Support\Catalogue\YuktiOneTaxonomy::categoryLabel() }} *
+                                <span class="ml-1 inline-flex rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-800">
+                                    {{ ($catalogueMappingLocked ?? false) ? 'Admin mapping (locked)' : 'Mapped to your profile' }}
+                                </span>
                             </label>
-                            <select name="serviceId" id="serviceCategory" class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" required>
-                                <option value="">Select Category</option>
-                                @forelse($services as $service)
-                                    <option value="{{ $service->id }}" {{ (isset($matchingServiceId) && $matchingServiceId == $service->id) ? 'selected' : '' }}>{{ $service->name }}</option>
-                                @empty
-                                    <option value="" disabled>No service categories available for your specialization</option>
-                                @endforelse
+                            @php
+                                $hubLabel = app(\App\Services\CategoryCatalog::class)->canonicalHubLabel($mappedHub->slug) ?? $mappedHub->name;
+                            @endphp
+                            <select id="expertCategory" class="form-control w-full rounded-control border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-primary shadow-sm" disabled aria-readonly="true">
+                                <option value="{{ $mappedHub->id }}" selected>{{ $hubLabel }}</option>
                             </select>
-                            <input type="hidden" name="serviceIdBackup" value="{{ $matchingServiceId ?? '' }}">
-                            <span class="muted-note mt-2 block text-sm text-text-muted"><strong>Note:</strong> You can only offer services in your registered specialization: {{ $specialization ?? 'Not specified' }}. If you need to change your specialization, please contact support.</span>
+                            <input type="hidden" name="serviceId" id="serviceOfferingId" value="{{ $matchingServiceId ?? '' }}" required>
+                            <span class="muted-note mt-2 block text-sm text-text-muted">
+                                @if ($catalogueMappingLocked ?? false)
+                                    This mapping is locked by an administrator. Contact support if it needs to change.
+                                @else
+                                    You can only add offerings under this catalogue category. Contact support to change your mapping.
+                                @endif
+                            </span>
                         </div>
+                        @endif
                     </div>
                 </div>
 
+                @if (! ($requiresCatalogueMapping ?? false) && ($matchingServiceId ?? null))
                 <div class="form-section space-y-5 border-b border-divider py-6">
                     <header>
-                        <h2 class="text-base font-semibold text-brand-950 sm:text-lg">Sub-Services</h2>
-                        <p class="mt-1 text-sm text-text-secondary">Optionally select up to two sub-services within your category.</p>
+                        <h2 class="text-base font-semibold text-brand-950 sm:text-lg">{{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }}</h2>
+                        <p class="mt-1 text-sm text-text-secondary">Optionally select up to two {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }} within your category.</p>
                     </header>
                     <div class="form-group space-y-2">
-                        <label for="subServices" class="block text-sm font-medium text-text-secondary">Sub-Services (Optional)</label>
+                        <label for="subServices" class="block text-sm font-medium text-text-secondary">{{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }} (optional)</label>
                         <div id="subServiceContainer" class="sub-service-container grid gap-3 sm:grid-cols-2">
-                            <p class="text-muted rounded-control border border-dashed border-border bg-surface-muted px-4 py-5 text-sm text-text-muted">Please select a service category first to see available sub-services.</p>
+                            <p class="text-muted rounded-control border border-dashed border-border bg-surface-muted px-4 py-5 text-sm text-text-muted">Select a category to load {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }}.</p>
                         </div>
-                        <span class="muted-note mt-2 block text-sm text-text-muted">Select the specific sub-services you offer within your service category.</span>
+                        <span class="muted-note mt-2 block text-sm text-text-muted">Choose the catalogue {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }} you offer.</span>
                     </div>
                 </div>
+                @endif
 
                 <div class="form-section space-y-5 pt-6">
                     <header>
@@ -101,7 +113,7 @@
                         <i class="fas fa-arrow-left" aria-hidden="true"></i>
                         Cancel
                     </a>
-                    <button type="submit" class="btn btn-primary inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-300">
+                    <button type="submit" class="btn btn-primary inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-300" @disabled(($requiresCatalogueMapping ?? false) || ! ($matchingServiceId ?? null))>
                         <i class="fas fa-save" aria-hidden="true"></i>
                         Save Service
                     </button>
@@ -116,29 +128,32 @@
 <script>
 $(document).ready(function() {
     $('#serviceCategory').change(function() {
-        loadSubServices($(this).val());
+        loadSubServices({ serviceId: $(this).val() });
     });
 
-    var serviceId = $('#serviceCategory').val();
-    if (serviceId) {
-        loadSubServices(serviceId);
-    }
+    @if (! ($requiresCatalogueMapping ?? false) && ($matchingServiceId ?? null))
+    loadSubServices({ expertCategoryId: $('#expertCategory').val(), serviceId: $('#serviceOfferingId').val() });
+    @endif
 });
 
-function loadSubServices(serviceId) {
+function loadSubServices({ expertCategoryId = '', serviceId = '' } = {}) {
     const container = $('#subServiceContainer');
+  const emptyPrompt = '<p class="text-muted rounded-control border border-dashed border-border bg-surface-muted px-4 py-5 text-sm text-text-muted">Select a category to load {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }}.</p>';
 
-    if (!serviceId) {
-        container.html('<p class="text-muted rounded-control border border-dashed border-border bg-surface-muted px-4 py-5 text-sm text-text-muted">Please select a service category first to see available sub-services.</p>');
+    if (!expertCategoryId && !serviceId) {
+        container.html(emptyPrompt);
         return;
     }
 
-    container.html('<div class="sub-service-loading flex items-center gap-2 rounded-control border border-border bg-surface-muted px-4 py-5 text-sm text-text-secondary"><i class="fas fa-spinner fa-spin text-brand-primary" aria-hidden="true"></i> Loading sub-services...</div>');
+    container.html('<div class="sub-service-loading flex items-center gap-2 rounded-control border border-border bg-surface-muted px-4 py-5 text-sm text-text-secondary"><i class="fas fa-spinner fa-spin text-brand-primary" aria-hidden="true"></i> Loading {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }}...</div>');
 
     $.ajax({
         url: "{{ route('professional.service.getSubServices') }}",
         type: "GET",
-        data: { service_id: serviceId },
+        data: {
+            expert_category_id: expertCategoryId || undefined,
+            service_id: expertCategoryId ? undefined : serviceId
+        },
         success: function(response) {
             if (response.success && response.subServices.length > 0) {
                 let html = '';
@@ -153,11 +168,12 @@ function loadSubServices(serviceId) {
                 container.html(html);
                 enforceSubServiceLimit(container);
             } else {
-                container.html('<p class="text-muted rounded-control border border-dashed border-border bg-surface-muted px-4 py-5 text-sm text-text-muted">No sub-services available for this category.</p>');
+                container.html('<p class="text-muted rounded-control border border-dashed border-border bg-surface-muted px-4 py-5 text-sm text-text-muted">No {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }} are configured for this category yet.</p>');
             }
         },
         error: function(xhr) {
-            container.html('<p class="text-danger rounded-control border border-error/20 bg-error-surface px-4 py-5 text-sm text-error">Error loading sub-services. Please try again.</p>');
+            const message = xhr.responseJSON?.message;
+            container.html('<p class="text-danger rounded-control border border-error/20 bg-error-surface px-4 py-5 text-sm text-error">' + (message ? message : 'Could not load {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }}. Please try again.') + '</p>');
         }
     });
 }

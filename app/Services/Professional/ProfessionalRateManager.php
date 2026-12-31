@@ -5,6 +5,7 @@ namespace App\Services\Professional;
 use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Rate;
+use App\Services\CategoryCatalog;
 use App\Services\Dashboard\ProfessionalDashboardStats;
 use App\Services\ExpertCategoryRegistry;
 use App\Support\Catalogue\YuktiOneSessionPlans;
@@ -45,15 +46,21 @@ class ProfessionalRateManager
             'rates' => $rates->map(fn (Rate $rate) => $this->present($rate))->values()->all(),
             'session_types' => self::SESSION_TYPES,
             'session_plans' => YuktiOneSessionPlans::all(),
-            'services' => $services->map(fn (ProfessionalService $service) => [
-                'id' => $service->id,
-                'service_id' => $service->service_id,
-                'name' => $service->service?->name ?? $service->service_name,
-                'sub_services' => $service->subServices->map(fn ($sub) => [
-                    'id' => (int) $sub->id,
-                    'name' => (string) $sub->name,
-                ])->values()->all(),
-            ])->values()->all(),
+            'services' => $services->map(function (ProfessionalService $service) use ($professional) {
+                $catalog = app(CategoryCatalog::class);
+                $label = $catalog->displayCategoryLabelForProfessionalService($professional, $service);
+
+                return [
+                    'id' => $service->id,
+                    'service_id' => $service->service_id,
+                    'name' => $label,
+                    'catalogue_category' => $label,
+                    'sub_services' => $service->subServices->map(fn ($sub) => [
+                        'id' => (int) $sub->id,
+                        'name' => (string) $sub->name,
+                    ])->values()->all(),
+                ];
+            })->values()->all(),
             'can_create' => $services->isNotEmpty(),
             'setup' => $this->dashboard->for($professional)['setup'],
             'eligibility' => $this->eligibilitySlice($professional),
@@ -241,14 +248,21 @@ class ProfessionalRateManager
      */
     public function present(Rate $rate): array
     {
+        $rate->loadMissing('professionalService.professional.profile', 'professionalService.service');
+        $catalog = app(CategoryCatalog::class);
+        $categoryLabel = $catalog->displayCategoryLabelForProfessionalService(
+            $rate->professionalService?->professional,
+            $rate->professionalService,
+        );
+
         return [
             'id' => $rate->id,
             'professional_service_id' => $rate->professional_service_id,
             'service_id' => $rate->service_id,
-            'service_name' => $rate->professionalService?->service?->name
-                ?? $rate->professionalService?->service_name
-                ?? $rate->subService?->name
-                ?? 'Service',
+            'catalogue_category' => $categoryLabel,
+            'service_name' => $categoryLabel !== CategoryCatalog::MAPPING_REQUIRED_LABEL
+                ? $categoryLabel
+                : ($rate->subService?->name ?? CategoryCatalog::MAPPING_REQUIRED_LABEL),
             'sub_service_id' => $rate->sub_service_id,
             'sub_service_name' => $rate->subService?->name,
             'session_type' => $rate->session_type,

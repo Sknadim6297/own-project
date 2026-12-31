@@ -9,6 +9,9 @@ use App\Models\ProfessionalService;
 use App\Models\Service;
 use App\Models\SubService;
 use App\Models\Tool;
+use App\Services\CategoryCatalog;
+use App\Support\Catalogue\YuktiOneServiceCatalogue;
+use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -47,6 +50,31 @@ class ServiceController extends Controller
 
         if ($request->filled('explore_tools')) {
             $query->where('show_in_explore_tools', $request->boolean('explore_tools'));
+        }
+
+        if ($request->boolean('bookable')) {
+            $query->bookable();
+        }
+
+        if ($request->input('role') === 'consultation_offering') {
+            $catalogue = app(ExpertConsultationCatalogue::class);
+            $hubSlugs = CategoryCatalog::catalogueHubSlugs();
+            $ids = Service::query()
+                ->when($request->boolean('bookable'), fn ($q) => $q->bookable())
+                ->get()
+                ->filter(function (Service $service) use ($catalogue, $hubSlugs) {
+                    if (in_array((string) $service->slug, $hubSlugs, true)) {
+                        return false;
+                    }
+                    if (in_array((string) $service->slug, YuktiOneServiceCatalogue::LEGACY_HUB_SLUGS_TO_RETIRE, true)) {
+                        return false;
+                    }
+
+                    return $catalogue->classifyService($service)['role'] === 'consultation_offering';
+                })
+                ->pluck('id')
+                ->all();
+            $query->whereIn('id', $ids === [] ? [-1] : $ids);
         }
 
         $services = $query->paginate(20)->withQueryString();

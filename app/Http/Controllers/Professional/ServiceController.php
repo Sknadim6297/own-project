@@ -47,14 +47,24 @@ class ServiceController extends Controller
         }
 
         if ($context['error']) {
-            return redirect()->back()->with('error', $context['error']);
+            return redirect()->route('professional.service.index')->with('error', $context['error']);
         }
 
         $services = $context['services'];
         $specialization = $context['specialization'];
         $matchingServiceId = $context['matchingServiceId'];
+        $mappedHub = $context['mappedHub'];
+        $catalogueMappingLocked = $context['catalogueMappingLocked'];
+        $requiresCatalogueMapping = $context['requiresCatalogueMapping'];
 
-        return view('professional.service.create', compact('services', 'specialization', 'matchingServiceId'));
+        return view('professional.service.create', compact(
+            'services',
+            'specialization',
+            'matchingServiceId',
+            'mappedHub',
+            'catalogueMappingLocked',
+            'requiresCatalogueMapping',
+        ));
     }
 
     /**
@@ -62,17 +72,23 @@ class ServiceController extends Controller
      */
     public function getSubServices(Request $request)
     {
-        $serviceId = $request->get('service_id');
+        $professional = Auth::guard('professional')->user();
+        $expertCategoryId = (int) $request->query('expert_category_id', 0);
+        $serviceId = (int) $request->query('service_id', 0);
 
-        if (! $serviceId) {
+        if ($expertCategoryId <= 0 && $serviceId <= 0) {
             return response()->json([
                 'success' => false,
-                'message' => 'Service ID is required',
+                'message' => 'Category or service id is required',
             ], 400);
         }
 
         try {
-            $subServices = $this->services->subServicesFor(Auth::guard('professional')->user(), (int) $serviceId);
+            if ($expertCategoryId > 0) {
+                $subServices = $this->services->subcategoriesForExpertCategory($professional, $expertCategoryId);
+            } else {
+                $subServices = $this->services->subServicesFor($professional, $serviceId);
+            }
 
             return response()->json([
                 'success' => true,
@@ -124,8 +140,19 @@ class ServiceController extends Controller
 
         $specialization = $context['specialization'];
         $matchingServiceId = $service->service_id ? null : $context['matchingServiceId'];
+        $mappedHub = $context['mappedHub'];
+        $catalogueMappingLocked = $context['catalogueMappingLocked'];
+        $requiresCatalogueMapping = $context['requiresCatalogueMapping'];
 
-        return view('professional.service.edit', compact('service', 'services', 'specialization', 'matchingServiceId'));
+        return view('professional.service.edit', compact(
+            'service',
+            'services',
+            'specialization',
+            'matchingServiceId',
+            'mappedHub',
+            'catalogueMappingLocked',
+            'requiresCatalogueMapping',
+        ));
     }
 
     public function update(Request $request, string $id)

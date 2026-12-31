@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
 
 class PaymentFailureMail extends Mailable
 {
@@ -30,18 +31,19 @@ class PaymentFailureMail extends Mailable
      */
     public function build()
     {
-        $subject = $this->recipientType === 'professional' 
-            ? 'Payment Failed - Customer Booking Alert' 
-            : 'Payment Failure Alert - Admin Dashboard';
+        $bookingType = $this->paymentData['booking_type'] ?? '';
+        $isAppointment = $bookingType === 'appointment' || isset($this->paymentData['service_name']);
 
-        return $this->subject($subject)
-                    ->view('emails.payment-failure')
-                    ->with([
-                        'paymentData' => $this->paymentData,
-                        'userDetails' => $this->userDetails,
-                        'recipientType' => $this->recipientType,
-                        'isAppointment' => $this->paymentData['booking_type'] === 'appointment',
-                        'isEvent' => $this->paymentData['booking_type'] === 'event'
-                    ]);
+        return EmailBranding::applyFrom(
+            $this->subject(EmailBranding::paymentFailureSubject($this->recipientType))
+                ->view('emails.payment-failure')
+                ->with([
+                    'paymentData' => $this->paymentData,
+                    'userDetails' => $this->userDetails,
+                    'recipientType' => $this->recipientType,
+                    'isAppointment' => $isAppointment,
+                    'isEvent' => ! $isAppointment,
+                ])
+        );
     }
 }

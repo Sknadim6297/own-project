@@ -482,12 +482,6 @@ class ExpertBookingController extends Controller
         $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
 
         $today = Carbon::today(ExpertBookingCatalog::SLOT_TIMEZONE)->toDateString();
-        $upcoming = $row->timedates->filter(
-            fn ($timedate) => $timedate->date >= $today && ! BookingTimedate::isReleasedStatus($timedate->status)
-        );
-        if ($upcoming->isEmpty()) {
-            return response()->json(['status' => 'error', 'message' => 'No upcoming appointment to cancel.'], 404);
-        }
 
         if ($request->filled('reason')) {
             Log::info('API customer cancelled booking', [
@@ -499,6 +493,18 @@ class ExpertBookingController extends Controller
 
         $coordinator = app(\App\Services\Booking\ConsultationCancellationCoordinator::class);
         $result = $coordinator->cancelUpcoming($row, $today, $request->input('reason'));
+
+        if ($result['duplicate'] ?? false) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This appointment was already cancelled.',
+                'entitlement' => $result['entitlement'],
+            ], 409);
+        }
+
+        if (($result['released_slots'] ?? 0) < 1) {
+            return response()->json(['status' => 'error', 'message' => 'No upcoming appointment to cancel.'], 404);
+        }
         $message = 'Appointment cancelled successfully.';
         if (($result['entitlement']['outcome'] ?? null) === 'restored') {
             $message = 'Appointment cancelled. This session was returned to your prepaid plan. No refund is issued.';

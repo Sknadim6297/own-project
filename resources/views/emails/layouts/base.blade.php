@@ -1,8 +1,9 @@
 @php
-    $brand = $brand ?? config('yuktione.name', 'YuktiOne');
-    $brandUrl = $brandUrl ?? 'https://yuktione.in';
-    $supportEmail = $supportEmail ?? config('yuktione.email', 'info@yuktione.in');
-    $logoUrl = $logoUrl ?? asset('frontend/assets/Yuktione_logo.png');
+    $layoutBrand = \App\Support\EmailBranding::layoutVariables();
+    $brand = $brand ?? $layoutBrand['brand'];
+    $brandUrl = $brandUrl ?? $layoutBrand['brandUrl'];
+    $supportEmail = $supportEmail ?? $layoutBrand['supportEmail'];
+    $logoUrl = $logoUrl ?? $layoutBrand['logoUrl'];
     $pageTitle = trim($__env->yieldContent('title', $brand));
     $preheader = trim($__env->yieldContent('preheader', ''));
     $authEmailTheme = trim($__env->yieldContent('emailBrandTheme', '')) === 'yuktione';

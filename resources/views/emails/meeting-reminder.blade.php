@@ -1,7 +1,6 @@
 @extends('emails.layouts.base')
 
 @php
-    $brand = config('yuktione.name', 'YuktiOne');
     $tz = config('meetings.timezone', 'Asia/Kolkata');
     $sessionDate = \Carbon\Carbon::parse($timedate->date)->timezone($tz)->format('D, j M Y');
     $lead = $offsetMinutes >= 1440 ? 'in about 24 hours' : 'in about 1 hour';

@@ -196,16 +196,16 @@
                         <select id="expert_category_id" name="expert_category_id" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="expert_category_id-error" required>
                             <option value="">Select a category</option>
                             @foreach(($expertCategories ?? []) as $category)
-                                <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                <option value="{{ $category->id }}">{{ app(\App\Services\CategoryCatalog::class)->canonicalHubLabel($category->slug) ?? $category->name }}</option>
                             @endforeach
                         </select>
                         <p id="expert_category_id-error" class="hidden text-xs text-error" data-error-for="expert_category_id"></p>
                     </div>
 
                     <div class="space-y-1.5">
-                        <label for="consultation_service_id" class="block text-xs font-medium">Professional type</label>
+                        <label for="consultation_service_id" class="block text-xs font-medium">{{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoryLabel() }}</label>
                         <select id="consultation_service_id" name="consultation_service_id" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="consultation_service_id-error" required disabled>
-                            <option value="">Select category first</option>
+                            <option value="">Select a main category first</option>
                         </select>
                         <p id="consultation_service_id-error" class="hidden text-xs text-error" data-error-for="consultation_service_id"></p>
                     </div>

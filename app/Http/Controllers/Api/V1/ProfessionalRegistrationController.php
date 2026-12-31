@@ -23,11 +23,11 @@ class ProfessionalRegistrationController extends Controller
 {
     public function options(): JsonResponse
     {
-        $categories = app(CategoryCatalog::class)->registrationHubs();
+        $catalog = app(CategoryCatalog::class);
 
         return response()->json([
             'status' => 'success',
-            'expert_categories' => $categories->values(),
+            'expert_categories' => $catalog->catalogueHubOptionsForUi(),
             'experience_options' => ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS,
             'cities' => ProfessionalRegistrationCatalog::cities(),
             'city_other' => ProfessionalRegistrationCatalog::CITY_OTHER,

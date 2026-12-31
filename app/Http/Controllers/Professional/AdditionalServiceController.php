@@ -252,8 +252,19 @@ class AdditionalServiceController extends Controller
             $additionalService->sgst = $sgst;
             $additionalService->igst = 0.00; // Usually 0 for intrastate
             $additionalService->total_price = $totalPrice;
-            
+            $additionalService->admin_status = 'pending';
+            $additionalService->professional_status = 'pending';
+            $additionalService->user_status = 'pending';
+            $additionalService->consulting_status = 'pending';
+            $additionalService->payment_status = 'pending';
+
             $additionalService->save();
+
+            $this->sendNotificationWithLogging(
+                $additionalService,
+                'admin_review_required',
+                "Additional service '{$additionalService->service_name}' is pending admin approval before the customer can pay.",
+            );
 
             // Send enhanced notifications using the trait
             $this->sendNotificationWithLogging(

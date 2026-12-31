@@ -4,6 +4,7 @@
 namespace App\Mail;
 
 use App\Models\Professional;
+use App\Support\EmailBranding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
@@ -40,8 +41,12 @@ class ProfessionalApproved extends Mailable
         $name = trim((string) $this->professional->name);
         $firstName = preg_split('/\s+/u', $name, 2)[0] ?: 'there';
 
-        return $this->view('emails.approved')
-            ->with(compact('firstName', 'profileTitle', 'category'))
-            ->subject("Congratulations – your {$profileTitle} profile is approved @YuktiOne. Complete your profile to go live");
+        $subjectTitle = "Your {$profileTitle} profile is approved — complete your profile to go live";
+
+        return EmailBranding::applyFrom(
+            $this->view('emails.approved')
+                ->with(compact('firstName', 'profileTitle', 'category'))
+                ->subject(EmailBranding::subject($subjectTitle))
+        );
     }
 }

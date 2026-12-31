@@ -109,6 +109,7 @@
 
 @section('content')
 @php
+    $cancelPolicy = \App\Support\Booking\PrepaidEntitlementPolicy::copy();
     $hasActiveFilters = request()->filled('search_name')
         || (request()->filled('service') && request('service') !== 'all')
         || (request()->filled('plan_type') && request('plan_type') !== 'all')
@@ -256,6 +257,8 @@
                                 $upcomingTimedate = $booking->timedates->first();
                                 $rescheduleEnabled = $booking->reschedule_count < $booking->max_reschedules_allowed;
                                 $remainingReschedules = $booking->max_reschedules_allowed - $booking->reschedule_count;
+                                $canCancelUpcoming = $upcomingTimedate
+                                    && ! \App\Models\BookingTimedate::isReleasedStatus($upcomingTimedate->status);
                             @endphp
 
                             @if($upcomingTimedate)
@@ -321,15 +324,24 @@
                                         @endif
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4">
-                                        @if($rescheduleEnabled)
-                                            <button type="button" class="reschedule-btn inline-flex min-h-9 items-center gap-2 rounded-control border border-border bg-surface px-3 text-xs font-semibold text-text-primary hover:bg-surface-muted"
-                                                data-booking-id="{{ $booking->id }}" title="Reschedule appointment ({{ $remainingReschedules }} remaining)">
-                                                <x-tazen-v2.panel.icon name="calendar" class="size-4 text-brand-primary" />
-                                                Reschedule
-                                            </button>
-                                        @else
-                                            <span class="text-xs text-text-muted" title="Maximum reschedules reached">Limit reached</span>
-                                        @endif
+                                        <div class="flex flex-col gap-2">
+                                            @if($canCancelUpcoming)
+                                                <button type="button" class="cancel-appointment-btn inline-flex min-h-9 items-center gap-2 rounded-control border border-error/40 bg-error-surface px-3 text-xs font-semibold text-error hover:bg-error/10"
+                                                    data-booking-id="{{ $booking->id }}"
+                                                    data-prepaid="{{ $booking->session_plan_purchase_id ? '1' : '0' }}">
+                                                    Cancel appointment
+                                                </button>
+                                            @endif
+                                            @if($rescheduleEnabled)
+                                                <button type="button" class="reschedule-btn inline-flex min-h-9 items-center gap-2 rounded-control border border-border bg-surface px-3 text-xs font-semibold text-text-primary hover:bg-surface-muted"
+                                                    data-booking-id="{{ $booking->id }}" title="Reschedule appointment ({{ $remainingReschedules }} remaining)">
+                                                    <x-tazen-v2.panel.icon name="calendar" class="size-4 text-brand-primary" />
+                                                    Reschedule
+                                                </button>
+                                            @elseif(!$canCancelUpcoming)
+                                                <span class="text-xs text-text-muted" title="Maximum reschedules reached">Limit reached</span>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endif
@@ -371,6 +383,25 @@
 </div>
 
 <!-- Custom Reschedule Modal -->
+<div id="cancelAppointmentModal" class="custom-modal fixed inset-0 z-50 overflow-y-auto bg-brand-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-title">
+    <div class="custom-modal-content mx-auto mt-8 w-full max-w-lg rounded-panel border border-border bg-surface shadow-popover">
+        <div class="flex items-center justify-between border-b border-divider px-5 py-4">
+            <h2 id="cancel-modal-title" class="font-display text-card-title font-semibold text-brand-secondary">Cancel appointment</h2>
+            <button type="button" class="inline-flex size-10 items-center justify-center rounded-control text-text-secondary hover:bg-surface-muted" onclick="closeModal('cancelAppointmentModal')" aria-label="Close cancel dialog">&times;</button>
+        </div>
+        <div class="space-y-4 px-5 py-4 text-sm text-text-secondary">
+            <p id="cancelPolicyLead">{{ $cancelPolicy['cancel'] }}</p>
+            <p class="text-xs text-text-muted">{{ $cancelPolicy['lead'] }}</p>
+            <label for="cancelReason" class="block text-sm font-semibold text-text-primary">Reason (optional)</label>
+            <textarea id="cancelReason" rows="3" class="w-full rounded-control border border-border px-3 py-2 text-sm" placeholder="Tell us why you are cancelling"></textarea>
+        </div>
+        <footer class="flex justify-end gap-3 border-t border-divider px-5 py-4">
+            <button type="button" class="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-surface px-4 text-sm font-semibold text-text-primary hover:bg-surface-muted" onclick="closeModal('cancelAppointmentModal')">Keep appointment</button>
+            <button type="button" id="confirmCancelAppointmentBtn" class="inline-flex min-h-10 items-center justify-center rounded-control border border-error bg-error px-4 text-sm font-semibold text-white hover:opacity-90">Confirm cancellation</button>
+        </footer>
+    </div>
+</div>
+
 <div id="rescheduleModal" class="custom-modal fixed inset-0 z-50 overflow-y-auto bg-brand-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="reschedule-modal-title">
     <div class="custom-modal-content mx-auto my-6 w-full max-w-2xl overflow-hidden rounded-panel border border-border bg-surface shadow-popover">
         <div class="flex items-center justify-between border-b border-divider px-5 py-4">
@@ -573,6 +604,59 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentCalendarDate = new Date();
     let professionalAvailabilityData = [];
     let existingBookings = {};
+
+    let cancelBookingId = null;
+
+    document.querySelectorAll('.cancel-appointment-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            cancelBookingId = this.dataset.bookingId;
+            document.getElementById('cancelReason').value = '';
+            openModal('cancelAppointmentModal');
+        });
+    });
+
+    document.getElementById('confirmCancelAppointmentBtn').addEventListener('click', function () {
+        if (!cancelBookingId) {
+            toastr.error('No appointment selected');
+            return;
+        }
+        const btn = this;
+        const reason = document.getElementById('cancelReason').value.trim();
+        btn.disabled = true;
+        btn.textContent = 'Cancelling…';
+
+        fetch('{{ route('user.upcoming-appointment.cancel') }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({ booking_id: cancelBookingId, reason: reason || null }),
+        })
+            .then(async (response) => {
+                const data = await response.json().catch(() => ({}));
+                return { response, data };
+            })
+            .then(({ response, data }) => {
+                if (response.status === 409) {
+                    toastr.warning(data.message || 'This appointment was already cancelled.');
+                    return;
+                }
+                if (!response.ok || !data.success) {
+                    toastr.error(data.message || 'Could not cancel appointment');
+                    return;
+                }
+                toastr.success(data.message || 'Appointment cancelled');
+                closeModal('cancelAppointmentModal');
+                setTimeout(() => window.location.reload(), 1500);
+            })
+            .catch(() => toastr.error('Error canceling appointment'))
+            .finally(() => {
+                btn.disabled = false;
+                btn.textContent = 'Confirm cancellation';
+            });
+    });
 
     // Handle reschedule button click
     document.querySelectorAll('.reschedule-btn').forEach(btn => {

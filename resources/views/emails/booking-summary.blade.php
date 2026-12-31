@@ -1,13 +1,13 @@
 @extends('emails.layouts.base')
 
 @section('title', 'Booking confirmed')
-@section('preheader', 'Your YuktiOne appointment is confirmed.')
+@section('preheader', 'Your '.$brand.' appointment is confirmed.')
 @section('heading', 'Booking confirmed')
 @section('subtitle', 'Your appointment has been successfully scheduled')
 
 @section('content')
     <p style="margin:0 0 16px;">Dear {{ $booking->customer_name }},</p>
-    <p style="margin:0 0 14px;">Thank you for choosing YuktiOne. Your appointment is confirmed. Here are the details:</p>
+    <p style="margin:0 0 14px;">Thank you for choosing {{ $brand }}. Your appointment is confirmed. Here are the details:</p>
 
     @include('emails.partials.info-card', [
         'title' => 'Appointment',

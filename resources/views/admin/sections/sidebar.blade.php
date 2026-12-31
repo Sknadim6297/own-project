@@ -514,7 +514,7 @@
                             <li class="slide"><a href="{{ route('admin.tools.index') }}" class="side-menu__item">All Tools</a></li>
                             @endif
                             @if($isMenuAccessible('tools.categories'))
-                            <li class="slide"><a href="{{ route('admin.tool-categories.index') }}" class="side-menu__item">Tool Categories</a></li>
+                            <li class="slide"><a href="{{ route('admin.tool-categories.index') }}" class="side-menu__item">Tool registry categories</a></li>
                             @endif
                             @if($isMenuAccessible('tools.settings'))
                             <li class="slide"><a href="{{ route('admin.tool-settings.edit') }}" class="side-menu__item">Tool Settings</a></li>

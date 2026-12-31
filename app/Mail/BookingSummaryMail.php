@@ -11,6 +11,8 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
+use Illuminate\Mail\Mailables\Address;
 
 class BookingSummaryMail extends Mailable
 {
@@ -42,14 +44,11 @@ class BookingSummaryMail extends Mailable
      */
     public function envelope(): Envelope
     {
-        $subject = match($this->emailType) {
-            'professional' => 'New Booking Received - YuktiOne',
-            'admin' => 'New Booking Alert - YuktiOne Admin',
-            default => 'Your Booking Confirmation - YuktiOne'
-        };
+        $from = EmailBranding::fromAddress();
 
         return new Envelope(
-            subject: $subject,
+            subject: EmailBranding::bookingSummarySubject($this->emailType),
+            from: $from ? new Address($from, EmailBranding::fromName()) : null,
         );
     }
 

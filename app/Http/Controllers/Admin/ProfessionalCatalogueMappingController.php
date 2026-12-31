@@ -3,12 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\ExpertCategory;
 use App\Models\Professional;
-use App\Models\Service;
 use App\Services\Catalogue\ProfessionalCatalogueMappingService;
-use App\Services\ExpertCategoryRegistry;
-use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -55,14 +51,11 @@ class ProfessionalCatalogueMappingController extends Controller
         $hubs = $mapping->hubOptions();
         $selectedHub = (string) ($audit['before']['category_slug'] ?? $audit['after']['category_slug'] ?? '');
         $subcategories = $selectedHub !== '' ? $mapping->catalogueSubcategoriesForHub($selectedHub) : collect();
-        $consultationServices = $this->consultationOptionsForHub($selectedHub);
-
         return view('admin.professional-catalogue-mapping.edit', [
             'professional' => $professional,
             'audit' => $audit,
             'hubs' => $hubs,
             'subcategories' => $subcategories,
-            'consultationServices' => $consultationServices,
         ]);
     }
 
@@ -76,7 +69,6 @@ class ProfessionalCatalogueMappingController extends Controller
                 'name' => $s->name,
                 'slug' => $s->slug,
             ])->values(),
-            'consultation_services' => $this->consultationOptionsForHub($slug),
         ]);
     }
 
@@ -86,7 +78,6 @@ class ProfessionalCatalogueMappingController extends Controller
             'category_slug' => 'required|string|max:160',
             'sub_slugs' => 'nullable|array',
             'sub_slugs.*' => 'string|max:160',
-            'consultation_service_id' => 'nullable|integer|exists:services,id',
             'lock' => 'nullable|boolean',
         ]);
 
@@ -94,7 +85,7 @@ class ProfessionalCatalogueMappingController extends Controller
             $professional,
             $data['category_slug'],
             array_values(array_filter((array) ($data['sub_slugs'] ?? []))),
-            isset($data['consultation_service_id']) ? (int) $data['consultation_service_id'] : null,
+            null,
             $request->boolean('lock')
         );
 
@@ -129,28 +120,4 @@ class ProfessionalCatalogueMappingController extends Controller
         );
     }
 
-    /**
-     * @return list<array{id: int, name: string}>
-     */
-    private function consultationOptionsForHub(string $hubSlug): array
-    {
-        if ($hubSlug === '') {
-            return [];
-        }
-        $ids = app(ExpertCategoryRegistry::class)->bookableServiceIdsForSlug($hubSlug);
-        if ($ids === []) {
-            return [];
-        }
-        $catalogue = app(ExpertConsultationCatalogue::class);
-
-        return Service::query()
-            ->bookable()
-            ->whereIn('id', $ids)
-            ->orderBy('name')
-            ->get()
-            ->filter(fn (Service $s) => $catalogue->classifyService($s)['role'] === 'consultation_offering')
-            ->map(fn (Service $s) => ['id' => $s->id, 'name' => $s->name])
-            ->values()
-            ->all();
-    }
 }

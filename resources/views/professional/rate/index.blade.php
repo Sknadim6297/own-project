@@ -99,22 +99,11 @@
                     $firstRate = $serviceRates->first();
                     $serviceName = null;
 
-                    if ($firstRate && $firstRate->professionalService) {
-                        if ($firstRate->professionalService->service) {
-                            $serviceName = $firstRate->professionalService->service->name;
-                        } elseif ($firstRate->professionalService->service_name) {
-                            $serviceName = $firstRate->professionalService->service_name;
-                        }
-                    }
-
-                    if (!$serviceName && $firstRate && $firstRate->subService) {
-                        $subServiceModel = $firstRate->subService;
-                        if ($subServiceModel && $subServiceModel->service_id) {
-                            $serviceFromSubService = \App\Models\Service::find($subServiceModel->service_id);
-                            if ($serviceFromSubService) {
-                                $serviceName = $serviceFromSubService->name;
-                            }
-                        }
+                    if ($firstRate?->professionalService) {
+                        $serviceName = app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService(
+                            auth('professional')->user(),
+                            $firstRate->professionalService,
+                        );
                     }
 
                     if (!$serviceName) {

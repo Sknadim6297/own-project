@@ -17,6 +17,8 @@ use App\Mail\ProfessionalDeactivated;
 use Illuminate\Support\Facades\DB;
 use App\Services\Professional\ProfessionalDocumentAccess;
 use App\Support\Catalogue\YuktiOneSessionPlans;
+use App\Services\ExploreCatalog;
+use App\Support\Admin\AdminProfessionalServiceOffered;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -27,31 +29,17 @@ class ManageProfessionalController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(Request $request)
+    public function index(Request $request, AdminProfessionalServiceOffered $serviceOfferedCatalog)
     {
-        // Get specializations for filtering dropdown
-        $rawSpecializations = DB::table('profiles')
-            ->select('specialization')
-            ->whereNotNull('specialization')
-            ->distinct()
-            ->get()
-            ->pluck('specialization');
-
-        // Clean and normalize specializations (dedupe variants like psychologist/psychologists)
-        $specializations = $rawSpecializations
-            ->map(fn($spec) => $this->normalizeSpecialization($spec))
-            ->filter(function($spec) {
-                // Remove very long entries (likely concatenated descriptions)
-                return $spec !== '' && strlen($spec) < 50;
-            })
-            ->unique()
-            ->sort()
+        $specializations = collect($serviceOfferedCatalog->filterOptions())
+            ->push(AdminProfessionalServiceOffered::FILTER_MAPPING_REQUIRED)
             ->values();
 
         // Build base query with filters
         $query = Professional::with([
-            'professionalServices.service', 
-            'profile',
+            'professionalServices.service',
+            'professionalServices.subServices',
+            'profile.expertCategory',
             // Commented out subscription/plan module
             // 'planPurchases' => function($q) {
             //     $q->where('payment_status', 'success')
@@ -80,23 +68,8 @@ class ManageProfessionalController extends Controller
             $query->whereBetween('created_at', [$startDate, $endDate]);
         }
         
-        // Filter by specialization if selected
-        if ($request->has('specialization') && $request->specialization) {
-            $normalizedSpec = $this->normalizeSpecialization($request->specialization);
-            $variants = $this->getSpecializationVariants($normalizedSpec);
-
-            $query->whereHas('profile', function($q) use ($normalizedSpec, $variants) {
-                $q->where(function($inner) use ($normalizedSpec, $variants) {
-                    // Match normalized specialization and known variants (handles psychologist/psychologists)
-                    $inner->whereRaw('LOWER(specialization) = ?', [strtolower($normalizedSpec)]);
-                    foreach ($variants as $variant) {
-                        if (strtolower($variant) === strtolower($normalizedSpec)) {
-                            continue;
-                        }
-                        $inner->orWhereRaw('LOWER(specialization) = ?', [strtolower($variant)]);
-                    }
-                });
-            });
+        if ($request->filled('specialization')) {
+            $serviceOfferedCatalog->applyServiceFilter($query, (string) $request->specialization);
         }
         
         // Filter by status if selected
@@ -132,8 +105,11 @@ class ManageProfessionalController extends Controller
         if ($request->ajax()) {
             if ($shouldPaginate) {
                 $paginated = $professionals->paginate(20);
+                $payload = $paginated->toArray();
+                $payload['data'] = $this->attachServiceOfferedToRows($payload['data'], $serviceOfferedCatalog);
+
                 return response()->json([
-                    'professionals' => $paginated->toArray(),
+                    'professionals' => $payload,
                     'pagination' => $paginated->appends($request->query())->links()->render(),
                     'totalCount' => $totalCount,
                     'filteredService' => $request->specialization ?? null,
@@ -142,15 +118,17 @@ class ManageProfessionalController extends Controller
             } else {
                 // Return all results without pagination when filter is active
                 $allProfessionals = $professionals->get();
+                $rows = $this->attachServiceOfferedToRows($allProfessionals->toArray(), $serviceOfferedCatalog);
+
                 return response()->json([
                     'professionals' => [
-                        'data' => $allProfessionals->toArray(),
+                        'data' => $rows,
                         'current_page' => 1,
                         'last_page' => 1,
                         'per_page' => $allProfessionals->count(),
                         'total' => $allProfessionals->count(),
                     ],
-                    'pagination' => '', // No pagination needed
+                    'pagination' => '',
                     'totalCount' => $totalCount,
                     'filteredService' => $request->specialization ?? null,
                     'filteredStatus' => $request->status ?? null,
@@ -187,12 +165,60 @@ class ManageProfessionalController extends Controller
             }
         }
         
-        // Return the view for initial page load
+        $serviceOfferedSummaries = $this->buildServiceOfferedSummaries($professionals, $serviceOfferedCatalog);
+
         return view('admin.manage-professional.index', compact(
-            'professionals', 
+            'professionals',
             'specializations',
-            'totalCount'
+            'totalCount',
+            'serviceOfferedSummaries',
         ));
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, Professional>|\Illuminate\Pagination\LengthAwarePaginator<int, Professional>  $professionals
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildServiceOfferedSummaries($professionals, AdminProfessionalServiceOffered $serviceOfferedCatalog): array
+    {
+        $items = $professionals instanceof \Illuminate\Pagination\LengthAwarePaginator
+            ? $professionals->items()
+            : $professionals;
+
+        $summaries = [];
+        foreach ($items as $professional) {
+            $summaries[$professional->id] = $serviceOfferedCatalog->summarize($professional);
+        }
+
+        return $summaries;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function attachServiceOfferedToRows(array $rows, AdminProfessionalServiceOffered $serviceOfferedCatalog): array
+    {
+        $ids = collect($rows)->pluck('id')->filter()->all();
+        if ($ids === []) {
+            return $rows;
+        }
+
+        $loaded = Professional::query()
+            ->with(['profile.expertCategory', 'professionalServices.service', 'professionalServices.subServices'])
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        foreach ($rows as &$row) {
+            $professional = $loaded->get($row['id'] ?? 0);
+            $row['service_offered'] = $professional
+                ? $serviceOfferedCatalog->summarize($professional)
+                : null;
+        }
+        unset($row);
+
+        return $rows;
     }
 
     /**
@@ -226,7 +252,7 @@ class ManageProfessionalController extends Controller
                         $professional->name,
                         $professional->email,
                         $professional->phone,
-                        $professional->profile ? $professional->profile->specialization : 'Not specified',
+                        app(AdminProfessionalServiceOffered::class)->summarize($professional)['primary'],
                         $professional->profile ? $professional->profile->experience : 'Not specified',
                         $professional->profile ? $professional->profile->address : 'Not specified',
                         $professional->profile ? $professional->profile->starting_price : 'Not specified',
@@ -335,7 +361,7 @@ class ManageProfessionalController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(string $id, ExploreCatalog $catalog)
     {
         $professional = Professional::findOrFail($id);
         
@@ -352,7 +378,27 @@ class ManageProfessionalController extends Controller
         $services = ProfessionalService::where('professional_id', $id)->with(['professional', 'service'])->get();
         $rates = Rate::where('professional_id', $id)->with('professional')->get();
 
-        return view('admin.manage-professional.show', compact('professional', 'profiles', 'availabilities', 'services', 'rates'));
+        $profileDisplayStartingPrices = $profiles->mapWithKeys(
+            fn (Profile $profile) => [
+                $profile->id => $catalog->profileDisplayStartingPrice($profile->starting_price, $rates),
+            ]
+        );
+
+        $serviceOffered = app(AdminProfessionalServiceOffered::class)->summarize($professional->load([
+            'profile',
+            'professionalServices.service',
+            'professionalServices.subServices',
+        ]));
+
+        return view('admin.manage-professional.show', compact(
+            'professional',
+            'profiles',
+            'availabilities',
+            'services',
+            'rates',
+            'profileDisplayStartingPrices',
+            'serviceOffered',
+        ));
     }
 
     /**
@@ -771,10 +817,22 @@ class ManageProfessionalController extends Controller
      */
     public function manageServices($professionalId)
     {
-        $professional = Professional::findOrFail($professionalId);
+        $professional = Professional::with('profile')->findOrFail($professionalId);
         $services = ProfessionalService::where('professional_id', $professionalId)->with(['service', 'subServices'])->get();
-        
-        return view('admin.manage-professional.services', compact('professional', 'services'));
+        $catalog = app(\App\Services\CategoryCatalog::class);
+        $mappedHub = $catalog->resolveCatalogueHubForProfessional($professional);
+        $catalogueHubLabel = $catalog->categoryLabelForHub($mappedHub);
+        $bookableOfferingId = $mappedHub
+            ? $catalog->primaryBookableOfferingForHub($mappedHub->slug)?->id
+            : null;
+
+        return view('admin.manage-professional.services', compact(
+            'professional',
+            'services',
+            'mappedHub',
+            'catalogueHubLabel',
+            'bookableOfferingId',
+        ));
     }
 
     /**

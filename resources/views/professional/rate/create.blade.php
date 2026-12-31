@@ -39,10 +39,16 @@
                     @csrf
 
                     @if($professionalServices && count($professionalServices) > 0)
-                        @php $currentService = $professionalServices[0]; @endphp
+                        @php
+                            $currentService = $professionalServices[0];
+                            $rateCatalogueLabel = app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService(
+                                auth('professional')->user(),
+                                $currentService,
+                            );
+                        @endphp
                         <div class="info-card rounded-panel border border-brand-200 bg-brand-50/60 p-5">
                             <div class="info-card__header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <h3 class="text-base font-semibold text-brand-950">{{ $currentService->service_name }}</h3>
+                                <h3 class="text-base font-semibold text-brand-950">{{ $rateCatalogueLabel }}</h3>
                                 <span class="info-badge inline-flex items-center gap-1.5 rounded-full bg-success-surface px-3 py-1 text-xs font-semibold text-success">
                                     <i class="fas fa-briefcase" aria-hidden="true"></i>
                                     Active Service
@@ -53,7 +59,7 @@
                             <div class="info-grid mt-4 grid gap-5 md:grid-cols-2">
                                 <div class="info-field space-y-2">
                                     <label class="block text-sm font-medium text-text-secondary">Your Service</label>
-                                    <input type="text" class="form-control info-input w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" value="{{ $currentService->service_name }}" readonly>
+                                    <input type="text" class="form-control info-input w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" value="{{ $rateCatalogueLabel }}" readonly>
                                     <input type="hidden" id="serviceId" value="{{ $currentService->id }}">
                                     <span class="small-note mt-2 block text-xs leading-5 text-text-muted">This field is locked to the primary service linked to your professional profile.</span>
                                 </div>
@@ -128,8 +134,17 @@
 @endsection
 
 @section('scripts')
+@php
+    $rateCatalogueLabelScript = ($professionalServices && count($professionalServices) > 0)
+        ? app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService(
+            auth('professional')->user(),
+            $professionalServices[0],
+        )
+        : '';
+@endphp
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    const catalogueCategoryLabel = @json($rateCatalogueLabelScript);
     const sessionPlans = @json(\App\Support\Catalogue\YuktiOneSessionPlans::all());
     const sessionTypes = sessionPlans.map(plan => plan.name);
     const planSessions = Object.fromEntries(sessionPlans.map(plan => [plan.name, plan.sessions]));
@@ -317,7 +332,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         newRow.innerHTML = `
             <td data-label="Service" class="border-b border-divider px-4 py-3 align-top">
-                <input type="text" class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" value="${currentService.service_name}" readonly>
+                <input type="text" class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" value="${catalogueCategoryLabel}" readonly>
             </td>
             <td data-label="Session Type" class="border-b border-divider px-4 py-3 align-top">
                 <select class="form-control session-type w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" name="service_rates[${serviceRateCounter}][session_type]" >

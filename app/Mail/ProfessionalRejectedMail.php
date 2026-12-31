@@ -6,6 +6,7 @@ use App\Models\Professional;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
 
 class ProfessionalRejectedMail extends Mailable
 {
@@ -22,7 +23,9 @@ class ProfessionalRejectedMail extends Mailable
 
     public function build()
     {
-        return $this->subject('Your Application Has Been Rejected')
-            ->view('emails.professional_rejected');
+        return EmailBranding::applyFrom(
+            $this->subject(EmailBranding::subject('Professional application update'))
+                ->view('emails.professional_rejected')
+        );
     }
 }

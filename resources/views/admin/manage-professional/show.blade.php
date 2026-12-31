@@ -2,102 +2,38 @@
 @section('styles')
 <style>
     :root {
-        --primary: #4f46e5;
-        --primary-light: #818cf8;
-        --secondary: #06b6d4;
-        --accent: #f59e0b;
-        --success: #10b981;
-        --warning: #f59e0b;
-        --danger: #ef4444;
-        --dark: #1f2937;
-        --gray-50: #f9fafb;
-        --gray-100: #f3f4f6;
-        --gray-200: #e5e7eb;
+        --primary: #142B4D;
+        --primary-light: #2a4570;
+        --accent: #8A0F4D;
+        --secondary: #36877F;
+        --success: #1f8a4c;
+        --warning: #b45309;
+        --danger: #c0392b;
+        --dark: #1a1a22;
+        --gray-50: #f7f8fa;
+        --gray-100: #eef0f3;
+        --gray-200: #e6e8ec;
         --gray-300: #d1d5db;
         --gray-400: #9ca3af;
         --gray-500: #6b7280;
         --gray-600: #4b5563;
         --gray-700: #374151;
-        --gray-800: #1f2937;
+        --gray-800: #142B4D;
         --white: #ffffff;
-        --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-        --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-        --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        --pearl: #fbf7f8;
+        --shadow-sm: 0 1px 2px 0 rgb(20 43 77 / 0.05);
+        --shadow: 0 1px 3px 0 rgb(20 43 77 / 0.08), 0 1px 2px -1px rgb(20 43 77 / 0.06);
+        --shadow-lg: 0 10px 24px -8px rgb(20 43 77 / 0.16);
         --radius: 12px;
         --radius-lg: 16px;
     }
 
-    * {
-        box-sizing: border-box;
-    }
-
-    /* Sidebar */
-    .sidebar {
-        width: 280px;
-        background: var(--white);
-        border-right: 1px solid var(--gray-200);
-        padding: 2rem 0;
-        position: fixed;
-        height: 100vh;
-        left: 0;
-        top: 0;
-        z-index: 100;
-        box-shadow: var(--shadow);
-    }
-
-    .sidebar-header {
-        padding: 0 2rem 2rem 2rem;
-        border-bottom: 1px solid var(--gray-200);
-        margin-bottom: 2rem;
-    }
-
-    .sidebar-logo {
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: var(--primary);
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-    }
-
-    .sidebar-nav {
-        padding: 0 1rem;
-    }
-
-    .nav-item {
-        margin-bottom: 0.5rem;
-    }
-
-    .nav-link {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.75rem 1rem;
-        color: var(--gray-600);
-        text-decoration: none;
-        border-radius: var(--radius);
-        transition: all 0.2s ease;
-        font-weight: 500;
-    }
-
-    .nav-link:hover,
-    .nav-link.active {
-        background: var(--primary);
-        color: var(--white);
-    }
-
-    .nav-link i {
-        width: 20px;
-        font-size: 1.1rem;
-    }
-
     /* Main Content */
-    .main-content {
+    .admin-pro-show .main-content {
         flex: 1;
-        margin-left: 280px;
-        padding: 2rem;
-        background: var(--gray-50);
-        min-height: 100vh;
+        padding: 1.25rem 1.5rem 2rem;
+        background: transparent;
+        min-height: auto;
     }
 
     /* Header */
@@ -125,7 +61,8 @@
         align-items: center;
     }
 
-    .btn {
+    .admin-pro-show .btn,
+    #commissionModal .btn {
         padding: 0.75rem 1.5rem;
         border-radius: var(--radius);
         font-weight: 600;
@@ -139,37 +76,37 @@
         font-size: 0.875rem;
     }
 
-    .btn-primary {
+    .admin-pro-show .btn-primary {
         background: var(--primary);
         color: var(--white);
     }
 
-    .btn-primary:hover {
+    .admin-pro-show .btn-primary:hover {
         background: var(--primary-light);
         transform: translateY(-1px);
     }
 
-    .btn-outline {
+    .admin-pro-show .btn-outline {
         background: transparent;
         border: 1px solid var(--gray-300);
         color: var(--gray-700);
     }
 
-    .btn-outline:hover {
+    .admin-pro-show .btn-outline:hover {
         background: var(--gray-100);
     }
 
     .profile-actions .btn:hover {
-        background: rgba(255, 255, 255, 0.9) !important;
+        background: var(--white) !important;
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        box-shadow: 0 4px 12px rgb(20 43 77 / 0.18);
     }
 
     /* Profile Cards */
     .profile-grid {
         display: grid;
-        gap: 2rem;
-        margin-top: 70px;
+        gap: 1.5rem;
+        margin-top: 0;
     }
 
     .profile-card {
@@ -187,8 +124,8 @@
 
     /* Profile Header */
     .profile-header {
-        background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-        padding: 2rem;
+        background: var(--primary);
+        padding: 1.75rem 2rem;
         color: var(--white);
         position: relative;
         overflow: hidden;
@@ -221,9 +158,9 @@
         width: 80px;
         height: 80px;
         border-radius: 50%;
-        object-fit: contain;
+        object-fit: cover;
         background: #f5f5f5;
-        border: 3px solid rgba(255, 255, 255, 0.3);
+        border: 3px solid rgba(255, 255, 255, 0.45);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     }
 
@@ -238,10 +175,54 @@
         border-radius: 50%;
     }
 
+    .profile-status.is-inactive,
+    .profile-status.is-rejected {
+        background: var(--danger);
+    }
+
+    .profile-status.is-pending {
+        background: var(--warning);
+    }
+
+    .profile-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.55rem;
+    }
+
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        padding: 0.2rem 0.65rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        background: rgba(255, 255, 255, 0.16);
+        color: var(--white);
+    }
+
+    .status-badge.ok {
+        background: #e6f5ec;
+        color: #1f8a4c;
+    }
+
+    .status-badge.warn {
+        background: #fff4e5;
+        color: #b45309;
+    }
+
+    .status-badge.bad {
+        background: #fdecec;
+        color: #c0392b;
+    }
+
     .profile-info h2 {
         margin: 0 0 0.5rem 0;
         font-size: 1.5rem;
         font-weight: 700;
+        color: var(--white) !important;
     }
 
     .profile-subtitle {
@@ -304,7 +285,7 @@
     }
 
     .section-title i {
-        color: var(--primary);
+        color: var(--accent);
     }
 
     /* Details Grid */
@@ -318,7 +299,7 @@
         background: var(--gray-50);
         padding: 1rem;
         border-radius: var(--radius);
-        border-left: 3px solid var(--primary);
+        border-left: 3px solid var(--accent);
     }
 
     .detail-label {
@@ -367,7 +348,7 @@
         width: 48px;
         height: 48px;
         margin: 0 auto 1rem;
-        background: var(--primary);
+        background: var(--accent);
         color: var(--white);
         border-radius: var(--radius);
         display: flex;
@@ -395,7 +376,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        color: var(--primary);
+        color: var(--accent);
         font-weight: 600;
         text-decoration: none;
         font-size: 0.875rem;
@@ -403,7 +384,7 @@
     }
 
     .document-action:hover {
-        color: var(--primary-light);
+        color: #7d0f46;
     }
 
     /* Gallery */
@@ -555,7 +536,7 @@
     .pricing-amount {
         font-size: 2rem;
         font-weight: 800;
-        color: var(--primary);
+        color: var(--accent);
         margin: 0.5rem 0;
     }
 
@@ -645,15 +626,16 @@
     }
 
     /* Responsive */
+    .day-chip {
+        background: #f3e8ee;
+        color: #7d0f46;
+        padding: 0.25rem 0.6rem;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+
     @media (max-width: 1024px) {
-        .sidebar {
-            transform: translateX(-100%);
-        }
-        
-        .main-content {
-            margin-left: 0;
-        }
-        
         .details-grid {
             grid-template-columns: 1fr;
         }
@@ -665,7 +647,7 @@
     }
 
     @media (max-width: 640px) {
-        .main-content {
+        .admin-pro-show .main-content {
             padding: 1rem;
         }
         
@@ -688,44 +670,82 @@
 @endsection
 
 @section('content')
+<div class="admin-pro-show">
 <div class="dashboard-container">
 
     <!-- Main Content -->
-    <div class="main-content">
+    <div class="main-content app-content">
         <!-- Header -->
         <!-- Profile Grid -->
         <div class="profile-grid">
-            @foreach($profiles as $profile)
+            @forelse($profiles as $profile)
+                @php
+                    $displayName = trim((string) ($profile->name ?: $professional->name)) ?: 'Professional';
+                    $statusValue = strtolower((string) ($professional->status ?? ''));
+                    $isActive = (int) ($professional->active ?? 0) === 1;
+                    $statusClass = $statusValue === 'rejected' ? 'is-rejected' : ($statusValue === 'pending' ? 'is-pending' : ($isActive ? '' : 'is-inactive'));
+                @endphp
                 <div class="profile-card">
                     <!-- Profile Header -->
                     <div class="profile-header">
                         <div class="profile-main">
                             <div class="profile-avatar">
-                                <img src="{{ $profile->photo ? asset('storage/'.$profile->photo) : asset('default.jpg') }}" 
-                                     class="profile-img" alt="Profile">
-                                <div class="profile-status"></div>
+                                <img src="{{ \App\Helpers\ImageHelper::professionalPhotoUrl($profile->photo) ?: asset('default.jpg') }}"
+                                     class="profile-img" alt="{{ $displayName }}"
+                                     onerror="this.onerror=null;this.src='{{ asset('default.jpg') }}';">
+                                <div class="profile-status {{ $statusClass }}"></div>
                             </div>
                             <div class="profile-info">
-                                <h2>{{ $profile->name }}</h2>
+                                <h2>{{ $displayName }}</h2>
                                 <p class="profile-subtitle">
-                                    @if($services->count() > 0)
-                                        {{ $services->first()->service->name ?? $services->first()->service_name ?? $profile->specialization }}
-                                    @else
-                                        {{ $profile->specialization ?? 'Professional' }}
-                                    @endif
+                                    {{ $serviceOffered['primary'] ?? ($profile->specialization ?? 'Professional') }}
                                 </p>
+                                @isset($serviceOffered)
+                                    <div class="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm text-gray-700">
+                                        <strong>Catalogue mapping:</strong>
+                                        {{ $serviceOffered['primary'] }}
+                                        @if (! empty($serviceOffered['lines']))
+                                            <ul class="mt-1 list-disc pl-5 text-xs text-gray-600">
+                                                @foreach ($serviceOffered['lines'] as $line)
+                                                    <li>{{ $line }}</li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </div>
+                                @endisset
+                                <div class="profile-badges">
+                                    @if($statusValue === 'accepted')
+                                        <span class="status-badge ok">Approved</span>
+                                    @elseif($statusValue === 'rejected')
+                                        <span class="status-badge bad">Rejected</span>
+                                    @elseif($statusValue === 'pending')
+                                        <span class="status-badge warn">Pending</span>
+                                    @elseif($statusValue !== '')
+                                        <span class="status-badge">{{ ucfirst($statusValue) }}</span>
+                                    @endif
+                                    <span class="status-badge {{ $isActive ? 'ok' : 'bad' }}">{{ $isActive ? 'Active' : 'Inactive' }}</span>
+                                </div>
                             </div>
                         </div>
                         
                         <div class="profile-stats">
                             <div class="stat-item">
-                                <div class="stat-value">{{ $profile->experience }}</div>
+                                <div class="stat-value">{{ $profile->experience !== null && $profile->experience !== '' ? $profile->experience : 'N/A' }}</div>
                                 <div class="stat-label">Years Exp.</div>
                             </div>
                             <div class="stat-item">
                                 <div class="stat-value">
-                                    @if($profile->starting_price)
-                                        ₹{{ $profile->starting_price }}
+                                    @php
+                                        $displayStartingPrice = $profileDisplayStartingPrices[$profile->id] ?? null;
+                                    @endphp
+                                    @if($displayStartingPrice !== null)
+                                        @if($displayStartingPrice <= 0)
+                                            Free
+                                        @else
+                                            ₹{{ (float) $displayStartingPrice == (int) $displayStartingPrice
+                                                ? (int) $displayStartingPrice
+                                                : number_format($displayStartingPrice, 2) }}
+                                        @endif
                                     @else
                                         N/A
                                     @endif
@@ -761,11 +781,11 @@
                             <div class="details-grid">
                                 <div class="detail-item">
                                     <div class="detail-label">Email Address</div>
-                                    <div class="detail-value">{{ $profile->email }}</div>
+                                    <div class="detail-value">{{ $profile->email ?: $professional->email ?: 'Not provided' }}</div>
                                 </div>
                                 <div class="detail-item">
                                     <div class="detail-label">Phone Number</div>
-                                    <div class="detail-value">{{ $profile->phone }}</div>
+                                    <div class="detail-value">{{ $profile->phone ?: $professional->phone ?: 'Not provided' }}</div>
                                 </div>
                                 <div class="detail-item">
                                     <div class="detail-label">Address</div>
@@ -998,7 +1018,7 @@
                                                 <div style="flex: 1;">
                                                     <h6 style="margin: 0 0 0.5rem 0; color: var(--gray-800); font-weight: 600; font-size: 1.1rem;">
                                                         <i class="fas fa-concierge-bell" style="color: var(--primary); margin-right: 0.5rem;"></i>
-                                                        {{ $service->service->name ?? $service->service_name }}
+                                                        {{ app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService($professional, $service) }}
                                                     </h6>
                                                     
                                                     <!-- Service Meta Information -->
@@ -1008,9 +1028,10 @@
                                                                 <i class="fas fa-rupee-sign" style="margin-right: 0.25rem;"></i>{{ number_format($service->price, 2) }}
                                                             </span>
                                                         @endif
-                                                        @if($service->category)
+                                                        @php $svcCatLabel = app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService($professional, $service); @endphp
+                                                        @if($svcCatLabel && $svcCatLabel !== \App\Services\CategoryCatalog::MAPPING_REQUIRED_LABEL)
                                                             <span style="background: #fef3c7; color: #92400e; padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.75rem; font-weight: 500;">
-                                                                <i class="fas fa-tag" style="margin-right: 0.25rem;"></i>{{ $service->category }}
+                                                                <i class="fas fa-tag" style="margin-right: 0.25rem;"></i>{{ $svcCatLabel }}
                                                             </span>
                                                         @endif
                                                     </div>
@@ -1149,7 +1170,7 @@
                                                     @else
                                                         @php
                                                             // For general rates, show the main service name from professional's services
-                                                            $mainService = $services->first()->service_name ?? 'General Service';
+                                                            $mainService = app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService($professional, $services->first());
                                                         @endphp
                                                         <div style="margin-bottom: 0.75rem;">
                                                             <span style="background: #dcfce7; color: #166534; padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.75rem; font-weight: 500; margin-right: 0.5rem;">
@@ -1388,9 +1409,11 @@
                                                     <strong>Session:</strong> {{ $availability->session_duration }} min
                                                 </div>
                                                 
-                                                @if($availability->weekdays)
+                                                    @if($availability->weekdays)
                                                     @php
-                                                        $weekdays = json_decode($availability->weekdays, true) ?? [];
+                                                        $weekdays = is_array($availability->weekdays)
+                                                            ? $availability->weekdays
+                                                            : (json_decode((string) $availability->weekdays, true) ?? []);
                                                         $dayNames = [
                                                             'mon' => 'Mon', 'tue' => 'Tue', 'wed' => 'Wed', 
                                                             'thu' => 'Thu', 'fri' => 'Fri', 'sat' => 'Sat', 'sun' => 'Sun'
@@ -1401,7 +1424,7 @@
                                                         <strong>Days:</strong>
                                                         <div style="display: flex; gap: 0.25rem; flex-wrap: wrap; margin-left: 0.5rem;">
                                                             @foreach($weekdays as $day)
-                                                                <span style="background: #e0e7ff; color: #5b21b6; padding: 0.25rem 0.6rem; border-radius: 4px; font-size: 0.75rem; font-weight: 500;">
+                                                                <span class="day-chip">
                                                                     {{ $dayNames[$day] ?? $day }}
                                                                 </span>
                                                             @endforeach
@@ -1452,9 +1475,9 @@
                                                             <div style="margin-bottom: 1rem;">
                                                                 <div style="display: flex; align-items: center; margin-bottom: 0.5rem;">
                                                                     @if($weekday === 'general')
-                                                                        <span style="background: #e0e7ff; color: #5b21b6; padding: 0.25rem 0.6rem; border-radius: 4px; font-size: 0.75rem; font-weight: 500; margin-right: 0.5rem;">All Days</span>
+                                                                        <span class="day-chip" style="margin-right: 0.5rem;">All Days</span>
                                                                     @else
-                                                                        <span style="background: #e0e7ff; color: #5b21b6; padding: 0.25rem 0.6rem; border-radius: 4px; font-size: 0.75rem; font-weight: 500; margin-right: 0.5rem;">{{ $dayNames[$weekday] ?? ucfirst($weekday) }}</span>
+                                                                        <span class="day-chip" style="margin-right: 0.5rem;">{{ $dayNames[$weekday] ?? ucfirst($weekday) }}</span>
                                                                     @endif
                                                                     <span style="color: var(--gray-500); font-size: 0.85rem;">({{ $daySlots->count() }} slot{{ $daySlots->count() > 1 ? 's' : '' }})</span>
                                                                 </div>
@@ -1503,16 +1526,25 @@
                         </div>
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <div class="profile-card">
+                    <div class="empty-state">
+                        <i class="fas fa-user"></i>
+                        <h3>No profile details</h3>
+                        <p>{{ $professional->name }} has not completed a profile yet.</p>
+                    </div>
+                </div>
+            @endforelse
         </div>
     </div>
+</div>
 </div>
 
 <!-- Commission Settings Modal -->
 <div class="modal fade" id="commissionModal" tabindex="-1" role="dialog" aria-labelledby="commissionModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content" style="border-radius: var(--radius-lg); border: none; box-shadow: var(--shadow-lg);">
-            <div class="modal-header" style="background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; border-radius: var(--radius-lg) var(--radius-lg) 0 0;">
+            <div class="modal-header" style="background: #142B4D; color: white; border-radius: var(--radius-lg) var(--radius-lg) 0 0;">
                 <h5 class="modal-title" id="commissionModalLabel" style="font-weight: 700;">
                     <i class="fas fa-percentage"></i>
                     Commission & Service Request Settings

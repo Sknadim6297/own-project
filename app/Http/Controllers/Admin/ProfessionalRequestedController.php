@@ -8,6 +8,7 @@ use App\Mail\ProfessionalRejectedMail;
 use App\Models\Professional;
 use App\Models\ProfessionalRejection;
 use App\Models\Profile;
+use App\Support\Admin\AdminProfessionalServiceOffered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ use PDF as FacadePdf;
 
 class ProfessionalRequestedController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, AdminProfessionalServiceOffered $serviceOfferedCatalog)
     {
         $query = Professional::where('status', 'pending');
         if ($request->filled('search')) {
@@ -32,20 +33,22 @@ class ProfessionalRequestedController extends Controller
             $query->whereBetween('created_at', [$startDate, $endDate]);
         }
         if ($request->filled('specialization')) {
-            $specialization = $request->specialization;
-            $query->whereHas('profile', function($q) use ($specialization) {
-                $q->where('specialization', $specialization);
-            });
+            $serviceOfferedCatalog->applyServiceFilter($query, (string) $request->specialization);
         }
         $exportQuery = clone $query;
-        $requestedProfessionals = $query->with(['profile', 'professionalRejection'])->latest()->paginate(10);
-        $specializations = DB::table('profiles')
-            ->select('specialization')
-            ->whereNotNull('specialization')
-            ->distinct()
-            ->orderBy('specialization')
-            ->get()
-            ->pluck('specialization');
+        $requestedProfessionals = $query->with([
+            'profile.expertCategory',
+            'professionalServices.service',
+            'professionalServices.subServices',
+            'professionalRejection',
+        ])->latest()->paginate(10);
+        $specializations = collect($serviceOfferedCatalog->filterOptions())
+            ->push(AdminProfessionalServiceOffered::FILTER_MAPPING_REQUIRED)
+            ->values();
+        $serviceOfferedSummaries = [];
+        foreach ($requestedProfessionals as $professional) {
+            $serviceOfferedSummaries[$professional->id] = $serviceOfferedCatalog->summarize($professional);
+        }
         if ($request->has('export')) {
             $exportData = $exportQuery->with(['profile', 'professionalRejection'])->latest()->get();
             
@@ -56,7 +59,11 @@ class ProfessionalRequestedController extends Controller
             }
         }
 
-        return view('admin.Requested_professional.index', compact('requestedProfessionals', 'specializations'));
+        return view('admin.Requested_professional.index', compact(
+            'requestedProfessionals',
+            'specializations',
+            'serviceOfferedSummaries',
+        ));
     }
 
     /**
@@ -89,7 +96,7 @@ class ProfessionalRequestedController extends Controller
                         $professional->name,
                         $professional->email,
                         $professional->phone,
-                        $professional->profile ? $professional->profile->specialization : 'Not specified',
+                        app(AdminProfessionalServiceOffered::class)->summarize($professional)['primary'],
                         $professional->profile ? $professional->profile->experience : 'Not specified',
                         $professional->profile ? $professional->profile->address : 'Not specified',
                         $professional->profile ? $professional->profile->starting_price : 'Not specified',

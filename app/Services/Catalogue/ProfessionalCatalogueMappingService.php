@@ -216,8 +216,9 @@ class ProfessionalCatalogueMappingService
         $professional->loadMissing(['profile.expertCategory', 'professionalServices.service', 'professionalServices.subServices']);
         $profile = $professional->profile;
         $ps = $this->access->canonicalProfessionalService($professional);
-        $linkedService = $ps?->service;
-        $beforeCategory = $this->canonicalHubSlug($profile?->expertCategory?->slug);
+        $resolvedHub = $this->categoryCatalog->resolveCatalogueHubForProfessional($professional);
+        $beforeCategory = $resolvedHub?->slug
+            ?? $this->canonicalHubSlug($profile?->expertCategory?->slug);
         $beforeSubSlugs = $ps?->subServices->pluck('slug')->filter()->values()->all() ?? [];
         $proposed = $this->proposeRuleMatch($professional);
 
@@ -240,10 +241,14 @@ class ProfessionalCatalogueMappingService
             'email' => $professional->email,
             'specialization' => $profile?->specialization,
             'qualifications' => $profile?->education,
-            'linked_service' => $linkedService?->name ?? $ps?->service_name,
+            'linked_service' => $resolvedHub
+                ? $this->categoryCatalog->categoryLabelForHub($resolvedHub)
+                : null,
             'before' => [
                 'category_slug' => $beforeCategory,
-                'category_label' => $profile?->expertCategory?->name,
+                'category_label' => $resolvedHub
+                    ? $this->categoryCatalog->categoryLabelForHub($resolvedHub)
+                    : ($beforeCategory ? $this->categoryLabelForSlug($beforeCategory) : null),
                 'subcategory_slugs' => $beforeSubSlugs,
                 'consultation_service_id' => $profile?->consultation_service_id,
             ],
@@ -492,17 +497,6 @@ class ProfessionalCatalogueMappingService
             ];
         }
 
-        $resolved = $this->registry->resolveConsultationServiceDeterministic((string) ($professional->profile?->specialization ?? ''));
-        if ($resolved?->expertCategory) {
-            return [
-                'category_slug' => $this->canonicalHubSlug($resolved->expertCategory->slug),
-                'sub_slugs' => [],
-                'reason' => 'Deterministic specialization → consultation offering',
-                'confidence' => 'medium',
-                'manual_review' => false,
-            ];
-        }
-
         return [
             'category_slug' => null,
             'sub_slugs' => [],
@@ -533,11 +527,6 @@ class ProfessionalCatalogueMappingService
         }
         if (! empty($rule['offering_keys']) || ! empty($rule['service_slugs']) || ! empty($rule['old_sub_slugs'])) {
             return false;
-        }
-        foreach ($rule['specialization_needles'] ?? [] as $needle) {
-            if ($spec !== '' && str_contains($spec, Str::lower($needle))) {
-                return true;
-            }
         }
         foreach ($rule['service_names'] ?? [] as $needle) {
             if ($serviceName !== '' && str_contains($serviceName, Str::lower($needle))) {

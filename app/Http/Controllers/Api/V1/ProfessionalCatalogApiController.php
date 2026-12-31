@@ -18,8 +18,10 @@ use App\Models\ProfessionalService;
 use App\Models\Rate;
 use App\Models\Review;
 use App\Models\Service;
+use App\Services\CategoryCatalog;
 use App\Services\ExpertCategoryRegistry;
 use App\Services\Professional\ProfessionalModuleException;
+use App\Services\Professional\ProfessionalOwnedServiceManager;
 use App\Services\Professional\ProfessionalPlanManager;
 use App\Services\Professional\ProfessionalRateManager;
 use App\Support\Catalogue\YuktiOneSessionPlans;
@@ -546,6 +548,11 @@ class ProfessionalCatalogApiController extends Controller
             'sgst' => round($base * 0.09, 2),
             'igst' => 0,
             'total_price' => round($base * 1.18, 2),
+            'admin_status' => 'pending',
+            'professional_status' => 'pending',
+            'user_status' => 'pending',
+            'consulting_status' => 'pending',
+            'payment_status' => 'pending',
         ]);
 
         return response()->json([
@@ -903,27 +910,12 @@ class ProfessionalCatalogApiController extends Controller
     {
         $professional = $this->professional($request);
         $profile = $professional->profile;
-        $canCreate = ! ProfessionalService::query()->where('professional_id', $professional->id)->exists();
-        $catalogue = app(ExpertConsultationCatalogue::class);
-        $intended = $profile?->consultation_service_id
-            ? Service::query()->bookable()->find($profile->consultation_service_id)
-            : null;
-        if ($intended && $catalogue->classifyService($intended)['role'] !== 'consultation_offering') {
-            $intended = null;
-        }
-        $offerings = collect();
-        $matchingServiceId = $intended?->id;
-        if ($intended) {
-            $offerings = collect([$intended]);
-        } elseif ($profile?->expert_category_id) {
-            $offerings = Service::query()
-                ->bookableActive()
-                ->where('expert_category_id', $profile->expert_category_id)
-                ->ordered()
-                ->get()
-                ->filter(fn (Service $service) => $catalogue->classifyService($service)['role'] === 'consultation_offering')
-                ->values();
-        }
+        $manager = app(ProfessionalOwnedServiceManager::class);
+        $context = $manager->createContext($professional);
+        $mappedHub = $context['mappedHub'];
+        $canCreate = (bool) $context['can_create'];
+        $matchingServiceId = $context['matchingServiceId'];
+        $offerings = $context['services'];
         $ownedServiceId = ProfessionalService::query()
             ->where('professional_id', $professional->id)
             ->value('service_id');
@@ -933,29 +925,30 @@ class ProfessionalCatalogApiController extends Controller
             if ($offerings->where('id', $owned->id)->isEmpty()) {
                 $offerings = $offerings->prepend($owned)->values();
             }
-        } elseif ($offerings->isEmpty() && $profile?->specialization) {
-            $exact = app(ExpertCategoryRegistry::class)
-                ->resolveConsultationServiceDeterministic((string) $profile->specialization);
-            if ($exact) {
-                $matchingServiceId = $exact->id;
-                $offerings = collect([$exact]);
-            }
         }
-        $categories = ExpertCategory::query()->where('is_active', true)->orderBy('display_order')->get(['id', 'name', 'slug']);
+
+        $catalog = app(CategoryCatalog::class);
+        $hubLabel = $catalog->categoryLabelForHub($mappedHub);
 
         return response()->json([
             'status' => 'success',
             'specialization' => $profile?->specialization,
-            'expert_category_id' => $profile?->expert_category_id,
+            'expert_category_id' => $mappedHub?->id,
             'consultation_service_id' => $profile?->consultation_service_id,
             'matching_service_id' => $matchingServiceId,
             'can_create' => $canCreate,
-            'block_reason' => $canCreate ? null : 'You can only add one service. Please edit your existing service instead.',
-            'expert_categories' => $categories,
+            'block_reason' => $context['error'] ?? ($canCreate ? null : 'You can only add one service. Please edit your existing service instead.'),
+            'requires_catalogue_mapping' => (bool) ($context['requiresCatalogueMapping'] ?? false),
+            'mapped_hub' => $mappedHub ? [
+                'id' => $mappedHub->id,
+                'name' => $hubLabel,
+                'slug' => $mappedHub->slug,
+            ] : null,
+            'expert_categories' => $catalog->catalogueHubOptionsForUi(),
             'consultation_offerings' => $offerings->map(fn (Service $service) => [
                 'id' => $service->id,
-                'name' => $service->name,
-                'expert_category_id' => $service->expert_category_id,
+                'expert_category_id' => $mappedHub?->id,
+                'catalogue_category' => $hubLabel,
             ])->values(),
             'max_sub_services' => 2,
         ]);
@@ -963,18 +956,23 @@ class ProfessionalCatalogApiController extends Controller
 
     public function serviceSubServices(Request $request, int $serviceId): JsonResponse
     {
-        $service = Service::query()->find($serviceId);
-        if (! $service) {
-            return response()->json(['status' => 'error', 'message' => 'Service not found.'], 404);
+        $professional = $this->professional($request);
+        try {
+            $subs = app(ProfessionalOwnedServiceManager::class)->subServicesFor($professional, $serviceId);
+        } catch (ProfessionalModuleException $exception) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $exception->getMessage(),
+            ], $exception->status);
         }
-        $subs = app(ExpertConsultationAccess::class)
-            ->consultationSubServices($service)
-            ->where('status', 1)
-            ->values()
-            ->map(fn ($sub) => ['id' => $sub->id, 'name' => $sub->name])
-            ->values();
 
-        return response()->json(['status' => 'success', 'sub_services' => $subs]);
+        return response()->json([
+            'status' => 'success',
+            'sub_services' => collect($subs)->map(fn (array $sub) => [
+                'id' => $sub['id'],
+                'name' => $sub['name'],
+            ])->values(),
+        ]);
     }
 
     public function serviceStore(Request $request): JsonResponse
@@ -1658,10 +1656,16 @@ class ProfessionalCatalogApiController extends Controller
             $features = is_array($decoded) ? $decoded : [];
         }
 
+        $service->loadMissing(['professional.profile', 'service', 'subServices']);
+        $catalog = app(CategoryCatalog::class);
+        $categoryLabel = $catalog->displayCategoryLabelForProfessionalService($service->professional, $service);
+
         return [
             'id' => $service->id,
             'service_id' => $service->service_id,
-            'service_name' => $service->service_name ?: $service->service?->name,
+            'catalogue_category' => $categoryLabel,
+            'service_name' => $categoryLabel,
+            'mapping_required' => $categoryLabel === CategoryCatalog::MAPPING_REQUIRED_LABEL,
             'duration' => $service->duration !== null ? (int) $service->duration : null,
             'features' => is_array($features) ? array_values($features) : [],
             'tags' => $service->tags,
@@ -1674,11 +1678,19 @@ class ProfessionalCatalogApiController extends Controller
 
     private function ratePayload(Rate $rate): array
     {
+        $rate->loadMissing('professionalService.professional.profile', 'professionalService.service');
+        $catalog = app(CategoryCatalog::class);
+        $categoryLabel = $catalog->displayCategoryLabelForProfessionalService(
+            $rate->professionalService?->professional,
+            $rate->professionalService,
+        );
+
         return [
             'id' => $rate->id,
             'professional_service_id' => $rate->professional_service_id,
             'service_id' => $rate->service_id,
-            'service_name' => $rate->professionalService?->service_name ?: $rate->professionalService?->service?->name,
+            'catalogue_category' => $categoryLabel,
+            'service_name' => $categoryLabel,
             'sub_service_id' => $rate->sub_service_id,
             'sub_service_name' => $rate->subService?->name,
             'session_type' => (string) $rate->session_type,

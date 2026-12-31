@@ -6,6 +6,7 @@ use App\Models\Professional;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
 
 class ProfessionalDeactivated extends Mailable
 {
@@ -30,7 +31,9 @@ class ProfessionalDeactivated extends Mailable
      */
     public function build()
     {
-        return $this->subject('Your Account Has Been Deactivated')
-                   ->view('emails.professional-deactivated');
+        return EmailBranding::applyFrom(
+            $this->subject(EmailBranding::subject('Professional account deactivated'))
+                ->view('emails.professional-deactivated')
+        );
     }
 }

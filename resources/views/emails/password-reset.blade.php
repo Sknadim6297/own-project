@@ -1,8 +1,8 @@
 @extends('emails.layouts.base')
 
 @section('emailBrandTheme', 'yuktione')
-@section('title', ($brand ?? config('yuktione.name', 'YuktiOne')).' Password Reset')
-@section('preheader', 'Reset your '.($brand ?? config('yuktione.name', 'YuktiOne')).' password securely.')
+@section('title', $brand.' Password Reset')
+@section('preheader', 'Reset your '.$brand.' password securely.')
 @section('heading', 'Password reset')
 @section('subtitle', 'A secure link to update your account password')
 

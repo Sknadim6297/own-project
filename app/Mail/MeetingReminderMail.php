@@ -9,6 +9,8 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use App\Support\EmailBranding;
+use Illuminate\Mail\Mailables\Address;
 
 class MeetingReminderMail extends Mailable
 {
@@ -24,11 +26,12 @@ class MeetingReminderMail extends Mailable
 
     public function envelope(): Envelope
     {
-        $brand = config('yuktione.name', 'YuktiOne');
         $when = $this->offsetMinutes >= 1440 ? 'tomorrow' : 'soon';
+        $from = EmailBranding::fromAddress();
 
         return new Envelope(
-            subject: 'Meeting reminder ('.$when.') — '.$brand,
+            subject: EmailBranding::subject('Meeting reminder ('.$when.')'),
+            from: $from ? new Address($from, EmailBranding::fromName()) : null,
         );
     }
 

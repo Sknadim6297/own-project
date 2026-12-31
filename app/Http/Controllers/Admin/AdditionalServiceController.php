@@ -4,14 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdditionalService;
+use App\Models\AdminMenu;
 use App\Models\Professional;
 use App\Models\User;
 use App\Notifications\AdditionalServiceNotification;
 use App\Traits\AdditionalServiceNotificationTrait;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class AdditionalServiceController extends Controller
 {
@@ -100,51 +101,40 @@ class AdditionalServiceController extends Controller
      */
     public function approve(Request $request, $id)
     {
-        $additionalService = AdditionalService::findOrFail($id);
-
-        if ($additionalService->admin_status === 'approved') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Service is already approved.'
-            ], 400);
-        }
+        $this->authorizeAdditionalServiceReview();
 
         try {
-            DB::beginTransaction();
+            $additionalService = DB::transaction(function () use ($request, $id) {
+                $locked = AdditionalService::query()->whereKey($id)->lockForUpdate()->firstOrFail();
 
-            $additionalService->update([
-                'admin_status' => 'approved',
-                'admin_reviewed_at' => now(),
-                'admin_reason' => $request->reason
-            ]);
+                if (! $locked->isAdminReviewPending()) {
+                    throw new \RuntimeException($locked->isAdminApproved()
+                        ? 'Service is already approved.'
+                        : 'This request is no longer pending admin review.');
+                }
 
-            // Notify user and professional
-            $user = $additionalService->user;
-            $professional = $additionalService->professional;
+                $locked->update([
+                    'admin_status' => 'approved',
+                    'admin_reviewed_at' => now(),
+                    'admin_reason' => $request->input('reason'),
+                ]);
 
-            $user->notify(new AdditionalServiceNotification(
-                $additionalService, 
-                'service_approved'
-            ));
+                return $locked->fresh(['user', 'professional']);
+            });
 
-            $professional->notify(new AdditionalServiceNotification(
-                $additionalService, 
-                'service_approved'
-            ));
-
-            DB::commit();
+            $additionalService->user->notify(new AdditionalServiceNotification($additionalService, 'service_approved'));
+            $additionalService->professional->notify(new AdditionalServiceNotification($additionalService, 'service_approved'));
 
             return response()->json([
                 'success' => true,
-                'message' => 'Additional service approved successfully.'
+                'message' => 'Additional service approved successfully.',
             ]);
-
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
         } catch (\Exception $e) {
-            DB::rollBack();
-            
             return response()->json([
                 'success' => false,
-                'message' => 'An error occurred: ' . $e->getMessage()
+                'message' => 'An error occurred: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -154,61 +144,69 @@ class AdditionalServiceController extends Controller
      */
     public function reject(Request $request, $id)
     {
+        $this->authorizeAdditionalServiceReview();
+
         $request->validate([
-            'reason' => 'required|string|max:1000'
+            'reason' => 'required|string|max:1000',
         ]);
 
-        $additionalService = AdditionalService::findOrFail($id);
-
-        if ($additionalService->admin_status === 'rejected') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Service is already rejected.'
-            ], 400);
-        }
-
         try {
-            DB::beginTransaction();
+            $additionalService = DB::transaction(function () use ($request, $id) {
+                $locked = AdditionalService::query()->whereKey($id)->lockForUpdate()->firstOrFail();
 
-            $additionalService->update([
-                'admin_status' => 'rejected',
-                'admin_reviewed_at' => now(),
-                'admin_reason' => $request->reason
-            ]);
+                if (! $locked->isAdminReviewPending()) {
+                    throw new \RuntimeException($locked->isAdminRejected()
+                        ? 'Service is already rejected.'
+                        : 'Approved or paid requests cannot be rejected.');
+                }
 
-            // Notify user and professional
-            $user = $additionalService->user;
-            $professional = $additionalService->professional;
+                if ($locked->payment_status === 'paid') {
+                    throw new \RuntimeException('Cannot reject a request that already has a recorded payment.');
+                }
 
-            $message = "Reason: " . $request->reason;
+                $locked->update([
+                    'admin_status' => 'rejected',
+                    'admin_reviewed_at' => now(),
+                    'admin_reason' => $request->reason,
+                ]);
 
-            $user->notify(new AdditionalServiceNotification(
-                $additionalService, 
-                'service_rejected',
-                $message
-            ));
+                return $locked->fresh(['user', 'professional']);
+            });
 
-            $professional->notify(new AdditionalServiceNotification(
-                $additionalService, 
-                'service_rejected',
-                $message
-            ));
-
-            DB::commit();
+            $message = 'Reason: '.$request->reason;
+            $additionalService->user->notify(new AdditionalServiceNotification($additionalService, 'service_rejected', $message));
+            $additionalService->professional->notify(new AdditionalServiceNotification($additionalService, 'service_rejected', $message));
 
             return response()->json([
                 'success' => true,
-                'message' => 'Additional service rejected successfully.'
+                'message' => 'Additional service rejected successfully.',
             ]);
-
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
         } catch (\Exception $e) {
-            DB::rollBack();
-            
             return response()->json([
                 'success' => false,
-                'message' => 'An error occurred: ' . $e->getMessage()
+                'message' => 'An error occurred: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    private function authorizeAdditionalServiceReview(): void
+    {
+        $admin = Auth::guard('admin')->user();
+        if (! $admin) {
+            abort(403, 'Admin authentication required.');
+        }
+        if ($admin->role === 'super_admin') {
+            return;
+        }
+
+        $menu = AdminMenu::query()->where('route_name', 'admin.additional-services.index')->first();
+        if ($menu && $admin->menus->contains($menu->id)) {
+            return;
+        }
+
+        abort(403, 'You are not authorized to review additional service requests.');
     }
 
     /**

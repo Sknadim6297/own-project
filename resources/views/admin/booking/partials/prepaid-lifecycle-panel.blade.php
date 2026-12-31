@@ -9,6 +9,7 @@ function renderAdminPrepaidLifecyclePanel(bookingId, prepaid, containerSelector)
     const csrf = $('meta[name="csrf-token"]').attr('content');
     let html = `<div class="alert alert-info mb-3"><strong>Prepaid session</strong> #${prepaid.session_plan_index || '—'}
         · Valid till: ${e.plan_valid_till || '—'} · ${e.outcome_label || 'Scheduled'}
+        ${e.processed_at ? '<br>Recorded: ' + $('<div>').text(e.processed_at).html() : ''}
         ${e.reason ? '<br>Reason: ' + $('<div>').text(e.reason).html() : ''}</div>`;
     if (prepaid.enabled) {
         html += `<div class="d-flex gap-2 mb-3">`;

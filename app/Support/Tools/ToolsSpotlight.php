@@ -3,6 +3,7 @@
 namespace App\Support\Tools;
 
 use App\Models\Tool;
+use App\Services\ToolsCatalog;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -184,6 +185,10 @@ class ToolsSpotlight
                     continue;
                 }
 
+                if (app(ToolsCatalog::class)->cardFor($tool) === null) {
+                    continue;
+                }
+
                 $slug = (string) $tool->slug;
                 $routeName = (string) $tool->route_name;
                 if ($slug !== '' && isset($seen[$slug])) {
@@ -227,12 +232,14 @@ class ToolsSpotlight
                 return collect();
             }
 
+            $catalog = app(ToolsCatalog::class);
+
             return Tool::query()
                 ->publiclyAvailable()
                 ->orderBy('display_order')
                 ->orderBy('id')
                 ->get()
-                ->filter(fn (Tool $tool) => $tool->canLaunch())
+                ->filter(fn (Tool $tool) => $tool->canLaunch() && $catalog->cardFor($tool) !== null)
                 ->pluck('slug')
                 ->values();
         } catch (\Throwable) {

@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('title', 'Payment failure notification')
-@section('preheader', 'A YuktiOne booking payment has failed and needs attention.')
+@section('preheader', 'A '.$brand.' booking payment has failed and needs attention.')
 @section('heading', 'Payment failed')
 @section('subtitle', 'A booking payment requires follow-up')
 

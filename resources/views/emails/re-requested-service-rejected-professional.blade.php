@@ -7,7 +7,7 @@
 
 @section('content')
     <p style="margin:0 0 16px;">Hello {{ $reRequestedService->professional->name }},</p>
-    <p style="margin:0 0 14px;">Your re-requested service was not approved by the YuktiOne admin team.</p>
+    <p style="margin:0 0 14px;">Your re-requested service was not approved by the {{ $brand }} admin team.</p>
 
     @include('emails.partials.info-card', [
         'title' => 'Request details',

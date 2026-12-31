@@ -1,7 +1,6 @@
 @extends('emails.layouts.base')
 
 @php
-    $brand = config('yuktione.name', 'YuktiOne');
     $tz = config('meetings.timezone', 'Asia/Kolkata');
     $sessionDate = \Carbon\Carbon::parse($timedate->date)->timezone($tz)->format('D, j M Y');
 @endphp
@@ -42,6 +41,6 @@
     </p>
 
     @include('emails.partials.note', [
-        'text' => '<strong>Tip:</strong> Open the link a few minutes early. This room was created with free open-source meeting software for your YuktiOne session.',
+        'text' => '<strong>Tip:</strong> Open the link a few minutes early. This room was created with free open-source meeting software for your '.$brand.' session.',
     ])
 @endsection

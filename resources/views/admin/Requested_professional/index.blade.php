@@ -391,13 +391,10 @@
                                             <td>
                                                 <span class="fw-medium">{{ $professional->email }}</span>
                                             </td>
-                                            <td>
-                                                <!-- Specialization Column -->
-                                                @if($professional->profile && $professional->profile->specialization)
-                                                    <span class="specialization-badge">{{ $professional->profile->specialization }}</span>
-                                                @else
-                                                    <span class="text-muted">Not specified</span>
-                                                @endif
+                                            <td class="service-offered-col">
+                                                @include('admin.manage-professional.partials.service-offered-cell', [
+                                                    'serviceOffered' => $serviceOfferedSummaries[$professional->id] ?? null,
+                                                ])
                                             </td>
                                             <td>
                                                 <span class="fw-medium">{{ $professional->created_at->format('d/m/Y') }}</span>

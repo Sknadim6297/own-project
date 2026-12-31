@@ -1,13 +1,13 @@
 @extends('emails.layouts.base')
 
 @section('title', 'Application update')
-@section('preheader', 'An update on your YuktiOne professional application.')
+@section('preheader', 'An update on your '.$brand.' professional application.')
 @section('heading', 'Application not approved')
 @section('subtitle', 'Please review the reason below')
 
 @section('content')
     <p style="margin:0 0 16px;">Dear {{ $professional->name }},</p>
-    <p style="margin:0 0 14px;">Thank you for applying to YuktiOne. After careful review, we are unable to approve your application at this time.</p>
+    <p style="margin:0 0 14px;">Thank you for applying to {{ $brand }}. After careful review, we are unable to approve your application at this time.</p>
 
     @include('emails.partials.info-card', [
         'title' => 'Reason',

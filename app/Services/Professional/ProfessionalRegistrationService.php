@@ -395,7 +395,7 @@ class ProfessionalRegistrationService
 
         return [
             'service' => $consultationService,
-            'label' => (string) $consultationService->name,
+            'label' => $catalog->categoryLabelForHub($hub),
             'subcategory_id' => null,
         ];
     }

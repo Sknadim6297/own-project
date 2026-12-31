@@ -79,6 +79,7 @@
                                 'App\Notifications\AdditionalServiceNotification',
                                 'App\Notifications\MeetingLinkReadyNotification',
                                 'App\Notifications\MeetingReminderNotification',
+                                'App\Notifications\AppointmentCancelled',
                             ])
                             ->orderBy('created_at', 'desc')
                             ->get();

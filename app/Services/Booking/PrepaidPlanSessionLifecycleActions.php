@@ -79,7 +79,15 @@ class PrepaidPlanSessionLifecycleActions
                 }
             }
 
-            return $this->result($locked->fresh(), 'restored', $review);
+            $fresh = $locked->fresh(['timedates', 'professional']);
+            app(BookingCancellationNotifier::class)->notifyAfterStaffCancel(
+                $fresh,
+                $actorType,
+                $reason,
+                'restored'
+            );
+
+            return $this->result($fresh, 'restored', $review);
         }, 3);
     }
 

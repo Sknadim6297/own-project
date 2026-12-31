@@ -2,7 +2,7 @@
 
 @section('emailBrandTheme', 'yuktione')
 @section('title', 'Verify your email')
-@section('preheader', 'Your YuktiOne verification code is ready.')
+@section('preheader', 'Your '.$brand.' verification code is ready.')
 @section('heading', 'Verify your email address')
 @section('subtitle', 'Use this one-time code to complete registration')
 
@@ -11,7 +11,7 @@
         Hello{{ !empty($customerName) ? ' '.$customerName : '' }},
     </p>
     <p style="margin:0 0 18px;">
-        Thank you for registering with {{ config('yuktione.name', 'YuktiOne') }}. Enter the verification code below on the registration page to continue.
+        Thank you for registering with {{ $brand }}. Enter the verification code below on the registration page to continue.
     </p>
 
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 18px;background-color:#f8eaf1;border:1px solid #f0d4e2;border-radius:10px;">
