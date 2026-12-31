@@ -58,6 +58,7 @@ document.addEventListener('DOMContentLoaded', function() {
             action: "highlight",
             instruction: "View your appointment history here"
         },
+        @if (config('yuktione.programmes_enabled'))
         {
             title: "Step 7: Programmes ",
             message: "Explore upcoming programmes and workshops! Click 'Programmes' in the sidebar to browse, register, and manage your programme bookings.",
@@ -67,8 +68,9 @@ document.addEventListener('DOMContentLoaded', function() {
             interactive: true,
             instruction: "Click here to explore events →"
         },
+        @endif
         {
-            title: "Step 8: Billing & Payments ",
+            title: "Step {{ config('yuktione.programmes_enabled') ? 8 : 7 }}: Billing & Payments ",
             message: "Track your payments and manage billing information. Click 'Billing' in the sidebar to view invoices, payment history, and download receipts.",
             target: "[href*='billing'], .nav-link:contains('Billing')",
             position: "right",

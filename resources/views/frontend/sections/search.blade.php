@@ -68,6 +68,10 @@
 
                 <nav class="yk-search-page__tabs" aria-label="Search filters">
                     @foreach ($tabs as $key => $label)
+                        @if ($key === 'programmes' && ! config('yuktione.programmes_enabled'))
+                            <span class="yk-search-page__tab" aria-disabled="true">{{ $label }} <span>Soon</span></span>
+                            @continue
+                        @endif
                         <a
                             class="yk-search-page__tab{{ $type === $key ? ' is-active' : '' }}"
                             href="{{ route('search.index', array_filter(['q' => $query, 'type' => $key !== 'all' ? $key : null])) }}"

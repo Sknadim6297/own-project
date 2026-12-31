@@ -915,6 +915,6 @@ class GlobalSearchService
 
     private static function indexCacheKey(string $version): string
     {
-        return 'yuktione.search.index.'.$version;
+        return 'yuktione.search.index.'.$version.'.'.(int) config('yuktione.programmes_enabled');
     }
 }

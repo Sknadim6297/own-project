@@ -32,11 +32,16 @@ class ProfessionalApproved extends Mailable
      */
     public function build()
     {
+        $profile = $this->professional->profile;
+        $profileTitle = trim((string) $profile?->specialization)
+            ?: trim((string) $profile?->consultationService?->name)
+            ?: 'expert';
+        $category = trim((string) $profile?->expertCategory?->name);
+        $name = trim((string) $this->professional->name);
+        $firstName = preg_split('/\s+/u', $name, 2)[0] ?: 'there';
+
         return $this->view('emails.approved')
-            ->with([
-                'name' => $this->professional->name,
-                'approvalMessage' => 'Your profile has been approved successfully!'
-            ])
-            ->subject('Your profile has been approved');
+            ->with(compact('firstName', 'profileTitle', 'category'))
+            ->subject("Congratulations – your {$profileTitle} profile is approved @YuktiOne. Complete your profile to go live");
     }
 }

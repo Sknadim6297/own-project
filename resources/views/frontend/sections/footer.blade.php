@@ -59,6 +59,8 @@
                 <li><a href="{{ route('blog.index') }}">Articles</a></li>
                 @if (config('yuktione.programmes_enabled'))
                     <li><a href="{{ route('programmes.index') }}">Programmes</a></li>
+                @else
+                    <li><span aria-disabled="true">Programmes <small class="yk-navbar__soon">Soon</small></span></li>
                 @endif
                 <li><a href="{{ url('/contact') }}">Contact Us</a></li>
             </ul>

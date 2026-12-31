@@ -18,10 +18,19 @@ return [
     'address' => null,
 
     /*
+    | Category hub "Chat on WhatsApp" enquiries (All Categories cards).
+    | number: digits only for wa.me (no + or spaces).
+    */
+    'category_enquiry_whatsapp' => [
+        'number' => env('YUKTIONE_CATEGORY_ENQUIRY_WHATSAPP', '919064188500'),
+        'message' => 'Hi, I am interested in %s services at YuktiOne. I would like to know more about the available experts, consultation process, pricing and session availability. Could you please guide me?',
+    ],
+
+    /*
     | Public programmes listing and programme cards. Keep the code in place;
     | flip this to true when programmes should appear again.
     */
-    'programmes_enabled' => true,
+    'programmes_enabled' => false,
 
     /*
     |--------------------------------------------------------------------------

@@ -329,6 +329,9 @@
                                         <a href="{{ route('admin.expert-categories.index') }}" class="side-menu__item">Expert Categories</a>
                                     </li>
                                     <li class="slide">
+                                        <a href="{{ route('admin.category-hub.settings.edit') }}" class="side-menu__item">Category WhatsApp</a>
+                                    </li>
+                                    <li class="slide">
                                         <a href="{{ route('admin.professional-catalogue-mapping.index') }}" class="side-menu__item">Professional mapping</a>
                                     </li>
                                     <li class="slide">

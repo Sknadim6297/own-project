@@ -523,7 +523,7 @@ class CategoryHub
         return [
             'experts' => 'Experts',
             'tools' => 'Tools',
-            'programmes' => 'Programmes',
+            ...(config('yuktione.programmes_enabled') ? ['programmes' => 'Programmes'] : []),
         ];
     }
 

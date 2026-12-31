@@ -546,6 +546,10 @@ Route::get('/blog-post/{identifier}', function ($identifier) {
     return view('frontend.sections.blog-post', compact('blogPost', 'services', 'relatedBlog', 'latestBlogs', 'categoryCounts', 'comments'));
 })->name('blog.show');
 Route::get('eventdetails', function () {
+    if (! config('yuktione.programmes_enabled')) {
+        return redirect()->route('gridlisting');
+    }
+
     return redirect()->route('programmes.index', [], 302);
 });
 Route::get('interiordesign', function () {

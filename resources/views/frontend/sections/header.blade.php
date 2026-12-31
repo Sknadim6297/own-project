@@ -27,7 +27,8 @@
 
     $catalogCategories = app(\App\Services\CategoryCatalog::class)->publicHubs();
     $toolCategories = $catalogCategories;
-    $programmesAvailable = \Illuminate\Support\Facades\Schema::hasTable('all_events')
+    $programmesAvailable = config('yuktione.programmes_enabled')
+        && \Illuminate\Support\Facades\Schema::hasTable('all_events')
         && \App\Models\AllEvent::query()->where('status', 'approved')->exists();
 
     $exploreDropdown = $catalogCategories
@@ -96,9 +97,9 @@
         [
             'id' => 'programmes',
             'label' => 'Programmes',
-            'href' => route('programmes.index'),
+            'href' => $programmesAvailable ? route('programmes.index') : '#',
             'active' => request()->routeIs('programmes.*', 'event.list', 'event.details'),
-            'placeholder' => false,
+            'placeholder' => ! $programmesAvailable,
             'soon' => ! $programmesAvailable,
             'variant' => 'link',
             'dropdown' => [],
@@ -291,7 +292,7 @@
                                     @endif
                                 >
                                     <span>{{ $link['label'] }}</span>
-                                    @if ($link['id'] === 'programmes')
+                                    @if ($link['id'] === 'programmes' && $programmesAvailable)
                                         <svg class="yk-navbar__chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                             <path d="m6 9 6 6 6-6"></path>
                                         </svg>
@@ -333,6 +334,7 @@
                         role="search"
                         data-header-search
                         data-smart-search
+                        data-programmes-enabled="{{ (int) config('yuktione.programmes_enabled') }}"
                         data-suggest-url="{{ route('search.suggest') }}"
                         data-catalog-url="{{ route('search.catalog') }}"
                         data-results-url="{{ route('search.index') }}"

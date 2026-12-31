@@ -45,6 +45,8 @@
             'icon' => 'spark',
             'active' => request()->routeIs('user.customer-event.*'),
         ];
+    } else {
+        $consultationLinks[] = ['label' => 'Programmes', 'icon' => 'spark', 'soon' => true];
     }
 
     $showReferralPreview = \App\Support\ReferAndEarn\InvitationPreview::customer(request()) !== null;

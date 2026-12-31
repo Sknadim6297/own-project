@@ -3,7 +3,10 @@
 --}}
 @php
     $programmes = collect($showcaseProgrammes ?? []);
-    $showcaseUrl = route('programmes.index');
+    $enabled = config('yuktione.programmes_enabled');
+    if (! $enabled) {
+        $programmes = $programmes->take(3);
+    }
 @endphp
 
 <section class="yk-prog-show" aria-labelledby="yk-prog-show-title">
@@ -21,14 +24,14 @@
                 </span>
                 <h2 class="yk-prog-show__title" id="yk-prog-show-title"><x-yuktione.two-tone text="Programmes" :words="1" /></h2>
                 <p class="yk-prog-show__lead">Structured guidance, practical learning and long-term transformation.</p>
-                <a class="yk-prog-show__all" href="{{ $showcaseUrl }}">
+                <a class="yk-prog-show__all" @if ($enabled) href="{{ route('programmes.index') }}" @else role="button" tabindex="0" data-programme-preview aria-describedby="programme-soon" @endif>
                     View All Programmes
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
                 </a>
             </div>
 
             @if ($programmes->isEmpty())
-                <p class="yk-prog-show__empty">Programmes will appear here when published from the admin Events section (Show on Homepage).</p>
+                <p class="yk-prog-show__empty">New programmes coming soon.</p>
             @else
                 <ul class="yk-prog-show__cards">
                     @foreach ($programmes as $programme)
@@ -58,11 +61,10 @@
                                     $imageUrl = '/storage/'.$storagePath;
                                 }
                             }
-                            $programmeUrl = route('programmes.show', $programme->id);
                             $onErrorFallback = asset($publicFallbacks[($loop->index + 1) % count($publicFallbacks)]);
                         @endphp
                         <li>
-                            <a class="yk-prog-card" href="{{ $programmeUrl }}">
+                            <a class="yk-prog-card" @if ($enabled) href="{{ route('programmes.show', $programme->id) }}" @else role="button" tabindex="0" data-programme-preview aria-describedby="programme-soon" @endif>
                                 <span class="yk-prog-card__media">
                                     <img
                                         src="{{ $imageUrl }}"
@@ -102,10 +104,55 @@
     </div>
 </section>
 
+@unless ($enabled)
+    <div id="programme-soon" class="yk-programme-soon" role="status" aria-live="polite">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M7 20a5 5 0 1 1 1-10 6 6 0 0 1 11 3 3.5 3.5 0 0 1-1 7Z" fill="white"/>
+            <path d="M5 2v5M2.5 4.5h5M19 3v4M17 5h4"/>
+        </svg>
+        <strong>Coming Soon</strong>
+    </div>
+@endunless
+
 @push('scripts')
     <script>
         (function () {
             const root = document.querySelector('.yk-prog-show');
+            const notice = document.getElementById('programme-soon');
+            if (root && notice) {
+                let hideTimer;
+                const hide = () => {
+                    clearTimeout(hideTimer);
+                    notice.classList.remove('is-visible');
+                };
+                root.querySelectorAll('[data-programme-preview]').forEach(item => {
+                    const show = () => {
+                        clearTimeout(hideTimer);
+                        item.appendChild(notice);
+                        notice.classList.add('is-visible');
+                    };
+                    const dismiss = () => {
+                        if (notice.parentElement === item) hide();
+                    };
+                    item.addEventListener('mouseenter', show);
+                    item.addEventListener('mouseleave', dismiss);
+                    item.addEventListener('focus', show);
+                    item.addEventListener('blur', dismiss);
+                    item.addEventListener('click', event => {
+                        show();
+                        if (event.pointerType === 'touch' || !item.matches(':hover')) {
+                            hideTimer = setTimeout(dismiss, 2400);
+                        }
+                    });
+                    item.addEventListener('keydown', event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            show();
+                        }
+                        if (event.key === 'Escape') dismiss();
+                    });
+                });
+            }
             const track = root && root.querySelector('.yk-prog-show__cards');
             const dots = root ? [...root.querySelectorAll('.yk-prog-show__dots span')] : [];
             if (!track || !dots.length) return;
