@@ -564,7 +564,7 @@ class UpcomingAppointmentController extends Controller
             // Update the timedate
             $upcomingTimedate->date = $newDate->format('Y-m-d');
             $upcomingTimedate->time_slot = $newTimeSlot;
-            $upcomingTimedate->status = 'confirmed'; // Confirm the new slot
+            $upcomingTimedate->status = 'pending';
             $upcomingTimedate->save();
 
             // Cancel the previous Calendar event and issue a new meeting link for the new slot.
