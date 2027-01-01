@@ -229,8 +229,8 @@
                     <th style="width: 10%;">Phone</th>
                     <th style="width: 15%;">Specialization</th>
                     <th style="width: 7%;">Margin</th>
-                    <th style="width: 10%;">Status</th>
-                    <th style="width: 8%;">Active</th>
+                    <th style="width: 12%;">Lifecycle</th>
+                    <th style="width: 8%;">Active flag</th>
                     <th style="width: 10%;">Registered</th>
                 </tr>
             </thead>
@@ -244,12 +244,18 @@
                         <td>{{ $professional->profile ? $professional->profile->specialization : 'Not specified' }}</td>
                         <td>{{ $professional->margin ?? '0' }}%</td>
                         <td>
-                            @if($professional->status == 'accepted')
-                                <span class="status-badge status-approved">Approved</span>
-                            @elseif($professional->status == 'pending')
-                                <span class="status-badge status-pending">Pending</span>
-                            @elseif($professional->status == 'rejected')
-                                <span class="status-badge status-rejected">Rejected</span>
+                            @php
+                                $life = $professional->displayStatusLabel();
+                                $lifeCss = match ($life) {
+                                    'Approved' => 'status-approved',
+                                    'Pending' => 'status-pending',
+                                    'Rejected' => 'status-rejected',
+                                    default => 'status-pending',
+                                };
+                            @endphp
+                            <span class="status-badge {{ $lifeCss }}">{{ $life }}</span>
+                            @if($life === 'Deactivated')
+                                <br><small>Public: Suspended</small>
                             @endif
                         </td>
                         <td>{{ $professional->active ? 'Yes' : 'No' }}</td>

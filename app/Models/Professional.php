@@ -75,6 +75,16 @@ class Professional extends Authenticatable
         return (bool) $this->active;
     }
 
+    public function displayStatusLabel(): string
+    {
+        return \App\Support\Professional\ProfessionalLifecycle::displayStatus($this);
+    }
+
+    public function canToggleActiveFlag(): bool
+    {
+        return \App\Support\Professional\ProfessionalLifecycle::canToggleActive($this);
+    }
+
     // Availability relationship for day-wise filtering
     public function availabilities()
     {

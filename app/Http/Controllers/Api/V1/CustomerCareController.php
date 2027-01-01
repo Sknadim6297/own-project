@@ -11,6 +11,7 @@ use App\Models\Booking;
 use App\Models\BookingChat;
 use App\Models\Professional;
 use App\Models\User;
+use App\Support\Booking\AdditionalServiceLifecycle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -229,7 +230,10 @@ class CustomerCareController extends Controller
             'base_price' => $row->base_price !== null ? round((float) $row->base_price, 2) : null,
             'effective_base_price' => round($base, 2),
             'final_price' => round((float) $row->final_price, 2),
+            'display_status' => AdditionalServiceLifecycle::displayStatus($row),
+            'schedule' => AdditionalServiceLifecycle::schedulePayload($row),
             'payment_status' => $row->payment_status,
+            'can_pay_online' => $row->customerCanPayOnline(),
             'consulting_status' => $row->consulting_status,
             'negotiation_status' => $row->negotiation_status,
             'user_negotiated_price' => $row->user_negotiated_price !== null ? round((float) $row->user_negotiated_price, 2) : null,

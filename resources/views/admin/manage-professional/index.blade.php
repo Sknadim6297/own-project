@@ -618,6 +618,22 @@
                                 </select>
                             </div>
                         </div>
+
+                        <div class="col-lg-3 col-md-6">
+                            <label for="activeFilter" class="form-label fw-medium text-muted mb-2">
+                                <i class="ri-toggle-line me-1"></i>Active flag
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0">
+                                    <i class="ri-shut-down-line text-muted"></i>
+                                </span>
+                                <select name="active" class="form-select border-start-0" id="activeFilter">
+                                    <option value="">All</option>
+                                    <option value="1" {{ request('active') === '1' ? 'selected' : '' }}>Active (yes)</option>
+                                    <option value="0" {{ request('active') === '0' ? 'selected' : '' }}>Inactive (no)</option>
+                                </select>
+                            </div>
+                        </div>
                         
                         <!-- Start Date -->
                         <div class="col-lg-3 col-md-6">
@@ -681,6 +697,7 @@
             <input type="hidden" name="search" id="export-search">
             <input type="hidden" name="specialization" id="export-specialization">
             <input type="hidden" name="status" id="export-status">
+            <input type="hidden" name="active" id="export-active">
             <input type="hidden" name="start_date" id="export-start-date">
             <input type="hidden" name="end_date" id="export-end-date">
             <input type="hidden" name="export" id="export-type">
@@ -695,14 +712,21 @@
                                 $count = $totalCount ?? (is_object($professionals) && method_exists($professionals, 'total') ? $professionals->total() : count($professionals));
                                 $title = 'Total Professionals';
                                 
-                                if(request('status')) {
+                                if(request('status') === 'accepted' && request('active') === '0') {
+                                    $title = 'Deactivated';
+                                } elseif(request('status')) {
                                     $statusLabels = ['accepted' => 'Approved', 'pending' => 'Pending', 'rejected' => 'Rejected'];
                                     $title = $statusLabels[request('status')] ?? request('status');
-                                    if(request('specialization')) {
-                                        $title .= ' ' . request('specialization');
-                                    }
-                                } elseif(request('specialization')) {
+                                }
+                                if(request('status') && request('specialization')) {
+                                    $title .= ' ' . request('specialization');
+                                } elseif(!request('status') && request('specialization')) {
                                     $title = request('specialization');
+                                }
+                                if(request('active') === '1' && $title === 'Total Professionals') {
+                                    $title = 'Active professionals';
+                                } elseif(request('active') === '0' && ! (request('status') === 'accepted' && request('active') === '0')) {
+                                    $title = $title === 'Total Professionals' ? 'Inactive flag' : $title . ' · inactive';
                                 }
                             @endphp
                             {{ $title }} ({{ $count }})
@@ -721,8 +745,8 @@
                                         <th scope="col">Service Offered</th>
                                         {{-- <th scope="col">Subscription Plan</th> --}}
                                         <th scope="col">Margin Percentage</th>
-                                        <th scope="col">Status</th>
-                                        <th scope="col">Active</th> 
+                                        <th scope="col">Lifecycle</th>
+                                        <th scope="col">Active toggle</th>
                                         <th scope="col">Created At</th>
                                         <th scope="col">Action</th>
                                     </tr>
@@ -785,15 +809,23 @@
                                                 @endif
                                             </td>
                                             <td>
-                                                @if($professional->status == 'accepted')
-                                                    <span class="badge bg-success">Approved</span>
-                                                @elseif($professional->status == 'pending')
-                                                    <span class="badge bg-warning">Pending</span>
-                                                @elseif($professional->status == 'rejected')
-                                                    <span class="badge bg-danger">Rejected</span>
+                                                @php
+                                                    $lifeLabel = $professional->displayStatusLabel();
+                                                    $lifeClass = match ($lifeLabel) {
+                                                        'Approved' => 'bg-success',
+                                                        'Pending' => 'bg-warning text-dark',
+                                                        'Rejected' => 'bg-danger',
+                                                        'Deactivated' => 'bg-secondary',
+                                                        default => 'bg-dark',
+                                                    };
+                                                @endphp
+                                                <span class="badge {{ $lifeClass }}">{{ $lifeLabel }}</span>
+                                                @if($lifeLabel === 'Deactivated')
+                                                    <br><small class="text-muted">Public: Suspended</small>
                                                 @endif
                                             </td>
                                             <td>
+                                                @if($professional->canToggleActiveFlag())
                                                 <form class="status-toggle-form" method="POST" action="{{ route('admin.professional.toggle-status') }}">
                                                     @csrf
                                                     <input type="hidden" name="professional_id" value="{{ $professional->id }}">
@@ -819,6 +851,9 @@
                                                         </div>
                                                     </noscript>
                                                 </form>
+                                                @else
+                                                    <span class="text-muted small">N/A until approved</span>
+                                                @endif
                                             </td>
                                             <td>
                                                 <span class="fw-medium">{{ $professional->created_at->format('d M, Y') }}</span>
@@ -979,6 +1014,7 @@
             let searchTerm = $('#autoComplete').val();
             let specializationFilter = $('#specializationFilter').val();
             let statusFilter = $('#statusFilter').val();
+            let activeFilter = $('#activeFilter').val();
             let startDate = $('#start_date').val();
             let endDate = $('#end_date').val();
             
@@ -991,7 +1027,7 @@
                 }
             }
             
-            filterData(startDate, endDate, searchTerm, specializationFilter, statusFilter);
+            filterData(startDate, endDate, searchTerm, specializationFilter, statusFilter, activeFilter);
         });
 
         // Individual filter change handlers for immediate filtering
@@ -1007,7 +1043,7 @@
             $('#filter-form').submit();
         });
 
-        $('#statusFilter').on('change', function() {
+        $('#statusFilter, #activeFilter').on('change', function() {
             $('#filter-form').submit();
         });
 
@@ -1034,7 +1070,20 @@
         }
 
         // Function to fetch data based on filters
-        function filterData(startDate = '', endDate = '', searchTerm = '', specializationFilter = '', statusFilter = '', page = 1) {
+        function lifecycleBadgeHtml(label) {
+            const classes = {
+                'Approved': 'bg-success',
+                'Pending': 'bg-warning text-dark',
+                'Rejected': 'bg-danger',
+                'Deactivated': 'bg-secondary',
+            };
+            const cls = classes[label] || 'bg-dark';
+            const safe = label || 'Unknown';
+            const sub = label === 'Deactivated' ? '<br><small class="text-muted">Public: Suspended</small>' : '';
+            return `<span class="badge ${cls}">${safe}</span>${sub}`;
+        }
+
+        function filterData(startDate = '', endDate = '', searchTerm = '', specializationFilter = '', statusFilter = '', activeFilter = '', page = 1) {
             // Show loading indicator
             $('#professional-table-body').html('<tr><td colspan="12" class="text-center"><i class="ri-loader-4-line fa-spin me-2"></i> Loading...</td></tr>');
             
@@ -1058,6 +1107,7 @@
                     end_date: endDate,
                     specialization: specializationFilter,
                     status: statusFilter,
+                    active: activeFilter,
                     page: page
                 },
                 success: function(response) {
@@ -1073,6 +1123,11 @@
                         }
                     } else if (response.filteredService) {
                         title = response.filteredService;
+                    }
+                    if (response.filteredActive === '1') {
+                        title = (title === 'Total Professionals' ? 'Active' : title + ' · Active');
+                    } else if (response.filteredActive === '0') {
+                        title = (title === 'Total Professionals' ? 'Inactive' : title + ' · Inactive');
                     }
                     $('#professionals-title').text(title + ' (' + response.totalCount + ')');
                     
@@ -1095,20 +1150,13 @@
                                 </form>` : 
                                 '<span class="not-applicable">Not Applicable</span>';
 
-                            // Generate status badge
-                            const statusBadge = professional.status === 'accepted' ? 
-                                '<span class="badge bg-success">Approved</span>' : 
-                                professional.status === 'pending' ? 
-                                '<span class="badge bg-warning">Pending</span>' : 
-                                '<span class="badge bg-danger">Rejected</span>';
+                            const statusBadge = lifecycleBadgeHtml(professional.lifecycle_label);
 
-                            // Generate toggle switch HTML
-                            const toggleSwitchHtml = `
+                            const toggleSwitchHtml = professional.can_toggle_active ? `
                                 <form class="status-toggle-form" method="POST" action="{{ route('admin.professional.toggle-status') }}">
                                     @csrf
                                     <input type="hidden" name="professional_id" value="${professional.id}">
                                     <input type="hidden" name="active_status" value="${professional.active ? '0' : '1'}">
-                                    
                                     <label class="toggle-switch" data-id="${professional.id}" data-active="${professional.active ? '1' : '0'}">
                                         <input type="checkbox" class="toggle-checkbox" ${professional.active ? 'checked' : ''}>
                                         <span class="toggle-slider">
@@ -1118,7 +1166,7 @@
                                         </span>
                                     </label>
                                 </form>
-                            `;
+                            ` : '<span class="text-muted small">N/A until approved</span>';
 
                             // COMMENTED OUT: Generate subscription plan HTML
                             // let subscriptionPlanHtml = '';
@@ -1402,6 +1450,7 @@
             document.getElementById('export-search').value = document.getElementById('autoComplete').value;
             document.getElementById('export-specialization').value = document.getElementById('specializationFilter').value;
             document.getElementById('export-status').value = document.getElementById('statusFilter').value;
+            document.getElementById('export-active').value = document.getElementById('activeFilter').value;
             document.getElementById('export-start-date').value = document.getElementById('start_date').value;
             document.getElementById('export-end-date').value = document.getElementById('end_date').value;
             
@@ -1424,9 +1473,11 @@
             let searchTerm = $('#autoComplete').val();
             let specializationFilter = $('#specializationFilter').val();
             let statusFilter = $('#statusFilter').val();
+            let activeFilter = $('#activeFilter').val();
             let startDate = $('#start_date').val();
             let endDate = $('#end_date').val();
-            filterData(startDate, endDate, searchTerm, specializationFilter, statusFilter, page);
+            let activeFilter = $('#activeFilter').val();
+            filterData(startDate, endDate, searchTerm, specializationFilter, statusFilter, activeFilter, page);
         });
 
         // Handle Send Email button click

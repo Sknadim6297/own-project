@@ -564,11 +564,21 @@ class UpcomingAppointmentController extends Controller
             // Update the timedate
             $upcomingTimedate->date = $newDate->format('Y-m-d');
             $upcomingTimedate->time_slot = $newTimeSlot;
-            $upcomingTimedate->status = 'confirmed'; // Confirm the new slot
+            $upcomingTimedate->status = 'pending';
             $upcomingTimedate->save();
 
-            // Keep the same meeting room; refresh reminder schedule for the new start time.
-            app(\App\Services\Meetings\MeetingSessionService::class)->rescheduleReminders($upcomingTimedate);
+            // Cancel the previous Calendar event and issue a new meeting link for the new slot.
+            try {
+                app(\App\Services\Meetings\MeetingSessionService::class)->rescheduleTimedate($upcomingTimedate->fresh(), false);
+                $booking->refresh();
+                app(\App\Services\Booking\BookingConfirmationMailer::class)->send($booking->fresh(['timedates', 'professional']));
+            } catch (\Throwable $e) {
+                Log::error('Meeting reschedule failed', [
+                    'booking_id' => $booking->id,
+                    'error' => $e->getMessage(),
+                ]);
+                app(\App\Services\Meetings\MeetingSessionService::class)->rescheduleReminders($upcomingTimedate);
+            }
 
             try {
                 $customer = Auth::guard('user')->user();

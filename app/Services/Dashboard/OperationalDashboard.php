@@ -7,6 +7,7 @@ use App\Models\AllEvent;
 use App\Models\Booking;
 use App\Models\BookingTimedate;
 use App\Models\Professional;
+use App\Support\Professional\ProfessionalLifecycle;
 use App\Models\Tool;
 use App\Models\User;
 use App\Services\Catalogue\CatalogueAdminDashboardMetrics;
@@ -96,12 +97,41 @@ class OperationalDashboard
         return [
             $this->card('Customers', User::query()->count(), 'Registered customer accounts', route('admin.manage-customer.index')),
             $this->card('Professionals', Professional::query()->count(), 'All professional accounts', route('admin.manage-professional.index')),
-            $this->card('Approved professionals', Professional::query()->where('status', 'accepted')->count(), 'Status accepted', route('admin.manage-professional.index')),
+            $this->card(
+                'Approved professionals',
+                Professional::query()->where('status', 'accepted')->where('active', true)->count(),
+                'Accepted and active',
+                route('admin.manage-professional.index', ['status' => 'accepted', 'active' => '1']),
+            ),
             $this->card('Pending approvals', Professional::query()->where('status', 'pending')->count(), 'Waiting for review', route('admin.professional.requests')),
-            $this->card('Active professionals', Professional::query()->where('active', true)->count(), 'Marked active', route('admin.manage-professional.index')),
-            $this->card('Inactive professionals', Professional::query()->where(function (Builder $query) {
-                $query->where('active', false)->orWhereNull('active');
-            })->count(), 'Not marked active', route('admin.manage-professional.index')),
+            $this->card(
+                'Active professionals',
+                Professional::query()->where('status', 'accepted')->where('active', true)->count(),
+                'Same as approved (accepted + active)',
+                route('admin.manage-professional.index', ['status' => 'accepted', 'active' => '1']),
+            ),
+            $this->card(
+                'Inactive professionals',
+                Professional::query()->where(function (Builder $query) {
+                    ProfessionalLifecycle::scopeDashboardInactive($query);
+                })->count(),
+                'Active flag off (pending, rejected, or deactivated)',
+                route('admin.manage-professional.index', ['active' => '0']),
+            ),
+            $this->card(
+                'Rejected professionals',
+                Professional::query()->where('status', 'rejected')->count(),
+                'Application rejected',
+                route('admin.manage-professional.index', ['status' => 'rejected']),
+            ),
+            $this->card(
+                'Deactivated professionals',
+                Professional::query()->where('status', 'accepted')->where(function (Builder $query) {
+                    $query->where('active', false)->orWhereNull('active');
+                })->count(),
+                'Accepted but inactive',
+                route('admin.manage-professional.index', ['status' => 'accepted', 'active' => '0']),
+            ),
             $this->card('Bookings', (clone $bookings)->count(), 'One count per booking, including series', route('admin.onetime')),
             $this->card('Series bookings', Booking::query()->has('timedates', '>', 1)->count(), 'Bookings with more than one session', route('admin.monthly')),
             $this->card('Upcoming sessions', (clone $sessions)->whereDate('date', '>=', $today)->whereIn('status', ['pending', 'confirmed'])->count(), 'Individual upcoming sessions', route('admin.onetime')),

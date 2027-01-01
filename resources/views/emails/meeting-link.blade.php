@@ -41,6 +41,6 @@
     </p>
 
     @include('emails.partials.note', [
-        'text' => '<strong>Tip:</strong> Open the link a few minutes early. This room was created with free open-source meeting software for your '.$brand.' session.',
+        'text' => '<strong>Tip:</strong> Open the link a few minutes early and join from a quiet place for your '.$brand.' session.',
     ])
 @endsection

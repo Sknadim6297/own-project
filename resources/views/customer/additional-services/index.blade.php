@@ -155,6 +155,16 @@
                         </div>
 
                         <dl class="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-divider pt-4 text-sm">
+                            <div class="min-w-0 sm:col-span-2">
+                                <dt class="text-xs font-medium text-text-muted">Service schedule</dt>
+                                <dd class="mt-1 font-medium text-text-primary">{{ $service->scheduledSessionLabel() ?? 'To be confirmed' }}</dd>
+                            </div>
+                            <div class="min-w-0">
+                                <dt class="text-xs font-medium text-text-muted">Request status</dt>
+                                <dd class="mt-1">
+                                    <span class="inline-flex rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-secondary">{{ $service->displayStatusLabel() }}</span>
+                                </dd>
+                            </div>
                             <div class="min-w-0">
                                 <dt class="text-xs font-medium text-text-muted">Related booking</dt>
                                 <dd class="mt-1 font-semibold text-text-primary">#{{ $service->booking_id }}</dd>
@@ -191,7 +201,7 @@
                         </dl>
 
                         <div class="mt-5 flex flex-wrap gap-2 border-t border-divider pt-4">
-                            @if($service->payment_status === 'pending')
+                            @if($service->customerCanPayOnline())
                                 <div class="w-full">@include('components.yuktione.cashfree-sandbox-notice')</div>
                                 <button type="button" class="pay-now-btn inline-flex min-h-10 items-center justify-center rounded-control border border-brand-primary bg-brand-primary px-3 text-sm font-semibold text-white hover:bg-brand-800"
                                     data-id="{{ $service->id }}" data-amount="{{ $service->final_price }}">

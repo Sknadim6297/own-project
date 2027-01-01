@@ -11,7 +11,9 @@ use App\Models\Professional;
 use App\Models\User;
 use App\Notifications\MeetingLinkReadyNotification;
 use App\Notifications\MeetingReminderNotification;
+use App\Services\Booking\SessionPlanPurchaseService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
@@ -19,7 +21,9 @@ use Illuminate\Support\Facades\Schema;
 class MeetingSessionService
 {
     public function __construct(
-        private readonly MeetingLinkGenerator $generator,
+        private readonly MeetingLinkProviderResolver $providers,
+        private readonly GoogleCalendarMeetProvider $google,
+        private readonly JitsiMeetingLinkProvider $jitsi,
     ) {
     }
 
@@ -31,6 +35,10 @@ class MeetingSessionService
     {
         $booking->loadMissing(['timedates', 'professional']);
 
+        if (! $this->allowsAutomaticMeet($booking)) {
+            return;
+        }
+
         foreach ($booking->timedates as $timedate) {
             if (BookingTimedate::isReleasedStatus($timedate->status)) {
                 continue;
@@ -38,6 +46,27 @@ class MeetingSessionService
 
             $this->ensureLink($timedate, $notify);
         }
+    }
+
+    public function allowsAutomaticMeet(Booking $booking): bool
+    {
+        if ((bool) $booking->is_mock_payment) {
+            return false;
+        }
+
+        if (strtolower((string) $booking->session_type) === 'offline') {
+            return false;
+        }
+
+        // Admin offline/manual bookings are confirmed without an online gateway reference.
+        if (($booking->created_by ?? '') === 'admin'
+            && empty($booking->gateway_merchant_order_id)
+            && empty($booking->razorpay_order_id)
+            && ! $booking->is_prepaid_session) {
+            return false;
+        }
+
+        return true;
     }
 
     public function ensureLink(BookingTimedate $timedate, bool $notify = true): string
@@ -48,30 +77,44 @@ class MeetingSessionService
             throw new \RuntimeException('Timedate has no booking.');
         }
 
-        $existing = trim((string) ($timedate->meeting_link ?? ''));
-        if ($existing !== '') {
+        $lock = Cache::lock('meeting-link:'.$timedate->id, 20);
+        $lock->block(10);
+
+        try {
+            $timedate->refresh();
+            $existing = trim((string) ($timedate->meeting_link ?? ''));
+            if ($existing !== '') {
+                $this->scheduleReminders($timedate);
+
+                return $existing;
+            }
+
+            $result = $this->createLink($booking, $timedate);
+            $timedate->meeting_link = $result->url;
+            if (Schema::hasColumn('booking_timedates', 'meeting_provider')) {
+                $timedate->meeting_provider = $result->provider;
+            }
+            if (Schema::hasColumn('booking_timedates', 'google_calendar_event_id')) {
+                $timedate->google_calendar_event_id = $result->googleCalendarEventId;
+            }
+            $timedate->save();
+
+            // Mirror onto booking when the column exists (legacy dashboards).
+            if (Schema::hasColumn('bookings', 'meeting_link') && empty($booking->meeting_link)) {
+                $booking->meeting_link = $result->url;
+                $booking->save();
+            }
+
             $this->scheduleReminders($timedate);
 
-            return $existing;
+            if ($notify) {
+                $this->notifyLinkReady($booking, $timedate, $result->url);
+            }
+
+            return $result->url;
+        } finally {
+            optional($lock)->release();
         }
-
-        $link = $this->generator->generate($booking, $timedate);
-        $timedate->meeting_link = $link;
-        $timedate->save();
-
-        // Mirror onto booking when the column exists (legacy dashboards).
-        if (Schema::hasColumn('bookings', 'meeting_link') && empty($booking->meeting_link)) {
-            $booking->meeting_link = $link;
-            $booking->save();
-        }
-
-        $this->scheduleReminders($timedate);
-
-        if ($notify) {
-            $this->notifyLinkReady($booking, $timedate, $link);
-        }
-
-        return $link;
     }
 
     public function assignManualLink(BookingTimedate $timedate, string $url, bool $notify = true): string
@@ -82,7 +125,15 @@ class MeetingSessionService
             throw new \RuntimeException('Timedate has no booking.');
         }
 
+        $this->cancelProviderEvent($timedate);
+
         $timedate->meeting_link = $url;
+        if (Schema::hasColumn('booking_timedates', 'meeting_provider')) {
+            $timedate->meeting_provider = 'manual';
+        }
+        if (Schema::hasColumn('booking_timedates', 'google_calendar_event_id')) {
+            $timedate->google_calendar_event_id = null;
+        }
         $timedate->save();
 
         if (Schema::hasColumn('bookings', 'meeting_link')) {
@@ -168,6 +219,8 @@ class MeetingSessionService
 
     public function cancelRemindersForTimedate(BookingTimedate $timedate): void
     {
+        $this->cancelProviderEvent($timedate);
+
         if (! Schema::hasTable('booking_reminders')) {
             return;
         }
@@ -181,6 +234,11 @@ class MeetingSessionService
 
     public function cancelRemindersForBooking(Booking $booking): void
     {
+        $booking->loadMissing('timedates');
+        foreach ($booking->timedates as $timedate) {
+            $this->cancelProviderEvent($timedate);
+        }
+
         if (! Schema::hasTable('booking_reminders')) {
             return;
         }
@@ -195,6 +253,43 @@ class MeetingSessionService
     public function rescheduleReminders(BookingTimedate $timedate): void
     {
         $this->scheduleReminders($timedate);
+    }
+
+    /**
+     * Cancel the previous Calendar event and issue a new meeting link for the new slot.
+     */
+    public function rescheduleTimedate(BookingTimedate $timedate, bool $notify = false): string
+    {
+        $timedate->loadMissing('booking.professional');
+        $booking = $timedate->booking;
+        if (! $booking) {
+            throw new \RuntimeException('Timedate has no booking.');
+        }
+
+        if (! $this->allowsAutomaticMeet($booking)) {
+            $this->scheduleReminders($timedate);
+
+            return trim((string) ($timedate->meeting_link ?? ''));
+        }
+
+        $previousLink = trim((string) ($timedate->meeting_link ?? ''));
+        $this->cancelProviderEvent($timedate);
+
+        $timedate->meeting_link = null;
+        if (Schema::hasColumn('booking_timedates', 'meeting_provider')) {
+            $timedate->meeting_provider = null;
+        }
+        if (Schema::hasColumn('booking_timedates', 'google_calendar_event_id')) {
+            $timedate->google_calendar_event_id = null;
+        }
+        $timedate->save();
+
+        if (Schema::hasColumn('bookings', 'meeting_link') && $previousLink !== '' && (string) $booking->meeting_link === $previousLink) {
+            $booking->meeting_link = null;
+            $booking->save();
+        }
+
+        return $this->ensureLink($timedate->fresh(), $notify);
     }
 
     /**
@@ -270,8 +365,11 @@ class MeetingSessionService
             return null;
         }
 
-        $slot = (string) $timedate->time_slot;
-        $startPart = trim(explode('-', str_replace(' to ', ' - ', $slot))[0] ?? '');
+        $slot = BookingTimedate::normalizeTimeSlot((string) $timedate->time_slot);
+        $startPart = trim(explode(' - ', $slot)[0] ?? '');
+        if ($startPart === '') {
+            $startPart = trim(explode('-', str_replace(' to ', ' - ', (string) $timedate->time_slot))[0] ?? '');
+        }
 
         try {
             if ($startPart !== '') {
@@ -282,6 +380,110 @@ class MeetingSessionService
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    public function sessionEndsAt(BookingTimedate $timedate, ?Carbon $startsAt = null): ?Carbon
+    {
+        $startsAt ??= $this->sessionStartsAt($timedate);
+        if ($startsAt === null) {
+            return null;
+        }
+
+        $tz = $this->timezone();
+        $date = substr((string) $timedate->date, 0, 10);
+        $slot = BookingTimedate::normalizeTimeSlot((string) $timedate->time_slot);
+        if (str_contains($slot, ' - ')) {
+            $endPart = trim(explode(' - ', $slot, 2)[1] ?? '');
+            if ($endPart !== '') {
+                try {
+                    $end = Carbon::parse($date.' '.$endPart, $tz);
+                    if ($end->gt($startsAt)) {
+                        return $end;
+                    }
+                } catch (\Throwable) {
+                    // Fall through to rate duration.
+                }
+            }
+        }
+
+        $minutes = $this->rateDurationMinutes($timedate);
+        if ($minutes > 0) {
+            return $startsAt->copy()->addMinutes($minutes);
+        }
+
+        return $startsAt->copy()->addHour();
+    }
+
+    private function createLink(Booking $booking, BookingTimedate $timedate): MeetingLinkResult
+    {
+        $timezone = $this->timezone();
+        $start = $this->sessionStartsAt($timedate) ?? Carbon::parse(substr((string) $timedate->date, 0, 10).' 09:00', $timezone);
+        $end = $this->sessionEndsAt($timedate, $start) ?? $start->copy()->addHour();
+        $provider = $this->providers->active();
+
+        try {
+            return $provider->create($booking, $timedate, $start, $end, $timezone);
+        } catch (\Throwable $e) {
+            if ($provider->name() !== 'google') {
+                throw $e;
+            }
+
+            Log::warning('Google Meet creation failed; using Jitsi fallback', [
+                'booking_id' => $booking->id,
+                'timedate_id' => $timedate->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $this->jitsi->create($booking, $timedate, $start, $end, $timezone);
+        }
+    }
+
+    private function cancelProviderEvent(BookingTimedate $timedate): void
+    {
+        $eventId = Schema::hasColumn('booking_timedates', 'google_calendar_event_id')
+            ? trim((string) ($timedate->google_calendar_event_id ?? ''))
+            : '';
+        if ($eventId === '') {
+            return;
+        }
+
+        try {
+            $this->google->cancel($timedate);
+        } catch (\Throwable $e) {
+            Log::warning('Google Calendar event cancel failed', [
+                'timedate_id' => $timedate->id,
+                'event_id' => $eventId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    private function rateDurationMinutes(BookingTimedate $timedate): int
+    {
+        $timedate->loadMissing('booking');
+        $booking = $timedate->booking;
+        if (! $booking) {
+            return 0;
+        }
+
+        $rate = app(SessionPlanPurchaseService::class)->rateForBooking($booking);
+        $raw = strtolower(trim((string) ($rate?->duration ?? '')));
+        if ($raw === '') {
+            return 0;
+        }
+        if (preg_match('/(\d+)\s*h/', $raw, $hours)) {
+            $minutes = ((int) $hours[1]) * 60;
+            if (preg_match('/(\d+)\s*m/', $raw, $mins)) {
+                $minutes += (int) $mins[1];
+            }
+
+            return $minutes;
+        }
+        if (preg_match('/(\d+)/', $raw, $match)) {
+            return (int) $match[1];
+        }
+
+        return 0;
     }
 
     private function notifyLinkReady(Booking $booking, BookingTimedate $timedate, string $link): void

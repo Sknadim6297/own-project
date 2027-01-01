@@ -18,6 +18,7 @@ use App\Models\Profile;
 use App\Models\Rate;
 use App\Models\RequestedService;
 use App\Services\Dashboard\ProfessionalDashboardStats;
+use App\Services\Professional\ProfessionalOwnedServiceManager;
 use App\Services\ExpertCategoryRegistry;
 use App\Services\Mobile\ExpertBookingCatalog;
 use Carbon\Carbon;
@@ -183,7 +184,7 @@ class ProfessionalDashboardController extends Controller
             'services' => $services,
             'can_create' => $services->isEmpty(),
             'one_service_limit' => true,
-            'max_sub_services' => 10,
+            'max_sub_services' => app(ProfessionalOwnedServiceManager::class)->maxSelectableSubcategories($professional),
             'setup' => $this->setupSlice($professional),
             'eligibility' => $this->eligibilitySlice($professional),
         ]);

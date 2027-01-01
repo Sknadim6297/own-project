@@ -15,6 +15,9 @@ class AdditionalService extends Model
         'booking_id',
         'service_name',
         'reason',
+        'service_date',
+        'service_start_time',
+        'service_end_time',
         'base_price',
         'original_professional_price',
         'cgst',
@@ -60,6 +63,9 @@ class AdditionalService extends Model
         'payment_method',
         'payment_notes',
         'user_completion_date',
+        'removed_at',
+        'removed_by',
+        'removal_reason',
     ];
 
     protected $casts = [
@@ -90,7 +96,29 @@ class AdditionalService extends Model
         'delivery_date_modified_by_admin_at' => 'datetime',
         'professional_payment_processed_at' => 'datetime',
         'user_completion_date' => 'datetime',
+        'service_date' => 'date',
+        'removed_at' => 'datetime',
     ];
+
+    public function isRemoved(): bool
+    {
+        return $this->removed_at !== null;
+    }
+
+    public function displayStatusLabel(): string
+    {
+        return \App\Support\Booking\AdditionalServiceLifecycle::displayStatus($this);
+    }
+
+    public function canBeRemoved(): bool
+    {
+        return \App\Support\Booking\AdditionalServiceLifecycle::canRemove($this);
+    }
+
+    public function scheduledSessionLabel(): ?string
+    {
+        return \App\Support\Booking\AdditionalServiceLifecycle::scheduleLabel($this);
+    }
 
     // Relationships
     public function professional()
@@ -267,6 +295,10 @@ class AdditionalService extends Model
 
     public function customerCanPayOnline(): bool
     {
+        if ($this->removed_at !== null) {
+            return false;
+        }
+
         if (! $this->isAdminApproved() || $this->payment_status === 'paid') {
             return false;
         }

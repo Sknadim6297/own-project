@@ -59,19 +59,14 @@
             <h1 class="mt-1 truncate text-2xl font-semibold tracking-tight text-brand-950 sm:text-[1.75rem]">{{ $additionalService->service_name }}</h1>
             <p class="mt-1 text-sm text-text-secondary">Review request details, negotiation, payment and delivery actions.</p>
             <div class="mt-3 flex flex-wrap gap-2">
-                @if($additionalService->admin_status === 'pending')
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-warning-surface px-2.5 py-1 text-xs font-semibold text-warning">Pending review</span>
-                @elseif($additionalService->admin_status === 'approved')
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success">Approved</span>
-                @elseif($additionalService->admin_status === 'rejected')
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-error-surface px-2.5 py-1 text-xs font-semibold text-error">Rejected</span>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">{{ $additionalService->displayStatusLabel() }}</span>
+                @if($additionalService->scheduledSessionLabel())
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-xs font-semibold text-text-secondary">
+                        <i class="far fa-calendar-alt" aria-hidden="true"></i>{{ $additionalService->scheduledSessionLabel() }}
+                    </span>
                 @endif
 
-                @if($additionalService->payment_status === 'paid')
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">Paid</span>
-                @elseif($additionalService->payment_status === 'pending')
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-warning-surface px-2.5 py-1 text-xs font-semibold text-warning">Payment pending</span>
-                @elseif($additionalService->payment_status === 'failed')
+                @if($additionalService->payment_status === 'failed')
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-error-surface px-2.5 py-1 text-xs font-semibold text-error">Payment failed</span>
                 @endif
 
@@ -106,6 +101,10 @@
                         <div>
                             <p class="text-xs font-medium text-text-muted">Created</p>
                             <p class="mt-1 text-sm text-text-primary">{{ $additionalService->created_at->format('M d, Y h:i A') }}</p>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <p class="text-xs font-medium text-text-muted">Scheduled session</p>
+                            <p class="mt-1 text-sm font-semibold text-text-primary">{{ $additionalService->scheduledSessionLabel() ?? '—' }}</p>
                         </div>
                         @if($additionalService->delivery_date)
                             <div>
@@ -318,6 +317,12 @@
             <section class="rounded-panel border border-border bg-white p-5 shadow-card" aria-labelledby="actions-title">
                 <h2 id="actions-title" class="text-base font-semibold text-brand-950">Actions</h2>
                 <div class="mt-4 flex flex-col gap-2">
+                    @if($additionalService->canBeRemoved())
+                        <button type="button" id="removeAdditionalService" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-error/40 px-4 text-sm font-semibold text-error transition hover:bg-error-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+                            <i class="fas fa-trash-alt text-xs" aria-hidden="true"></i> Remove before approval
+                        </button>
+                    @endif
+
                     @if(method_exists($additionalService, 'canStartConsultation') && $additionalService->canStartConsultation())
                         <button type="button" class="start-consultation inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-brand-primary px-4 text-sm font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
                             <i class="fas fa-play text-xs" aria-hidden="true"></i> Start consultation
@@ -358,7 +363,8 @@
                     @endif
 
                     @if(
-                        !(method_exists($additionalService, 'canStartConsultation') && $additionalService->canStartConsultation())
+                        !$additionalService->canBeRemoved()
+                        && !(method_exists($additionalService, 'canStartConsultation') && $additionalService->canStartConsultation())
                         && !$additionalService->canSetDeliveryDate()
                         && !($additionalService->canUpdateDeliveryDate() && $additionalService->delivery_date)
                         && !$additionalService->canBeCompletedByProfessional()
@@ -554,6 +560,33 @@ $(document).ready(function() {
         const originalText = $btn.data('original-text');
         $btn.prop('disabled', false).html(originalText);
     }
+
+    $('#removeAdditionalService').on('click', async function() {
+        if (!window.confirm('Remove this additional service? It will show as cancelled and cannot be paid or approved.')) {
+            return;
+        }
+        const $btn = $(this);
+        showButtonLoading($btn, 'Removing...');
+        try {
+            const response = await fetch(@json(route('professional.additional-services.remove', $additionalService->id)), {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                    'Accept': 'application/json',
+                },
+                body: new URLSearchParams({ reason: 'Removed from professional details' }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Unable to remove this service.');
+            }
+            window.YuktioneToast?.success(result.message || 'Additional service removed.');
+            window.location.href = @json(route('professional.additional-services.index'));
+        } catch (error) {
+            window.YuktioneToast?.error(error.message);
+            hideButtonLoading($btn);
+        }
+    });
 
     $(document).on('click', '.start-consultation', function(e) {
         e.preventDefault();

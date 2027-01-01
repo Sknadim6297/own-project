@@ -72,6 +72,21 @@
                     <p id="reasonError" class="field-error hidden text-xs font-medium text-error"></p>
                 </div>
 
+                <div class="mt-5 grid gap-5 md:grid-cols-3">
+                    <div class="space-y-1.5">
+                        <label for="service_date" class="block text-sm font-medium text-text-secondary">Service date <span class="text-error">*</span></label>
+                        <input type="date" class="min-h-11 w-full rounded-control border border-border px-3 py-2 text-sm text-text-primary shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20" id="service_date" name="service_date" required>
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="service_start_time" class="block text-sm font-medium text-text-secondary">Start time <span class="text-error">*</span></label>
+                        <input type="time" class="min-h-11 w-full rounded-control border border-border px-3 py-2 text-sm text-text-primary shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20" id="service_start_time" name="service_start_time" required>
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="service_end_time" class="block text-sm font-medium text-text-secondary">End time <span class="text-error">*</span></label>
+                        <input type="time" class="min-h-11 w-full rounded-control border border-border px-3 py-2 text-sm text-text-primary shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20" id="service_end_time" name="service_end_time" required>
+                    </div>
+                </div>
+
                 <div class="mt-5 grid gap-5 md:grid-cols-2">
                     <div class="space-y-1.5">
                         <label for="base_price" class="block text-sm font-medium text-text-secondary">Base price (₹) <span class="text-error">*</span></label>

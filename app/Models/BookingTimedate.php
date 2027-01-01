@@ -14,6 +14,8 @@ class BookingTimedate extends Model
         'time_slot',
         'status',
         'meeting_link',
+        'meeting_provider',
+        'google_calendar_event_id',
         'remarks',
     ];
 

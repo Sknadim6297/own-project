@@ -48,10 +48,17 @@ class ProfessionalOwnedServiceManager
             'services' => $services->map(fn (ProfessionalService $service) => $this->present($service, $professional))->values()->all(),
             'can_create' => ProfessionalService::where('professional_id', $professional->id)->doesntExist(),
             'one_service_limit' => true,
-            'max_sub_services' => 2,
+            'max_sub_services' => $this->maxSelectableSubcategories($professional),
             'setup' => $this->setupSlice($professional),
             'eligibility' => $this->eligibilitySlice($professional),
         ];
+    }
+
+    public function maxSelectableSubcategories(Professional $professional): int
+    {
+        return app(CategoryCatalog::class)->maxSubcategorySelectionsForHub(
+            $this->resolveMappedHubCategory($professional)
+        );
     }
 
     /**
@@ -85,7 +92,7 @@ class ProfessionalOwnedServiceManager
                 'expert_category_id' => $mappedHub?->id,
                 'catalogue_category' => $hubLabel,
             ])->values()->all(),
-            'max_sub_services' => 2,
+            'max_sub_services' => $this->maxSelectableSubcategories($professional),
         ];
     }
 
@@ -210,7 +217,7 @@ class ProfessionalOwnedServiceManager
 
         $this->requireMappedHub($professional);
 
-        $validated = $this->validateService($request);
+        $validated = $this->validateService($request, $professional);
         $selectedService = Service::findOrFail($validated['serviceId']);
         if (! $this->professionalMayUseOffering($professional, $selectedService)) {
             throw new ProfessionalModuleException('You can only create services in your registered category.', 422);
@@ -266,7 +273,7 @@ class ProfessionalOwnedServiceManager
     {
         $this->requireMappedHub($professional);
 
-        $validated = $this->validateService($request);
+        $validated = $this->validateService($request, $professional);
         $service = $this->findOwned($professional, $id);
 
         if ($service->service_id && (int) $validated['serviceId'] !== (int) $service->service_id) {
@@ -388,8 +395,10 @@ class ProfessionalOwnedServiceManager
     /**
      * @return array<string, mixed>
      */
-    private function validateService(Request $request): array
+    private function validateService(Request $request, Professional $professional): array
     {
+        $maxSubs = $this->maxSelectableSubcategories($professional);
+
         return $request->validate([
             'serviceId' => 'required|integer|exists:services,id',
             'serviceDuration' => 'required|integer|min:15|max:240',
@@ -397,7 +406,7 @@ class ProfessionalOwnedServiceManager
             'features.*' => 'string|max:255',
             'serviceTags' => 'nullable|string|max:1000',
             'serviceRequirements' => 'nullable|string|max:5000',
-            'subServices' => 'nullable|array|max:2',
+            'subServices' => 'nullable|array|max:'.$maxSubs,
             'subServices.*' => 'required|integer|distinct|exists:sub_services,id',
             'serviceImage' => 'nullable|image|max:5120',
         ]);

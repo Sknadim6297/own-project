@@ -526,6 +526,7 @@ class ProfessionalCatalogApiController extends Controller
             'reason' => 'required|string',
             'base_price' => 'required|numeric|min:0',
         ]);
+        $schedule = \App\Services\Booking\AdditionalServiceScheduleValidator::validate($request);
         $booking = Booking::query()
             ->where('id', $validated['booking_id'])
             ->where('professional_id', $professional->id)
@@ -553,6 +554,9 @@ class ProfessionalCatalogApiController extends Controller
             'user_status' => 'pending',
             'consulting_status' => 'pending',
             'payment_status' => 'pending',
+            'service_date' => $schedule['service_date'],
+            'service_start_time' => $schedule['service_start_time'],
+            'service_end_time' => $schedule['service_end_time'],
         ]);
 
         return response()->json([
@@ -560,6 +564,31 @@ class ProfessionalCatalogApiController extends Controller
             'message' => 'Additional service created.',
             'service' => $this->additionalDetails($row->fresh(['user', 'booking'])),
         ], 201);
+    }
+
+    public function additionalServiceRemove(Request $request, int $id): JsonResponse
+    {
+        $professional = $this->professional($request);
+        $row = $this->ownedAdditional($professional, $id);
+        if (! $row) {
+            return response()->json(['status' => 'error', 'message' => 'Additional service not found.'], 404);
+        }
+
+        try {
+            app(\App\Services\Booking\AdditionalServiceRemovalService::class)
+                ->remove($row, 'professional', $request->input('reason'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => collect($e->errors())->flatten()->first(),
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Additional service removed.',
+            'service' => $this->additionalDetails($this->ownedAdditional($professional, $id)),
+        ]);
     }
 
     public function additionalServiceShow(Request $request, int $id): JsonResponse
@@ -950,7 +979,7 @@ class ProfessionalCatalogApiController extends Controller
                 'expert_category_id' => $mappedHub?->id,
                 'catalogue_category' => $hubLabel,
             ])->values(),
-            'max_sub_services' => 2,
+            'max_sub_services' => $manager->maxSelectableSubcategories($professional),
         ]);
     }
 
@@ -978,23 +1007,12 @@ class ProfessionalCatalogApiController extends Controller
     public function serviceStore(Request $request): JsonResponse
     {
         $professional = $this->professional($request);
-        if (ProfessionalService::query()->where('professional_id', $professional->id)->exists()) {
-            return response()->json(['status' => 'error', 'message' => 'You can only add one service.'], 409);
+        $manager = app(ProfessionalOwnedServiceManager::class);
+        try {
+            $row = $manager->store($request, $professional);
+        } catch (ProfessionalModuleException $exception) {
+            return response()->json(['status' => 'error', 'message' => $exception->getMessage()], $exception->status);
         }
-        $validated = $this->validateService($request);
-        $catalogue = Service::query()->findOrFail($validated['serviceId']);
-        $row = ProfessionalService::query()->create([
-            'professional_id' => $professional->id,
-            'service_id' => $catalogue->id,
-            'service_name' => $catalogue->name,
-            'category' => $catalogue->name,
-            'duration' => $validated['serviceDuration'],
-            'description' => 'Online session service',
-            'features' => $validated['features'] ?? ['online'],
-            'tags' => $validated['serviceTags'] ?? null,
-            'requirements' => $validated['serviceRequirements'] ?? null,
-        ]);
-        $row->subServices()->sync($validated['subServices'] ?? []);
 
         return response()->json([
             'status' => 'success',
@@ -1008,21 +1026,12 @@ class ProfessionalCatalogApiController extends Controller
     public function serviceUpdate(Request $request, int $id): JsonResponse
     {
         $professional = $this->professional($request);
-        $row = ProfessionalService::query()->where('professional_id', $professional->id)->where('id', $id)->first();
-        if (! $row) {
-            return response()->json(['status' => 'error', 'message' => 'Service not found.'], 404);
+        $manager = app(ProfessionalOwnedServiceManager::class);
+        try {
+            $row = $manager->update($request, $professional, $id);
+        } catch (ProfessionalModuleException $exception) {
+            return response()->json(['status' => 'error', 'message' => $exception->getMessage()], $exception->status);
         }
-        $validated = $this->validateService($request);
-        if ($row->service_id && (int) $validated['serviceId'] !== (int) $row->service_id) {
-            return response()->json(['status' => 'error', 'message' => 'The service category cannot be changed after creation.'], 422);
-        }
-        $row->update([
-            'duration' => $validated['serviceDuration'],
-            'features' => $validated['features'] ?? ['online'],
-            'tags' => $validated['serviceTags'] ?? null,
-            'requirements' => $validated['serviceRequirements'] ?? null,
-        ]);
-        $row->subServices()->sync($validated['subServices'] ?? []);
 
         return response()->json([
             'status' => 'success',
@@ -1395,6 +1404,8 @@ class ProfessionalCatalogApiController extends Controller
 
     private function additionalListItem(AdditionalService $row): array
     {
+        $lifecycle = \App\Support\Booking\AdditionalServiceLifecycle::class;
+
         return [
             'id' => $row->id,
             'service_name' => $row->service_name,
@@ -1402,12 +1413,16 @@ class ProfessionalCatalogApiController extends Controller
             'booking_id' => (int) $row->booking_id,
             'final_price' => round((float) ($row->final_price ?? $row->total_price), 2),
             'payment_status' => $row->payment_status,
+            'display_status' => $lifecycle::displayStatus($row),
             'status_label' => $row->status_text,
             'status_hint' => $row->consulting_status,
+            'schedule' => $lifecycle::schedulePayload($row),
             'created_at' => $row->created_at?->toIso8601String(),
+            'can_remove' => $lifecycle::canRemove($row),
             'can_set_delivery_date' => $row->canSetDeliveryDate(),
             'can_mark_completed' => $row->canMarkAsCompleted(),
             'invoice_available' => strtolower((string) $row->payment_status) === 'paid',
+            'removed_at' => $row->removed_at?->toIso8601String(),
         ];
     }
 
@@ -1454,6 +1469,7 @@ class ProfessionalCatalogApiController extends Controller
             'professional_payment_status' => $row->professional_payment_status,
             'payment_transaction_id' => $row->payment_transaction_id,
             'actions' => [
+                'can_remove' => \App\Support\Booking\AdditionalServiceLifecycle::canRemove($row),
                 'can_respond_negotiation' => $row->negotiation_status === 'user_negotiated',
                 'can_update_price' => in_array($row->payment_status, [null, 'pending', 'failed'], true),
                 'can_set_delivery_date' => $row->canSetDeliveryDate(),
@@ -1599,20 +1615,6 @@ class ProfessionalCatalogApiController extends Controller
             'payment_screenshot' => $screenshot,
             'start_date' => $method === 'manual' ? null : now(),
             'end_date' => $method === 'manual' || ! $plan->validity_days ? null : now()->addDays($plan->validity_days),
-        ]);
-    }
-
-    private function validateService(Request $request): array
-    {
-        return $request->validate([
-            'serviceId' => 'required|integer|exists:services,id',
-            'serviceDuration' => 'required|integer|min:15|max:240',
-            'features' => 'nullable|array|max:20',
-            'features.*' => 'string|max:255',
-            'serviceTags' => 'nullable|string|max:1000',
-            'serviceRequirements' => 'nullable|string|max:5000',
-            'subServices' => 'nullable|array|max:2',
-            'subServices.*' => 'required|integer|distinct|exists:sub_services,id',
         ]);
     }
 

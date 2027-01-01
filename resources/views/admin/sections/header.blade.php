@@ -211,6 +211,42 @@
                                             </a>
                                         </div>
                                     </li>
+                                @elseif($type === 'App\Notifications\ProfessionalApplicationPendingReview')
+                                    @php
+                                        $reviewUrl = $data['review_url'] ?? route('admin.manage-professional.show', $data['professional_id'] ?? 0);
+                                    @endphp
+                                    <li class="dropdown-item position-relative">
+                                        <a href="{{ $reviewUrl }}"
+                                           class="d-flex align-items-start gap-3 text-decoration-none"
+                                           onclick="markAdminNotificationAsRead('{{ $notification->id }}')">
+                                            <span class="avatar avatar-md flex-shrink-0 bg-warning-transparent">
+                                                <i class="ri-user-follow-line fs-18 lh-1 align-middle text-warning"></i>
+                                            </span>
+                                            <div class="flex-grow-1">
+                                                <div class="fs-13">
+                                                    <div class="text-dark fw-medium">
+                                                        {{ $data['title'] ?? 'Professional application pending review' }}
+                                                    </div>
+                                                    <div class="text-muted fw-normal fs-12 mt-1">
+                                                        {{ $data['professional_name'] ?? 'Professional' }}
+                                                        <span class="mx-1">·</span>{{ $data['professional_email'] ?? '' }}
+                                                    </div>
+                                                    <div class="text-muted fw-normal fs-12">
+                                                        Category: {{ $data['category'] ?? 'N/A' }}
+                                                    </div>
+                                                    <div class="text-muted fw-normal fs-11 mt-1">
+                                                        <i class="ri-time-line me-1"></i>{{ $notification->created_at->diffForHumans() }}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </a>
+                                        <div class="position-absolute top-0 end-0 p-2">
+                                            <a href="javascript:void(0);" class="min-w-fit-content text-muted dropdown-item-close"
+                                               onclick="event.stopPropagation(); markAdminNotificationAsRead('{{ $notification->id }}')">
+                                                <i class="ri-close-line fs-16"></i>
+                                            </a>
+                                        </div>
+                                    </li>
                                 @elseif($type === 'App\Notifications\EventBookingNotification')
                                     <li class="dropdown-item position-relative">
                                         <a href="{{ route('admin.eventpage.index') }}" 

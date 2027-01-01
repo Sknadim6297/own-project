@@ -6,6 +6,7 @@ use App\Models\AdditionalService;
 use App\Models\Booking;
 use App\Models\Professional;
 use App\Models\User;
+use App\Support\Booking\AdditionalServiceLifecycle;
 use Illuminate\Http\Request;
 
 class ProfessionalAdditionalServiceManager
@@ -203,12 +204,16 @@ class ProfessionalAdditionalServiceManager
             'booking_id' => (int) $service->booking_id,
             'final_price' => round((float) $service->final_price, 2),
             'payment_status' => $service->payment_status,
+            'display_status' => AdditionalServiceLifecycle::displayStatus($service),
+            'schedule' => AdditionalServiceLifecycle::schedulePayload($service),
             'status_label' => $status['label'],
             'status_hint' => $status['hint'],
             'created_at' => optional($service->created_at)?->toIso8601String(),
+            'can_remove' => AdditionalServiceLifecycle::canRemove($service),
             'can_set_delivery_date' => $service->canSetDeliveryDate(),
             'can_mark_completed' => $service->canBeCompletedByProfessional(),
             'invoice_available' => $service->consulting_status === 'done' && $service->payment_status === 'paid',
+            'removed_at' => optional($service->removed_at)?->toIso8601String(),
         ];
     }
 
@@ -280,6 +285,7 @@ class ProfessionalAdditionalServiceManager
             'min_professional_price' => $this->minimumProfessionalPrice($service),
             'status_label' => $status['label'],
             'actions' => [
+                'can_remove' => AdditionalServiceLifecycle::canRemove($service),
                 'can_respond_negotiation' => $service->negotiation_status === 'user_negotiated',
                 'can_update_price' => $service->admin_status === 'approved' && $service->negotiation_status !== 'user_negotiated',
                 'can_set_delivery_date' => $service->canSetDeliveryDate(),

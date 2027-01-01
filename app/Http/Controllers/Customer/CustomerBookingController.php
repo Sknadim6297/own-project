@@ -1425,9 +1425,9 @@ class CustomerBookingController extends Controller
             // Phase 6: sidecar qualification never changes checkout success.
             $this->recordReferralPurchaseEvidence($booking->fresh());
 
-            // Auto-generate free meeting links, notify parties, schedule reminders.
+            // Auto-generate meeting links, then send one confirmation email per recipient.
             try {
-                app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking->fresh('timedates'), true);
+                app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking->fresh('timedates'), false);
             } catch (\Throwable $e) {
                 Log::error('Meeting link provisioning failed after booking payment', [
                     'booking_id' => $booking->id,
@@ -1444,55 +1444,7 @@ class CustomerBookingController extends Controller
                     ->update(['booking_id' => $booking->id]);
             }
             
-            // Get booking time dates for email (includes saved meeting links)
-            $bookingTimeDates = BookingTimedate::where('booking_id', $booking->id)->get();
-            
-            // Send booking summary emails to all parties
-            try {
-                // 1. Send email to customer
-                Mail::to($booking->customer_email)->send(new BookingSummaryMail(
-                    $booking,
-                    $professional,
-                    $bookingTimeDates
-                ));
-                
-                // 2. Send email to professional
-                if ($professional && $professional->email) {
-                    Mail::to($professional->email)->send(new BookingSummaryMail(
-                        $booking,
-                        $professional,
-                        $bookingTimeDates,
-                        'professional' // Email type for professional
-                    ));
-                }
-                
-                // 3. Send email to admin
-                $adminEmails = \App\Models\Admin::pluck('email')->filter()->toArray();
-                if (!empty($adminEmails)) {
-                    foreach ($adminEmails as $adminEmail) {
-                        Mail::to($adminEmail)->send(new BookingSummaryMail(
-                            $booking,
-                            $professional,
-                            $bookingTimeDates,
-                            'admin' // Email type for admin
-                        ));
-                    }
-                }
-                
-                Log::info('Booking confirmation emails sent successfully', [
-                    'booking_id' => $booking->id,
-                    'customer_email' => $booking->customer_email,
-                    'professional_email' => $professional->email ?? 'N/A',
-                    'admin_emails_count' => count($adminEmails)
-                ]);
-                
-            } catch (\Exception $e) {
-                // Log email sending failure but continue with the process
-                Log::error('Failed to send booking summary emails: ' . $e->getMessage(), [
-                    'booking_id' => $booking->id,
-                    'error_details' => $e->getTraceAsString()
-                ]);
-            }
+            app(\App\Services\Booking\BookingConfirmationMailer::class)->send($booking->fresh(['timedates', 'professional']));
             
             // Get service name with fallbacks
             $serviceName = session('selected_service_name');
