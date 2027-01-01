@@ -70,14 +70,14 @@
                 <div class="form-section space-y-5 border-b border-divider py-6">
                     <header>
                         <h2 class="text-base font-semibold text-brand-950 sm:text-lg">{{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }}</h2>
-                        <p class="mt-1 text-sm text-text-secondary">Optionally select up to two {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }} within your category.</p>
+                        <p class="mt-1 text-sm text-text-secondary">Select the subcategories you offer.</p>
                     </header>
                     <div class="form-group space-y-2">
                         <label for="subServices" class="block text-sm font-medium text-text-secondary">{{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel() }} (optional)</label>
                         <div id="subServiceContainer" class="sub-service-container grid gap-3 sm:grid-cols-2">
                             <p class="text-muted rounded-control border border-dashed border-border bg-surface-muted px-4 py-5 text-sm text-text-muted">Select a category to load {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }}.</p>
                         </div>
-                        <span class="muted-note mt-2 block text-sm text-text-muted">Choose the catalogue {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }} you offer.</span>
+                        <span class="muted-note mt-2 block text-sm text-text-muted">Select the subcategories you offer within your mapped catalogue category.</span>
                     </div>
                 </div>
                 @endif
@@ -166,7 +166,6 @@ function loadSubServices({ expertCategoryId = '', serviceId = '' } = {}) {
                     `;
                 });
                 container.html(html);
-                enforceSubServiceLimit(container);
             } else {
                 container.html('<p class="text-muted rounded-control border border-dashed border-border bg-surface-muted px-4 py-5 text-sm text-text-muted">No {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }} are configured for this category yet.</p>');
             }
@@ -174,16 +173,6 @@ function loadSubServices({ expertCategoryId = '', serviceId = '' } = {}) {
         error: function(xhr) {
             const message = xhr.responseJSON?.message;
             container.html('<p class="text-danger rounded-control border border-error/20 bg-error-surface px-4 py-5 text-sm text-error">' + (message ? message : 'Could not load {{ strtolower(\App\Support\Catalogue\YuktiOneTaxonomy::subcategoriesLabel()) }}. Please try again.') + '</p>');
-        }
-    });
-}
-
-function enforceSubServiceLimit(container) {
-    container.find('input[type="checkbox"]').off('change').on('change', function() {
-        const selected = container.find('input[type="checkbox"]:checked').length;
-        if (selected > 2) {
-            this.checked = false;
-            toastr.error('You can select up to two sub-services.');
         }
     });
 }

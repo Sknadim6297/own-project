@@ -671,6 +671,18 @@ class CategoryCatalog
     }
 
     /**
+     * How many catalogue subcategories a mapped professional may attach to their owned service (current hub only).
+     */
+    public function maxSubcategorySelectionsForHub(?ExpertCategory $hub): int
+    {
+        if (! $hub) {
+            return 0;
+        }
+
+        return count($this->registrationConsultationOptions((int) $hub->id));
+    }
+
+    /**
      * User-visible catalogue category for a professional (never a legacy consultation offering name).
      */
     public function displayCategoryLabelForProfessional(Professional $professional): string
