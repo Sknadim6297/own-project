@@ -4,11 +4,11 @@ namespace App\Support\Catalogue;
 
 /**
  * Canonical YuktiOne consultation catalogue (9 categories, 45 sub-categories).
- * Source of truth: requirments/html/YuktiOne Service Catalogue.html — developer logic table.
+ * Seed source for DB master catalogue (approved YuktiOne Service Catalogue HTML). Runtime uses {@see CatalogueMaster}.
  */
 final class YuktiOneServiceCatalogue
 {
-    public const VERSION = '2026-12-29';
+    public const VERSION = '2027-01-01-catalogue-final';
 
     public const CONFIRM_APPLY = 'sync-yuktione-catalogue-v1';
 

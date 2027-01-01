@@ -1,10 +1,17 @@
 @extends('professional.layout.layout')
 
+@section('title', 'Other information | YuktiOne')
+
 @section('styles')
 @vite('resources/css/tazen.css')
 @endsection
 
 @section('content')
+@include('professional.partials.profile-setup-progress')
+<div class="yk-ps wide">
+    <div class="card">
+        <h3>📄 Other information</h3>
+        <p class="sub">Private details for verification and payouts. Never shown to customers.</p>
 <div class="requested-services-page mx-auto w-full max-w-7xl px-4 py-8 text-text-primary sm:px-6 lg:px-8">
     <div class="requested-services-shell mx-auto w-full space-y-6">
         <section class="services-hero flex flex-col gap-5 rounded-panel border border-border bg-gradient-to-br from-white to-brand-50 p-6 shadow-card sm:flex-row sm:items-center sm:justify-between">
@@ -117,6 +124,12 @@
                 </div>
             </div>
         </section>
+    </div>
+</div>
+        <div class="actions">
+            <a class="btn o sm" href="{{ route('professional.availability.index') }}">← Back</a>
+            <a class="btn p" href="{{ route('professional.profile.index') }}">Continue →</a>
+        </div>
     </div>
 </div>
 @endsection

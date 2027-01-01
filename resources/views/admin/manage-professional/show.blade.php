@@ -702,19 +702,52 @@
                                 <p class="profile-subtitle">
                                     {{ $serviceOffered['primary'] ?? ($profile->specialization ?? 'Professional') }}
                                 </p>
-                                @isset($serviceOffered)
-                                    <div class="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm text-gray-700">
-                                        <strong>Catalogue mapping:</strong>
-                                        {{ $serviceOffered['primary'] }}
-                                        @if (! empty($serviceOffered['lines']))
-                                            <ul class="mt-1 list-disc pl-5 text-xs text-gray-600">
-                                                @foreach ($serviceOffered['lines'] as $line)
-                                                    <li>{{ $line }}</li>
-                                                @endforeach
-                                            </ul>
+                                <form method="POST" action="{{ route('admin.manage-professional.catalogue-assignment', $professional->id) }}" class="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-left text-sm text-gray-700" style="max-width:520px;">
+                                    @csrf
+                                    @method('PUT')
+                                    <strong style="display:block;margin-bottom:8px;">Catalogue (category &amp; consultation)</strong>
+                                    <div class="form-group" style="margin-bottom:10px;">
+                                        <label class="form-label" style="font-size:12px;">Category hub</label>
+                                        <select name="expert_category_id" class="form-control" required style="font-size:13px;padding:8px;">
+                                            <option value="">Select hub…</option>
+                                            @foreach($catalogueHubs ?? [] as $hub)
+                                                <option value="{{ $hub->id }}" @selected((int)($profile->expert_category_id ?? 0) === (int)$hub->id)>{{ $hub->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:10px;">
+                                        <label class="form-label" style="font-size:12px;">Consultation service</label>
+                                        <select name="consultation_service_id" class="form-control" required style="font-size:13px;padding:8px;">
+                                            <option value="">Select offering…</option>
+                                            @foreach($consultationOfferings ?? [] as $offering)
+                                                <option value="{{ $offering->id }}" @selected((int)($profile->consultation_service_id ?? 0) === (int)$offering->id)>{{ $offering->name }}</option>
+                                            @endforeach
+                                        </select>
+                                        @if(empty($consultationOfferings) && ($mappedHub ?? null))
+                                            <small class="text-muted">No bookable offering for this hub — run catalogue sync or pick another hub.</small>
                                         @endif
                                     </div>
-                                @endisset
+                                    @if(!empty($catalogueSubs))
+                                        <div class="form-group" style="margin-bottom:10px;">
+                                            <label class="form-label" style="font-size:12px;">Subcategories</label>
+                                            <div style="max-height:140px;overflow:auto;border:1px solid #e5e7eb;border-radius:8px;padding:8px;background:#fff;">
+                                                @foreach($catalogueSubs as $sub)
+                                                    @php $sid = (int)($sub['id'] ?? 0); @endphp
+                                                    @if($sid > 0)
+                                                        <label style="display:block;font-size:12px;margin-bottom:4px;">
+                                                            <input type="checkbox" name="catalogue_sub_ids[]" value="{{ $sid }}" @checked(in_array($sid, $linkedSubIds ?? [], true))>
+                                                            {{ $sub['name'] ?? $sub['slug'] ?? 'Sub' }}
+                                                        </label>
+                                                    @endif
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+                                    <button type="submit" class="btn btn-primary" style="padding:6px 12px;font-size:12px;">Save catalogue assignment</button>
+                                    @if($profile->catalogue_mapping_locked ?? false)
+                                        <small class="text-muted" style="display:block;margin-top:6px;">Assignment locked against automatic migration.</small>
+                                    @endif
+                                </form>
                                 <div class="profile-badges">
                                     @php
                                         $lifeClass = match ($lifeLabel) {

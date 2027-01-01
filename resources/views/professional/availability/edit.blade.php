@@ -3,6 +3,7 @@
 @section('title', 'Edit Availability | YuktiOne')
 
 @section('content')
+@include('professional.partials.profile-setup-progress')
 <div class="availability-page mx-auto w-full max-w-7xl space-y-5 text-text-primary">
     <div class="availability-shell mx-auto w-full space-y-5">
         <header class="availability-header flex flex-col gap-4 rounded-panel border border-border bg-gradient-to-br from-white to-brand-50 p-5 shadow-card sm:flex-row sm:items-start sm:justify-between sm:p-6">

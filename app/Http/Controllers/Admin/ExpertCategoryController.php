@@ -4,13 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ExpertCategory;
-use App\Models\ExpertMappingReview;
 use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Service;
-use App\Services\Catalogue\ProfessionalCatalogueMappingService;
-use App\Services\ExpertCategoryRegistry;
-use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,9 +25,7 @@ class ExpertCategoryController extends Controller
             ->ordered()
             ->get();
 
-        $pendingReviews = ExpertMappingReview::query()->pending()->count();
-
-        return view('admin.expert-categories.index', compact('categories', 'pendingReviews'));
+        return view('admin.expert-categories.index', compact('categories'));
     }
 
     public function create()
@@ -111,109 +105,6 @@ class ExpertCategoryController extends Controller
         return redirect()
             ->route('admin.expert-categories.index')
             ->with('success', 'Expert category deleted.');
-    }
-
-    public function reviews(ProfessionalCatalogueMappingService $mapping)
-    {
-        $mapping->syncReviewQueue();
-
-        $reviews = ExpertMappingReview::query()
-            ->with(['professional.profile', 'existingService', 'proposedCategory', 'proposedService'])
-            ->orderByRaw("FIELD(status, 'pending', 'skipped', 'resolved')")
-            ->orderByDesc('id')
-            ->paginate(30);
-
-        return view('admin.expert-categories.reviews', compact('reviews'));
-    }
-
-    public function resolveReview(Request $request, ExpertMappingReview $review, ExpertCategoryRegistry $registry)
-    {
-        $data = $request->validate([
-            'action' => 'required|in:apply_proposed,keep_existing,skip',
-            'admin_notes' => 'nullable|string|max:2000',
-            'service_id' => 'nullable|integer|exists:services,id',
-            'category_id' => 'nullable|integer|exists:expert_categories,id',
-        ]);
-
-        $professional = Professional::with(['profile', 'professionalServices'])->findOrFail($review->professional_id);
-
-        if ($data['action'] === 'skip') {
-            $review->update([
-                'status' => 'skipped',
-                'admin_notes' => $data['admin_notes'] ?? $review->admin_notes,
-            ]);
-            ExpertCategory::clearCaches();
-
-            return back()->with('success', 'Review skipped. Expert stays hidden from customer category hubs until resolved.');
-        }
-
-        if ($data['action'] === 'keep_existing') {
-            $service = app(ExpertConsultationAccess::class)->canonicalProfessionalService($professional)?->service
-                ?? Service::query()->find($review->existing_service_id);
-            if ($service
-                && $service->is_bookable
-                && $service->status === 'active'
-                && $service->expert_category_id
-                && app(ExpertConsultationCatalogue::class)->classifyService($service)['role'] === 'consultation_offering') {
-                $this->alignProfile($professional, $service);
-            }
-            $review->update([
-                'status' => 'resolved',
-                'admin_notes' => $data['admin_notes'] ?? 'Kept existing service link',
-            ]);
-            ExpertCategory::clearCaches();
-
-            return back()->with('success', 'Existing mapping retained and profile aligned where possible.');
-        }
-
-        // apply_proposed
-        $serviceId = $data['service_id'] ?? $review->proposed_service_id;
-        $service = Service::query()->bookable()->find($serviceId);
-        if (! $service || app(ExpertConsultationCatalogue::class)->classifyService($service)['role'] !== 'consultation_offering') {
-            return back()->with('error', 'Select a valid bookable consultation service.');
-        }
-
-        if ($data['category_id'] && (int) $service->expert_category_id !== (int) $data['category_id']) {
-            return back()->with('error', 'Selected service does not belong to the selected category.');
-        }
-
-        DB::transaction(function () use ($professional, $service, $review, $data) {
-            $existingRows = ProfessionalService::query()
-                ->where('professional_id', $professional->id)
-                ->orderBy('id')
-                ->get();
-
-            if ($existingRows->isNotEmpty()) {
-                foreach ($existingRows as $existing) {
-                    $existing->update([
-                        'service_id' => $service->id,
-                    ]);
-                }
-            } else {
-                ProfessionalService::create([
-                    'professional_id' => $professional->id,
-                    'service_id' => $service->id,
-                    'service_name' => $service->name,
-                    'category' => $service->name,
-                    'duration' => 60,
-                    'description' => 'Online session service',
-                    'features' => ['online'],
-                ]);
-            }
-
-            $this->alignProfile($professional->fresh('profile'), $service);
-
-            $review->update([
-                'status' => 'resolved',
-                'proposed_service_id' => $service->id,
-                'proposed_category_id' => $service->expert_category_id,
-                'admin_notes' => $data['admin_notes'] ?? 'Applied proposed mapping',
-            ]);
-        });
-
-        ExpertCategory::clearCaches();
-
-        return back()->with('success', 'Mapping applied.');
     }
 
     /**

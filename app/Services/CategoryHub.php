@@ -179,6 +179,18 @@ class CategoryHub
     public function list(?string $search = null): array
     {
         $search = Str::lower(trim(strip_tags((string) $search)));
+        if ($search === '') {
+            return \Illuminate\Support\Facades\Cache::remember('yuktione.category-hub.list', 120, fn () => $this->buildCategoryList(''));
+        }
+
+        return $this->buildCategoryList($search);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function buildCategoryList(string $search): array
+    {
         $catalog = app(CategoryCatalog::class);
         $discovery = $catalog->discoveryCategoryMap();
         $toolCounts = $this->tools->hubCategoryCounts();
@@ -188,7 +200,8 @@ class CategoryHub
         $rows = [];
         foreach ($discovery as $slug => $meta) {
             $label = (string) ($meta['label'] ?? self::DISPLAY_LABELS[$slug] ?? $slug);
-            $subNames = collect($catalog->catalogueSubcategoriesForSlug($slug))->pluck('name')->implode(' ');
+            $subcategories = $catalog->catalogueSubcategoriesForSlug($slug);
+            $subNames = collect($subcategories)->pluck('name')->implode(' ');
             if ($search !== '' && ! str_contains(Str::lower($label.' '.$slug.' '.$subNames), $search)) {
                 continue;
             }
@@ -206,7 +219,7 @@ class CategoryHub
 
             $rows[] = [
                 'slug' => $slug,
-                'subcategories' => $catalog->catalogueSubcategoriesForSlug($slug),
+                'subcategories' => $subcategories,
                 'label' => $label,
                 'tone' => $meta['tone'] ?? 'mint',
                 'photo_tone' => self::PHOTO_TONES[$slug] ?? self::PHOTO_TONES[$this->exploreKeyForSlug($slug)] ?? 'magenta',
@@ -415,18 +428,23 @@ class CategoryHub
                 $tools = $this->tools->forExploreCategory($canonical);
                 $toolsCount = $tools->count();
             } else {
-                $toolsCount = $this->tools->forExploreCategory($canonical)->count();
+                $toolsCount = (int) ($this->tools->hubCategoryCounts()[$canonical] ?? 0);
             }
         } catch (\Throwable) {
             $toolsCount = 0;
         }
 
         try {
+            $activeSub = (string) request()->query('sub', '');
+            if ($activeSub !== '' && ! preg_match('/^[a-z0-9-]{1,160}$/', $activeSub)) {
+                $activeSub = '';
+            }
+
             if ($tab === 'experts') {
-                $experts = $this->expertsForCategory($canonical);
+                $experts = $this->expertsForCategory($canonical, $activeSub !== '' ? $activeSub : null);
                 $expertsCount = $experts->count();
             } else {
-                $expertsCount = $this->expertCountForCategory($canonical);
+                $expertsCount = $this->expertCountForCategory($canonical, $activeSub !== '' ? $activeSub : null);
             }
         } catch (\Throwable) {
             $expertsCount = 0;
@@ -535,30 +553,32 @@ class CategoryHub
         return in_array($tab, $allowed, true) ? $tab : 'tools';
     }
 
-    private function expertsForCategory(string $slug): Collection
+    private function expertsForCategory(string $slug, ?string $subSlug = null): Collection
     {
-        return $this->collectBrowseCards([
-            'type' => 'experts',
-            'types' => ['experts'],
-            'category' => $slug,
-            'sort' => 'relevant',
-        ], 'expert');
+        return $this->explore->expertCardsForCategoryHub($slug, $subSlug);
     }
 
-    private function expertCountForCategory(string $slug): int
+    private function expertCountForCategory(string $slug, ?string $subSlug = null): int
     {
-        $request = Request::create('/gridlisting', 'GET', [
+        if ($subSlug === null || $subSlug === '') {
+            return app(\App\Services\Catalogue\CatalogueExpertCounts::class)->countForHub($slug);
+        }
+
+        return $this->explore->countExpertsForFilters([
+            'q' => '',
             'type' => 'experts',
             'types' => ['experts'],
             'category' => $slug,
+            'specialization' => '',
+            'service' => '',
+            'sub_service' => $subSlug,
+            'experience' => '',
+            'price' => [],
+            'rating' => [],
+            'availability' => [],
             'sort' => 'relevant',
+            'view' => 'grid',
         ]);
-        $browse = $this->explore->browse($request, false);
-
-        /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator $items */
-        $items = $browse['items'];
-
-        return (int) $items->total();
     }
 
     private function programmesForCategory(string $slug): Collection
@@ -704,16 +724,9 @@ class CategoryHub
         $out = array_fill_keys(array_keys($definitions !== [] ? $definitions : ExploreCatalog::CATEGORIES), 0);
 
         try {
+            $counts = app(\App\Services\Catalogue\CatalogueExpertCounts::class)->countsByHub();
             foreach (array_keys($out) as $slug) {
-                $request = Request::create('/gridlisting', 'GET', [
-                    'type' => 'experts',
-                    'types' => ['experts'],
-                    'category' => $slug,
-                ]);
-                $browse = $this->explore->browse($request);
-                /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator $items */
-                $items = $browse['items'];
-                $out[$slug] = (int) $items->total();
+                $out[$slug] = (int) ($counts[$slug] ?? 0);
             }
         } catch (\Throwable) {
             // Missing expert tables in isolated tests — keep zero counts.
@@ -727,30 +740,32 @@ class CategoryHub
      */
     private function programmeCountsByCategory(): array
     {
-        $definitions = app(CategoryCatalog::class)->discoveryCategoryMap();
-        $out = array_fill_keys(array_keys($definitions !== [] ? $definitions : ExploreCatalog::CATEGORIES), 0);
+        return \Illuminate\Support\Facades\Cache::remember('yuktione.programmes.hub-counts', 300, function () {
+            $definitions = app(CategoryCatalog::class)->discoveryCategoryMap();
+            $out = array_fill_keys(array_keys($definitions !== [] ? $definitions : ExploreCatalog::CATEGORIES), 0);
 
-        if (! config('yuktione.programmes_enabled')) {
-            return $out;
-        }
-
-        try {
-            $programmes = AllEvent::query()
-                ->with('eventDetails')
-                ->where('status', 'approved')
-                ->get();
-
-            foreach ($out as $slug => $_) {
-                $needles = $this->programmeNeedles($slug);
-                $out[$slug] = $needles === []
-                    ? 0
-                    : $programmes->filter(fn (AllEvent $programme) => $this->programmeMatchesNeedles($programme, $needles))->count();
+            if (! config('yuktione.programmes_enabled')) {
+                return $out;
             }
-        } catch (\Throwable) {
-            // Missing programme tables in isolated tests — keep zero counts.
-        }
 
-        return $out;
+            try {
+                $programmes = AllEvent::query()
+                    ->with('eventDetails')
+                    ->where('status', 'approved')
+                    ->get();
+
+                foreach ($out as $slug => $_) {
+                    $needles = $this->programmeNeedles($slug);
+                    $out[$slug] = $needles === []
+                        ? 0
+                        : $programmes->filter(fn (AllEvent $programme) => $this->programmeMatchesNeedles($programme, $needles))->count();
+                }
+            } catch (\Throwable) {
+                // Missing programme tables in isolated tests — keep zero counts.
+            }
+
+            return $out;
+        });
     }
 
     /**

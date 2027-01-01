@@ -2,10 +2,13 @@
 
 namespace App\Support\Experts;
 
+use App\Models\ExpertCategory;
 use App\Models\Professional;
+use App\Services\Catalogue\CatalogueMaster;
 use App\Services\ExpertCategoryRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Single public-visibility and booking-eligibility rule for experts.
@@ -38,13 +41,42 @@ class ExpertEligibility
             return $this->publicIds;
         }
 
-        return $this->publicIds = Professional::query()
+        return $this->publicIds = Cache::remember('yuktione.experts.public-ids', 300, function () {
+            return $this->computePublicIds();
+        });
+    }
+
+    public static function forgetPublicIdsCache(): void
+    {
+        Cache::forget('yuktione.experts.public-ids');
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function computePublicIds(): array
+    {
+        $hubSlugs = app(CatalogueMaster::class)->hubSlugs();
+        $validHubCategoryIds = ExpertCategory::query()
+            ->active()
+            ->whereIn('slug', $hubSlugs)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        $validHubSet = array_fill_keys($validHubCategoryIds, true);
+
+        return Professional::query()
             ->with(['profile', 'professionalServices.service'])
             ->where('status', 'accepted')
             ->where('active', true)
-            ->whereHas('profile')
+            ->whereHas('profile', fn (Builder $profile) => $profile->whereIn('expert_category_id', $validHubCategoryIds))
             ->get()
-            ->filter(fn (Professional $professional) => $this->isPubliclyVisible($professional))
+            ->filter(function (Professional $professional) use ($validHubSet) {
+                $hubId = (int) ($professional->profile?->expert_category_id ?? 0);
+
+                return isset($validHubSet[$hubId])
+                    && $this->registry->professionalConsultationIsBookable($professional);
+            })
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->values()
@@ -62,7 +94,22 @@ class ExpertEligibility
         return $professional->status === 'accepted'
             && (bool) $professional->active
             && $professional->profile !== null
+            && $this->hasApprovedCatalogueHub($professional)
             && $this->registry->professionalConsultationIsBookable($professional);
+    }
+
+    private function hasApprovedCatalogueHub(Professional $professional): bool
+    {
+        $id = (int) ($professional->profile?->expert_category_id ?? 0);
+        if ($id <= 0) {
+            return false;
+        }
+
+        return ExpertCategory::query()
+            ->active()
+            ->whereKey($id)
+            ->whereIn('slug', app(CatalogueMaster::class)->hubSlugs())
+            ->exists();
     }
 
     public function bookingBlockReason(?Professional $professional): ?string

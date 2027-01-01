@@ -3,6 +3,11 @@
 @section('title', 'Services | YuktiOne')
 
 @section('content')
+@include('professional.partials.profile-setup-progress')
+<div class="yk-ps wide">
+    <div class="card">
+        <h3>➕ Services</h3>
+        <p class="sub">Pick what you offer. Customers filter experts by these.</p>
 <div class="services-index-page mx-auto w-full max-w-7xl space-y-5 text-text-primary">
     <div class="services-shell mx-auto w-full space-y-5">
         <section class="services-hero flex flex-col gap-4 rounded-panel border border-border bg-gradient-to-br from-white to-brand-50 p-5 shadow-card sm:flex-row sm:items-start sm:justify-between sm:p-6">
@@ -118,6 +123,12 @@
                 @endif
             </div>
         </section>
+    </div>
+</div>
+        <div class="actions">
+            <a class="btn o sm" href="{{ route('professional.profile.index') }}">← Back</a>
+            <a class="btn p" href="{{ route('professional.rate.index') }}">Continue →</a>
+        </div>
     </div>
 </div>
 @endsection

@@ -401,14 +401,17 @@
                 <div class="modal-body" style="padding:26px 28px;background:#ffffff;">
                     <div class="form-group" style="margin-bottom:18px;">
                         <label for="service_id" style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Catalogue category</label>
-                        @if ($bookableOfferingId && ($mappedHub ?? null))
-                            <input type="hidden" name="service_id" id="service_id" value="{{ $bookableOfferingId }}">
-                            <select class="form-control" disabled style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;box-shadow:none;background:#f3f4f6;">
-                                <option selected>{{ $catalogueHubLabel }}</option>
+                        @if (! empty($consultationOfferings) && ($mappedHub ?? null))
+                            <select name="service_id" id="service_id" class="form-control" required style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;">
+                                @foreach($consultationOfferings as $offering)
+                                    <option value="{{ $offering->id }}" @selected((int)$bookableOfferingId === (int)$offering->id)>{{ $offering->name }}</option>
+                                @endforeach
                             </select>
-                            <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Internal bookable offering is linked automatically for this hub.</small>
+                            <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Hub: {{ $catalogueHubLabel }}. Set hub on the professional profile if empty.</small>
+                        @elseif ($mappedHub ?? null)
+                            <div class="alert alert-warning mb-0">Set consultation service on Manage Professional → catalogue section first.</div>
                         @else
-                            <div class="alert alert-warning mb-0">Mapping required — set catalogue mapping before adding a service.</div>
+                            <div class="alert alert-warning mb-0">Select a catalogue hub on the professional profile before adding services.</div>
                         @endif
                     </div>
                     <div class="form-group" style="margin-bottom:18px;">
@@ -461,15 +464,16 @@
                 <div class="modal-body" style="padding:26px 28px;background:#ffffff;">
                     <div class="form-group" style="margin-bottom:18px;">
                         <label for="edit_service_id" style="font-weight:600;color:#1f2937;margin-bottom:8px;display:block;">Catalogue category *</label>
-                        @if ($bookableOfferingId && ($mappedHub ?? null))
-                            <input type="hidden" name="service_id" id="edit_service_id" value="{{ $bookableOfferingId }}">
-                            <select class="form-control" disabled style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;box-shadow:none;background:#f3f4f6;">
-                                <option selected>{{ $catalogueHubLabel }}</option>
+                        @if (! empty($consultationOfferings) && ($mappedHub ?? null))
+                            <select name="service_id" id="edit_service_id" class="form-control" required style="width:100%;border-radius:12px;padding:12px 14px;border:1px solid #d1d5db;">
+                                @foreach($consultationOfferings as $offering)
+                                    <option value="{{ $offering->id }}" @selected((int)$bookableOfferingId === (int)$offering->id)>{{ $offering->name }}</option>
+                                @endforeach
                             </select>
                         @else
-                            <div class="alert alert-warning mb-0">Mapping required</div>
+                            <div class="alert alert-warning mb-0">Set catalogue hub and consultation on the professional profile.</div>
                         @endif
-                        <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Change hub mapping from Professional catalogue mapping, not here.</small>
+                        <small class="text-muted" style="color:#6b7280;display:block;margin-top:6px;">Hub: {{ $catalogueHubLabel ?? '—' }} · subcategories below are catalogue subs for this hub.</small>
                     </div>
                     
                     <!-- Sub-Service Selection -->

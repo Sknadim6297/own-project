@@ -9,7 +9,6 @@ use App\Models\ProfessionalService;
 use App\Models\Service;
 use App\Models\SubService;
 use App\Models\Tool;
-use App\Support\Catalogue\YuktiOneCatalogueProfessionalMapping;
 use App\Support\Catalogue\YuktiOneServiceCatalogue;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Support\Collection;
@@ -184,7 +183,11 @@ class CategoryCatalog
      */
     public static function catalogueHubSlugs(): array
     {
-        return collect(YuktiOneServiceCatalogue::categories())->pluck('slug')->all();
+        $fromDb = app(Catalogue\CatalogueMaster::class)->hubSlugs();
+
+        return $fromDb !== []
+            ? $fromDb
+            : collect(YuktiOneServiceCatalogue::categories())->pluck('slug')->all();
     }
 
     public function isCatalogueHubSlug(?string $slug): bool
@@ -379,18 +382,9 @@ class CategoryCatalog
         $keys = [];
         $slugs = [];
         $names = [];
-        foreach (YuktiOneCatalogueProfessionalMapping::rules() as $rule) {
-            if (($rule['category_slug'] ?? '') !== $hubSlug) {
-                continue;
-            }
-            foreach ($rule['offering_keys'] ?? [] as $key) {
+        foreach (ExpertConsultationCatalogue::OFFERING_TO_CATALOGUE_HUB as $key => $slug) {
+            if ($slug === $hubSlug) {
                 $keys[] = $key;
-            }
-            foreach ($rule['service_slugs'] ?? [] as $slug) {
-                $slugs[] = $slug;
-            }
-            foreach ($rule['service_names'] ?? [] as $name) {
-                $names[] = $name;
             }
         }
 
@@ -419,6 +413,67 @@ class CategoryCatalog
         }
 
         return Service::query()->bookableActive()->whereIn('id', $ids)->orderBy('display_order')->orderBy('id')->first();
+    }
+
+    /**
+     * Ensure a legacy consultation offering row exists (name/slug from catalogue seed definitions).
+     */
+    public function ensureConsultationOffering(string $offeringKey): ?Service
+    {
+        $catalogue = app(ExpertConsultationCatalogue::class);
+        $services = Service::query()->orderBy('id')->get();
+        $existing = $catalogue->findConsultationService($services, $offeringKey);
+        if ($existing) {
+            return $existing;
+        }
+
+        $meta = null;
+        foreach (ExpertConsultationCatalogue::CONSULTATION_OFFERINGS as $offering) {
+            if ($offering['key'] === $offeringKey) {
+                $meta = $offering;
+                break;
+            }
+        }
+        if (! $meta) {
+            return null;
+        }
+
+        $hubSlug = $catalogue->catalogueHubSlugForOfferingKey($offeringKey);
+        $expertCategoryId = $hubSlug
+            ? ExpertCategory::query()->where('slug', $hubSlug)->value('id')
+            : null;
+
+        $slug = $meta['slugs'][0] ?? $catalogue->canonicalConsultationSlug($offeringKey);
+        $name = $meta['names'][0] ?? $offeringKey;
+
+        return Service::query()->create([
+            'name' => $name,
+            'slug' => $slug,
+            'status' => 'active',
+            'is_bookable' => true,
+            'expert_category_id' => $expertCategoryId,
+            'show_on_homepage' => false,
+            'show_in_explore_tools' => false,
+        ]);
+    }
+
+    /**
+     * @return list<Service>
+     */
+    public function bookableConsultationOfferingsForHub(string $hubSlug): array
+    {
+        $ids = $this->bookableServiceIdsForHub($hubSlug);
+        if ($ids === []) {
+            return [];
+        }
+
+        return Service::query()
+            ->bookableActive()
+            ->whereIn('id', $ids)
+            ->orderBy('display_order')
+            ->orderBy('id')
+            ->get()
+            ->all();
     }
 
     public function catalogueSubcategoryForHub(int $subId, string $hubSlug): ?SubService
@@ -524,13 +579,13 @@ class CategoryCatalog
             return null;
         }
 
-        $row = ExpertCategory::query()->active()->find($expertCategoryId);
+        $row = ExpertCategory::query()->find($expertCategoryId);
         if (! $row) {
             return null;
         }
 
         if ($this->isCatalogueHubSlug($row->slug)) {
-            return $row;
+            return ExpertCategory::query()->active()->where('slug', $row->slug)->first() ?? $row;
         }
 
         $canonicalSlug = $this->canonicalHubSlugFromLegacyExpertCategorySlug((string) $row->slug);
@@ -539,6 +594,118 @@ class CategoryCatalog
         }
 
         return ExpertCategory::query()->active()->where('slug', $canonicalSlug)->first();
+    }
+
+    /**
+     * Move profile.expert_category_id from legacy Explore rows onto the active catalogue hub row.
+     *
+     * @return array{migrated: int, unresolved: int, by_hub: array<string, int>}
+     */
+    public function migrateProfileExpertCategoryIdsToCanonicalHubs(): array
+    {
+        if (! Schema::hasTable('profiles') || ! Schema::hasColumn('profiles', 'expert_category_id')) {
+            return ['migrated' => 0, 'unresolved' => 0, 'by_hub' => []];
+        }
+
+        $migrated = 0;
+        $unresolved = 0;
+        $byHub = [];
+
+        Professional::query()
+            ->with('profile')
+            ->whereHas('profile', fn ($p) => $p->whereNotNull('expert_category_id'))
+            ->orderBy('id')
+            ->chunk(100, function ($chunk) use (&$migrated, &$unresolved, &$byHub) {
+                foreach ($chunk as $professional) {
+                    $profile = $professional->profile;
+                    if (! $profile?->expert_category_id) {
+                        continue;
+                    }
+
+                    $professional->loadMissing(['professionalServices.service', 'professionalServices.subServices']);
+                    $hub = $this->resolveCatalogueHubForProfessional($professional)
+                        ?? $this->resolveCanonicalHubExpertCategoryById((int) $profile->expert_category_id);
+                    if (! $hub) {
+                        $unresolved++;
+
+                        continue;
+                    }
+
+                    if ((int) $hub->id !== (int) $profile->expert_category_id) {
+                        $profile->expert_category_id = (int) $hub->id;
+                        $profile->save();
+                        $migrated++;
+                    }
+
+                    $hubSlug = (string) $hub->slug;
+                    $byHub[$hubSlug] = ($byHub[$hubSlug] ?? 0) + 1;
+                }
+            });
+
+        ExpertCategory::clearCaches();
+
+        return [
+            'migrated' => $migrated,
+            'unresolved' => $unresolved,
+            'by_hub' => $byHub,
+        ];
+    }
+
+    /**
+     * All expert_categories.id values whose canonical public hub is the given catalogue slug.
+     * Includes legacy Explore rows (e.g. mental-health) that alias to the same hub.
+     *
+     * @return list<int>
+     */
+    public function expertCategoryIdsForPublicHub(string $hubSlug): array
+    {
+        $canonical = $this->publicHubSlug($hubSlug);
+        if ($canonical === null && $this->isCatalogueHubSlug($hubSlug)) {
+            $canonical = $hubSlug;
+        }
+        if ($canonical === null) {
+            $canonical = $this->canonicalizeSlug($hubSlug);
+        }
+        if ($canonical === null || $canonical === '') {
+            return [];
+        }
+
+        if (! Schema::hasTable('expert_categories')) {
+            return [];
+        }
+
+        return Cache::remember('yuktione.hub-expert-category-ids.'.$canonical, 300, function () use ($canonical) {
+            $id = ExpertCategory::query()->active()->where('slug', $canonical)->value('id');
+
+            return $id ? [(int) $id] : [];
+        });
+    }
+
+    /**
+     * Active catalogue sub-service for a hub slug, or null if the slug is outside this hub.
+     */
+    public function subServiceInHub(string $hubSlug, string $subSlug): ?SubService
+    {
+        $subSlug = trim($subSlug);
+        if ($subSlug === '' || ! Schema::hasTable('sub_services')) {
+            return null;
+        }
+
+        $canonical = $this->publicHubSlug($hubSlug) ?? ($this->isCatalogueHubSlug($hubSlug) ? $hubSlug : null);
+        if ($canonical === null) {
+            return null;
+        }
+
+        $hubService = $this->findBySlug($canonical);
+        if (! $hubService) {
+            return null;
+        }
+
+        return SubService::query()
+            ->active()
+            ->where('service_id', (int) $hubService->id)
+            ->where('slug', $subSlug)
+            ->first();
     }
 
     public function resolveCanonicalHubForConsultationOffering(Service $offering): ?ExpertCategory
@@ -567,16 +734,12 @@ class CategoryCatalog
             return null;
         }
 
-        foreach (YuktiOneCatalogueProfessionalMapping::rules() as $rule) {
-            if (! empty($rule['manual_review'])) {
-                continue;
-            }
-            if (in_array($offeringKey, $rule['offering_keys'] ?? [], true) && ! empty($rule['category_slug'])) {
-                return (string) $rule['category_slug'];
-            }
+        $direct = app(ExpertConsultationCatalogue::class)->catalogueHubSlugForOfferingKey($offeringKey);
+        if ($direct !== null && $this->isCatalogueHubSlug($direct)) {
+            return $direct;
         }
 
-        $legacyCategory = ExpertConsultationCatalogue::categoryForOfferingKey($offeringKey);
+        $legacyCategory = app(ExpertConsultationCatalogue::class)->categoryForOfferingKey($offeringKey);
         if ($legacyCategory === null) {
             return null;
         }

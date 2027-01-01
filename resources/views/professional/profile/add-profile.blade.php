@@ -1,6 +1,6 @@
 @extends('professional.layout.layout')
 
-@section('title', 'Edit Profile | YuktiOne')
+@section('title', 'Profile | YuktiOne')
 
 @section('styles')
 <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.css" rel="stylesheet">
@@ -95,355 +95,292 @@
 @endsection
 
 @section('content')
-<div class="profile-edit-page mx-auto w-full max-w-7xl space-y-5 text-text-primary">
-    <div class="profile-edit-shell mx-auto w-full space-y-5">
-        <section class="profile-hero flex flex-col gap-4 rounded-panel border border-border bg-gradient-to-br from-white to-brand-50 p-5 shadow-card sm:flex-row sm:items-start sm:justify-between sm:p-6">
-            <div class="profile-hero__meta min-w-0">
-                <nav aria-label="Breadcrumb" class="mb-2 text-xs font-medium text-text-muted">
-                    <ol class="profile-hero__breadcrumb flex flex-wrap items-center gap-2">
-                        <li><a class="text-brand-primary hover:text-brand-800" href="{{ route('professional.dashboard') }}">Dashboard</a></li>
-                        <li aria-hidden="true" class="text-border">/</li>
-                        <li><a class="text-brand-primary hover:text-brand-800" href="{{ route('professional.profile.index') }}">Profile</a></li>
-                        <li aria-hidden="true" class="text-border">/</li>
-                        <li class="active text-text-secondary" aria-current="page">Edit Profile</li>
-                    </ol>
-                </nav>
-                <span class="profile-hero__eyebrow inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-700"><i class="fas fa-user-cog" aria-hidden="true"></i>Profile Management</span>
-                <h1 class="mt-1 text-2xl font-semibold tracking-tight text-brand-950 sm:text-[1.75rem]">Edit Your Professional Profile</h1>
-                <p class="mt-1 text-sm text-text-secondary">Keep your personal, professional, and banking information up to date so clients always see your best self.</p>
-            </div>
-            <div class="profile-hero__actions flex flex-wrap gap-2">
-                <a href="{{ route('professional.profile.index') }}" class="btn-pill btn-pill--outline inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-border bg-white px-4 py-2 text-sm font-semibold text-text-secondary transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-800">
-                    <i class="fas fa-arrow-left" aria-hidden="true"></i>
-                    Back to Overview
-                </a>
-                <a href="{{ route('professional.events.create') }}" class="btn-pill btn-pill--primary inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-800">
-                    <i class="fas fa-calendar-plus" aria-hidden="true"></i>
-                    Create Event
-                </a>
-            </div>
-        </section>
+@php
+    $photoUrl = $profile->photo
+        ? (file_exists(public_path('storage/'.$profile->photo)) ? asset('storage/'.$profile->photo) : asset('img/default-avatar.jpg'))
+        : asset('images/default-avatar.png');
+    $gallery = is_array($profile->gallery) ? $profile->gallery : json_decode($profile->gallery, true);
+    $gallery = is_array($gallery) ? $gallery : [];
+@endphp
+@include('professional.partials.profile-setup-progress')
+<div class="yk-ps">
+    <form id="profileForm">
+        @csrf
+        <div class="card add-profile-form">
+            <h3>👤 Profile</h3>
+            <p class="sub">This is what customers see on your profile.</p>
 
-        <section class="form-card add-profile-form fade-in rounded-panel border border-border bg-white p-5 shadow-card sm:p-7">
-            <header class="form-card__head flex flex-col gap-4 border-b border-divider pb-5 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h2 class="flex items-center gap-2 text-lg font-semibold text-brand-950"><i class="fas fa-file-signature text-brand-primary" aria-hidden="true"></i>Complete Your Profile</h2>
-                    <p class="mt-1 text-sm text-text-secondary">All the details you provide help us match you with the right clients and opportunities.</p>
+            <div class="photo">
+                <div class="ph {{ $profile->photo ? 'has-photo' : '' }}">
+                    <img src="{{ $photoUrl }}" alt="Current Photo" class="photo-preview" id="photoPreview">
                 </div>
-                <span class="status-pill inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-2 text-xs font-medium text-brand-800">
-                    <i class="fas fa-clock" aria-hidden="true"></i>
-                    Updated {{ $profile->updated_at ? $profile->updated_at->diffForHumans() : 'just now' }}
-                </span>
-            </header>
-            <div class="form-card__body">
-                <form id="profileForm">
-                    @csrf
-                    <div class="form-section space-y-5 border-b border-divider pb-6 last:border-0 last:pb-0">
-                        <h4 class="form-section-title border-b border-divider pb-2">Profile Information</h4>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="photo" class="block text-sm font-medium text-text-secondary">Profile Photo</label>
-                            <div class="crop-info mb-4 rounded-control border border-info/20 bg-info-surface p-4 text-sm text-info">
-                                <i class="fas fa-info-circle"></i>
-                                Upload a high-quality photo that will be perfectly cropped for all your profile displays. Click the edit button after upload to crop your image.
-                            </div>
-                            <input type="file" id="photo" name="photo" accept="image/*" style="display: none" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
-                            <input type="hidden" id="cropped_photo" name="cropped_photo">
-                            
-                            <div class="photo-preview-container flex flex-col items-start gap-5 rounded-control border border-divider bg-surface-muted p-4 sm:flex-row sm:items-center">
-                                @if($profile->photo)
-                                    <div class="current-photo relative h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-white shadow-card">
-                                        <img src="{{ file_exists(public_path('storage/'.$profile->photo)) ? asset('storage/'.$profile->photo) : asset('img/default-avatar.jpg') }}" alt="Current Photo" class="photo-preview h-full w-full object-cover" id="photoPreview">
-                                        <button type="button" class="change-photo-btn absolute bottom-1 right-1 inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 text-white shadow-card hover:bg-brand-800" id="changePhotoBtn" title="Change Photo">
-                                            <i class="fas fa-camera"></i>
-                                        </button>
-                                    </div>
-                                @else
-                                    <div class="current-photo relative h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-white shadow-card">
-                                        <img src="{{ asset('images/default-avatar.png') }}" alt="Default Photo" class="photo-preview h-full w-full object-cover" id="photoPreview">
-                                        <button type="button" class="change-photo-btn absolute bottom-1 right-1 inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 text-white shadow-card hover:bg-brand-800" id="changePhotoBtn" title="Add Photo">
-                                            <i class="fas fa-plus"></i>
-                                        </button>
-                                    </div>
-                                @endif
-                                <div class="photo-instructions text-sm text-text-secondary">
-                                    <h6 class="text-sm font-semibold text-brand-950">Photo Requirements</h6>
-                                    <ul class="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-text-muted">
-                                        <li>High resolution (minimum 400x400px)</li>
-                                        <li>Clear, professional headshot</li>
-                                        <li>Good lighting and focus</li>
-                                        <li>JPG, PNG formats supported</li>
-                                        <li>Maximum file size: 5MB</li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="gallery" class="block text-sm font-medium text-text-secondary">Gallery Images (Multiple)</label>
-                            <input type="file" id="gallery" name="gallery[]" accept="image/*" multiple class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
-                            <div class="file-input-wrapper">
-                                @if($profile->gallery)
-                                    <div class="image-preview flex flex-wrap gap-3">
-                                        @php
-                                            $gallery = is_array($profile->gallery) ? $profile->gallery : json_decode($profile->gallery, true);
-                                            $gallery = is_array($gallery) ? $gallery : [];
-                                        @endphp
-                                        @if(!empty($gallery))
-                                            @foreach($gallery as $index => $img)
-                                                <div class="gallery-image-container relative h-24 w-24 overflow-hidden rounded-control border border-border bg-surface-muted" id="gallery-image-{{ $index }}">
-                                                    <button type="button" class="delete-image-btn absolute right-1 top-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-error text-white shadow-sm hover:bg-red-800" data-path="{{ $img }}">
-                                                        <i class="fas fa-times"></i>
-                                                    </button>
-                                                    <img src="{{ asset('storage/'.$img) }}" alt="Gallery Image" width="80">
-                                                </div>
-                                            @endforeach
-                                        @endif
-                                    </div>
-                                @endif
-                            </div>
-                            <input type="hidden" name="deleted_images" id="deleted_images" value="">
-                        </div>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="name" class="block text-sm font-medium text-text-secondary">Name <span class="text-error">*</span></label>
-                                <input type="text" id="name" name="name" value="{{ old('name', $profile->professional->name ?? 'N/A' ) }}" required class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <div class="form-control-feedback hidden text-xs text-error"></div>
-                            </div>
-                            <div>
-                                <label for="email" class="block text-sm font-medium text-text-secondary">Email Address <span class="text-error">*</span></label>
-                                <input type="email" id="email" name="email" value="{{ old('email', $profile->email) }}" required class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <div class="form-control-feedback hidden text-xs text-error"></div>
-                            </div>
-                        </div>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="phone" class="block text-sm font-medium text-text-secondary">Phone Number</label>
-                                <input type="tel" id="phone" name="phone" value="{{ old('phone', $profile->phone) }}" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                            </div>
-                            <div>
-                                <label for="specialization" class="block text-sm font-medium text-text-secondary">Specialization</label>
-                                <input type="text" id="specialization" name="specialization" value="{{ old('specialization', $profile->specialization) }}" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-section space-y-5 border-b border-divider pb-6 last:border-0 last:pb-0">
-                        <h4 class="form-section-title border-b border-divider pb-2">Professional Details</h4>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="experience" class="block text-sm font-medium text-text-secondary">Years of Experience</label>
-                                <input type="text" id="experience" name="experience" value="{{ old('experience', $profile->experience) }}" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                            </div>
-                            <div>
-                                <label for="startingPrice" class="block text-sm font-medium text-text-secondary">Starting Price (e.g., 5000 or 5000-8000)</label>
-                                <input type="text" id="startingPrice" name="startingPrice" value="{{ old('startingPrice', $profile->starting_price) }}" placeholder="Price per session (e.g., 1000, 1000-2000, 1500)" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                            </div>
-                            <div>
-                                <label for="languages" class="block text-sm font-medium text-text-secondary">Languages</label>
-                                <input type="text" id="languages" name="languages" value="{{ old('languages', $profile->languages) }}" placeholder="English, Hindi, Tamil" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                            </div>
-                            <div>
-                                <label for="consultation_mode" class="block text-sm font-medium text-text-secondary">Consultation mode</label>
-                                <select id="consultation_mode" name="consultation_mode" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                    <option value="">Select mode</option>
-                                    @foreach (['Video', 'Call', 'Video or call', 'In person'] as $mode)
-                                        <option value="{{ $mode }}" @selected(old('consultation_mode', $profile->consultation_mode) === $mode)>{{ $mode }}</option>
-                                    @endforeach
-                                    @if (filled($profile->consultation_mode) && ! in_array($profile->consultation_mode, ['Video', 'Call', 'Video or call', 'In person'], true))
-                                        <option value="{{ $profile->consultation_mode }}" selected>{{ $profile->consultation_mode }}</option>
-                                    @endif
-                                </select>
-                            </div>
-                        </div>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="address" class="block text-sm font-medium text-text-secondary">Address</label>
-                            <textarea id="address" name="address" rows="3" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">{{ old('address', $profile->address) }}</textarea>
-                        </div>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="education" class="block text-sm font-medium text-text-secondary">Education Details</label>
-                            <textarea id="education" name="education" rows="3" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">{{ old('education', $profile->education) }}</textarea>
-                        </div>
-                    </div>
-
-                    <div class="form-section space-y-5 border-b border-divider pb-6 last:border-0 last:pb-0">
-                        <h4 class="form-section-title border-b border-divider pb-2">GST Information (Optional)</h4>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="gst_number" class="block text-sm font-medium text-text-secondary">GST Number</label>
-                                <input type="text" id="gst_number" name="gst_number" value="{{ old('gst_number', $profile->gst_number) }}" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <small class="text-muted text-text-muted">Optional: Enter your GST number if applicable</small>
-                            </div>
-                            <div class="gst-certificate-group" style="display: none">
-                                <label for="gst_certificate" class="block text-sm font-medium text-text-secondary">GST Certificate</label>
-                                <input type="file" id="gst_certificate" name="gst_certificate" accept=".pdf,.jpg,.jpeg,.png" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
-                                <div class="file-input-wrapper">
-                                    @if($profile->gst_certificate)
-                                        <a href="{{ route('professional.documents.show', 'gst_certificate') }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View GST Certificate</a>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="gst_address" class="block text-sm font-medium text-text-secondary">GST Address</label>
-                            <textarea id="gst_address" name="gst_address" rows="3" placeholder="GST Address (Optional)" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">{{ old('gst_address', $profile->gst_address) }}</textarea>
-                            <small class="text-muted text-text-muted">Optional: Enter your GST registered address</small>
-                        </div>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="state_code" class="block text-sm font-medium text-text-secondary">State Code</label>
-                                <select id="state_code" name="state_code" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                    <option value="">Select State (Optional)</option>
-                                    @php
-                                        $selectedStateCode = old('state_code', $profile->state_code ?? '');
-                                    @endphp
-                                    <option value="01" data-state="Jammu and Kashmir" {{ $selectedStateCode == '01' ? 'selected' : '' }}>01 - Jammu and Kashmir</option>
-                                    <option value="02" data-state="Himachal Pradesh" {{ $selectedStateCode == '02' ? 'selected' : '' }}>02 - Himachal Pradesh</option>
-                                    <option value="03" data-state="Punjab" {{ $selectedStateCode == '03' ? 'selected' : '' }}>03 - Punjab</option>
-                                    <option value="04" data-state="Chandigarh" {{ $selectedStateCode == '04' ? 'selected' : '' }}>04 - Chandigarh</option>
-                                    <option value="05" data-state="Uttarakhand" {{ $selectedStateCode == '05' ? 'selected' : '' }}>05 - Uttarakhand</option>
-                                    <option value="06" data-state="Haryana" {{ $selectedStateCode == '06' ? 'selected' : '' }}>06 - Haryana</option>
-                                    <option value="07" data-state="Delhi" {{ $selectedStateCode == '07' ? 'selected' : '' }}>07 - Delhi</option>
-                                    <option value="08" data-state="Rajasthan" {{ $selectedStateCode == '08' ? 'selected' : '' }}>08 - Rajasthan</option>
-                                    <option value="09" data-state="Uttar Pradesh" {{ $selectedStateCode == '09' ? 'selected' : '' }}>09 - Uttar Pradesh</option>
-                                    <option value="10" data-state="Bihar" {{ $selectedStateCode == '10' ? 'selected' : '' }}>10 - Bihar</option>
-                                    <option value="11" data-state="Sikkim" {{ $selectedStateCode == '11' ? 'selected' : '' }}>11 - Sikkim</option>
-                                    <option value="12" data-state="Arunachal Pradesh" {{ $selectedStateCode == '12' ? 'selected' : '' }}>12 - Arunachal Pradesh</option>
-                                    <option value="13" data-state="Nagaland" {{ $selectedStateCode == '13' ? 'selected' : '' }}>13 - Nagaland</option>
-                                    <option value="14" data-state="Manipur" {{ $selectedStateCode == '14' ? 'selected' : '' }}>14 - Manipur</option>
-                                    <option value="15" data-state="Mizoram" {{ $selectedStateCode == '15' ? 'selected' : '' }}>15 - Mizoram</option>
-                                    <option value="16" data-state="Tripura" {{ $selectedStateCode == '16' ? 'selected' : '' }}>16 - Tripura</option>
-                                    <option value="17" data-state="Meghalaya" {{ $selectedStateCode == '17' ? 'selected' : '' }}>17 - Meghalaya</option>
-                                    <option value="18" data-state="Assam" {{ $selectedStateCode == '18' ? 'selected' : '' }}>18 - Assam</option>
-                                    <option value="19" data-state="West Bengal" {{ $selectedStateCode == '19' ? 'selected' : '' }}>19 - West Bengal</option>
-                                    <option value="20" data-state="Jharkhand" {{ $selectedStateCode == '20' ? 'selected' : '' }}>20 - Jharkhand</option>
-                                    <option value="21" data-state="Odisha" {{ $selectedStateCode == '21' ? 'selected' : '' }}>21 - Odisha</option>
-                                    <option value="22" data-state="Chhattisgarh" {{ $selectedStateCode == '22' ? 'selected' : '' }}>22 - Chhattisgarh</option>
-                                    <option value="23" data-state="Madhya Pradesh" {{ $selectedStateCode == '23' ? 'selected' : '' }}>23 - Madhya Pradesh</option>
-                                    <option value="24" data-state="Gujarat" {{ $selectedStateCode == '24' ? 'selected' : '' }}>24 - Gujarat</option>
-                                    <option value="25" data-state="Daman and Diu" {{ $selectedStateCode == '25' ? 'selected' : '' }}>25 - Daman and Diu</option>
-                                    <option value="26" data-state="Dadra and Nagar Haveli" {{ $selectedStateCode == '26' ? 'selected' : '' }}>26 - Dadra and Nagar Haveli</option>
-                                    <option value="27" data-state="Maharashtra" {{ $selectedStateCode == '27' ? 'selected' : '' }}>27 - Maharashtra</option>
-                                    <option value="28" data-state="Andhra Pradesh" {{ $selectedStateCode == '28' ? 'selected' : '' }}>28 - Andhra Pradesh</option>
-                                    <option value="29" data-state="Karnataka" {{ $selectedStateCode == '29' ? 'selected' : '' }}>29 - Karnataka</option>
-                                    <option value="30" data-state="Goa" {{ $selectedStateCode == '30' ? 'selected' : '' }}>30 - Goa</option>
-                                    <option value="31" data-state="Lakshadweep" {{ $selectedStateCode == '31' ? 'selected' : '' }}>31 - Lakshadweep</option>
-                                    <option value="32" data-state="Kerala" {{ $selectedStateCode == '32' ? 'selected' : '' }}>32 - Kerala</option>
-                                    <option value="33" data-state="Tamil Nadu" {{ $selectedStateCode == '33' ? 'selected' : '' }}>33 - Tamil Nadu</option>
-                                    <option value="34" data-state="Puducherry" {{ $selectedStateCode == '34' ? 'selected' : '' }}>34 - Puducherry</option>
-                                    <option value="35" data-state="Andaman and Nicobar Islands" {{ $selectedStateCode == '35' ? 'selected' : '' }}>35 - Andaman and Nicobar Islands</option>
-                                    <option value="36" data-state="Telangana" {{ $selectedStateCode == '36' ? 'selected' : '' }}>36 - Telangana</option>
-                                    <option value="37" data-state="Andhra Pradesh (New)" {{ $selectedStateCode == '37' ? 'selected' : '' }}>37 - Andhra Pradesh (New)</option>
-                                    <option value="38" data-state="Ladakh" {{ $selectedStateCode == '38' ? 'selected' : '' }}>38 - Ladakh</option>
-                                </select>
-                                <small class="text-muted text-text-muted">Select your state for GST registration (if applicable)</small>
-                            </div>
-                            <div>
-                                <label for="state_name" class="block text-sm font-medium text-text-secondary">State Name</label>
-                                <input type="text" id="state_name" name="state_name" value="{{ old('state_name', $profile->state_name) }}" readonly placeholder="Auto-filled based on state code" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <small class="text-muted text-text-muted">This field is auto-filled when you select a state code</small>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-section space-y-5 border-b border-divider pb-6 last:border-0 last:pb-0">
-                        <h4 class="form-section-title border-b border-divider pb-2">Bank Account Details</h4>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="account_holder_name" class="block text-sm font-medium text-text-secondary">Account Holder Name</label>
-                                <input type="text" id="account_holder_name" name="account_holder_name" value="{{ old('account_holder_name', $profile->account_holder_name) }}" placeholder="Full name as per bank records" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <small class="text-muted text-text-muted">Enter name exactly as it appears in your bank account</small>
-                            </div>
-                            <div>
-                                <label for="bank_name" class="block text-sm font-medium text-text-secondary">Bank Name</label>
-                                <input type="text" id="bank_name" name="bank_name" value="{{ old('bank_name', $profile->bank_name) }}" placeholder="e.g., State Bank of India" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <small class="text-muted text-text-muted">Full name of your bank</small>
-                            </div>
-                        </div>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="account_number" class="block text-sm font-medium text-text-secondary">Account Number</label>
-                                <input type="text" id="account_number" name="account_number" value="{{ old('account_number', $profile->account_number) }}" placeholder="Bank account number" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <small class="text-muted text-text-muted">Your bank account number</small>
-                            </div>
-                            <div>
-                                <label for="ifsc_code" class="block text-sm font-medium text-text-secondary">IFSC Code</label>
-                                <input type="text" id="ifsc_code" name="ifsc_code" value="{{ old('ifsc_code', $profile->ifsc_code) }}" placeholder="e.g., SBIN0000123" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <small class="text-muted text-text-muted">11-character IFSC code of your bank branch</small>
-                            </div>
-                        </div>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="account_type" class="block text-sm font-medium text-text-secondary">Account Type</label>
-                                <select id="account_type" name="account_type" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                    <option value="">Select Account Type</option>
-                                    <option value="savings" {{ old('account_type', $profile->account_type) == 'savings' ? 'selected' : '' }}>Savings Account</option>
-                                    <option value="current" {{ old('account_type', $profile->account_type) == 'current' ? 'selected' : '' }}>Current Account</option>
-                                </select>
-                                <small class="text-muted text-text-muted">Type of your bank account</small>
-                            </div>
-                            <div>
-                                <label for="bank_branch" class="block text-sm font-medium text-text-secondary">Branch Name</label>
-                                <input type="text" id="bank_branch" name="bank_branch" value="{{ old('bank_branch', $profile->bank_branch) }}" placeholder="Branch name/location" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">
-                                <small class="text-muted text-text-muted">Name or location of your bank branch (optional)</small>
-                            </div>
-                        </div>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="bank_document" class="block text-sm font-medium text-text-secondary">Bank Account Proof (Cancelled Cheque/Passbook)</label>
-                            <input type="file" id="bank_document" name="bank_document" accept=".pdf,.jpg,.jpeg,.png" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
-                            <div class="file-input-wrapper">
-                                @if($profile->bank_document)
-                                    <a href="{{ route('professional.documents.show', 'bank_document') }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View Bank Document</a>
-                                @endif
-                            </div>
-                            <small class="text-muted text-text-muted">Upload cancelled cheque or passbook first page for verification</small>
-                        </div>
-                    </div>
-
-                    <div class="form-section space-y-5 border-b border-divider pb-6 last:border-0 last:pb-0">
-                        <h4 class="form-section-title border-b border-divider pb-2">Documents</h4>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="qualificationDocument" class="block text-sm font-medium text-text-secondary">Qualification Document</label>
-                            <input type="file" id="qualificationDocument" name="qualificationDocument" accept=".pdf,.doc,.docx,image/*" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
-                            <div class="file-input-wrapper">
-                                @if($profile->qualification_document)
-                                    <a href="{{ route('professional.documents.show', 'qualification') }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View Document</a>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="form-group col-2 mb-5 space-y-2 grid gap-5 md:grid-cols-2">
-                            <div>
-                                <label for="idProofDocument" class="block text-sm font-medium text-text-secondary">ID Proof Document (Aadhaar / PAN Card)</label>
-                                <input type="file" id="idProofDocument" name="idProofDocument" accept=".pdf,.jpg,.jpeg,.png" class="block w-full cursor-pointer rounded-control border border-border bg-white text-sm text-text-secondary file:mr-4 file:rounded-control file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-medium file:text-brand-800 hover:file:bg-brand-100">
-                                <div class="file-input-wrapper">
-                                    @if($profile->id_proof_document)
-                                        <a href="{{ route('professional.documents.show', 'id_proof') }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-semibold text-brand-primary hover:text-brand-800">View ID Proof</a>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-section space-y-5 border-b border-divider pb-6 last:border-0 last:pb-0">
-                        <h4 class="form-section-title border-b border-divider pb-2">Additional Information</h4>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="comments" class="block text-sm font-medium text-text-secondary">Additional Comments</label>
-                            <textarea id="comments" name="comments" rows="3" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">{{ old('comments', $profile->comments) }}</textarea>
-                        </div>
-                        <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                            <label for="bio" class="block text-sm font-medium text-text-secondary">Bio</label>
-                            <textarea id="bio" name="bio" rows="4" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary shadow-sm placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200">{{ old('bio', $profile->bio) }}</textarea>
-                        </div>
-                    </div>
-
-                    <div class="form-group col-full mb-5 space-y-2 md:col-span-2">
-                        <button type="submit" id="submitBtn" class="btn btn-primary inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
-                            <i class="fas fa-save" aria-hidden="true"></i>
-                            Save Profile
-                        </button>
-                    </div>
-                </form>
+                <div>
+                    <button type="button" class="btn o sm" id="changePhotoBtn">Upload photo</button>
+                    <div class="hint" style="margin-top:6px">Clear headshot, good light. JPG/PNG up to 5 MB. You can crop after upload.</div>
+                </div>
             </div>
-        </section>
-    </div>
+            <input type="file" id="photo" name="photo" accept="image/*" style="display:none">
+            <input type="hidden" id="cropped_photo" name="cropped_photo">
+
+            <div class="row" style="margin-top:18px">
+                <div class="f">
+                    <label for="name">Full name <i>*</i></label>
+                    <input type="text" id="name" name="name" class="in" value="{{ old('name', $profile->professional->name ?? 'N/A') }}" required>
+                    <div class="hint">Shown to customers</div>
+                    <div class="form-control-feedback hidden"></div>
+                </div>
+                <div class="f">
+                    <label for="experience">Experience</label>
+                    <input type="text" id="experience" name="experience" class="in" value="{{ old('experience', $profile->experience) }}">
+                </div>
+                <div class="f full">
+                    <label for="address">Address</label>
+                    <textarea id="address" name="address" rows="3" class="in">{{ old('address', $profile->address) }}</textarea>
+                </div>
+                <div class="f full">
+                    <label for="languages">Languages</label>
+                    <input type="text" id="languages" name="languages" class="in" value="{{ old('languages', $profile->languages) }}" placeholder="English, Hindi, Tamil">
+                </div>
+                <div class="f full">
+                    <label for="bio">Bio</label>
+                    <textarea id="bio" name="bio" rows="4" class="in" placeholder="2–3 lines on who you help and how.">{{ old('bio', $profile->bio) }}</textarea>
+                    <div class="hint">Min. 50 characters. Avoid guarantees.</div>
+                </div>
+            </div>
+
+            <div class="sec">
+                <h4>Additional profile details</h4>
+                <div class="row">
+                    <div class="f">
+                        <label for="specialization">Specialization</label>
+                        <input type="text" id="specialization" name="specialization" class="in" value="{{ old('specialization', $profile->specialization) }}">
+                    </div>
+                    <div class="f">
+                        <label for="startingPrice">Starting Price (e.g., 5000 or 5000-8000)</label>
+                        <input type="text" id="startingPrice" name="startingPrice" class="in" value="{{ old('startingPrice', $profile->starting_price) }}" placeholder="Price per session (e.g., 1000, 1000-2000, 1500)">
+                    </div>
+                    <div class="f">
+                        <label for="consultation_mode">Consultation mode</label>
+                        <select id="consultation_mode" name="consultation_mode" class="in">
+                            <option value="">Select mode</option>
+                            @foreach (['Video', 'Call', 'Video or call', 'In person'] as $mode)
+                                <option value="{{ $mode }}" @selected(old('consultation_mode', $profile->consultation_mode) === $mode)>{{ $mode }}</option>
+                            @endforeach
+                            @if (filled($profile->consultation_mode) && ! in_array($profile->consultation_mode, ['Video', 'Call', 'Video or call', 'In person'], true))
+                                <option value="{{ $profile->consultation_mode }}" selected>{{ $profile->consultation_mode }}</option>
+                            @endif
+                        </select>
+                    </div>
+                    <div class="f full">
+                        <label for="education">Education Details</label>
+                        <textarea id="education" name="education" rows="3" class="in">{{ old('education', $profile->education) }}</textarea>
+                    </div>
+                    <div class="f full">
+                        <label for="gallery">Gallery Images (Multiple)</label>
+                        <input type="file" id="gallery" name="gallery[]" accept="image/*" multiple class="in">
+                        <div class="file-input-wrapper">
+                            @if(!empty($gallery))
+                                <div class="image-preview gallery-grid">
+                                    @foreach($gallery as $index => $img)
+                                        <div class="gallery-image-container" id="gallery-image-{{ $index }}">
+                                            <button type="button" class="delete-image-btn" data-path="{{ $img }}"><i class="fas fa-times"></i></button>
+                                            <img src="{{ asset('storage/'.$img) }}" alt="Gallery Image" width="80">
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                        <input type="hidden" name="deleted_images" id="deleted_images" value="">
+                    </div>
+                </div>
+            </div>
+
+            <div class="sec">
+                <h4>Contact (not shown to customers)</h4>
+                <div class="row">
+                    <div class="f">
+                        <label for="email">Email <i>*</i></label>
+                        <input type="email" id="email" name="email" class="in" value="{{ old('email', $profile->email) }}" required>
+                        <div class="form-control-feedback hidden"></div>
+                    </div>
+                    <div class="f">
+                        <label for="phone">Mobile</label>
+                        <input type="tel" id="phone" name="phone" class="in" value="{{ old('phone', $profile->phone) }}">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📄 Documents &amp; payout</h3>
+            <p class="sub">Private details for verification and payouts. Never shown to customers.</p>
+
+            <div class="sec" style="border-top:0;padding-top:0;margin-top:0">
+                <h4>Education &amp; credentials</h4>
+                <div class="docs">
+                    <label class="doc {{ $profile->qualification_document ? 'up' : '' }}" for="qualificationDocument">
+                        <span class="ic">🎓</span>
+                        <span>
+                            <b>Qualification Document</b>
+                            <small>{{ $profile->qualification_document ? 'Uploaded · tap to replace' : 'PDF/JPG' }}</small>
+                        </span>
+                        <span class="s {{ $profile->qualification_document ? '' : 'need' }}">{{ $profile->qualification_document ? '✓ Uploaded' : 'Needed' }}</span>
+                    </label>
+                    <label class="doc {{ $profile->id_proof_document ? 'up' : '' }}" for="idProofDocument">
+                        <span class="ic">🪪</span>
+                        <span>
+                            <b>ID Proof Document (Aadhaar / PAN Card)</b>
+                            <small>{{ $profile->id_proof_document ? 'Uploaded · tap to replace' : 'Used only for verification' }}</small>
+                        </span>
+                        <span class="s {{ $profile->id_proof_document ? '' : 'need' }}">{{ $profile->id_proof_document ? '✓ Uploaded' : 'Needed' }}</span>
+                    </label>
+                </div>
+                <input type="file" id="qualificationDocument" name="qualificationDocument" accept=".pdf,.doc,.docx,image/*" style="display:none">
+                <input type="file" id="idProofDocument" name="idProofDocument" accept=".pdf,.jpg,.jpeg,.png" style="display:none">
+                <div class="file-input-wrapper">
+                    @if($profile->qualification_document)
+                        <a href="{{ route('professional.documents.show', 'qualification') }}" target="_blank" rel="noopener noreferrer" class="hint">View Document</a>
+                    @endif
+                    @if($profile->id_proof_document)
+                        <a href="{{ route('professional.documents.show', 'id_proof') }}" target="_blank" rel="noopener noreferrer" class="hint">View ID Proof</a>
+                    @endif
+                </div>
+            </div>
+
+            <div class="sec">
+                <h4>Payout account</h4>
+                <div class="row">
+                    <div class="f">
+                        <label for="ifsc_code">IFSC Code</label>
+                        <input type="text" id="ifsc_code" name="ifsc_code" class="in" value="{{ old('ifsc_code', $profile->ifsc_code) }}" placeholder="e.g., SBIN0000123">
+                        <div class="hint">11-character IFSC code of your bank branch</div>
+                    </div>
+                    <div class="f">
+                        <label for="account_holder_name">Account holder name</label>
+                        <input type="text" id="account_holder_name" name="account_holder_name" class="in" value="{{ old('account_holder_name', $profile->account_holder_name) }}" placeholder="Full name as per bank records">
+                    </div>
+                    <div class="f">
+                        <label for="account_number">Account number</label>
+                        <input type="text" id="account_number" name="account_number" class="in" value="{{ old('account_number', $profile->account_number) }}" placeholder="Bank account number">
+                    </div>
+                    <div class="f">
+                        <label for="bank_name">Bank Name</label>
+                        <input type="text" id="bank_name" name="bank_name" class="in" value="{{ old('bank_name', $profile->bank_name) }}" placeholder="e.g., State Bank of India">
+                    </div>
+                    <div class="f">
+                        <label for="account_type">Account type</label>
+                        <select id="account_type" name="account_type" class="in">
+                            <option value="">Select Account Type</option>
+                            <option value="savings" {{ old('account_type', $profile->account_type) == 'savings' ? 'selected' : '' }}>Savings Account</option>
+                            <option value="current" {{ old('account_type', $profile->account_type) == 'current' ? 'selected' : '' }}>Current Account</option>
+                        </select>
+                    </div>
+                    <div class="f">
+                        <label for="bank_branch">Branch Name</label>
+                        <input type="text" id="bank_branch" name="bank_branch" class="in" value="{{ old('bank_branch', $profile->bank_branch) }}" placeholder="Branch name/location">
+                    </div>
+                    <div class="f full">
+                        <label class="doc {{ $profile->bank_document ? 'up' : '' }}" for="bank_document">
+                            <span class="ic">🏦</span>
+                            <span>
+                                <b>Bank Account Proof (Cancelled Cheque/Passbook)</b>
+                                <small>{{ $profile->bank_document ? 'Uploaded · tap to replace' : 'Cancelled cheque or passbook' }}</small>
+                            </span>
+                            <span class="s {{ $profile->bank_document ? '' : 'need' }}">{{ $profile->bank_document ? '✓ Uploaded' : 'Needed' }}</span>
+                        </label>
+                        <input type="file" id="bank_document" name="bank_document" accept=".pdf,.jpg,.jpeg,.png" style="display:none">
+                        @if($profile->bank_document)
+                            <a href="{{ route('professional.documents.show', 'bank_document') }}" target="_blank" rel="noopener noreferrer" class="hint">View Bank Document</a>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            <div class="sec">
+                <h4>GST (optional)</h4>
+                <div class="row">
+                    <div class="f">
+                        <label for="gst_number">GST Number</label>
+                        <input type="text" id="gst_number" name="gst_number" class="in" value="{{ old('gst_number', $profile->gst_number) }}">
+                        <div class="hint">Optional: Enter your GST number if applicable</div>
+                    </div>
+                    <div class="f gst-certificate-group" style="display:none">
+                        <label for="gst_certificate">GST Certificate</label>
+                        <input type="file" id="gst_certificate" name="gst_certificate" accept=".pdf,.jpg,.jpeg,.png" class="in">
+                        @if($profile->gst_certificate)
+                            <a href="{{ route('professional.documents.show', 'gst_certificate') }}" target="_blank" rel="noopener noreferrer" class="hint">View GST Certificate</a>
+                        @endif
+                    </div>
+                    <div class="f full">
+                        <label for="gst_address">GST Address</label>
+                        <textarea id="gst_address" name="gst_address" rows="3" class="in" placeholder="GST Address (Optional)">{{ old('gst_address', $profile->gst_address) }}</textarea>
+                    </div>
+                    <div class="f">
+                        <label for="state_code">State Code</label>
+                        <select id="state_code" name="state_code" class="in">
+                            <option value="">Select State (Optional)</option>
+                            @php $selectedStateCode = old('state_code', $profile->state_code ?? ''); @endphp
+                            <option value="01" data-state="Jammu and Kashmir" {{ $selectedStateCode == '01' ? 'selected' : '' }}>01 - Jammu and Kashmir</option>
+                            <option value="02" data-state="Himachal Pradesh" {{ $selectedStateCode == '02' ? 'selected' : '' }}>02 - Himachal Pradesh</option>
+                            <option value="03" data-state="Punjab" {{ $selectedStateCode == '03' ? 'selected' : '' }}>03 - Punjab</option>
+                            <option value="04" data-state="Chandigarh" {{ $selectedStateCode == '04' ? 'selected' : '' }}>04 - Chandigarh</option>
+                            <option value="05" data-state="Uttarakhand" {{ $selectedStateCode == '05' ? 'selected' : '' }}>05 - Uttarakhand</option>
+                            <option value="06" data-state="Haryana" {{ $selectedStateCode == '06' ? 'selected' : '' }}>06 - Haryana</option>
+                            <option value="07" data-state="Delhi" {{ $selectedStateCode == '07' ? 'selected' : '' }}>07 - Delhi</option>
+                            <option value="08" data-state="Rajasthan" {{ $selectedStateCode == '08' ? 'selected' : '' }}>08 - Rajasthan</option>
+                            <option value="09" data-state="Uttar Pradesh" {{ $selectedStateCode == '09' ? 'selected' : '' }}>09 - Uttar Pradesh</option>
+                            <option value="10" data-state="Bihar" {{ $selectedStateCode == '10' ? 'selected' : '' }}>10 - Bihar</option>
+                            <option value="11" data-state="Sikkim" {{ $selectedStateCode == '11' ? 'selected' : '' }}>11 - Sikkim</option>
+                            <option value="12" data-state="Arunachal Pradesh" {{ $selectedStateCode == '12' ? 'selected' : '' }}>12 - Arunachal Pradesh</option>
+                            <option value="13" data-state="Nagaland" {{ $selectedStateCode == '13' ? 'selected' : '' }}>13 - Nagaland</option>
+                            <option value="14" data-state="Manipur" {{ $selectedStateCode == '14' ? 'selected' : '' }}>14 - Manipur</option>
+                            <option value="15" data-state="Mizoram" {{ $selectedStateCode == '15' ? 'selected' : '' }}>15 - Mizoram</option>
+                            <option value="16" data-state="Tripura" {{ $selectedStateCode == '16' ? 'selected' : '' }}>16 - Tripura</option>
+                            <option value="17" data-state="Meghalaya" {{ $selectedStateCode == '17' ? 'selected' : '' }}>17 - Meghalaya</option>
+                            <option value="18" data-state="Assam" {{ $selectedStateCode == '18' ? 'selected' : '' }}>18 - Assam</option>
+                            <option value="19" data-state="West Bengal" {{ $selectedStateCode == '19' ? 'selected' : '' }}>19 - West Bengal</option>
+                            <option value="20" data-state="Jharkhand" {{ $selectedStateCode == '20' ? 'selected' : '' }}>20 - Jharkhand</option>
+                            <option value="21" data-state="Odisha" {{ $selectedStateCode == '21' ? 'selected' : '' }}>21 - Odisha</option>
+                            <option value="22" data-state="Chhattisgarh" {{ $selectedStateCode == '22' ? 'selected' : '' }}>22 - Chhattisgarh</option>
+                            <option value="23" data-state="Madhya Pradesh" {{ $selectedStateCode == '23' ? 'selected' : '' }}>23 - Madhya Pradesh</option>
+                            <option value="24" data-state="Gujarat" {{ $selectedStateCode == '24' ? 'selected' : '' }}>24 - Gujarat</option>
+                            <option value="25" data-state="Daman and Diu" {{ $selectedStateCode == '25' ? 'selected' : '' }}>25 - Daman and Diu</option>
+                            <option value="26" data-state="Dadra and Nagar Haveli" {{ $selectedStateCode == '26' ? 'selected' : '' }}>26 - Dadra and Nagar Haveli</option>
+                            <option value="27" data-state="Maharashtra" {{ $selectedStateCode == '27' ? 'selected' : '' }}>27 - Maharashtra</option>
+                            <option value="28" data-state="Andhra Pradesh" {{ $selectedStateCode == '28' ? 'selected' : '' }}>28 - Andhra Pradesh</option>
+                            <option value="29" data-state="Karnataka" {{ $selectedStateCode == '29' ? 'selected' : '' }}>29 - Karnataka</option>
+                            <option value="30" data-state="Goa" {{ $selectedStateCode == '30' ? 'selected' : '' }}>30 - Goa</option>
+                            <option value="31" data-state="Lakshadweep" {{ $selectedStateCode == '31' ? 'selected' : '' }}>31 - Lakshadweep</option>
+                            <option value="32" data-state="Kerala" {{ $selectedStateCode == '32' ? 'selected' : '' }}>32 - Kerala</option>
+                            <option value="33" data-state="Tamil Nadu" {{ $selectedStateCode == '33' ? 'selected' : '' }}>33 - Tamil Nadu</option>
+                            <option value="34" data-state="Puducherry" {{ $selectedStateCode == '34' ? 'selected' : '' }}>34 - Puducherry</option>
+                            <option value="35" data-state="Andaman and Nicobar Islands" {{ $selectedStateCode == '35' ? 'selected' : '' }}>35 - Andaman and Nicobar Islands</option>
+                            <option value="36" data-state="Telangana" {{ $selectedStateCode == '36' ? 'selected' : '' }}>36 - Telangana</option>
+                            <option value="37" data-state="Andhra Pradesh (New)" {{ $selectedStateCode == '37' ? 'selected' : '' }}>37 - Andhra Pradesh (New)</option>
+                            <option value="38" data-state="Ladakh" {{ $selectedStateCode == '38' ? 'selected' : '' }}>38 - Ladakh</option>
+                        </select>
+                    </div>
+                    <div class="f">
+                        <label for="state_name">State Name</label>
+                        <input type="text" id="state_name" name="state_name" class="in" value="{{ old('state_name', $profile->state_name) }}" readonly placeholder="Auto-filled based on state code">
+                    </div>
+                </div>
+            </div>
+
+            <div class="sec">
+                <h4>Additional Information</h4>
+                <div class="f">
+                    <label for="comments">Additional Comments</label>
+                    <textarea id="comments" name="comments" rows="3" class="in">{{ old('comments', $profile->comments) }}</textarea>
+                </div>
+            </div>
+
+            <div class="actions">
+                <span style="color:var(--mut);font-size:13px">Step 1 of 5</span>
+                <button type="submit" id="submitBtn" class="btn p">Save &amp; continue →</button>
+            </div>
+        </div>
+    </form>
 </div>
 
 <!-- Photo Crop Modal -->
@@ -932,13 +869,13 @@ $(document).ready(function() {
     $('#gst_number').on('input', function() {
         var gstNumber = $(this).val().trim();
         if (gstNumber) {
-            $('.gst-certificate-group').slideDown();
+            $('.gst-certificate-group').show();
             $('#gst_certificate').attr('required', false); // Optional unless GST number is provided
         } else {
             $('.gst-certificate-group').slideUp();
             $('#gst_certificate').attr('required', false);
         }
-    });
+    }).trigger('input');
 });
 </script>
 @endsection

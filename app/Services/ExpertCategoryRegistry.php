@@ -286,8 +286,8 @@ class ExpertCategoryRegistry
             return;
         }
 
-        $category = $this->findBySlug($normalized);
-        if (! $category) {
+        $categoryIds = app(CategoryCatalog::class)->expertCategoryIdsForPublicHub($normalized);
+        if ($categoryIds === []) {
             $query->whereRaw('1 = 0');
 
             return;
@@ -295,25 +295,7 @@ class ExpertCategoryRegistry
 
         $query->whereHas(
             'profile',
-            fn (Builder $profile) => $profile->where('expert_category_id', (int) $category->id)
-        );
-
-        // Pending / skipped mapping reviews must not appear under a category hub.
-        $this->excludeUnresolvedMappingReviews($query);
-    }
-
-    /**
-     * Exclude professionals awaiting admin mapping review from customer hubs.
-     */
-    public function excludeUnresolvedMappingReviews(Builder $query): void
-    {
-        if (! Schema::hasTable('expert_mapping_reviews')) {
-            return;
-        }
-
-        $query->whereDoesntHave(
-            'expertMappingReview',
-            fn (Builder $review) => $review->whereIn('status', ['pending', 'skipped'])
+            fn (Builder $profile) => $profile->whereIn('expert_category_id', $categoryIds)
         );
     }
 
@@ -348,25 +330,10 @@ class ExpertCategoryRegistry
             && $this->catalogue->classifyService($service)['role'] === 'consultation_offering';
     }
 
+    /** @deprecated Mapping review workflow removed; catalogue assignments are direct on profiles. */
     public function professionalHasOpenMappingReview(int $professionalId): bool
     {
-        if ($this->mappingReviewsTable === null) {
-            $this->mappingReviewsTable = Schema::hasTable('expert_mapping_reviews');
-        }
-
-        if (! $this->mappingReviewsTable) {
-            return false;
-        }
-
-        if ($this->openMappingReviewIds === null) {
-            $this->openMappingReviewIds = ExpertMappingReview::query()
-                ->whereIn('status', ['pending', 'skipped'])
-                ->pluck('professional_id')
-                ->mapWithKeys(fn ($id) => [(int) $id => true])
-                ->all();
-        }
-
-        return isset($this->openMappingReviewIds[$professionalId]);
+        return false;
     }
 
     public function bookingBlockReason(Professional $professional): ?string

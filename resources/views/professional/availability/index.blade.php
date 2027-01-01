@@ -3,6 +3,11 @@
 @section('title', 'Availability | YuktiOne')
 
 @section('content')
+@include('professional.partials.profile-setup-progress')
+<div class="yk-ps wide">
+    <div class="card">
+        <h3>🕒 Availability</h3>
+        <p class="sub">Set your weekly hours once. They repeat every week until you change them.</p>
 <div class="availability-page mx-auto w-full max-w-7xl space-y-5 text-text-primary">
     <div class="availability-shell mx-auto w-full space-y-5">
         <header class="availability-header flex flex-col gap-4 rounded-panel border border-border bg-gradient-to-br from-white to-brand-50 p-5 shadow-card sm:flex-row sm:items-start sm:justify-between sm:p-6">
@@ -139,6 +144,12 @@
                 </a>
             </section>
         @endif
+    </div>
+</div>
+        <div class="actions">
+            <a class="btn o sm" href="{{ route('professional.rate.index') }}">← Back</a>
+            <a class="btn p" href="{{ route('professional.requested_services.index') }}">Continue →</a>
+        </div>
     </div>
 </div>
 @endsection

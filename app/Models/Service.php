@@ -73,6 +73,8 @@ class Service extends Model
         Cache::forget('yuktione.catalog.categories');
         Cache::forget('yuktione.catalog.homepage-categories');
         Cache::forget('yuktione.catalog.public-hubs');
+        Cache::forget('yuktione.catalogue.master.hubs');
+        \App\Services\Catalogue\CatalogueExpertCounts::forgetCache();
         Cache::forget('yuktione.catalog.explore-tool-categories');
         Cache::forget('yuktione.catalog.category-tool-map');
         Cache::forget('yuktione.expert-category-cards');
@@ -83,6 +85,10 @@ class Service extends Model
         \App\Services\GlobalSearchService::forgetIndex();
         Cache::forget('yuktione.expert-specialization-cards');
         Cache::forget('yuktione.expert-specialization-cards.eligible');
+        \App\Support\Experts\ExpertEligibility::forgetPublicIdsCache();
+        Cache::forget('yuktione.tools.hub-counts');
+        Cache::forget('yuktione.category-hub.list');
+        Cache::forget('yuktione.programmes.hub-counts');
     }
 
     public function detail(): HasOne

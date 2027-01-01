@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YuktiOne professional workspace: simplified profile set-up</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--m:#a3165c;--md:#7d0f46;--ink:#1d1630;--navy:#1a2a4a;--mut:#6b7280;--line:#e6e8ec;--bg:#f6f7f9;--soft:#fbf0f4;--g:#1f8a4c;--g2:#e6f5ec}
+*{box-sizing:border-box}
+body{margin:0;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+/* sidebar */
+.sb{background:#fff;border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{font-weight:700;font-size:24px;color:var(--ink);padding:0 8px 18px;border-bottom:1px solid var(--line);margin-bottom:14px}.logo span{color:var(--m)}
+.sbh{font-size:11.5px;letter-spacing:.08em;color:var(--mut);font-weight:700;margin:16px 8px 6px}
+.sbi{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#374151;font-weight:500;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.sbi:hover{background:#f6f7f9}
+.sbi.on{background:var(--soft);color:var(--m);font-weight:600}
+.sbi .st{margin-left:auto;font-size:12px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;flex:none}
+.sbi .st.done{background:var(--g2);color:var(--g)}
+.sbi .st.todo{border:1.5px solid #d1d5db}
+/* header */
+.hd{background:#fff;border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.hd small{display:block;font-size:12px;color:var(--mut);letter-spacing:.06em}
+.hd b{font-size:19px;color:var(--navy)}
+.me{margin-left:auto;display:flex;align-items:center;gap:10px}
+.av{width:38px;height:38px;border-radius:50%;background:#e5e7eb;display:grid;place-items:center;font-weight:700;color:#6b7280}
+.main{padding:24px 28px 80px;max-width:940px}
+/* progress */
+.prog{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:18px}
+.ptop{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ptop h2{margin:0;font-size:18px;color:var(--navy)}
+.ptop span{font-size:14px;color:var(--mut)}
+.bar{height:8px;background:#eef0f3;border-radius:99px;margin:12px 0 14px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:99px;transition:width .3s}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.stp{border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;background:#fff;text-align:left;cursor:pointer;display:flex;gap:8px;align-items:center}
+.stp .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#f3f4f6;color:#6b7280;flex:none}
+.stp b{font-size:13.5px;display:block;line-height:1.2}.stp small{font-size:11.5px;color:var(--mut)}
+.stp.done .n{background:var(--g2);color:var(--g)}
+.stp.on{border-color:var(--md);background:var(--soft)}.stp.on .n{background:var(--md);color:#fff}
+.live{background:var(--g2);border:1px solid #c7e7d3;border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.live b{color:var(--g);font-size:16px}
+/* card */
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 24px}
+.card h3{margin:0;font-size:20px;color:var(--navy)}
+.card .sub{margin:4px 0 18px;color:var(--mut);font-size:14px}
+.sec{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+.sec h4{margin:0 0 12px;font-size:15px;color:var(--navy)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+.f label{display:block;font-size:13.5px;font-weight:600;margin-bottom:6px;color:#374151}
+.f label i{color:var(--m);font-style:normal}
+.f .hint{font-size:12px;color:var(--mut);margin-top:4px}
+.in{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.in:focus{outline:none;border-color:var(--md)}
+.in[readonly]{background:#f7f8fa;color:#6b7280}
+.wrapin{position:relative}.wrapin .tag{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:700;color:var(--g)}
+textarea.in{min-height:96px;resize:vertical}
+.full{grid-column:1/-1}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;font-weight:500;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--md);background:var(--soft);color:var(--md);font-weight:600}
+.chip.on::before{content:"✓ "}
+.photo{display:flex;gap:18px;align-items:center}
+.ph{width:96px;height:96px;border-radius:50%;background:#f3f4f6;border:2px dashed #d1d5db;display:grid;place-items:center;font-size:30px;color:#9ca3af;flex:none}
+.btn{border:0;border-radius:10px;padding:11px 20px;font-weight:700;cursor:pointer}
+.btn.p{background:var(--md);color:#fff}.btn.o{background:#fff;border:1.5px solid var(--line)}
+.btn.sm{padding:7px 12px;font-size:13.5px}
+.actions{display:flex;justify-content:space-between;align-items:center;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+/* docs */
+.docs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.doc{border:1.5px dashed #d1d5db;border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;cursor:pointer;background:#fff}
+.doc .ic{width:42px;height:42px;border-radius:10px;background:#f3f4f6;display:grid;place-items:center;font-size:20px;flex:none}
+.doc b{display:block;font-size:14.5px}.doc small{color:var(--mut);font-size:12.5px}
+.doc .s{margin-left:auto;font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.doc.up{border-style:solid;border-color:#c7e7d3;background:#fbfefc}.doc.up .s{background:var(--g2);color:var(--g)}
+.doc .s.need{background:#fff4e5;color:#b45309}
+.toggle{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}
+.sw{width:42px;height:24px;border-radius:99px;background:#d1d5db;position:relative;transition:.2s;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.toggle.on .sw{background:var(--g)}.toggle.on .sw::after{left:21px}
+.auto{background:#f7f8fa;border-radius:10px;padding:10px 12px;font-size:13.5px;color:#374151}
+/* rates */
+.plans{display:grid;gap:10px}
+.plan{display:grid;grid-template-columns:42px 1fr 130px 140px 150px;gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px}
+.plan.off{opacity:.55}
+.plan b{display:block}.plan small{color:var(--mut)}
+.plan .per{font-size:13px;color:var(--g);font-weight:700;text-align:right}
+/* new */
+.step{display:flex;align-items:center;gap:8px;justify-content:center}.step .btn{padding:4px 10px}
+.how{background:#f0f7ff;border:1px solid #d6e6fb;border-radius:12px;padding:10px 14px;font-size:13.5px;margin-bottom:12px;color:#29466b}
+.rng{display:inline-flex;align-items:center;gap:6px;background:#f7f8fa;border-radius:10px;padding:4px 6px}
+.rng span{color:var(--mut);font-size:13px}.tsel{width:auto;padding:6px 8px;font-size:14px}
+.x{border:0;background:none;color:#9ca3af;font-size:18px;cursor:pointer;padding:0 4px}.x:hover{color:#c0392b}
+.lnk{border:0;background:none;color:var(--m);font-weight:700;cursor:pointer;font-size:13.5px;padding:4px 0}
+.cnt{margin-left:auto;font-size:12.5px;color:var(--g);font-weight:700}
+.acc{display:grid;gap:10px}.ac{border:1.5px solid var(--line);border-radius:14px;overflow:hidden}.ac.open{border-color:#e7c3d4}
+.ah{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border:0;cursor:pointer;text-align:left}
+.ah b{display:block;font-size:15.5px}.ah small{color:var(--mut);font-size:12.5px}
+.ai{width:40px;height:40px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:19px;flex:none}
+.as{margin-left:auto;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;background:#fff4e5;color:#b45309}.as.ok{background:var(--g2);color:var(--g)}
+.chev{color:var(--mut)}.ab{padding:4px 16px 16px}
+.row3{display:grid;grid-template-columns:1.2fr 1.4fr .6fr;gap:12px}
+.edu{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.up{border:1.5px dashed #d1d5db;border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:600;color:#4b5563;cursor:pointer;margin-top:10px}
+.up.ok{border-style:solid;border-color:#c7e7d3;background:#fbfefc;color:var(--g)}
+@media(max-width:900px){.row3{grid-template-columns:1fr}}
+/* bank */
+.bankflow{display:grid;gap:14px}
+.bs{display:flex;gap:12px;align-items:flex-start}
+.bn{width:24px;height:24px;border-radius:50%;background:var(--soft);color:var(--md);font-weight:700;font-size:12px;display:grid;place-items:center;flex:none;margin-top:28px}
+.bankcard{display:flex;gap:8px;align-items:center;margin-top:6px;background:#f7f8fa;border-radius:10px;padding:6px 10px;font-size:16px}
+.bankcard b{display:block;font-size:14.5px}.bankcard span{font-size:12.5px;color:var(--mut)}
+.okt{color:var(--g)!important;font-weight:700;font-size:12.5px;margin-left:auto}.bad{color:#c0392b;font-weight:700;font-size:12.5px}
+.eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--m);font-weight:700;font-size:12.5px;cursor:pointer}
+.lbl2{display:block;font-size:13.5px;font-weight:600;margin-bottom:6px;color:#374151}
+.verify{margin-top:14px;background:#f0f7ff;border:1px solid #d6e6fb;border-radius:10px;padding:10px 12px;font-size:13px;color:#29466b}
+/* availability */
+.days{display:grid;gap:8px}
+.day{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.day .times{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.day .times select{width:auto;padding:7px 10px}
+.day.off .times{color:var(--mut);font-size:14px}
+.wa{position:fixed;right:22px;bottom:22px;width:52px;height:52px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;font-size:24px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.view{display:none}.view.on{display:block}
+.lg table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}.lg td,.lg th{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}.lg th{background:var(--soft)}.lg h2{margin:22px 0 8px;color:var(--navy)}
+.devlink{display:block;margin:18px 8px 0;font-size:13px;color:var(--m);font-weight:700;cursor:pointer;background:none;border:0;text-align:left}
+@media(max-width:900px){.app{grid-template-columns:1fr}.sb{display:none}.steps{grid-template-columns:repeat(5,minmax(120px,1fr));overflow-x:auto}.row,.docs{grid-template-columns:1fr}.plan{grid-template-columns:auto 1fr;}.main{padding:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sb">
+  <div class="logo">Yukti<span>One</span></div>
+  <div class="sbh">WORKSPACE</div>
+  <button class="sbi">🏠 Dashboard</button>
+  <button class="sbi">💬 Messages</button>
+  <div class="sbh">PROFILE &amp; SERVICES</div>
+  <div id="sbsteps"></div>
+  <div class="sbh">BOOKINGS &amp; EVENTS</div>
+  <button class="sbi">📅 All bookings</button>
+  <button class="sbi">⭐ Reviews</button>
+  <!--LOGIC--><button class="devlink" data-dev>Developer logic →</button><!--/LOGIC-->
+</aside>
+
+<div>
+  <header class="hd"><div><small>YUKTIONE</small><b>Professional workspace</b></div>
+    <div class="me">🔔 <div class="av">P</div><div><b style="font-size:14px">Pooja Sharma</b><br><span style="font-size:12px;color:var(--mut)">Psychologist</span></div></div></header>
+
+  <main class="main">
+    <section class="view on" id="v-setup">
+      <div id="liveBanner"></div>
+      <div class="prog">
+        <div class="ptop"><h2 id="ptitle">Set up your profile to go live</h2><span id="pcount"></span></div>
+        <div class="bar"><i id="pbar"></i></div>
+        <div class="steps" id="steps"></div>
+      </div>
+      <div class="card" id="panel"></div>
+    </section>
+
+    <!--LOGIC-->
+    <section class="view lg" id="v-dev">
+      <h2 style="margin-top:0">Developer logic</h2>
+      <p>The long Profile page is split across the 5 existing menu items. Each step has its own Save &amp; continue. Profile goes live automatically when all 5 are complete.</p>
+      <table>
+        <tr><th>Step (menu item)</th><th>Fields</th><th>Complete when</th></tr>
+        <tr><td>1. Profile</td><td>Photo · Full name (shown to customers) · Title (dropdown) · Experience (dropdown) · City · Languages (chips) · Bio (50–600 chars) · Email (read-only) · Mobile (verified, read-only)</td><td>Photo, name, title, experience, city, 1+ language, bio ≥ 50 chars</td></tr>
+        <tr><td>2. Services</td><td>Category (locked from application) · Sub-categories (chips) · Session mode (video/call/chat) · Duration (30/45/60)</td><td>1+ sub-category, 1+ mode, 1 duration</td></tr>
+        <tr><td>3. Rates</td><td>One-time price (required) · Plans (optional): name (default Monthly/Quarterly/6 Months, editable), number of sessions set by expert (2–50, stepper), plan price; per-session + saving % shown · "+ Add custom plan"</td><td>One-time price set. Plan price ≤ one-time × sessions</td></tr>
+        <tr><td>4. Availability</td><td>Day on/off · 1+ time ranges per day: start and end picked from dropdowns in 30-min steps (6 AM–10 PM) · "+ Add time range" (for breaks) · × remove · "Copy Monday to all weekdays" · live slot count = floor(range ÷ session duration) · leave dates · IST</td><td>At least 1 day with a time range</td></tr>
+        <tr><td>5. Other information</td><td>4 collapsible cards, each with Done/To do: <b>Education &amp; credentials</b> (degree, college, year + certificate per degree, add another; registration no. optional) · <b>Identity proof</b> (PAN or Aadhaar chip + upload) · <b>Payout account</b> in a 2-column grid (IFSC | holder name · account no. | re-enter · account type | proof upload): IFSC (uppercase, 11 chars) → bank + branch card via IFSC lookup; 2) account number (digits only, 9–18, masked with Show/Hide) + re-enter with live ✓ match / mismatch; account type chips (Savings/Current); 3) holder name (should match PAN name); 4) cancelled cheque/passbook upload. Note: encrypted; ₹1 penny-drop verification before first payout · <b>GST</b> (toggle → GSTIN, address, GST certificate upload; card is Done if toggle off, or when certificate uploaded). Replaces: Qualification document · ID proof (Aadhaar/PAN) · Registration no. (if applicable, e.g. RCI/ICAI) · Bank: holder name, account no., confirm account no., IFSC → bank &amp; branch auto-filled · Cancelled cheque · GST toggle → GSTIN (state auto from GSTIN), GST address</td><td>Qualification + ID uploaded, bank details + cheque. GST only if toggled on</td></tr>
+      </table>
+      <h2>What changes vs current screens</h2>
+      <table><tr><th>Current screen</th><th>Issue</th><th>Change</th></tr>
+      <tr><td>Profile</td><td>Holds GST, bank, documents, education, starting price, specialization (free text), address</td><td>Keep only public profile fields. Move bank/GST/docs/education to Other information; price to Rates; specialization to Services chips; address → city.</td></tr>
+      <tr><td>Services</td><td>"Add service" list; category shows wrong value ("Nutritionists"); "not required" text leaks into note; sub-services empty; max 2; free-text tags</td><td>One form: category (locked, from application) + sub-category chips (up to 4) + mode + duration. Remove tags and service list. Load sub-categories from the catalogue.</td></tr>
+      <tr><td>Rates</td><td>Rate per service + filters</td><td>One-time price + optional Monthly/Quarterly/6 Months. No filters.</td></tr>
+      <tr><td>Availability</td><td>Month selection (re-create monthly); duration here; each 30-min slot typed; 7 "Add Slot" buttons</td><td>Weekly hours that repeat until changed; 1–2 time ranges per day auto-split into slots using the duration from Services; "Copy Monday to all weekdays"; leave dates.</td></tr>
+      <tr><td>Other information</td><td>Repeats services, price, education statement</td><td>Becomes "Documents &amp; payout": education rows, qualification + ID + cheque uploads, registration no., bank, GST toggle.</td></tr></table>
+      <h2>Removed or moved</h2>
+      <ul>
+        <li>Specialization (free text) → sub-category chips in Services.</li>
+        <li>Starting price → Rates.</li>
+        <li>Address → City (full address not needed for customers).</li>
+        <li>Bank name, branch → auto from IFSC. Account type → removed.</li>
+        <li>State code / state name → auto from GSTIN's first 2 digits.</li>
+        <li>Other information's "Services details", "Requested services + price", "Education statement" → removed (covered by Bio, Services, Rates, Education rows).</li><li>Availability months → weekly repeat. Session duration → Services.</li><li>Additional comments → removed. Gallery images → optional, later in Profile.</li>
+        <li>Photo instructions → one line + crop after upload.</li>
+      </ul>
+      <h2>Rules</h2>
+      <ul>
+        <li>Progress = completed steps ÷ 5. Sidebar shows ✓ per step.</li>
+        <li>When all 5 complete: profile status = live; banner "Your profile is live" with View profile and Copy link; WhatsApp + email to the expert.</li>
+        <li>Editing later doesn't take the profile offline, unless a required field is cleared or a document is rejected.</li>
+        <li>Account number and confirm must match; IFSC 11 chars; GSTIN 15 chars format check.</li>
+        <li>Name shown to customers is the "Full name" field; never use test/display names like "pooja expert" in emails.</li>
+      </ul>
+    </section>
+    <!--/LOGIC-->
+  </main>
+</div>
+</div>
+<a class="wa" href="https://wa.me/919147421560" target="_blank" title="Help on WhatsApp">💬</a>
+
+<script>
+const STEPS=[['Profile','👤','About you'],['Services','➕','What you offer'],['Rates','💳','Your prices'],['Availability','🕒','When you work'],['Other information','📄','Documents & payout']];
+const done=[true,false,false,false,false];
+let cur=1;
+const S={subs:['Stress & Anxiety','Personal Development'],modes:['Video','Call'],dur:'45 min',langs:['English','Hindi','Marathi'],gst:false,
+  plans:[{name:'Monthly',n:4,price:3000,on:true},{name:'Quarterly',n:12,price:8500,on:false},{name:'6 Months',n:24,price:16000,on:false}],one:800,
+  days:{Mon:[['10:00','13:00'],['16:00','19:00']],Tue:[['10:00','13:00']],Wed:[['10:00','13:00']],Thu:[],Fri:[['10:00','13:00']],Sat:[],Sun:[]},
+  edu:[{deg:'MA Psychology',col:'University of Mumbai',yr:'2018',doc:true}],idt:'PAN',idDoc:false,cheque:false,gstDoc:false,open:0,atype:'Savings',showAcc:false,ifsc:'',acc:'',acc2:''};
+const ifscHtml=()=>(S.ifsc||'').length===11?'<div class="bankcard">🏦 <div><b>HDFC Bank</b><span>Mulund West, Mumbai</span></div><span class="okt">✓ Found</span></div>':'<div class="hint">On your cheque book. Bank and branch fill in automatically.</div>';
+const accHtml=()=>S.acc2?(S.acc===S.acc2?'<span class="okt">✓ Numbers match</span>':'<span class="bad">Numbers don&#39;t match</span>'):'';
+const TIMES=[];for(let m=6*60;m<=22*60;m+=30){const h=Math.floor(m/60),mm=m%60;TIMES.push([String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'),((h+11)%12+1)+':'+String(mm).padStart(2,'0')+(h<12?' AM':' PM')])}
+const mins=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
+const durM=()=>parseInt(S.dur);
+const slotsOf=rs=>rs.reduce((a,[f,t])=>a+Math.max(0,Math.floor((mins(t)-mins(f))/durM())),0);
+const tsel=(v,d,i,k)=>`<select class="in tsel" data-t="${d}|${i}|${k}">${TIMES.map(([val,lab])=>`<option value="${val}" ${val===v?'selected':''}>${lab}</option>`).join('')}</select>`;
+const SUBS=['Relationship Counselling','Parenting & Family','Stress & Anxiety','Depression & Low Mood','Trauma Healing','Personal Development'];
+const perTxt=p=>{const per=Math.round(p.price/p.n),save=Math.floor((1-p.price/(S.one*p.n))*100);return rs(per)+'/session'+(save>0?' · save '+save+'%':'')};
+const rs=n=>'₹'+(+n||0).toLocaleString('en-IN');
+const chip=(arr,v,k)=>`<button class="chip ${arr.includes(v)?'on':''}" data-chip="${k}" data-v="${v}">${v}</button>`;
+function head(i,sub){return `<h3>${STEPS[i][1]} ${STEPS[i][0]}</h3><p class="sub">${sub}</p>`}
+function act(i){return `<div class="actions"><span style="color:var(--mut);font-size:13px">${i>0?`<button class="btn o sm" data-go="${i-1}">← Back</button>`:'Step '+(i+1)+' of 5'}</span><button class="btn p" data-save="${i}">${i===4?'Save &amp; go live':'Save &amp; continue →'}</button></div>`}
+const P=[
+()=>head(0,'This is what customers see on your profile.')+`
+ <div class="photo"><div class="ph">📷</div><div><button class="btn o sm">Upload photo</button><div class="hint" style="margin-top:6px">Clear headshot, good light. JPG/PNG up to 5 MB. You can crop after upload.</div></div></div>
+ <div class="row" style="margin-top:18px">
+  <div class="f"><label>Full name <i>*</i></label><input class="in" value="Pooja Sharma"><div class="hint">Shown to customers</div></div>
+  <div class="f"><label>Title <i>*</i></label><select class="in"><option>Psychologist</option><option>Clinical Psychologist</option><option>Counselling Psychologist</option></select></div>
+  <div class="f"><label>Experience <i>*</i></label><select class="in"><option>0–2 years</option><option>2–4 years</option><option selected>6–8 years</option><option>10+ years</option></select></div>
+  <div class="f"><label>City <i>*</i></label><input class="in" value="Mumbai"></div>
+  <div class="f full"><label>Languages <i>*</i></label><div class="chips">${['English','Hindi','Marathi','Gujarati','Tamil','Bengali'].map(l=>chip(S.langs,l,'langs')).join('')}</div></div>
+  <div class="f full"><label>Bio <i>*</i></label><textarea class="in" placeholder="2–3 lines on who you help and how. E.g. I help working professionals manage stress and anxiety through practical, goal-focused sessions."></textarea><div class="hint">Min. 50 characters. Avoid guarantees.</div></div>
+ </div>
+ <div class="sec"><h4>Contact (not shown to customers)</h4><div class="row">
+  <div class="f"><label>Email</label><input class="in" readonly value="chanchalberiwala@yuktione.in"></div>
+  <div class="f"><label>Mobile</label><div class="wrapin"><input class="in" readonly value="86575 16940"><span class="tag">✓ Verified</span></div></div>
+ </div></div>`+act(0),
+()=>head(1,'Pick what you offer. Customers filter experts by these.')+`
+ <div class="f"><label>Category</label><input class="in" readonly value="Mental Wellness"><div class="hint">From your approved application. To change, chat with us on WhatsApp.</div></div>
+ <div class="f" style="margin-top:16px"><label>Sub-categories <i>*</i></label><div class="chips">${SUBS.map(v=>chip(S.subs,v,'subs')).join('')}</div><div class="hint">Tick all that apply (up to 4). Only what you're trained in; our team may confirm.</div></div>
+ <div class="row" style="margin-top:16px">
+  <div class="f"><label>Session mode <i>*</i></label><div class="chips">${['Video','Call','Chat'].map(v=>chip(S.modes,v,'modes')).join('')}</div></div>
+  <div class="f"><label>Session duration <i>*</i></label><div class="chips">${['30 min','45 min','60 min'].map(v=>`<button class="chip ${S.dur===v?'on':''}" data-dur="${v}">${v}</button>`).join('')}</div></div>
+ </div>`+act(1),
+()=>head(2,'Set your price. Plans are optional and can be added anytime.')+`
+ <div class="row"><div class="f"><label>One-time session price <i>*</i></label><input class="in" type="number" id="one" value="${S.one}"><div class="hint">Per ${S.dur} session</div></div></div>
+ <div class="sec"><h4>Session plans (optional)</h4>
+  <div class="plan" style="border:0;padding:0 14px;font-size:12px;color:var(--mut);font-weight:600"><span style="width:42px"></span><span>Plan name</span><span>No. of sessions</span><span>Plan price</span><span style="text-align:right">Per session</span></div>
+  <div class="plans">${S.plans.map((p,i)=>`<div class="plan ${p.on?'':'off'}">
+   <label class="toggle ${p.on?'on':''}" data-plan="${i}"><span class="sw"></span></label>
+   <input class="in" data-pn="${i}" value="${p.name}" ${p.on?'':'disabled'}>
+   <div class="step"><button class="btn o sm" data-ns="${i}|-1" ${p.on?'':'disabled'}>−</button><b>${p.n}</b><button class="btn o sm" data-ns="${i}|1" ${p.on?'':'disabled'}>+</button></div>
+   <input class="in" type="number" data-pp="${i}" value="${p.price}" ${p.on?'':'disabled'}>
+   <div class="per" id="per${i}">${p.on?perTxt(p):''}</div></div>`).join('')}</div>
+  <button class="btn o sm" data-addplan style="margin-top:10px">+ Add custom plan</button>
+  <div class="hint" style="margin-top:8px">You choose the number of sessions (2–50). Plan price can't be more than one-time price × sessions.</div></div>`+act(2),
+()=>head(3,'Set your weekly hours once. They repeat every week until you change them.')+`
+ <div class="how"><b>How it works:</b> turn a day on → pick a start and end time (30-min steps) → we split it into ${S.dur} slots for customers. Add a second range for breaks, e.g. 10–1 and 4–7.</div>
+ <div class="days">${Object.keys(S.days).map(d=>{const r=S.days[d],on=r.length>0;return `<div class="day ${on?'':'off'}"><label class="toggle ${on?'on':''}" data-day="${d}"><span class="sw"></span>${d}</label>
+   <div class="times">${on?r.map((x,i)=>`<span class="rng">${tsel(x[0],d,i,0)} <span>to</span> ${tsel(x[1],d,i,1)}<button class="x" data-rm="${d}|${i}" title="Remove">×</button></span>`).join('')+`<button class="lnk" data-addr="${d}">+ Add time range</button><span class="cnt">${slotsOf(r)} slots</span>`:'Unavailable'}</div></div>`}).join('')}</div>
+ <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><button class="btn o sm" data-copy>Copy Monday to all weekdays</button><span class="auto">✓ ${Object.values(S.days).reduce((a,r)=>a+slotsOf(r),0)} × ${S.dur} slots a week · All times IST</span></div>
+ <div class="sec"><h4>Time off</h4><div class="row"><div class="f"><label>Leave dates (optional)</label><input class="in" type="date"></div></div><div class="hint">Customers can't book these days.</div></div>`+act(3),
+()=>{const okE=S.edu.every(e=>e.deg&&e.col&&e.doc),okI=S.idDoc,okB=S.cheque,cards=[
+ ['🎓','Education & credentials',okE,'Degrees with certificates',`${S.edu.map((e,i)=>`<div class="edu"><div class="row3">
+   <div class="f"><label>Degree</label><input class="in" value="${e.deg}" placeholder="e.g. MA Psychology"></div>
+   <div class="f"><label>College / University</label><input class="in" value="${e.col}" placeholder="e.g. University of Mumbai"></div>
+   <div class="f"><label>Year</label><input class="in" value="${e.yr}" placeholder="2018"></div></div>
+   <div class="up ${e.doc?'ok':''}" data-edoc="${i}">${e.doc?'✓ Certificate uploaded · tap to replace':'⬆ Upload certificate (PDF/JPG)'}</div></div>`).join('')}
+   <button class="lnk" data-addedu>+ Add another degree</button>
+   <div class="f" style="margin-top:12px"><label>Registration / licence no. <span style="font-weight:500;color:var(--mut)">(if your profession has one, e.g. RCI)</span></label><input class="in" placeholder="Optional"></div>`],
+ ['🪪','Identity proof',okI,'One government ID',`<div class="chips">${['PAN','Aadhaar'].map(t=>`<button class="chip ${S.idt===t?'on':''}" data-idt="${t}">${t}</button>`).join('')}</div>
+   <div class="up ${S.idDoc?'ok':''}" data-iddoc style="margin-top:10px">${S.idDoc?'✓ '+S.idt+' uploaded · tap to replace':'⬆ Upload '+S.idt+' (front)'}</div><div class="hint">Used only for verification. Never shown to customers.</div>`],
+ ['🏦','Payout account',okB,okB?'Bank account added':'Where we send your earnings',`
+   <div class="row">
+    <div class="f"><label>IFSC code</label><input class="in" id="ifsc" placeholder="e.g. HDFC0001234" maxlength="11" style="text-transform:uppercase" value="${S.ifsc||''}"><div id="ifscOut">${ifscHtml()}</div></div>
+    <div class="f"><label>Account holder name</label><input class="in" placeholder="Exactly as in your bank records"><div class="hint">Should match your PAN name</div></div>
+    <div class="f"><label>Account number</label><div class="wrapin"><input class="in" id="acc" type="${S.showAcc?'text':'password'}" inputmode="numeric" placeholder="9–18 digits" value="${S.acc||''}"><button class="eye" data-eye>${S.showAcc?'Hide':'Show'}</button></div></div>
+    <div class="f"><label>Re-enter account number</label><input class="in" id="acc2" inputmode="numeric" placeholder="Type again to confirm" value="${S.acc2||''}" autocomplete="off"><div id="accMsg">${accHtml()}</div></div>
+    <div class="f"><label>Account type</label><div class="chips">${['Savings','Current'].map(t=>`<button class="chip ${S.atype===t?'on':''}" data-atype="${t}">${t}</button>`).join('')}</div></div>
+    <div class="f"><label>Proof of account</label><div class="up ${S.cheque?'ok':''}" data-cheque style="margin-top:0">${S.cheque?'✓ Cheque uploaded · replace':'⬆ Cancelled cheque or passbook'}</div></div>
+   </div>
+   <div class="verify">🔒 Your bank details are encrypted. We send ₹1 to confirm the account before your first payout.</div>`],
+ ['🧾','GST (optional)',!S.gst||S.gstDoc,S.gst?'GST registered':'Not registered',`<label class="toggle ${S.gst?'on':''}" data-gst><span class="sw"></span>I'm GST registered</label>
+   ${S.gst?`<div class="row" style="margin-top:12px"><div class="f"><label>GSTIN</label><input class="in" placeholder="15-character GSTIN" maxlength="15"><div class="hint">State fills in automatically</div></div><div class="f"><label>GST registered address</label><input class="in" placeholder="As on GST certificate"></div></div>
+   <div class="up ${S.gstDoc?'ok':''}" data-gstdoc style="margin-top:12px">${S.gstDoc?'✓ GST certificate uploaded · tap to replace':'⬆ Upload GST registration certificate (PDF/JPG)'}</div>`:'<div class="hint" style="margin-top:6px">Skip if you are not registered.</div>'}`]];
+ return head(4,'Private details for verification and payouts. Never shown to customers.')+`<div class="acc">${cards.map((c,i)=>`<div class="ac ${S.open===i?'open':''}">
+   <button class="ah" data-open="${i}"><span class="ai">${c[0]}</span><span><b>${c[1]}</b><small>${c[3]}</small></span><span class="as ${c[2]?'ok':''}">${c[2]?'✓ Done':'To do'}</span><span class="chev">${S.open===i?'▴':'▾'}</span></button>
+   ${S.open===i?`<div class="ab">${c[4]}${i<3?`<button class="btn o sm" data-open="${i+1}" style="margin-top:14px">Next →</button>`:''}</div>`:''}</div>`).join('')}</div>`+act(4)}
+];
+function render(){
+  const n=done.filter(Boolean).length,all=n===5;
+  document.getElementById('pbar').style.width=(n/5*100)+'%';
+  document.getElementById('pcount').textContent=all?'All done':`${n} of 5 done`;
+  document.getElementById('ptitle').textContent=all?'Your profile is complete':'Set up your profile to go live';
+  document.getElementById('liveBanner').innerHTML=all?`<div class="live"><span style="font-size:24px">🎉</span><div><b>Your profile is live</b><br><span style="font-size:14px">Customers can now find and book you.</span></div><span style="margin-left:auto;display:flex;gap:8px"><button class="btn o sm">View profile</button><button class="btn p sm">Copy profile link</button></span></div>`:'';
+  document.getElementById('steps').innerHTML=STEPS.map((s,i)=>`<button class="stp ${done[i]?'done':''} ${i===cur?'on':''}" data-go="${i}"><span class="n">${done[i]?'✓':i+1}</span><span><b>${s[0]}</b><small>${done[i]?'Done':s[2]}</small></span></button>`).join('');
+  document.getElementById('sbsteps').innerHTML=STEPS.map((s,i)=>`<button class="sbi ${i===cur&&document.getElementById('v-setup').classList.contains('on')?'on':''}" data-go="${i}">${s[1]} ${s[0]}<span class="st ${done[i]?'done':'todo'}">${done[i]?'✓':''}</span></button>`).join('');
+  document.getElementById('panel').innerHTML=P[cur]();
+}
+function showSetup(){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-setup'))}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-go],[data-save],[data-chip],[data-dur],[data-plan],[data-day],[data-doc],[data-gst],[data-dev],[data-ns],[data-addplan],[data-rm],[data-addr],[data-copy],[data-open],[data-edoc],[data-addedu],[data-idt],[data-iddoc],[data-cheque],[data-gstdoc],[data-atype],[data-eye]');if(!t)return;
+  let keep=false;
+  if(t.dataset.go!==undefined){cur=+t.dataset.go;showSetup()}
+  else if(t.dataset.save!==undefined){const i=+t.dataset.save;done[i]=true;cur=done.indexOf(false);if(cur<0)cur=i;}
+  else if(t.dataset.chip){const a=S[t.dataset.chip],v=t.dataset.v;a.includes(v)?a.splice(a.indexOf(v),1):a.push(v)}
+  else if(t.dataset.dur){S.dur=t.dataset.dur}
+  else if(t.dataset.plan!==undefined){const p=S.plans[+t.dataset.plan];p.on=!p.on}
+  else if(t.dataset.ns){const [i,d]=t.dataset.ns.split('|').map(Number);const p=S.plans[i];p.n=Math.min(50,Math.max(2,p.n+d));keep=true}
+  else if(t.hasAttribute('data-addplan')){S.plans.push({name:'Custom plan',n:6,price:S.one*6,on:true});keep=true}
+  else if(t.dataset.rm){const [d,i]=t.dataset.rm.split('|');S.days[d].splice(+i,1);keep=true}
+  else if(t.dataset.addr){const r=S.days[t.dataset.addr];const last=r.length?r[r.length-1][1]:'10:00';const st=Math.min(mins(last)+60,21*60);const f=String(Math.floor(st/60)).padStart(2,'0')+':'+String(st%60).padStart(2,'0');const en=Math.min(st+120,22*60);r.push([f,String(Math.floor(en/60)).padStart(2,'0')+':'+String(en%60).padStart(2,'0')]);keep=true}
+  else if(t.hasAttribute('data-copy')){['Tue','Wed','Thu','Fri'].forEach(d=>S.days[d]=S.days.Mon.map(x=>x.slice()));keep=true}
+  else if(t.dataset.open!==undefined){S.open=S.open===+t.dataset.open&&t.classList.contains('ah')?-1:+t.dataset.open;keep=true}
+  else if(t.dataset.edoc!==undefined){S.edu[+t.dataset.edoc].doc=true;keep=true}
+  else if(t.hasAttribute('data-addedu')){S.edu.push({deg:'',col:'',yr:'',doc:false});keep=true}
+  else if(t.dataset.idt){S.idt=t.dataset.idt;keep=true}
+  else if(t.hasAttribute('data-iddoc')){S.idDoc=true;keep=true}
+  else if(t.hasAttribute('data-cheque')){S.cheque=true;keep=true}
+  else if(t.hasAttribute('data-gstdoc')){S.gstDoc=true;keep=true}
+  else if(t.dataset.atype){S.atype=t.dataset.atype;keep=true}
+  else if(t.hasAttribute('data-eye')){S.showAcc=!S.showAcc;keep=true}
+  else if(t.dataset.day){const d=t.dataset.day;S.days[d]=S.days[d].length?[]:[['10:00','13:00']];keep=true}
+  else if(t.dataset.doc){S.docs[t.dataset.doc]=true}
+  else if(t.hasAttribute('data-gst')){S.gst=!S.gst;keep=true}
+  else if(t.hasAttribute('data-dev')){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-dev'));return}
+  render();if(!keep)scrollTo({top:0,behavior:'smooth'});
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='ifsc'){S.ifsc=e.target.value.toUpperCase();document.getElementById('ifscOut').innerHTML=ifscHtml()}
+  if(e.target.id==='acc'||e.target.id==='acc2'){S[e.target.id]=e.target.value.replace(/[^0-9]/g,'');e.target.value=S[e.target.id];document.getElementById('accMsg').innerHTML=accHtml()}
+  if(e.target.dataset.pp!==undefined){const p=S.plans[+e.target.dataset.pp];p.price=+e.target.value;document.getElementById('per'+e.target.dataset.pp).textContent=perTxt(p)}
+  if(e.target.dataset.pn!==undefined){S.plans[+e.target.dataset.pn].name=e.target.value}
+  if(e.target.id==='one')S.one=+e.target.value;
+});
+document.addEventListener('change',e=>{if(e.target.dataset.t){const [d,i,k]=e.target.dataset.t.split('|');const r=S.days[d][+i];r[+k]=e.target.value;if(mins(r[1])<=mins(r[0])){const en=Math.min(mins(r[0])+durM(),22*60);r[1]=String(Math.floor(en/60)).padStart(2,'0')+':'+String(en%60).padStart(2,'0')}render()}});
+render();
+</script>
+</body>
+</html>
