@@ -69,6 +69,7 @@ class CashfreePaymentReconciler
         $existing = $this->existingFinalizedRecord($merchantOrderId, $intent);
         if ($existing) {
             $this->orders->markFinalized($merchantOrderId, (string) ($existing['payment_id'] ?? ''), $existing['record_id']);
+            $this->provisionExistingConsultation((int) $existing['record_id'], (string) ($intent['source'] ?? ''), $merchantOrderId);
 
             return [
                 'status' => 'finalized',
@@ -118,6 +119,7 @@ class CashfreePaymentReconciler
             $existing = $this->existingFinalizedRecord($merchantOrderId, $intent);
             if ($existing) {
                 $this->orders->markFinalized($merchantOrderId, $evidence->paymentId, $existing['record_id']);
+                $this->provisionExistingConsultation((int) $existing['record_id'], (string) ($intent['source'] ?? ''), $merchantOrderId);
 
                 return [
                     'status' => 'finalized',
@@ -142,6 +144,7 @@ class CashfreePaymentReconciler
             $existing = $this->existingFinalizedRecord($merchantOrderId, $intent);
             if ($existing) {
                 $this->orders->markFinalized($merchantOrderId, $evidence->paymentId, $existing['record_id']);
+                $this->provisionExistingConsultation((int) $existing['record_id'], (string) ($intent['source'] ?? ''), $merchantOrderId);
 
                 return [
                     'status' => 'finalized',
@@ -526,7 +529,7 @@ class CashfreePaymentReconciler
         $this->checkoutIntents->markConfirmed($merchantOrderId, $paymentId);
 
         try {
-            app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking->fresh('timedates'), true);
+            app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking->fresh('timedates'), false);
         } catch (\Throwable $e) {
             Log::error('Cashfree consultation meeting provisioning failed', [
                 'booking_id' => $booking->id,
@@ -535,27 +538,7 @@ class CashfreePaymentReconciler
         }
 
         if (! PaymentGatewaySupport::isSandboxEnvironment()) {
-            try {
-                $timedates = BookingTimedate::where('booking_id', $booking->id)->get();
-                \Illuminate\Support\Facades\Mail::to($booking->customer_email)->send(new \App\Mail\BookingSummaryMail(
-                    $booking,
-                    $professional,
-                    $timedates
-                ));
-                if ($professional->email) {
-                    \Illuminate\Support\Facades\Mail::to($professional->email)->send(new \App\Mail\BookingSummaryMail(
-                        $booking,
-                        $professional,
-                        $timedates,
-                        'professional'
-                    ));
-                }
-            } catch (\Throwable $e) {
-                Log::error('Cashfree consultation confirmation email failed', [
-                    'booking_id' => $booking->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+            app(\App\Services\Booking\BookingConfirmationMailer::class)->send($booking->fresh(['timedates', 'professional']));
         }
 
         return (int) $booking->id;
@@ -577,7 +560,7 @@ class CashfreePaymentReconciler
             throw new RuntimeException('missing_admin_booking_snapshot');
         }
 
-        return (int) DB::transaction(function () use ($customer, $professional, $rate, $service, $subService, $slots, $gst, $merchantOrderId, $paymentId) {
+        $bookingId = (int) DB::transaction(function () use ($customer, $professional, $rate, $service, $subService, $slots, $gst, $merchantOrderId, $paymentId) {
             $existing = Booking::query()
                 ->where('gateway_merchant_order_id', $merchantOrderId)
                 ->where('payment_status', 'paid')
@@ -659,6 +642,51 @@ class CashfreePaymentReconciler
 
             return $booking->id;
         }, 3);
+
+        try {
+            $booking = Booking::query()->with(['timedates', 'professional'])->find($bookingId);
+            if ($booking) {
+                app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking, false);
+                if (! PaymentGatewaySupport::isSandboxEnvironment()) {
+                    app(\App\Services\Booking\BookingConfirmationMailer::class)->send($booking->fresh(['timedates', 'professional']));
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error('Cashfree admin booking meeting provisioning failed', [
+                'booking_id' => $bookingId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return $bookingId;
+    }
+
+    private function provisionExistingConsultation(int $recordId, string $source, string $merchantOrderId): void
+    {
+        if ($source === '' && str_starts_with($merchantOrderId, 'yci_')) {
+            $source = 'web_consultation';
+        }
+        if ($source === '' && str_starts_with($merchantOrderId, 'ymb_')) {
+            $source = 'mobile_consultation';
+        }
+        if ($source === '' && str_starts_with($merchantOrderId, 'yab_')) {
+            $source = 'admin_booking';
+        }
+        if (! in_array($source, ['web_consultation', 'mobile_consultation', 'admin_booking'], true) || $recordId < 1) {
+            return;
+        }
+
+        try {
+            $booking = Booking::query()->with(['timedates', 'professional'])->find($recordId);
+            if ($booking) {
+                app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking, false);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Cashfree consultation meeting retry provisioning failed', [
+                'booking_id' => $recordId,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

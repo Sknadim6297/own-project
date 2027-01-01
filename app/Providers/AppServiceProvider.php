@@ -13,6 +13,11 @@ use App\Models\ProfessionalService;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\GlobalSearchService;
+use App\Services\Meetings\GoogleCalendarClient;
+use App\Services\Meetings\GoogleCalendarMeetProvider;
+use App\Services\Meetings\JitsiMeetingLinkProvider;
+use App\Services\Meetings\MeetingLinkGenerator;
+use App\Services\Meetings\MeetingLinkProviderResolver;
 use App\Services\TarotDraft;
 use App\Support\BrandHeading;
 use App\Support\Experts\ExpertEligibility;
@@ -32,6 +37,11 @@ class AppServiceProvider extends ServiceProvider
         // services share the same instance (website session mode unchanged).
         $this->app->singleton(TarotDraft::class);
         $this->app->singleton(ExpertEligibility::class);
+        $this->app->singleton(MeetingLinkGenerator::class);
+        $this->app->singleton(GoogleCalendarClient::class);
+        $this->app->singleton(JitsiMeetingLinkProvider::class);
+        $this->app->singleton(GoogleCalendarMeetProvider::class);
+        $this->app->singleton(MeetingLinkProviderResolver::class);
     }
 
     /**

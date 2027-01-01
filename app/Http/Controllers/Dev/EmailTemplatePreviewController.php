@@ -203,6 +203,7 @@ class EmailTemplatePreviewController extends Controller
                     'booking' => $booking,
                     'professional' => $professional,
                     'bookingTimeDates' => $bookingTimeDates,
+                    'emailType' => 'customer',
                 ],
             ],
             'event-booking-summary' => [

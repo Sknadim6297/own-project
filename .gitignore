@@ -39,6 +39,7 @@ yarn-error.log
 /public/uploads/
 
 # Additional sensitive files
+/storage/app/google-calendar*.json
 *.sql
 *.sqlite
 *.sqlite3

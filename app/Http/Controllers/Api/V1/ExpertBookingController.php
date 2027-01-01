@@ -447,7 +447,7 @@ class ExpertBookingController extends Controller
 
                 try {
                     app(\App\Services\Meetings\MeetingSessionService::class)
-                        ->provisionBooking($booking->fresh('timedates'), true);
+                        ->provisionBooking($booking->fresh('timedates'), false);
                 } catch (\Throwable $e) {
                     Log::error('Mobile booking: meeting link provisioning failed', [
                         'booking_id' => $booking->id,
@@ -803,18 +803,7 @@ class ExpertBookingController extends Controller
 
     private function sendEmails(Booking $booking, Professional $professional): void
     {
-        try {
-            $timedates = BookingTimedate::where('booking_id', $booking->id)->get();
-            Mail::to($booking->customer_email)->send(new BookingSummaryMail($booking, $professional, $timedates));
-            if ($professional->email) {
-                Mail::to($professional->email)->send(new BookingSummaryMail($booking, $professional, $timedates, 'professional'));
-            }
-            foreach (Admin::pluck('email')->filter() as $email) {
-                Mail::to($email)->send(new BookingSummaryMail($booking, $professional, $timedates, 'admin'));
-            }
-        } catch (\Throwable $e) {
-            Log::error('Mobile booking: summary emails failed', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
-        }
+        app(\App\Services\Booking\BookingConfirmationMailer::class)->send($booking->fresh(['timedates', 'professional']) ?? $booking);
     }
 
     private function phoneOf(User $user): ?string

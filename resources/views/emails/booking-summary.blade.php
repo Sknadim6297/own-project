@@ -6,8 +6,24 @@
 @section('subtitle', 'Your appointment has been successfully scheduled')
 
 @section('content')
-    <p style="margin:0 0 16px;">Dear {{ $booking->customer_name }},</p>
-    <p style="margin:0 0 14px;">Thank you for choosing {{ $brand }}. Your appointment is confirmed. Here are the details:</p>
+    <p style="margin:0 0 16px;">
+        @if (($emailType ?? 'customer') === 'professional')
+            Dear {{ $professional->name }},
+        @elseif (($emailType ?? 'customer') === 'admin')
+            Hello YuktiOne admin,
+        @else
+            Dear {{ $booking->customer_name }},
+        @endif
+    </p>
+    <p style="margin:0 0 14px;">
+        @if (($emailType ?? 'customer') === 'professional')
+            A consultation has been scheduled with you. Join details are below.
+        @elseif (($emailType ?? 'customer') === 'admin')
+            A consultation booking is confirmed. Join details are below.
+        @else
+            Thank you for choosing {{ $brand }}. Your appointment is confirmed. Here are the details:
+        @endif
+    </p>
 
     @include('emails.partials.info-card', [
         'title' => 'Appointment',

@@ -44,7 +44,10 @@ class SessionPlanPurchaseApiController extends Controller
         }
 
         try {
-            app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking, true);
+            app(\App\Services\Meetings\MeetingSessionService::class)->provisionBooking($booking, false);
+            if (! $booking->is_mock_payment) {
+                app(\App\Services\Booking\BookingConfirmationMailer::class)->send($booking->fresh(['timedates', 'professional']));
+            }
         } catch (\Throwable $e) {
             report($e);
         }
