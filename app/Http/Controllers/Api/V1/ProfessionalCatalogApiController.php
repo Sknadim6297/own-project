@@ -526,6 +526,7 @@ class ProfessionalCatalogApiController extends Controller
             'reason' => 'required|string',
             'base_price' => 'required|numeric|min:0',
         ]);
+        $schedule = \App\Services\Booking\AdditionalServiceScheduleValidator::validate($request);
         $booking = Booking::query()
             ->where('id', $validated['booking_id'])
             ->where('professional_id', $professional->id)
@@ -553,6 +554,9 @@ class ProfessionalCatalogApiController extends Controller
             'user_status' => 'pending',
             'consulting_status' => 'pending',
             'payment_status' => 'pending',
+            'service_date' => $schedule['service_date'],
+            'service_start_time' => $schedule['service_start_time'],
+            'service_end_time' => $schedule['service_end_time'],
         ]);
 
         return response()->json([
@@ -560,6 +564,31 @@ class ProfessionalCatalogApiController extends Controller
             'message' => 'Additional service created.',
             'service' => $this->additionalDetails($row->fresh(['user', 'booking'])),
         ], 201);
+    }
+
+    public function additionalServiceRemove(Request $request, int $id): JsonResponse
+    {
+        $professional = $this->professional($request);
+        $row = $this->ownedAdditional($professional, $id);
+        if (! $row) {
+            return response()->json(['status' => 'error', 'message' => 'Additional service not found.'], 404);
+        }
+
+        try {
+            app(\App\Services\Booking\AdditionalServiceRemovalService::class)
+                ->remove($row, 'professional', $request->input('reason'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => collect($e->errors())->flatten()->first(),
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Additional service removed.',
+            'service' => $this->additionalDetails($this->ownedAdditional($professional, $id)),
+        ]);
     }
 
     public function additionalServiceShow(Request $request, int $id): JsonResponse
@@ -1395,6 +1424,8 @@ class ProfessionalCatalogApiController extends Controller
 
     private function additionalListItem(AdditionalService $row): array
     {
+        $lifecycle = \App\Support\Booking\AdditionalServiceLifecycle::class;
+
         return [
             'id' => $row->id,
             'service_name' => $row->service_name,
@@ -1402,12 +1433,16 @@ class ProfessionalCatalogApiController extends Controller
             'booking_id' => (int) $row->booking_id,
             'final_price' => round((float) ($row->final_price ?? $row->total_price), 2),
             'payment_status' => $row->payment_status,
+            'display_status' => $lifecycle::displayStatus($row),
             'status_label' => $row->status_text,
             'status_hint' => $row->consulting_status,
+            'schedule' => $lifecycle::schedulePayload($row),
             'created_at' => $row->created_at?->toIso8601String(),
+            'can_remove' => $lifecycle::canRemove($row),
             'can_set_delivery_date' => $row->canSetDeliveryDate(),
             'can_mark_completed' => $row->canMarkAsCompleted(),
             'invoice_available' => strtolower((string) $row->payment_status) === 'paid',
+            'removed_at' => $row->removed_at?->toIso8601String(),
         ];
     }
 
@@ -1454,6 +1489,7 @@ class ProfessionalCatalogApiController extends Controller
             'professional_payment_status' => $row->professional_payment_status,
             'payment_transaction_id' => $row->payment_transaction_id,
             'actions' => [
+                'can_remove' => \App\Support\Booking\AdditionalServiceLifecycle::canRemove($row),
                 'can_respond_negotiation' => $row->negotiation_status === 'user_negotiated',
                 'can_update_price' => in_array($row->payment_status, [null, 'pending', 'failed'], true),
                 'can_set_delivery_date' => $row->canSetDeliveryDate(),

@@ -76,6 +76,7 @@ Route::middleware(['auth:professional', 'professional.status'])->group(function 
         Route::get('/', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'index'])->name('index');
         Route::get('/create', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'create'])->name('create');
         Route::post('/store', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'store'])->name('store');
+        Route::post('/{id}/remove', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'remove'])->name('remove')->whereNumber('id');
         Route::get('/{id}', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'show'])->name('show');
         Route::post('/{id}/start-consultation', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'startConsultation'])->name('start-consultation');
         Route::post('/{id}/mark-completed', [App\Http\Controllers\Professional\AdditionalServiceController::class, 'markConsultationCompleted'])->name('mark-completed');

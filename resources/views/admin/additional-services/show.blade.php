@@ -238,6 +238,18 @@
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
+                            <label class="form-label fw-semibold">Customer-facing status:</label>
+                            <p class="mb-0">
+                                <span class="badge bg-primary">{{ $additionalService->displayStatusLabel() }}</span>
+                            </p>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Scheduled session:</label>
+                            <p class="mb-0">{{ $additionalService->scheduledSessionLabel() ?? '—' }}</p>
+                        </div>
+
+                        <div class="mb-3">
                             <label class="form-label fw-semibold">Service Type:</label>
                             <p class="mb-0">
                                 @if($additionalService->professional_id)
@@ -531,7 +543,14 @@
                         <div class="card-title">Quick Actions</div>
                     </div>
                     <div class="card-body d-grid gap-2">
-                        @if($additionalService->admin_status === 'pending')
+                        @if($additionalService->canBeRemoved())
+                            <button type="button" class="btn btn-outline-danger btn-sm" id="adminRemoveService">
+                                <i class="fe fe-trash"></i> Remove (pre-approval)
+                            </button>
+                            <hr class="my-2">
+                        @endif
+
+                        @if($additionalService->admin_status === 'pending' && ! $additionalService->isRemoved())
                             <button type="button" class="btn btn-success btn-sm approve-service" data-id="{{ $additionalService->id }}">
                                 <i class="fe fe-check"></i> Approve request
                             </button>
@@ -888,6 +907,28 @@ $(document).ready(function() {
             }
         }
     }
+
+    $('#adminRemoveService').on('click', function() {
+        if (!confirm('Remove this additional service before approval? It will be marked cancelled.')) {
+            return;
+        }
+        $.ajax({
+            url: `/admin/additional-services/${currentServiceId}/remove`,
+            type: 'POST',
+            data: { _token: '{{ csrf_token() }}', reason: 'Removed from admin details' },
+            success: function(response) {
+                if (response.success) {
+                    toastr.success(response.message);
+                    location.reload();
+                } else {
+                    toastr.error(response.message || 'Unable to remove.');
+                }
+            },
+            error: function(xhr) {
+                toastr.error(xhr.responseJSON?.message || 'Unable to remove this service.');
+            }
+        });
+    });
 
     $('.approve-service').on('click', function() {
         currentServiceId = $(this).data('id');

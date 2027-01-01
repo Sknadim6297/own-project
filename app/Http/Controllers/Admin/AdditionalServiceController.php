@@ -8,6 +8,8 @@ use App\Models\AdminMenu;
 use App\Models\Professional;
 use App\Models\User;
 use App\Notifications\AdditionalServiceNotification;
+use App\Services\Booking\AdditionalServiceRemovalService;
+use App\Support\Booking\AdditionalServiceLifecycle;
 use App\Traits\AdditionalServiceNotificationTrait;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -38,6 +40,9 @@ class AdditionalServiceController extends Controller
                     break;
                 case 'paid':
                     $query->where('payment_status', 'paid');
+                    break;
+                case 'cancelled':
+                    $query->whereNotNull('removed_at');
                     break;
                 case 'negotiation':
                     $query->where('negotiation_status', '!=', 'none');
@@ -107,6 +112,10 @@ class AdditionalServiceController extends Controller
             $additionalService = DB::transaction(function () use ($request, $id) {
                 $locked = AdditionalService::query()->whereKey($id)->lockForUpdate()->firstOrFail();
 
+                if ($locked->removed_at !== null) {
+                    throw new \RuntimeException('This additional service was removed and cannot be approved.');
+                }
+
                 if (! $locked->isAdminReviewPending()) {
                     throw new \RuntimeException($locked->isAdminApproved()
                         ? 'Service is already approved.'
@@ -154,6 +163,10 @@ class AdditionalServiceController extends Controller
             $additionalService = DB::transaction(function () use ($request, $id) {
                 $locked = AdditionalService::query()->whereKey($id)->lockForUpdate()->firstOrFail();
 
+                if ($locked->removed_at !== null) {
+                    throw new \RuntimeException('This additional service was removed.');
+                }
+
                 if (! $locked->isAdminReviewPending()) {
                     throw new \RuntimeException($locked->isAdminRejected()
                         ? 'Service is already rejected.'
@@ -189,6 +202,32 @@ class AdditionalServiceController extends Controller
                 'message' => 'An error occurred: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    public function remove(Request $request, $id, AdditionalServiceRemovalService $removal)
+    {
+        $this->authorizeAdditionalServiceReview();
+
+        $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $additionalService = AdditionalService::query()->findOrFail($id);
+
+        try {
+            $removal->remove($additionalService, 'admin', $request->input('reason'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first(),
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Additional service removed.',
+            'display_status' => AdditionalServiceLifecycle::DISPLAY_CANCELLED,
+        ]);
     }
 
     private function authorizeAdditionalServiceReview(): void

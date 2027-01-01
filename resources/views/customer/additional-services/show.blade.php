@@ -54,7 +54,7 @@
         $negotiatedFinalPrice = $negotiatedBasePrice + $negotiatedTotalGST;
     }
 
-    $statusLabel = $additionalService->status_text ?? ucfirst((string) ($additionalService->payment_status ?? 'pending'));
+    $statusLabel = $additionalService->displayStatusLabel();
 @endphp
 
 <div class="mx-auto grid max-w-7xl gap-6">
@@ -95,6 +95,10 @@
                     <div>
                         <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Status</dt>
                         <dd class="mt-1 text-sm font-medium text-text-primary">{{ $statusLabel }}</dd>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Scheduled session</dt>
+                        <dd class="mt-1 text-sm font-medium text-text-primary">{{ $additionalService->scheduledSessionLabel() ?? 'To be confirmed' }}</dd>
                     </div>
                     <div class="sm:col-span-2">
                         <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reason</dt>

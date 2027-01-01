@@ -444,6 +444,7 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
         Route::get('/{id}', [App\Http\Controllers\Admin\AdditionalServiceController::class, 'show'])->name('show');
         Route::post('/{id}/approve', [App\Http\Controllers\Admin\AdditionalServiceController::class, 'approve'])->name('approve');
         Route::post('/{id}/reject', [App\Http\Controllers\Admin\AdditionalServiceController::class, 'reject'])->name('reject');
+        Route::post('/{id}/remove', [App\Http\Controllers\Admin\AdditionalServiceController::class, 'remove'])->name('remove');
         Route::post('/{id}/modify-price', [App\Http\Controllers\Admin\AdditionalServiceController::class, 'modifyPrice'])->name('modify-price');
         Route::post('/{id}/respond-negotiation', [App\Http\Controllers\Admin\AdditionalServiceController::class, 'respondToNegotiation'])->name('respond-negotiation');
         Route::post('/{id}/update-delivery-date', [App\Http\Controllers\Admin\AdditionalServiceController::class, 'updateDeliveryDate'])->name('update-delivery-date');

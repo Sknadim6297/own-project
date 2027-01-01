@@ -142,7 +142,9 @@
                             <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Service</th>
                             <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Customer</th>
                             <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Booking</th>
+                            <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Scheduled</th>
                             <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Total price</th>
+                            <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Lifecycle</th>
                             <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Service status</th>
                             <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Payment</th>
                             <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Created</th>
@@ -205,7 +207,13 @@
                                 <td class="px-4 py-4">
                                     <span class="font-medium text-text-secondary">Booking #{{ $service->booking_id }}</span>
                                 </td>
+                                <td class="max-w-48 px-4 py-4 text-sm text-text-secondary">
+                                    {{ $service->scheduledSessionLabel() ?? '—' }}
+                                </td>
                                 <td class="whitespace-nowrap px-4 py-4 font-semibold text-text-primary">₹{{ number_format($service->final_price, 2) }}</td>
+                                <td class="px-4 py-4">
+                                    <span class="inline-flex rounded-full bg-surface-muted px-2.5 py-1 text-xs font-semibold text-text-primary">{{ $service->displayStatusLabel() }}</span>
+                                </td>
                                 <td class="px-4 py-4">
                                     <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusTone }}">{{ $statusText }}</span>
                                     @if($statusHint)
@@ -229,6 +237,11 @@
                                         <a href="{{ route('professional.additional-services.show', $service->id) }}" class="inline-flex min-h-9 items-center gap-2 rounded-control border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-brand-primary hover:text-brand-primary">
                                             <i class="fas fa-eye" aria-hidden="true"></i> View details
                                         </a>
+                                        @if($service->canBeRemoved())
+                                            <button type="button" class="remove-service inline-flex min-h-9 items-center gap-2 rounded-control border border-error/40 px-3 py-1.5 text-xs font-semibold text-error transition hover:bg-error-surface" data-id="{{ $service->id }}">
+                                                <i class="fas fa-trash-alt" aria-hidden="true"></i> Remove
+                                            </button>
+                                        @endif
                                         @if($service->canSetDeliveryDate())
                                             <button type="button" class="set-delivery-date inline-flex min-h-9 items-center gap-2 rounded-control border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary transition hover:border-brand-primary hover:text-brand-primary" data-id="{{ $service->id }}">
                                                 <i class="fas fa-calendar-plus" aria-hidden="true"></i> Set delivery
@@ -425,6 +438,27 @@
         } finally {
             button.disabled = false;
         }
+    });
+
+    document.querySelectorAll('.remove-service').forEach((button) => {
+        button.addEventListener('click', async () => {
+            if (!window.confirm('Remove this additional service? It will show as cancelled and cannot be paid or approved.')) {
+                return;
+            }
+            button.disabled = true;
+            try {
+                const url = @json(route('professional.additional-services.remove', ['id' => '__SERVICE_ID__']));
+                const formData = new FormData();
+                formData.append('reason', 'Removed from professional list');
+                const result = await postAction(url.replace('__SERVICE_ID__', encodeURIComponent(button.dataset.id)), formData);
+                window.YuktioneToast?.success(result.message || 'Additional service removed.');
+                window.location.reload();
+            } catch (error) {
+                window.YuktioneToast?.error(error.message);
+            } finally {
+                button.disabled = false;
+            }
+        });
     });
 
     document.getElementById('deliveryDateForm').addEventListener('submit', async (event) => {

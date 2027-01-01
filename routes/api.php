@@ -430,6 +430,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/additional-services/create-options', [ProfessionalCatalogApiController::class, 'additionalServiceCreateOptions']);
             Route::get('/additional-services/quote', [ProfessionalCatalogApiController::class, 'additionalServiceQuote']);
             Route::post('/additional-services', [ProfessionalCatalogApiController::class, 'additionalServiceStore']);
+            Route::post('/additional-services/{id}/remove', [ProfessionalCatalogApiController::class, 'additionalServiceRemove'])->whereNumber('id');
             Route::get('/additional-services/{id}', [ProfessionalCatalogApiController::class, 'additionalServiceShow'])->whereNumber('id');
             Route::post('/additional-services/{id}/respond-negotiation', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'respond-negotiation');
             Route::post('/additional-services/{id}/update-price', [ProfessionalCatalogApiController::class, 'additionalServiceAction'])->whereNumber('id')->defaults('action', 'update-price');

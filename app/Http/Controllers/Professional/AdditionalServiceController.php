@@ -9,6 +9,9 @@ use App\Models\Professional;
 use App\Models\User;
 use App\Models\Admin;
 use App\Notifications\AdditionalServiceNotification;
+use App\Services\Booking\AdditionalServiceRemovalService;
+use App\Services\Booking\AdditionalServiceScheduleValidator;
+use App\Support\Booking\AdditionalServiceLifecycle;
 use App\Traits\AdditionalServiceNotificationTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -216,6 +219,7 @@ class AdditionalServiceController extends Controller
             'reason' => 'required|string',
             'base_price' => 'required|numeric|min:0',
         ]);
+        $schedule = AdditionalServiceScheduleValidator::validate($request);
 
         // Verify booking belongs to this professional
         $booking = Booking::where('id', $request->booking_id)
@@ -257,6 +261,9 @@ class AdditionalServiceController extends Controller
             $additionalService->user_status = 'pending';
             $additionalService->consulting_status = 'pending';
             $additionalService->payment_status = 'pending';
+            $additionalService->service_date = $schedule['service_date'];
+            $additionalService->service_start_time = $schedule['service_start_time'];
+            $additionalService->service_end_time = $schedule['service_end_time'];
 
             $additionalService->save();
 
@@ -310,6 +317,33 @@ class AdditionalServiceController extends Controller
             ->firstOrFail();
 
         return view('professional.additional-services.show', compact('additionalService'));
+    }
+
+    public function remove(Request $request, $id, AdditionalServiceRemovalService $removal)
+    {
+        $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $additionalService = AdditionalService::query()
+            ->where('id', $id)
+            ->where('professional_id', Auth::guard('professional')->id())
+            ->firstOrFail();
+
+        try {
+            $removal->remove($additionalService, 'professional', $request->input('reason'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first(),
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Additional service removed.',
+            'display_status' => AdditionalServiceLifecycle::DISPLAY_CANCELLED,
+        ]);
     }
 
     /**

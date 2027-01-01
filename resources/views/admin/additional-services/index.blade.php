@@ -304,6 +304,12 @@
                                 <td>#{{ $service->id }}</td>
                                 <td>
                                     <strong>{{ $service->service_name }}</strong>
+                                    @if($service->scheduledSessionLabel())
+                                        <br><small class="text-primary">
+                                            <i class="fa fa-clock-o"></i>
+                                            {{ $service->scheduledSessionLabel() }}
+                                        </small>
+                                    @endif
                                     @if($service->delivery_date)
                                         <br><small class="text-info">
                                             <i class="fa fa-calendar"></i> 
@@ -335,14 +341,9 @@
                                     @endif
                                 </td>
                                 <td>
-                                    @if($service->admin_status === 'pending')
-                                        <span class="badge bg-warning text-dark">Pending</span>
-                                    @elseif($service->admin_status === 'approved')
-                                        <span class="badge bg-success">Approved</span>
-                                    @elseif($service->admin_status === 'rejected')
-                                        <span class="badge bg-danger">Rejected</span>
-                                    @endif
-                                    
+                                    <span class="badge bg-primary">{{ $service->displayStatusLabel() }}</span>
+                                    <br><small class="text-muted">Admin: {{ ucfirst($service->admin_status) }}</small>
+
                                     @if($service->negotiation_status === 'user_negotiated')
                                         <br><span class="badge bg-warning blink"> Negotiation Pending</span>
                                     @elseif($service->negotiation_status === 'admin_responded')
@@ -414,7 +415,15 @@
                                                 </a>
                                             </li>
 
-                                            @if($service->admin_status === 'pending')
+                                            @if($service->canBeRemoved())
+                                            <li>
+                                                <button type="button" class="dropdown-item text-danger remove-service" data-id="{{ $service->id }}">
+                                                    <i class="fa fa-trash"></i> Remove (pre-approval)
+                                                </button>
+                                            </li>
+                                            @endif
+
+                                            @if($service->admin_status === 'pending' && ! $service->isRemoved())
                                             <li><hr class="dropdown-divider"></li>
                                             <li>
                                                 <button type="button" class="dropdown-item text-success approve-service" data-id="{{ $service->id }}">
@@ -833,6 +842,29 @@ $(document).ready(function() {
         showBsModal('deliveryDateModal');
     });
     
+    $(document).on('click', '.remove-service', function() {
+        const serviceId = $(this).data('id');
+        if (!confirm('Remove this additional service before approval? It will be marked cancelled.')) {
+            return;
+        }
+        $.ajax({
+            url: `/admin/additional-services/${serviceId}/remove`,
+            type: 'POST',
+            data: { _token: '{{ csrf_token() }}', reason: 'Removed from admin list before approval' },
+            success: function(response) {
+                if (response.success) {
+                    toastr.success(response.message);
+                    location.reload();
+                } else {
+                    toastr.error(response.message || 'Unable to remove.');
+                }
+            },
+            error: function(xhr) {
+                toastr.error(xhr.responseJSON?.message || 'Unable to remove this service.');
+            }
+        });
+    });
+
     $(document).on('click', '.release-payment', function() {
         const serviceId = $(this).data('id');
         if (confirm('Are you sure you want to release payment to the professional?')) {
