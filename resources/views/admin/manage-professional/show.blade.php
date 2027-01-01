@@ -681,9 +681,11 @@
             @forelse($profiles as $profile)
                 @php
                     $displayName = trim((string) ($profile->name ?: $professional->name)) ?: 'Professional';
+                    $lifeLabel = $professional->displayStatusLabel();
+                    $publicLabel = \App\Support\Professional\ProfessionalLifecycle::publicVisibilityLabel($professional);
                     $statusValue = strtolower((string) ($professional->status ?? ''));
                     $isActive = (int) ($professional->active ?? 0) === 1;
-                    $statusClass = $statusValue === 'rejected' ? 'is-rejected' : ($statusValue === 'pending' ? 'is-pending' : ($isActive ? '' : 'is-inactive'));
+                    $statusClass = $lifeLabel === 'Rejected' ? 'is-rejected' : ($lifeLabel === 'Pending' ? 'is-pending' : ($isActive ? '' : 'is-inactive'));
                 @endphp
                 <div class="profile-card">
                     <!-- Profile Header -->
@@ -714,16 +716,21 @@
                                     </div>
                                 @endisset
                                 <div class="profile-badges">
-                                    @if($statusValue === 'accepted')
-                                        <span class="status-badge ok">Approved</span>
-                                    @elseif($statusValue === 'rejected')
-                                        <span class="status-badge bad">Rejected</span>
-                                    @elseif($statusValue === 'pending')
-                                        <span class="status-badge warn">Pending</span>
-                                    @elseif($statusValue !== '')
-                                        <span class="status-badge">{{ ucfirst($statusValue) }}</span>
+                                    @php
+                                        $lifeClass = match ($lifeLabel) {
+                                            'Approved' => 'ok',
+                                            'Pending' => 'warn',
+                                            'Rejected', 'Deactivated' => 'bad',
+                                            default => '',
+                                        };
+                                    @endphp
+                                    <span class="status-badge {{ $lifeClass }}">{{ $lifeLabel }}</span>
+                                    @if($lifeLabel === 'Deactivated')
+                                        <span class="status-badge bad">Public: {{ $publicLabel }}</span>
                                     @endif
-                                    <span class="status-badge {{ $isActive ? 'ok' : 'bad' }}">{{ $isActive ? 'Active' : 'Inactive' }}</span>
+                                    @if($professional->canToggleActiveFlag())
+                                        <span class="status-badge {{ $isActive ? 'ok' : 'bad' }}">Active flag: {{ $isActive ? 'On' : 'Off' }}</span>
+                                    @endif
                                 </div>
                             </div>
                         </div>

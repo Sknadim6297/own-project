@@ -400,26 +400,33 @@
                                                 <span class="fw-medium">{{ $professional->created_at->format('d/m/Y') }}</span>
                                             </td>
                                             <td>
-                                                @if($professional->status == 'approved')
+                                                @php $queueLabel = $professional->displayStatusLabel(); @endphp
+                                                @if($queueLabel === 'Approved')
                                                     <span class="badge bg-success">Approved</span>
-                                                @elseif($professional->status == 'pending')
-                                                    <span class="badge bg-warning">Pending</span>
-                                                @elseif($professional->status == 'rejected')
-                                                    <span class="badge bg-danger">Rejected</span>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                @if($professional->professionalRejection->first())
+                                                @elseif($queueLabel === 'Pending')
+                                                    <span class="badge bg-warning text-dark">Pending</span>
+                                                @elseif($queueLabel === 'Rejected')
                                                     <span class="badge bg-danger">Rejected</span>
                                                 @else
-                                                    <span class="badge bg-primary">New Application</span>
+                                                    <span class="badge bg-secondary">{{ $queueLabel }}</span>
                                                 @endif
                                             </td>
                                             <td>
-                                                @if($professional->professionalRejection->first())
+                                                @if($professional->status === 'pending' && $professional->professionalRejection->isNotEmpty())
+                                                    <span class="badge bg-info text-dark">Resubmission</span>
+                                                @elseif($professional->professionalRejection->isNotEmpty() && $professional->status === 'rejected')
+                                                    <span class="badge bg-danger">Prior rejection on record</span>
+                                                @else
+                                                    <span class="badge bg-primary">New application</span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @if($professional->status === 'rejected' && $professional->professionalRejection->first())
                                                     <span class="fw-medium">{{ $professional->professionalRejection->first()->reason }}</span>
+                                                @elseif($professional->status === 'pending' && $professional->professionalRejection->isNotEmpty())
+                                                    <span class="text-muted small">Earlier rejection cleared on resubmit — see history in profile if needed</span>
                                                 @else
-                                                    <span class="fw-medium">New application - No reason</span>
+                                                    <span class="text-muted">—</span>
                                                 @endif
                                             </td>
                                             <td>

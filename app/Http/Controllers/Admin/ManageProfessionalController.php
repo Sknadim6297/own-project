@@ -17,6 +17,7 @@ use App\Mail\ProfessionalDeactivated;
 use Illuminate\Support\Facades\DB;
 use App\Services\Professional\ProfessionalDocumentAccess;
 use App\Support\Catalogue\YuktiOneSessionPlans;
+use App\Support\Professional\ProfessionalLifecycle;
 use App\Services\ExploreCatalog;
 use App\Support\Admin\AdminProfessionalServiceOffered;
 use Illuminate\Support\Facades\Storage;
@@ -72,10 +73,11 @@ class ManageProfessionalController extends Controller
             $serviceOfferedCatalog->applyServiceFilter($query, (string) $request->specialization);
         }
         
-        // Filter by status if selected
-        if ($request->has('status') && $request->status) {
-            $query->where('status', $request->status);
-        }
+        ProfessionalLifecycle::applyAdminFilters(
+            $query,
+            $request->filled('status') ? (string) $request->status : null,
+            $request->filled('active') ? (string) $request->active : null,
+        );
         
         // Get the professionals with filters
         $professionals = $query->latest();
@@ -94,8 +96,9 @@ class ManageProfessionalController extends Controller
         // Determine if we should paginate or show all results
         // Show all results when specialization or status filter is applied
         $shouldPaginate = !(
-            ($request->has('specialization') && $request->specialization) || 
-            ($request->has('status') && $request->status)
+            ($request->has('specialization') && $request->specialization)
+            || ($request->has('status') && $request->status)
+            || $request->filled('active')
         );
         
         // Get total count for filtered results
@@ -114,6 +117,7 @@ class ManageProfessionalController extends Controller
                     'totalCount' => $totalCount,
                     'filteredService' => $request->specialization ?? null,
                     'filteredStatus' => $request->status ?? null,
+                    'filteredActive' => $request->active ?? null,
                 ]);
             } else {
                 // Return all results without pagination when filter is active
@@ -132,6 +136,7 @@ class ManageProfessionalController extends Controller
                     'totalCount' => $totalCount,
                     'filteredService' => $request->specialization ?? null,
                     'filteredStatus' => $request->status ?? null,
+                    'filteredActive' => $request->active ?? null,
                 ]);
             }
         }
@@ -215,6 +220,12 @@ class ManageProfessionalController extends Controller
             $row['service_offered'] = $professional
                 ? $serviceOfferedCatalog->summarize($professional)
                 : null;
+            $row['lifecycle_label'] = $professional
+                ? ProfessionalLifecycle::displayStatus($professional)
+                : null;
+            $row['can_toggle_active'] = $professional
+                ? ProfessionalLifecycle::canToggleActive($professional)
+                : false;
         }
         unset($row);
 
@@ -240,9 +251,9 @@ class ManageProfessionalController extends Controller
                 
                 // Add headers - adjusted for active professionals
                 fputcsv($file, [
-                    'ID', 'Name', 'Email', 'Phone', 'Specialization', 
+                    'ID', 'Name', 'Email', 'Phone', 'Specialization',
                     'Experience', 'Address', 'Starting Price', 'Margin',
-                    'Status', 'Active', 'Registration Date'
+                    'Application Status', 'Lifecycle', 'Active Flag', 'Registration Date',
                 ]);
                 
                 // Add data rows
@@ -257,7 +268,8 @@ class ManageProfessionalController extends Controller
                         $professional->profile ? $professional->profile->address : 'Not specified',
                         $professional->profile ? $professional->profile->starting_price : 'Not specified',
                         $professional->margin . '%',
-                        ucfirst($professional->status),
+                        ucfirst((string) $professional->status),
+                        ProfessionalLifecycle::displayStatus($professional),
                         $professional->active ? 'Yes' : 'No',
                         $professional->created_at->format('d/m/Y')
                     ]);
@@ -744,8 +756,15 @@ class ManageProfessionalController extends Controller
             ]);
 
             $professional = Professional::findOrFail($request->professional_id);
+            if (! ProfessionalLifecycle::canToggleActive($professional)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only approved professionals can be activated or deactivated.',
+                ], 422);
+            }
+
             $wasActive = $professional->active;
-            $professional->active = (bool)$request->active_status;
+            $professional->active = (bool) $request->active_status;
             $professional->save();
 
             $statusText = $request->active_status ? 'activated' : 'deactivated';

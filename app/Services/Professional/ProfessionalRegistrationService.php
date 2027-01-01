@@ -3,6 +3,8 @@
 namespace App\Services\Professional;
 
 use App\Models\Professional;
+use App\Models\ProfessionalRejection;
+use App\Support\Professional\ProfessionalLifecycle;
 use App\Models\Profile;
 use App\Models\Service;
 use App\Services\AccountRecovery;
@@ -123,6 +125,7 @@ class ProfessionalRegistrationService
                 'phone' => $request->phone,
                 'password' => Hash::make($request->password),
                 'status' => 'pending',
+                'active' => false,
             ]);
 
             $qualificationPath = $this->uploadImage($request, 'qualification_document', 'uploads/professionals/documents');
@@ -292,14 +295,15 @@ class ProfessionalRegistrationService
                 ? $this->uploadImage($request, 'gst_certificate', 'uploads/professionals/documents')
                 : ($profile->gst_certificate ?? null);
 
-            $professionalUpdates = ['status' => 'pending'];
+            ProfessionalLifecycle::applyPendingState($professional);
             if ($request->filled('name')) {
-                $professionalUpdates['name'] = $request->name;
+                $professional->name = $request->name;
             }
             if ($request->filled('phone')) {
-                $professionalUpdates['phone'] = $request->phone;
+                $professional->phone = $request->phone;
             }
-            $professional->update($professionalUpdates);
+            $professional->save();
+            ProfessionalRejection::query()->where('professional_id', $professional->id)->delete();
 
             $profileUpdates = [
                 'qualification_document' => $qualificationPath,

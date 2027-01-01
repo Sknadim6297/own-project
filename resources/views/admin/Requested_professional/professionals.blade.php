@@ -112,27 +112,32 @@
                         {{ $professional->profile ? ($professional->profile->specialization ?: 'Not specified') : 'Not specified' }}
                     </td>
                     <td>
-                        @if($professional->status == 'approved')
+                        @php $life = $professional->displayStatusLabel(); @endphp
+                        @if($life === 'Approved')
                             <span class="status-badge status-approved">Approved</span>
-                        @elseif($professional->status == 'pending')
+                        @elseif($life === 'Pending')
                             <span class="status-badge status-pending">Pending</span>
-                        @elseif($professional->status == 'rejected')
+                        @elseif($life === 'Rejected')
                             <span class="status-badge status-rejected">Rejected</span>
+                        @else
+                            <span class="status-badge">{{ $life }}</span>
                         @endif
                     </td>
                     <td>{{ $professional->created_at->format('d/m/Y') }}</td>
                     <td>
-                        @if($professional->professionalRejection->first())
-                            <span class="status-badge status-rejected">Rejected</span>
+                        @if($professional->status === 'pending' && $professional->professionalRejection->isNotEmpty())
+                            Resubmission
+                        @elseif($professional->professionalRejection->isNotEmpty() && $professional->status === 'rejected')
+                            Prior rejection
                         @else
-                            <span class="status-badge">New Application</span>
+                            New application
                         @endif
                     </td>
                     <td>
-                        @if($professional->professionalRejection->first())
+                        @if($professional->status === 'rejected' && $professional->professionalRejection->first())
                             {{ $professional->professionalRejection->first()->reason }}
                         @else
-                            New application - No reason
+                            —
                         @endif
                     </td>
                 </tr>

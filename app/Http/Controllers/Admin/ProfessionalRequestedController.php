@@ -9,6 +9,7 @@ use App\Models\Professional;
 use App\Models\ProfessionalRejection;
 use App\Models\Profile;
 use App\Support\Admin\AdminProfessionalServiceOffered;
+use App\Support\Professional\ProfessionalLifecycle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
@@ -137,11 +138,8 @@ class ProfessionalRequestedController extends Controller
     {
         $professional = Professional::findOrFail($id);
 
-        $professional->status = 'accepted';
-        $RejectedUser = ProfessionalRejection::where('professional_id', $professional->id)->first();
-        if ($RejectedUser) {
-            $RejectedUser->delete();
-        }
+        ProfessionalLifecycle::applyApprovedState($professional);
+        ProfessionalRejection::query()->where('professional_id', $professional->id)->delete();
         $professional->save();
         Mail::to($professional->email)->send(new ProfessionalApproved($professional));
 
@@ -158,9 +156,10 @@ class ProfessionalRequestedController extends Controller
         ]);
 
         $professional = Professional::findOrFail($id);
-        $professional->status = 'rejected';
+        ProfessionalLifecycle::applyRejectedState($professional);
         $professional->save();
 
+        ProfessionalRejection::query()->where('professional_id', $professional->id)->delete();
         ProfessionalRejection::create([
             'professional_id' => $professional->id,
             'admin_id' => auth()->id(),

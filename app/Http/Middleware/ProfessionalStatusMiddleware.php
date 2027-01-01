@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class ProfessionalStatusMiddleware
@@ -21,18 +22,26 @@ class ProfessionalStatusMiddleware
             return redirect()->route('professional.login');
         }
 
-        // Check if professional status is accepted
+        if ($professional->status === 'rejected') {
+            return redirect()->route('professional.rejected.view')
+                ->with('error', 'Your profile has been rejected. Please review and resubmit your details.');
+        }
+
+        if ($professional->status === 'pending') {
+            return redirect()->route('professional.pending.view')
+                ->with('info', 'Your profile is pending approval.');
+        }
+
         if ($professional->status !== 'accepted') {
-            if ($professional->status === 'rejected') {
-                return redirect()->route('professional.rejected.view')
-                    ->with('error', 'Your profile has been rejected. Please review and resubmit your details.');
-            } else if ($professional->status === 'pending') {
-                return redirect()->route('professional.pending.view')
-                    ->with('info', 'Your profile is pending approval.');
-            } else {
-                return redirect()->route('professional.login')
-                    ->with('error', 'Your account is not active.');
-            }
+            return redirect()->route('professional.login')
+                ->with('error', 'Your account is not active.');
+        }
+
+        if (! $professional->active) {
+            Auth::guard('professional')->logout();
+
+            return redirect()->route('professional.login')
+                ->with('error', 'Your account has been deactivated. Please contact support for assistance.');
         }
 
         return $next($request);
