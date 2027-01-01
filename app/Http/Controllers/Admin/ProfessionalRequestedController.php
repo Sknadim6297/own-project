@@ -9,6 +9,7 @@ use App\Models\Professional;
 use App\Models\ProfessionalRejection;
 use App\Models\Profile;
 use App\Support\Admin\AdminProfessionalServiceOffered;
+use App\Services\Professional\ProfessionalApplicationPendingReviewNotifier;
 use App\Support\Professional\ProfessionalLifecycle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -141,6 +142,7 @@ class ProfessionalRequestedController extends Controller
         ProfessionalLifecycle::applyApprovedState($professional);
         ProfessionalRejection::query()->where('professional_id', $professional->id)->delete();
         $professional->save();
+        app(ProfessionalApplicationPendingReviewNotifier::class)->supersedeStaleUnread((int) $professional->id);
         Mail::to($professional->email)->send(new ProfessionalApproved($professional));
 
         return response()->json([
@@ -158,6 +160,7 @@ class ProfessionalRequestedController extends Controller
         $professional = Professional::findOrFail($id);
         ProfessionalLifecycle::applyRejectedState($professional);
         $professional->save();
+        app(ProfessionalApplicationPendingReviewNotifier::class)->supersedeStaleUnread((int) $professional->id);
 
         ProfessionalRejection::query()->where('professional_id', $professional->id)->delete();
         ProfessionalRejection::create([

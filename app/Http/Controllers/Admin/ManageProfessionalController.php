@@ -17,7 +17,9 @@ use App\Mail\ProfessionalDeactivated;
 use Illuminate\Support\Facades\DB;
 use App\Services\Professional\ProfessionalDocumentAccess;
 use App\Support\Catalogue\YuktiOneSessionPlans;
+use App\Services\Professional\ProfessionalApplicationPendingReviewNotifier;
 use App\Support\Professional\ProfessionalLifecycle;
+use Illuminate\Support\Facades\Auth;
 use App\Services\ExploreCatalog;
 use App\Support\Admin\AdminProfessionalServiceOffered;
 use Illuminate\Support\Facades\Storage;
@@ -401,6 +403,12 @@ class ManageProfessionalController extends Controller
             'professionalServices.service',
             'professionalServices.subServices',
         ]));
+
+        $admin = Auth::guard('admin')->user();
+        if ($admin) {
+            app(ProfessionalApplicationPendingReviewNotifier::class)
+                ->markReadForAdminReview($admin, (int) $professional->id);
+        }
 
         return view('admin.manage-professional.show', compact(
             'professional',

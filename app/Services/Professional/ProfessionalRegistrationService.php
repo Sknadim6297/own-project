@@ -171,7 +171,10 @@ class ProfessionalRegistrationService
 
             app(ProfessionalRegistrationDraftService::class)->deleteForEmail($verifiedEmail);
 
-            return $professional->fresh('profile');
+            $professional = $professional->fresh(['profile.expertCategory']);
+            app(ProfessionalApplicationPendingReviewNotifier::class)->notifySubmission($professional, false);
+
+            return $professional;
         } finally {
             $lock->release();
         }
@@ -338,7 +341,10 @@ class ProfessionalRegistrationService
             $profile->update($profileUpdates);
             $this->documents->privatizeProfile($profile->fresh());
 
-            return $professional->fresh('profile');
+            $professional = $professional->fresh(['profile.expertCategory']);
+            app(ProfessionalApplicationPendingReviewNotifier::class)->notifySubmission($professional, true);
+
+            return $professional;
         } finally {
             $lock->release();
         }
