@@ -86,6 +86,7 @@
                 data-send-otp-url="{{ route('professional.send.otp') }}"
                 data-verify-otp-url="{{ route('professional.verify.otp') }}"
                 data-save-draft-url="{{ route('professional.register.save-draft') }}"
+                data-professional-login-url="{{ route('professional.login') }}"
                 data-city-other="{{ $cityOther ?? 'Other' }}"
             >
                 @csrf
@@ -114,6 +115,18 @@
                             >
                         </div>
                         <p id="verify-email-error" class="hidden text-xs text-error" data-error-for="verify-email"></p>
+                        <div id="verify-email-actions" class="hidden flex flex-wrap items-center gap-2 pt-1 text-xs" hidden>
+                            <a
+                                id="verify-email-sign-in"
+                                href="{{ route('professional.login') }}"
+                                class="inline-flex min-h-8 items-center rounded-control border border-brand-primary px-3 font-semibold text-brand-primary hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                            >Sign in</a>
+                            <button
+                                type="button"
+                                id="verify-email-use-another"
+                                class="inline-flex min-h-8 items-center rounded-control px-3 font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                            >Use another email</button>
+                        </div>
                     </div>
 
                     <button type="button" id="send-otp-btn" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60">

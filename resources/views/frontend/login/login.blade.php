@@ -286,6 +286,7 @@
     };
     let role = @json($initialRole);
     let loginRequestInProgress = false;
+    let loginRedirectPending = false;
 
     // Terms were already accepted when the account was created, so the box is ticked automatically.
     // The "Terms and Conditions" link still opens the full text, and the user can untick the box.
@@ -505,7 +506,6 @@
         if (!termsAccepted.checked) {
             termsError.textContent = 'Please read and accept the terms to continue.';
             termsError.classList.remove('hidden');
-            showLoginError('Terms required', 'Please read and accept the Terms and Conditions to continue.', 'warning');
             document.getElementById('openTerms').focus();
             return;
         }
@@ -581,6 +581,7 @@
             }
             if (payload.redirect_url && (response.ok || payload.status === 'rejected')) {
                 const rejected = payload.status === 'rejected';
+                loginRedirectPending = true;
                 showLoginError(
                     rejected ? 'Profile needs attention' : 'Signed in',
                     payload.message || (rejected
@@ -600,7 +601,10 @@
             }
 
             if (response.status === 401) {
-                showLoginError('Unable to sign in', payload.message || 'Incorrect email or password. Please check your details and try again.');
+                const authMessage = payload.message || 'Incorrect email or password. Please check your details and try again.';
+                setFieldError(email, '');
+                setFieldError(password, authMessage);
+                password.focus();
                 return;
             }
 
@@ -628,8 +632,10 @@
         } catch (error) {
             showLoginError('Something went wrong', "We couldn't complete your request right now. Please try again later.");
         } finally {
-            loginRequestInProgress = false;
-            setLoading(false);
+            if (!loginRedirectPending) {
+                loginRequestInProgress = false;
+                setLoading(false);
+            }
         }
     };
 

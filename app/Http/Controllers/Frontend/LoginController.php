@@ -194,8 +194,6 @@ class LoginController extends Controller
                     $redirectUrl = route('terms.accept.show');
                 }
 
-                session()->flash('success', 'Login successful — Welcome back to Yuktione!');
-
                 return response()->json([
                     'status' => 'success',
                     'message' => 'You are successfully logged in!',

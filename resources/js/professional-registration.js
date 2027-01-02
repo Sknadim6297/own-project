@@ -26,6 +26,10 @@ if (form) {
     const customCityWrap = document.querySelector('#custom-city-wrap');
     const customCityInput = document.querySelector('#custom_city');
     const addressSelect = document.querySelector('#address');
+    const emailActions = document.querySelector('#verify-email-actions');
+    const emailSignInLink = document.querySelector('#verify-email-sign-in');
+    const emailUseAnotherButton = document.querySelector('#verify-email-use-another');
+    const professionalLoginUrl = form.dataset.professionalLoginUrl || '';
 
     function setVisible(element, visible) {
         element.hidden = !visible;
@@ -85,10 +89,25 @@ if (form) {
         if (fieldName === 'otp') {
             otpDigits.forEach((digit) => digit.removeAttribute('aria-invalid'));
         }
+        if (fieldName === 'verify-email' && emailActions) {
+            setVisible(emailActions, false);
+        }
         if (feedback) {
             feedback.textContent = '';
             setVisible(feedback, false);
         }
+    }
+
+    function setEmailUnavailableError() {
+        const message = 'This email cannot be used for a new registration. Sign in to your professional account or use a different email address.';
+        setError('verify-email', message);
+        if (professionalLoginUrl && emailSignInLink) {
+            emailSignInLink.href = professionalLoginUrl;
+        }
+        if (emailActions) {
+            setVisible(emailActions, true);
+        }
+        emailInput.focus();
     }
 
     function clearErrors() {
@@ -213,7 +232,6 @@ if (form) {
         if (!emailInput.checkValidity()) {
             setError('verify-email', 'Enter a valid email address.');
             emailInput.focus();
-            notify('error', 'Check your email', 'Enter a valid email address to receive a verification code.');
             return;
         }
 
@@ -226,9 +244,8 @@ if (form) {
             if (!response.ok || data.status !== 'success') {
                 if (response.status === 419) {
                     notify('warning', 'Session expired', 'Refresh the page and try requesting a new code.');
-                } else if (response.status === 422) {
-                    setError('verify-email', 'This email cannot be used for a new registration. Please sign in or use another email.');
-                    notify('error', 'Unable to send code', 'This email cannot be used for a new registration. Please sign in or use another email.');
+                } else if (response.status === 422 && (data.code === 'email_unavailable' || data.status === 'error')) {
+                    setEmailUnavailableError();
                 } else {
                     notify('error', 'Unable to send code', 'Please check your email address and try again.');
                 }
@@ -260,6 +277,14 @@ if (form) {
         if (requestedEmail && emailInput.value.trim() !== requestedEmail) {
             resetOtp();
         }
+    });
+
+    emailUseAnotherButton?.addEventListener('click', () => {
+        emailInput.disabled = false;
+        emailInput.value = '';
+        clearError('verify-email');
+        resetOtp();
+        emailInput.focus();
     });
 
     otpDigits.forEach((digit, index) => {
@@ -320,7 +345,7 @@ if (form) {
                 } else {
                     setError('otp', 'The code is incorrect or has expired. Please request a new one.');
                     otpDigits.forEach((digit) => digit.setAttribute('aria-invalid', 'true'));
-                    notify('error', 'Invalid verification code', 'The code is incorrect or has expired. Please request a new one.');
+                    otpDigits[0]?.focus();
                 }
                 return;
             }
@@ -369,8 +394,8 @@ if (form) {
             valid = false;
         }
         if (!verifiedEmail) {
+            setError('verify-email', 'Verify your email address before continuing.');
             valid = false;
-            notify('warning', 'Verify your email', 'Verify your email address before continuing.');
         }
         if (!valid) {
             focusFirstError();
@@ -516,7 +541,6 @@ if (form) {
         valid = validateCitySelection() && valid;
         if (!valid) {
             focusFirstError();
-            notify('warning', 'Complete this step', 'Please fill in the required professional details.');
         }
         return valid;
     }
@@ -531,7 +555,6 @@ if (form) {
 
         if (!valid) {
             focusFirstError();
-            notify('warning', 'Complete this step', 'Please add the required documents and details.');
         }
         return valid;
     }
@@ -664,7 +687,8 @@ if (form) {
         event.preventDefault();
         if (!verifiedEmail) {
             updateProgress(1);
-            notify('warning', 'Verify your email', 'Verify your email address before submitting your application.');
+            setError('verify-email', 'Verify your email address before submitting your application.');
+            emailInput.focus();
             return;
         }
         if (!validatePersonalDetails()) {
@@ -723,7 +747,6 @@ if (form) {
                         }
                     });
                     focusFirstError();
-                    notify('error', 'Check your application', 'Please review the highlighted fields and try again.');
                 } else if (response.status === 419) {
                     notify('warning', 'Session expired', 'Refresh the page and try submitting your application again.');
                 } else {

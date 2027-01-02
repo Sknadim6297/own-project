@@ -353,7 +353,7 @@ public function rejectedPage()
         if (! app(ProfessionalRegistrationDraftService::class)->canStartRegistration($email)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'This email address is already registered. Please login instead.'
+                'code' => 'email_unavailable',
             ], 422);
         }
 
