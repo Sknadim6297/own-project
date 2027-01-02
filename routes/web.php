@@ -774,6 +774,7 @@ Route::get('professional/expert-category-sub-services', [\App\Http\Controllers\P
 Route::post('professional/send-otp', [ProfessionalController::class, 'sendOTP'])->name('professional.send.otp');
 Route::post('professional/verify-otp', [ProfessionalController::class, 'verifyOTP'])->name('professional.verify.otp');
 Route::post('professional/register/save-draft', [ProfessionalController::class, 'saveRegistrationDraft'])->name('professional.register.save-draft');
+Route::post('professional/register/reset-email-verification', [ProfessionalController::class, 'resetEmailVerification'])->name('professional.register.reset-email-verification');
 
 
 // Route::get('/get-mcqs/{service_id}', [ServiceController::class, 'getMcqs']);

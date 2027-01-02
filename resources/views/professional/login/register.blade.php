@@ -73,7 +73,7 @@
                 </div>
                 <a href="{{ route('register') }}" class="mt-3 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-ring">
                     <svg class="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
-                    Change account type
+                    Switch Account Type
                 </a>
             </header>
 
@@ -88,10 +88,15 @@
                 data-save-draft-url="{{ route('professional.register.save-draft') }}"
                 data-professional-login-url="{{ route('professional.login') }}"
                 data-city-other="{{ $cityOther ?? 'Other' }}"
+                @if(!empty($registrationResume))
+                data-registration-resume='@json($registrationResume)'
+                @endif
+                data-reset-email-verification-url="{{ route('professional.register.reset-email-verification') }}"
             >
                 @csrf
 
-                <section class="space-y-3.5 sm:space-y-4" data-registration-step="1" aria-labelledby="email-step-title">
+                <section class="space-y-3 sm:space-y-3.5" data-registration-step="1" aria-labelledby="email-step-title">
+                    <div id="email-verification-panel" class="space-y-3 sm:space-y-3.5">
                     <div>
                         <h2 id="email-step-title" class="text-[17px] font-semibold text-brand-950">Verify your email</h2>
                         <p class="mt-1 text-[13px] leading-5 text-text-muted">We’ll send a one-time code to confirm your email address.</p>
@@ -158,8 +163,26 @@
                             <button type="button" id="resend-otp-btn" class="inline-flex min-h-10 items-center justify-center rounded-control border border-brand-200 bg-white px-3 text-xs font-semibold text-brand-800 transition hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">Resend Code</button>
                         </div>
                     </div>
+                    </div>
 
-                    <div id="personal-info-section" class="hidden space-y-3 border-t border-divider pt-4">
+                    <div id="email-verified-card" class="hidden" hidden>
+                        <div class="flex items-center gap-2.5 rounded-control border border-success/25 bg-success-surface px-3 py-2.5 sm:gap-3 sm:px-3.5 sm:py-3">
+                            <svg class="size-5 shrink-0 text-success sm:size-[1.35rem]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z" clip-rule="evenodd"/>
+                            </svg>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-brand-950 sm:text-sm">Email verified</p>
+                                <p id="email-verified-address" class="truncate text-xs text-text-muted sm:text-sm"></p>
+                            </div>
+                            <button
+                                type="button"
+                                id="change-verified-email-btn"
+                                class="shrink-0 text-xs font-semibold text-brand-primary underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                            >Change</button>
+                        </div>
+                    </div>
+
+                    <div id="personal-info-section" class="hidden space-y-3" hidden>
                         <div>
                             <h3 class="text-sm font-semibold text-brand-950">Your details</h3>
                             <p class="mt-1 text-xs text-text-muted">Tell us a little about yourself.</p>
@@ -200,14 +223,14 @@
 
                 <section class="hidden space-y-4" data-registration-step="2" aria-labelledby="professional-step-title">
                     <div>
-                        <h2 id="professional-step-title" class="text-[17px] font-semibold text-brand-950">Professional details</h2>
-                        <p class="mt-1 text-[13px] leading-5 text-text-muted">Help clients understand your experience and services.</p>
+                        <h2 id="professional-step-title" class="text-[17px] font-semibold text-brand-950">Professional Background</h2>
+                        <p class="mt-1 text-[13px] leading-5 text-text-muted">Tell us about your expertise, experience and qualifications.</p>
                     </div>
 
                     <div class="space-y-1.5">
-                        <label for="expert_category_id" class="block text-xs font-medium">Main category</label>
+                        <label for="expert_category_id" class="block text-xs font-medium">Area of Expertise</label>
                         <select id="expert_category_id" name="expert_category_id" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="expert_category_id-error" required>
-                            <option value="">Select a category</option>
+                            <option value="">Select your area of expertise</option>
                             @foreach(($expertCategories ?? []) as $category)
                                 <option value="{{ $category->id }}">{{ app(\App\Services\CategoryCatalog::class)->canonicalHubLabel($category->slug) ?? $category->name }}</option>
                             @endforeach
@@ -216,22 +239,17 @@
                     </div>
 
                     <div class="space-y-1.5">
-                        <label for="consultation_service_id" class="block text-xs font-medium">{{ \App\Support\Catalogue\YuktiOneTaxonomy::subcategoryLabel() }}</label>
+                        <label for="consultation_service_id" class="block text-xs font-medium">Specializations</label>
                         <select id="consultation_service_id" name="consultation_service_id" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="consultation_service_id-error" required disabled>
-                            <option value="">Select a main category first</option>
+                            <option value="">Select your area of expertise first</option>
                         </select>
                         <p id="consultation_service_id-error" class="hidden text-xs text-error" data-error-for="consultation_service_id"></p>
                     </div>
 
                     <div class="space-y-1.5">
-                        <label for="display_title" class="block text-xs font-medium">Display title <span class="font-normal text-text-muted">(optional)</span></label>
-                        <input id="display_title" name="display_title" type="text" placeholder="Defaults to professional type" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100">
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <label for="experience" class="block text-xs font-medium">Professional experience</label>
+                        <label for="experience" class="block text-xs font-medium">Years of Experience</label>
                         <select id="experience" name="experience" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="experience-error">
-                            <option value="">Select experience</option>
+                            <option value="">Select your experience</option>
                             <option value="0-2">0–2 years</option>
                             <option value="2-4">2–4 years</option>
                             <option value="4-6">4–6 years</option>
@@ -243,7 +261,7 @@
                     </div>
 
                     <div class="space-y-1.5">
-                        <label for="address" class="block text-xs font-medium">Location</label>
+                        <label for="address" class="block text-xs font-medium">City</label>
                         <select id="address" name="address" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="address-error custom_city-error">
                             <option value="">Select your city</option>
                             @foreach(($cities ?? []) as $city)
@@ -259,14 +277,14 @@
                     </div>
 
                     <div class="space-y-1.5">
-                        <label for="education" class="block text-xs font-medium">Education or qualification</label>
-                        <input id="education" name="education" type="text" placeholder="Your education or qualification" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="education-error">
+                        <label for="education" class="block text-xs font-medium">Primary Qualification</label>
+                        <input id="education" name="education" type="text" placeholder="Enter your degree or professional qualification" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error" aria-describedby="education-error">
                         <p id="education-error" class="hidden text-xs text-error" data-error-for="education"></p>
                     </div>
 
                     <div class="space-y-1.5">
-                        <label for="education2" class="block text-xs font-medium">Additional education <span class="font-normal text-text-muted">(optional)</span></label>
-                        <input id="education2" name="education2" type="text" placeholder="Additional qualification" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error">
+                        <label for="education2" class="block text-xs font-medium">Additional Qualifications <span class="font-normal text-text-muted">(Optional)</span></label>
+                        <input id="education2" name="education2" type="text" placeholder="Enter additional degrees or certifications" class="w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-error">
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 pt-1">

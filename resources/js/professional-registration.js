@@ -12,8 +12,13 @@ if (form) {
     const otpInput = document.querySelector('#otp');
     const otpDigits = [...document.querySelectorAll('[data-otp-digit]')];
     const otpSection = document.querySelector('#otp-section');
+    const emailVerificationPanel = document.querySelector('#email-verification-panel');
+    const emailVerifiedCard = document.querySelector('#email-verified-card');
+    const emailVerifiedAddress = document.querySelector('#email-verified-address');
+    const changeVerifiedEmailButton = document.querySelector('#change-verified-email-btn');
     const personalInfoSection = document.querySelector('#personal-info-section');
     const nextStepButton = document.querySelector('#step1-next');
+    const resetEmailVerificationUrl = form.dataset.resetEmailVerificationUrl || '';
     const gstCheckbox = document.querySelector('#has_gst');
     const gstFields = document.querySelector('#gst-fields-container');
     const loadingOverlay = document.querySelector('#loading-overlay');
@@ -220,10 +225,69 @@ if (form) {
             digit.removeAttribute('aria-invalid');
         });
         verifyCodeButton.disabled = true;
+        verifyCodeButton.textContent = 'Verify Code';
         clearError('otp');
         setVisible(otpSection, false);
-        sendCodeButton.disabled = false;
-        sendCodeButton.textContent = 'Send Verification Code';
+        if (sendCodeButton) {
+            sendCodeButton.disabled = false;
+            sendCodeButton.textContent = 'Send Verification Code';
+        }
+    }
+
+    function ensureVerifiedEmailHiddenInput(email) {
+        let verifiedEmailInput = form.querySelector('input[name="email"]');
+        if (!verifiedEmailInput) {
+            verifiedEmailInput = document.createElement('input');
+            verifiedEmailInput.type = 'hidden';
+            verifiedEmailInput.name = 'email';
+            verifiedEmailInput.id = 'verified-email';
+            form.append(verifiedEmailInput);
+        }
+        verifiedEmailInput.value = email;
+        return verifiedEmailInput;
+    }
+
+    function showVerifiedEmailState(email, options = {}) {
+        const normalized = String(email || '').trim();
+        if (!normalized) {
+            return;
+        }
+
+        verifiedEmail = normalized;
+        requestedEmail = normalized;
+        emailInput.value = normalized;
+        emailInput.disabled = true;
+        if (sendCodeButton) {
+            sendCodeButton.disabled = true;
+        }
+        resetOtp();
+        setVisible(emailVerificationPanel, false);
+        if (emailVerifiedAddress) {
+            emailVerifiedAddress.textContent = normalized;
+        }
+        setVisible(emailVerifiedCard, true);
+        setVisible(personalInfoSection, true);
+        ensureVerifiedEmailHiddenInput(normalized);
+        nextStepButton.disabled = false;
+        if (!options.silent) {
+            notify('success', 'Email verified', 'Your email address has been verified successfully.');
+        }
+    }
+
+    async function showEmailVerificationState() {
+        verifiedEmail = '';
+        const hiddenEmail = form.querySelector('input[name="email"]');
+        if (hiddenEmail) {
+            hiddenEmail.value = '';
+        }
+        emailInput.disabled = false;
+        emailInput.value = '';
+        clearError('verify-email');
+        setVisible(emailVerifiedCard, false);
+        setVisible(personalInfoSection, false);
+        setVisible(emailVerificationPanel, true);
+        resetOtp();
+        nextStepButton.disabled = true;
     }
 
     async function sendOtp() {
@@ -274,9 +338,30 @@ if (form) {
 
     emailInput.addEventListener('input', () => {
         clearError('verify-email');
+        if (verifiedEmail) {
+            return;
+        }
         if (requestedEmail && emailInput.value.trim() !== requestedEmail) {
             resetOtp();
         }
+    });
+
+    changeVerifiedEmailButton?.addEventListener('click', async () => {
+        if (resetEmailVerificationUrl) {
+            try {
+                const { response, data } = await postForm(resetEmailVerificationUrl, {});
+                if (!response.ok || data.status !== 'success') {
+                    notify('warning', 'Could not reset verification', 'Refresh the page and try again.');
+                    return;
+                }
+            } catch (error) {
+                console.error('Failed to reset email verification.', error);
+                notify('error', 'Could not reset verification', 'Please check your connection and try again.');
+                return;
+            }
+        }
+        await showEmailVerificationState();
+        emailInput.focus();
     });
 
     emailUseAnotherButton?.addEventListener('click', () => {
@@ -350,26 +435,11 @@ if (form) {
                 return;
             }
 
-            verifiedEmail = requestedEmail;
+            showVerifiedEmailState(requestedEmail);
             if (data.form_data || data.registration_step) {
                 applyRegistrationDraft(data);
             }
-            emailInput.disabled = true;
-            sendCodeButton.disabled = true;
-            setVisible(otpSection, false);
-            setVisible(personalInfoSection, true);
-            let verifiedEmailInput = form.querySelector('input[name="email"]');
-            if (!verifiedEmailInput) {
-                verifiedEmailInput = document.createElement('input');
-                verifiedEmailInput.type = 'hidden';
-                verifiedEmailInput.name = 'email';
-                verifiedEmailInput.id = 'verified-email';
-                form.append(verifiedEmailInput);
-            }
-            verifiedEmailInput.value = verifiedEmail;
-            nextStepButton.disabled = false;
-            notify('success', 'Email verified', 'Your email address has been verified successfully.');
-            document.querySelector('#first_name').focus();
+            document.querySelector('#first_name')?.focus();
         } catch (error) {
             console.error('Professional registration OTP verification failed.', error);
             notify('error', 'Unable to verify code', 'Please try again or request a new verification code.');
@@ -439,7 +509,6 @@ if (form) {
             'phone',
             'expert_category_id',
             'consultation_service_id',
-            'display_title',
             'experience',
             'address',
             'custom_city',
@@ -783,7 +852,7 @@ if (form) {
         serviceSelect.innerHTML = '<option value="">Loading…</option>';
         serviceSelect.disabled = true;
         if (!categoryId) {
-            serviceSelect.innerHTML = '<option value="">Select category first</option>';
+            serviceSelect.innerHTML = '<option value="">Select your area of expertise first</option>';
             return;
         }
         try {
@@ -792,7 +861,7 @@ if (form) {
             });
             const data = await response.json();
             const services = Array.isArray(data.services) ? data.services : [];
-            serviceSelect.innerHTML = '<option value="">Select a subcategory</option>';
+            serviceSelect.innerHTML = '<option value="">Select your specializations</option>';
             services.forEach((service) => {
                 const option = document.createElement('option');
                 option.value = String(service.id);
@@ -801,11 +870,11 @@ if (form) {
             });
             serviceSelect.disabled = services.length === 0;
             if (services.length === 0) {
-                serviceSelect.innerHTML = '<option value="">No types in this category</option>';
+                serviceSelect.innerHTML = '<option value="">No specializations available</option>';
             }
         } catch (error) {
             console.error('Failed to load consultation services.', error);
-            serviceSelect.innerHTML = '<option value="">Unable to load types</option>';
+            serviceSelect.innerHTML = '<option value="">Unable to load specializations</option>';
         }
     }
 
@@ -818,5 +887,24 @@ if (form) {
     addressSelect?.addEventListener('change', syncCustomCityField);
     syncCustomCityField();
 
-    updateProgress(1);
+    const resumeRaw = form.dataset.registrationResume;
+    if (resumeRaw) {
+        try {
+            const resume = JSON.parse(resumeRaw);
+            if (resume.verified_email) {
+                showVerifiedEmailState(resume.verified_email, { silent: true });
+                applyRegistrationDraft(resume);
+                if (Number(resume.registration_step || 1) <= 1) {
+                    updateProgress(1);
+                }
+            } else {
+                updateProgress(1);
+            }
+        } catch (error) {
+            console.warn('Could not restore registration progress from the server.', error);
+            updateProgress(1);
+        }
+    } else {
+        updateProgress(1);
+    }
 }
