@@ -1221,31 +1221,16 @@ class AdminBookingController extends Controller
 
     public function verifyPayment(Request $request)
     {
-        // Force log with file driver to ensure it's written
         Log::channel('single')->info('==== ADMIN PAYMENT VERIFICATION STARTED ====', [
             'timestamp' => now()->format('Y-m-d H:i:s'),
-            'payment_id' => $request->razorpay_payment_id ?? null,
-            'order_id' => $request->razorpay_order_id ?? null,
-            'request_data' => $request->all(),
+            'cashfree_order_id' => $request->input('cashfree_order_id'),
             'session_data' => [
                 'customer_id' => session('admin_booking_customer_id'),
                 'professional_id' => session('admin_booking_professional_id'),
                 'session_id' => session('admin_booking_session_id'),
                 'service_id' => session('admin_booking_service_id'),
-                'datetime_selections' => session('admin_booking_datetime_selections')
-            ]
-        ]);
-        
-        Log::info('Payment verification started', [
-            'payment_id' => $request->razorpay_payment_id ?? null,
-            'order_id' => $request->razorpay_order_id ?? null,
-            'session_data' => [
-                'customer_id' => session('admin_booking_customer_id'),
-                'professional_id' => session('admin_booking_professional_id'),
-                'session_id' => session('admin_booking_session_id'),
-                'service_id' => session('admin_booking_service_id'),
-                'datetime_selections' => session('admin_booking_datetime_selections')
-            ]
+                'datetime_selections' => session('admin_booking_datetime_selections'),
+            ],
         ]);
 
         try {
@@ -1276,6 +1261,8 @@ class AdminBookingController extends Controller
                 'user_id' => (int) session('admin_booking_customer_id'),
             ]);
             if (($result['status'] ?? '') === 'finalized' && ! empty($result['record_id'])) {
+                $this->forgetAdminBookingCheckoutSession();
+
                 return response()->json([
                     'status' => 'success',
                     'message' => ! empty($result['already_confirmed'])
@@ -1292,7 +1279,7 @@ class AdminBookingController extends Controller
                     'status' => 'review',
                     'can_pay' => false,
                     'payment_label' => $state['label'],
-                    'message' => $state['message'],
+                    'message' => $result['message'] ?? $state['message'],
                 ], 409);
             }
 
@@ -1302,215 +1289,33 @@ class AdminBookingController extends Controller
                 'payment_label' => $state['label'] ?? null,
                 'message' => $result['message'] ?? $state['message'] ?? 'Payment is not confirmed yet.',
             ], ($result['status'] ?? '') === 'ownership_mismatch' ? 403 : 409);
-
-            $gstDetails = session('admin_booking_gst_details', []);
-            $expectedPaise = (int) ($intent['paise'] ?? (int) round(((float) ($gstDetails['total_with_gst'] ?? 0)) * 100));
-            $verifiedPaymentId = $this->payments->cashfree()->capturedPaymentEvidence($orderRef, $expectedPaise)->paymentId;
-
-            $existingPaid = Booking::where('user_id', session('admin_booking_customer_id'))
-                ->where(function ($query) use ($verifiedPaymentId, $orderRef) {
-                    $query->where('payment_id', $verifiedPaymentId)
-                        ->orWhere('gateway_merchant_order_id', $orderRef);
-                })
-                ->first();
-            if ($existingPaid) {
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'Payment already confirmed',
-                    'booking_id' => $existingPaid->id,
-                    'redirect' => route('admin.admin-booking.index').'?booking_created='.$existingPaid->id,
-                ]);
-            }
-
-            $lock = Cache::lock('admin-booking-verify:'.$orderRef, 30);
-            if (! $lock->get()) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'This payment is already being confirmed. Please wait a moment.',
-                ], 409);
-            }
-
-            try {
-
-            // Payment verification successful, now create the booking
-            DB::beginTransaction();
-
-            $customer = User::find(session('admin_booking_customer_id'));
-            $professional = Professional::find(session('admin_booking_professional_id'));
-            $selectedRate = Rate::find(session('admin_booking_session_id'));
-            $service = Service::find(session('admin_booking_service_id'));
-            $subService = session('admin_booking_sub_service_id') ? SubService::find(session('admin_booking_sub_service_id')) : null;
-            $datetimeSelections = session('admin_booking_datetime_selections', []);
-            $gstDetails = session('admin_booking_gst_details', []);
-
-            Log::channel('single')->info('==== SESSION DATA CHECK ====', [
-                'customer_found' => $customer ? 'YES (ID: '.$customer->id.')' : 'NO',
-                'professional_found' => $professional ? 'YES (ID: '.$professional->id.')' : 'NO',
-                'selectedRate_found' => $selectedRate ? 'YES (ID: '.$selectedRate->id.')' : 'NO',
-                'service_found' => $service ? 'YES (ID: '.$service->id.')' : 'NO',
-                'sub_service_found' => $subService ? 'YES (ID: '.$subService->id.')' : 'NO (Optional)',
-                'datetime_selections_count' => count($datetimeSelections),
-                'datetime_selections' => $datetimeSelections,
-                'gst_details' => $gstDetails
-            ]);
-
-            if (!$customer || !$professional || !$selectedRate || !$service || empty($datetimeSelections)) {
-                $missingData = [];
-                if (!$customer) $missingData[] = 'Customer (session key: admin_booking_customer_id)';
-                if (!$professional) $missingData[] = 'Professional (session key: admin_booking_professional_id)';
-                if (!$selectedRate) $missingData[] = 'Rate (session key: admin_booking_session_id)';
-                if (!$service) $missingData[] = 'Service (session key: admin_booking_service_id)';
-                if (empty($datetimeSelections)) $missingData[] = 'Datetime selections (session key: admin_booking_datetime_selections)';
-                
-                $errorMessage = 'Missing required booking data: ' . implode(', ', $missingData);
-                Log::channel('single')->error('==== BOOKING DATA MISSING ====', [
-                    'missing_data' => $missingData,
-                    'all_session_keys' => array_keys(session()->all()),
-                    'admin_booking_session_keys' => array_filter(array_keys(session()->all()), function($key) {
-                        return strpos($key, 'admin_booking_') === 0;
-                    })
-                ]);
-                
-                throw new \Exception($errorMessage);
-            }
-
-            Log::info('Creating booking with data', [
-                'customer_id' => $customer->id,
-                'professional_id' => $professional->id,
-                'service_name' => $service->name,
-                'session_type' => $selectedRate->session_type,
-                'amount' => $gstDetails['total_with_gst'] ?? $selectedRate->final_rate,
-                'datetime_selections_count' => count($datetimeSelections)
-            ]);
-
-            // Get first booking date for main booking record
-            $firstBookingDate = Carbon::parse($datetimeSelections[0]['date']);
-
-            // Create the main booking record with payment details - matching CustomerBookingController
-            $booking = Booking::create([
-                'user_id' => $customer->id, // Use user_id as per database structure
-                'professional_id' => $professional->id,
-                'service_id' => $service->id,
-                'sub_service_id' => $subService ? $subService->id : null,
-                'customer_name' => $customer->name,
-                'customer_email' => $customer->email,
-                'customer_phone' => $customer->phone ?? '',
-                'service_name' => $service->name,
-                'sub_service_name' => $subService ? $subService->name : null,
-                'session_type' => $selectedRate->session_type,
-                'plan_type' => $selectedRate->session_type, // Add plan_type field
-                'amount' => $gstDetails['total_with_gst'] ?? $selectedRate->final_rate,
-                'base_amount' => $gstDetails['base_amount'] ?? $selectedRate->final_rate,
-                'cgst_amount' => $gstDetails['cgst'] ?? 0,
-                'sgst_amount' => $gstDetails['sgst'] ?? 0,
-                'igst_amount' => $gstDetails['igst'] ?? 0,
-                'payment_status' => 'paid',
-                'paid_status' => 'paid', // Add paid_status field
-                'payment_id' => $verifiedPaymentId,
-                'booking_date' => $firstBookingDate->format('Y-m-d'),
-                'booking_time' => $datetimeSelections[0]['time_slot'] ?? '09:00',
-                'month' => $firstBookingDate->format('M'), // Add month field
-                'days' => json_encode(array_map(function ($b) {
-                    return Carbon::parse($b['date'])->day;
-                }, $datetimeSelections)), // Add days field
-                'time_slot' => json_encode(array_column($datetimeSelections, 'time_slot')), // Add time_slot field
-                'status' => 'pending',
-                'created_by' => 'admin',
-            ]);
-            $booking->payment_gateway = PaymentGatewaySupport::DRIVER_CASHFREE;
-            $booking->gateway_merchant_order_id = $orderRef;
-            $booking->is_sandbox_payment = PaymentGatewaySupport::isSandboxEnvironment();
-            $booking->save();
-
-            Log::info('Booking created successfully', ['booking_id' => $booking->id]);
-
-            // Create booking time date records
-            foreach ($datetimeSelections as $datetime) {
-                BookingTimedate::create([
-                    'booking_id' => $booking->id,
-                    'date' => $datetime['date'],
-                    'time_slot' => $datetime['time_slot'],
-                    'status' => 'pending',
-                ]);
-            }
-
-            app(\App\Services\Booking\SessionPlanPurchaseService::class)->attachPaidFirstSession(
-                $booking,
-                $selectedRate,
-                count($datetimeSelections),
-                [
-                    'payment_reference' => $orderRef,
-                    'merchant_order_id' => $orderRef,
-                    'payment_id' => $verifiedPaymentId,
-                    'paid_amount' => $booking->amount,
-                    'is_sandbox' => (bool) $booking->is_sandbox_payment,
-                ]
-            );
-
-            Log::info('Booking time dates created', ['count' => count($datetimeSelections)]);
-
-            // Clear session data
-            session()->forget([
-                'admin_booking_customer_id',
-                'admin_booking_service_id',
-                'admin_booking_sub_service_id', 
-                'admin_booking_professional_id',
-                'admin_booking_session_id',
-                'admin_booking_session_type',
-                'admin_booking_amount',
-                'admin_booking_datetime_selections',
-                'admin_booking_gst_details',
-                'admin_booking_cashfree_order_id'
-            ]);
-
-            DB::commit();
-            $this->payments->forgetOrder($orderRef);
-
-            $redirectUrl = route('admin.admin-booking.index') . '?booking_created=' . $booking->id;
-            Log::info('Payment verification successful, redirecting to', ['url' => $redirectUrl]);
-            
-            // Force log with file driver
-            Log::channel('single')->info('==== ADMIN PAYMENT VERIFICATION COMPLETE ====', [
-                'timestamp' => now()->format('Y-m-d H:i:s'),
-                'booking_id' => $booking->id,
-                'booking_status' => $booking->status,
-                'payment_status' => $booking->payment_status,
-                'redirect_url' => $redirectUrl,
-                'message' => 'Payment verified successfully and booking created'
-            ]);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Payment verified and booking confirmed!',
-                'booking_id' => $booking->id,
-                'redirect' => $redirectUrl
-            ]);
-            } finally {
-                $lock->release();
-            }
-
         } catch (\Exception $e) {
-            if (DB::transactionLevel() > 0) {
-                DB::rollback();
-            }
-            Log::error('Admin booking payment verification failed: ' . $e->getMessage(), [
+            Log::error('Admin booking payment verification failed: '.$e->getMessage(), [
                 'order_id' => $request->cashfree_order_id ?? null,
-                'error_message' => $e->getMessage(),
                 'stack_trace' => $e->getTraceAsString(),
-                'session_data' => [
-                    'customer_id' => session('admin_booking_customer_id'),
-                    'professional_id' => session('admin_booking_professional_id'),
-                    'session_id' => session('admin_booking_session_id'),
-                    'service_id' => session('admin_booking_service_id'),
-                    'datetime_selections' => session('admin_booking_datetime_selections')
-                ]
             ]);
-            
+
             return response()->json([
                 'status' => 'error',
-                'message' => 'Payment verification failed: ' . $e->getMessage()
+                'message' => 'Payment verification failed. Please try again or contact support.',
             ], 500);
         }
+    }
+
+    private function forgetAdminBookingCheckoutSession(): void
+    {
+        session()->forget([
+            'admin_booking_customer_id',
+            'admin_booking_service_id',
+            'admin_booking_sub_service_id',
+            'admin_booking_professional_id',
+            'admin_booking_session_id',
+            'admin_booking_session_type',
+            'admin_booking_amount',
+            'admin_booking_datetime_selections',
+            'admin_booking_gst_details',
+            'admin_booking_cashfree_order_id',
+        ]);
     }
 
     /**

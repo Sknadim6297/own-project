@@ -72,6 +72,25 @@ class BookingTimedate extends Model
     }
 
     /**
+     * @param  array<int, array{date?: string, time_slot?: string}>  $slots
+     *
+     * @throws \RuntimeException slot_conflict|invalid_slot
+     */
+    public static function assertSlotsAvailableForProfessional(int $professionalId, array $slots): void
+    {
+        foreach ($slots as $slot) {
+            $date = (string) ($slot['date'] ?? '');
+            $timeSlot = (string) ($slot['time_slot'] ?? '');
+            if ($date === '' || $timeSlot === '') {
+                throw new \RuntimeException('invalid_slot');
+            }
+            if (self::isSlotBooked($professionalId, $date, $timeSlot)) {
+                throw new \RuntimeException('slot_conflict');
+            }
+        }
+    }
+
+    /**
      * Get all booked slots for a professional
      */
     public static function getBookedSlots($professionalId)
