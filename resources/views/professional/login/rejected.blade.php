@@ -32,7 +32,10 @@
     $hasGst = !empty($existingGstNumber) || !empty($existingGstCertificate);
     $selectedStateCode = old('state_code', $profile->state_code ?? $professional->state_code ?? '');
     $selectedExpertCategoryId = old('expert_category_id', $profile->expert_category_id ?? '');
-    $selectedConsultationServiceId = old('consultation_service_id', $profile->consultation_service_id ?? '');
+    $selectedConsultationServiceId = old(
+        'consultation_service_id',
+        $profile->catalogue_subcategory_id ?? $profile->consultation_service_id ?? '',
+    );
     $selectedExperience = old('experience', $profile->experience ?? '');
     $selectedAddress = old('address', $profile->address ?? '');
     $cityOtherLabel = $cityOther ?? \App\Services\Professional\ProfessionalRegistrationCatalog::CITY_OTHER;

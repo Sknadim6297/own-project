@@ -86,6 +86,7 @@ class ProfessionalApplicationController extends Controller
             'display_title' => $profile?->specialization,
             'expert_category_id' => $profile?->expert_category_id,
             'consultation_service_id' => $profile?->consultation_service_id,
+            'catalogue_subcategory_id' => $profile?->catalogue_subcategory_id,
             'experience' => $profile?->experience,
             'address' => $profile?->address,
             'education' => $profile?->education,

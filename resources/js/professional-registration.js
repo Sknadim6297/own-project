@@ -593,8 +593,9 @@ if (form) {
         if (categorySelect?.value) {
             loadConsultationServices(categorySelect.value).then(() => {
                 const serviceSelect = document.querySelector('#consultation_service_id');
-                if (serviceSelect && data.consultation_service_id) {
-                    serviceSelect.value = String(data.consultation_service_id);
+                const subcategoryId = data.catalogue_subcategory_id ?? data.consultation_service_id;
+                if (serviceSelect && subcategoryId) {
+                    serviceSelect.value = String(subcategoryId);
                 }
             });
         }

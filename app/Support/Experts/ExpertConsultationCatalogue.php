@@ -93,6 +93,12 @@ class ExpertConsultationCatalogue
             'names' => ['Physical Trainers', 'Physical Trainer'],
             'slugs' => ['consult-physical-trainers', 'physical-trainers', 'physical-trainer'],
         ],
+        [
+            'key' => 'tarot-card-reading',
+            'category' => 'astrology-tarot',
+            'names' => ['Tarrot Card Reading', 'Tarot Card Reading'],
+            'slugs' => ['consult-tarot-card-reading', 'tarrot-card-reading', 'tarot-card-reading'],
+        ],
     ];
 
     /**

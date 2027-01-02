@@ -383,6 +383,7 @@ Route::prefix('v1')->group(function () {
             Route::prefix('register')->group(function () {
                 Route::get('/options', [ProfessionalRegistrationController::class, 'options']);
                 Route::get('/catalogue-subcategories', [ProfessionalRegistrationController::class, 'catalogueSubcategories']);
+                Route::get('/consultation-offerings', [ProfessionalRegistrationController::class, 'consultationOfferings']);
                 Route::get('/draft', [ProfessionalRegistrationController::class, 'draft']);
                 Route::post('/send-otp', [ProfessionalRegistrationController::class, 'sendOtp']);
                 Route::post('/verify-otp', [ProfessionalRegistrationController::class, 'verifyOtp']);

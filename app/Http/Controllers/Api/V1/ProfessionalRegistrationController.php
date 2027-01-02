@@ -7,6 +7,7 @@ use App\Models\ExpertCategory;
 use App\Models\Service;
 use App\Services\CategoryCatalog;
 use App\Support\Catalogue\YuktiOneServiceCatalogue;
+use App\Support\Catalogue\YuktiOneTaxonomy;
 use App\Services\AccountRecovery;
 use App\Services\OtpService;
 use App\Services\Professional\ProfessionalRegistrationCatalog;
@@ -42,29 +43,63 @@ class ProfessionalRegistrationController extends Controller
                     'max_kb' => 5120,
                 ],
             ],
+            'registration_fields' => [
+                'expert_category_id' => 'Area of expertise (`expert_categories.id`).',
+                'consultation_service_id' => 'Canonical catalogue subcategory (`sub_services.id`) when submitting registration.',
+            ],
+            'specialization_options' => [
+                'by_category_id' => '/api/v1/professional/auth/register/consultation-offerings?category_id={id}',
+                'by_category_slug' => '/api/v1/professional/auth/register/catalogue-subcategories?category_slug={slug}',
+            ],
         ]);
     }
 
     public function catalogueSubcategories(Request $request, CategoryCatalog $catalog): JsonResponse
     {
+        $categoryId = (int) $request->query('category_id', 0);
+        if ($categoryId > 0) {
+            $category = ExpertCategory::query()->active()->find($categoryId);
+            if (! $category) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Select a valid expert category.',
+                    'subcategories' => [],
+                    'services' => [],
+                ], 404);
+            }
+
+            $options = $catalog->registrationConsultationOptions($categoryId);
+
+            return response()->json([
+                'status' => 'success',
+                'subcategories' => $options,
+                'services' => $options,
+            ]);
+        }
+
         $slug = trim((string) $request->query('category_slug', ''));
         if ($slug === '') {
-            return response()->json(['status' => 'success', 'subcategories' => []]);
+            return response()->json(['status' => 'success', 'subcategories' => [], 'services' => []]);
         }
+
+        $options = $catalog->catalogueSubcategoriesForSlug($slug);
 
         return response()->json([
             'status' => 'success',
-            'subcategories' => $catalog->catalogueSubcategoriesForSlug($slug),
+            'subcategories' => $options,
+            'services' => $options,
         ]);
     }
 
     public function consultationOfferings(Request $request, ExpertConsultationCatalogue $catalogue): JsonResponse
     {
-        $categoryId = (int) $request->query('category_id', 0);
+        $categoryId = (int) $request->query('category_id', 0)
+            ?: (int) $request->query('expert_category_id', 0);
         if ($categoryId <= 0) {
             return response()->json([
                 'status' => 'success',
                 'services' => [],
+                'subcategories' => [],
             ]);
         }
 
@@ -74,12 +109,22 @@ class ProfessionalRegistrationController extends Controller
                 'status' => 'error',
                 'message' => 'Select a valid expert category.',
                 'services' => [],
+                'subcategories' => [],
             ], 404);
         }
 
+        $options = app(CategoryCatalog::class)->registrationConsultationOptions($categoryId);
+
         return response()->json([
             'status' => 'success',
-            'services' => app(CategoryCatalog::class)->registrationConsultationOptions($categoryId),
+            'services' => $options,
+            'subcategories' => $options,
+            'labels' => [
+                'category' => YuktiOneTaxonomy::categoryLabel(),
+                'categories' => YuktiOneTaxonomy::categoriesLabel(),
+                'subcategory' => YuktiOneTaxonomy::subcategoryLabel(),
+                'subcategories' => YuktiOneTaxonomy::subcategoriesLabel(),
+            ],
         ]);
     }
 

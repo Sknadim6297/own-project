@@ -151,6 +151,9 @@ class ProfessionalRegistrationService
                 'specialization' => $displayTitle,
                 'expert_category_id' => (int) $request->expert_category_id,
                 'consultation_service_id' => $consultationService->id,
+                ...(Schema::hasColumn('profiles', 'catalogue_subcategory_id')
+                    ? ['catalogue_subcategory_id' => $resolved['subcategory_id']]
+                    : []),
                 ...(Schema::hasColumn('profiles', 'catalogue_mapping_locked')
                     ? ['catalogue_mapping_locked' => true]
                     : (Schema::hasColumn('profiles', 'catalogue_assignment_locked')
@@ -274,9 +277,15 @@ class ProfessionalRegistrationService
             $request->validate($validationRules, $customMessages);
 
             $consultationService = null;
+            $resolved = null;
             if ($request->filled('consultation_service_id') || $request->filled('expert_category_id')) {
                 $categoryId = (int) ($request->input('expert_category_id') ?: $profile->expert_category_id);
-                $serviceId = (int) ($request->input('consultation_service_id') ?: $profile->consultation_service_id);
+                $storedSubcategoryId = Schema::hasColumn('profiles', 'catalogue_subcategory_id')
+                    ? $profile->catalogue_subcategory_id
+                    : null;
+                $serviceId = (int) ($request->input('consultation_service_id')
+                    ?: $storedSubcategoryId
+                    ?: $profile->consultation_service_id);
                 $resolved = $this->resolveRegistrationConsultation($serviceId, $categoryId);
                 $consultationService = $resolved['service'];
                 if ($request->filled('consultation_service_id') && ($resolved['label'] ?? '') !== '' && ! $request->filled('display_title') && ! $request->filled('specialization')) {
@@ -326,6 +335,9 @@ class ProfessionalRegistrationService
             if ($consultationService) {
                 $profileUpdates['expert_category_id'] = (int) ($request->input('expert_category_id') ?: $profile->expert_category_id);
                 $profileUpdates['consultation_service_id'] = $consultationService->id;
+                if (Schema::hasColumn('profiles', 'catalogue_subcategory_id')) {
+                    $profileUpdates['catalogue_subcategory_id'] = $resolved['subcategory_id'] ?? null;
+                }
                 if ($displayTitle === '') {
                     $displayTitle = (string) ($request->input('specialization') ?: $consultationService->name);
                 }
@@ -379,7 +391,7 @@ class ProfessionalRegistrationService
             $offering = $catalog->primaryBookableOfferingForHub($hub->slug);
             if (! $offering) {
                 throw ValidationException::withMessages([
-                    'consultation_service_id' => ['Select a specialization that belongs to your area of expertise.'],
+                    'expert_category_id' => ['Registration is temporarily unavailable for this area of expertise. Please contact support.'],
                 ]);
             }
 

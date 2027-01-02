@@ -155,8 +155,9 @@ class CategoryCatalog
         return $service->subServices()
             ->active()
             ->ordered()
-            ->get(['slug', 'name', 'whatsapp_code'])
+            ->get(['id', 'slug', 'name', 'whatsapp_code'])
             ->map(fn ($sub) => [
+                'id' => (int) $sub->id,
                 'slug' => (string) $sub->slug,
                 'name' => (string) $sub->name,
                 'whatsapp_code' => $sub->whatsapp_code,
@@ -421,9 +422,12 @@ class CategoryCatalog
     public function ensureConsultationOffering(string $offeringKey): ?Service
     {
         $catalogue = app(ExpertConsultationCatalogue::class);
-        $services = Service::query()->orderBy('id')->get();
+        $services = Service::query()
+            ->orderBy('id')
+            ->get()
+            ->reject(fn (Service $service) => $this->isCatalogueHubSlug((string) $service->slug));
         $existing = $catalogue->findConsultationService($services, $offeringKey);
-        if ($existing) {
+        if ($existing && ! $this->isCatalogueHubSlug((string) $existing->slug)) {
             return $existing;
         }
 

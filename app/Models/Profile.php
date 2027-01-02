@@ -19,6 +19,7 @@ class Profile extends Model
         'specialization',
         'expert_category_id',
         'consultation_service_id',
+        'catalogue_subcategory_id',
         'catalogue_mapping_locked',
         'experience',
         'languages',
@@ -152,5 +153,10 @@ class Profile extends Model
     public function consultationService()
     {
         return $this->belongsTo(Service::class, 'consultation_service_id');
+    }
+
+    public function catalogueSubcategory()
+    {
+        return $this->belongsTo(SubService::class, 'catalogue_subcategory_id');
     }
 }
