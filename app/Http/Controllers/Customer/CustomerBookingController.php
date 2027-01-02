@@ -129,13 +129,6 @@ class CustomerBookingController extends Controller
             $igst = $amounts['igst'];
             $totalWithGst = $amounts['total'];
 
-            if ($totalWithGst < 1) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => "This plan can't be booked online yet. Please choose another plan.",
-                ], 422);
-            }
-
             $bookingData['rate_id'] = $rate->id;
             $bookingData['plan_type'] = $catalog->planType($rate);
             $bookingData['total_amount'] = $baseAmount;
@@ -148,6 +141,42 @@ class CustomerBookingController extends Controller
                 ], 422);
             }
             session(['booking_data' => $bookingData]);
+
+            if (\App\Support\Catalogue\YuktiOneSessionPlans::isFreeHandRate($rate)) {
+                try {
+                    $booking = app(\App\Services\Booking\ConsultationBookingCompleter::class)->completeFreeHand(
+                        $user,
+                        $professionalForOrder,
+                        $rate,
+                        $bookingData['bookings'],
+                        (string) $request->input('phone'),
+                    );
+                    app(\App\Services\Booking\ConsultationBookingCompleter::class)->afterConfirm($booking);
+                    $this->storeBookingSuccessSessionFromBooking($booking);
+
+                    return response()->json([
+                        'status' => 'success',
+                        'free_hand' => true,
+                        'booking_id' => $booking->id,
+                        'redirect' => route('user.booking.success'),
+                    ]);
+                } catch (\RuntimeException $exception) {
+                    if ($exception->getMessage() === 'slot_conflict') {
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'That time was just taken. Please choose another slot.',
+                        ], 409);
+                    }
+                    throw $exception;
+                }
+            }
+
+            if ($totalWithGst < 1) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "This plan can't be booked online yet. Please choose another plan.",
+                ], 422);
+            }
 
             // Store GST details in session for later use
             session(['booking_gst_details' => [
@@ -1611,6 +1640,9 @@ class CustomerBookingController extends Controller
     private function recordReferralPurchaseEvidence(Booking $booking): void
     {
         if ($booking->is_mock_payment || $booking->is_sandbox_payment || $booking->is_prepaid_session) {
+            return;
+        }
+        if (\App\Support\Catalogue\YuktiOneSessionPlans::skipsFinancialSideEffectsForBooking($booking)) {
             return;
         }
 

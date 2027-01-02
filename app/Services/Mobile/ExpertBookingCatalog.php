@@ -91,7 +91,7 @@ class ExpertBookingCatalog
     public function validatePicks(int $professionalId, Rate $rate, array $picks): array
     {
         $sessions = max(1, (int) $rate->num_sessions);
-        $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($rate->session_type);
+        $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSessionRate($rate);
         $allowed = $payOnce ? [1, $sessions] : [$sessions];
         if (! in_array(count($picks), $allowed, true)) {
             throw ValidationException::withMessages([
@@ -167,6 +167,10 @@ class ExpertBookingCatalog
     /** Website checkout GST: CGST 9% + SGST 9%, IGST 0. */
     public function amounts(Rate $rate): array
     {
+        if (\App\Support\Catalogue\YuktiOneSessionPlans::isFreeHandRate($rate)) {
+            return \App\Support\Catalogue\YuktiOneSessionPlans::zeroCheckoutAmounts();
+        }
+
         $base = round((float) $rate->final_rate, 2);
         $cgst = round($base * self::GST_RATE, 2);
         $sgst = round($base * self::GST_RATE, 2);

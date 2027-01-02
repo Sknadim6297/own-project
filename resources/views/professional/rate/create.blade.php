@@ -146,9 +146,34 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const catalogueCategoryLabel = @json($rateCatalogueLabelScript);
-    const sessionPlans = @json(\App\Support\Catalogue\YuktiOneSessionPlans::all());
+    const sessionPlans = @json(\App\Support\Catalogue\YuktiOneSessionPlans::creatable());
     const sessionTypes = sessionPlans.map(plan => plan.name);
-    const planSessions = Object.fromEntries(sessionPlans.map(plan => [plan.name, plan.sessions]));
+    const planByName = Object.fromEntries(sessionPlans.map(plan => [plan.name, plan]));
+
+    function applyPlanToRow(row, planName) {
+        const plan = planByName[planName];
+        const numEl = row.querySelector('.num-sessions');
+        const priceEl = row.querySelector('.final-rate');
+        if (!plan || !numEl || !priceEl) {
+            return;
+        }
+        if (plan.fixed_sessions) {
+            numEl.value = plan.sessions || 1;
+            numEl.readOnly = true;
+        } else {
+            numEl.readOnly = false;
+            if (!numEl.dataset.userEdited) {
+                numEl.value = numEl.value || 1;
+            }
+        }
+        if (plan.price_locked_zero) {
+            priceEl.value = 0;
+            priceEl.readOnly = true;
+        } else {
+            priceEl.readOnly = false;
+        }
+        calculatePerSession(row);
+    }
     let currentServiceId = null;
     let currentService = null;
     let serviceRateCounter = 0;
@@ -477,12 +502,13 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('change', function(e) {
         if (e.target && e.target.classList && e.target.classList.contains('session-type')) {
             const row = e.target.closest('tr');
-            const sessions = planSessions[e.target.value] || 1;
             if (row) {
-                row.querySelector('.num-sessions').value = sessions;
-                calculatePerSession(row);
+                applyPlanToRow(row, e.target.value);
             }
             updateUsedState();
+        }
+        if (e.target && e.target.classList && e.target.classList.contains('num-sessions')) {
+            e.target.dataset.userEdited = '1';
         }
     });
 

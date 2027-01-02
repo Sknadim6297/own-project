@@ -90,7 +90,35 @@ class ProfessionalController extends Controller
         $cities = ProfessionalRegistrationCatalog::cities();
         $cityOther = ProfessionalRegistrationCatalog::CITY_OTHER;
 
-        return view('professional.login.register', compact('expertCategories', 'bookableServices', 'cities', 'cityOther'));
+        $registrationResume = null;
+        if (Session::get('email_verified')) {
+            $verifiedEmail = AccountRecovery::normalizeEmail((string) Session::get('registration_email'));
+            if ($verifiedEmail !== '') {
+                $drafts = app(ProfessionalRegistrationDraftService::class);
+                $draft = $drafts->findForResume($verifiedEmail);
+                $registrationResume = array_merge(
+                    ['verified_email' => $verifiedEmail],
+                    $drafts->payloadForClient($draft),
+                );
+            }
+        }
+
+        return view('professional.login.register', compact(
+            'expertCategories',
+            'bookableServices',
+            'cities',
+            'cityOther',
+            'registrationResume',
+        ));
+    }
+
+    public function resetEmailVerification()
+    {
+        Session::forget(['email_verified', 'registration_otp', 'otp_expiry', 'registration_email']);
+
+        return response()->json([
+            'status' => 'success',
+        ]);
     }
 
     public function store(Request $request)
@@ -353,7 +381,7 @@ public function rejectedPage()
         if (! app(ProfessionalRegistrationDraftService::class)->canStartRegistration($email)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'This email address is already registered. Please login instead.'
+                'code' => 'email_unavailable',
             ], 422);
         }
 

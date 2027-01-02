@@ -33,7 +33,6 @@
     $selectedStateCode = old('state_code', $profile->state_code ?? $professional->state_code ?? '');
     $selectedExpertCategoryId = old('expert_category_id', $profile->expert_category_id ?? '');
     $selectedConsultationServiceId = old('consultation_service_id', $profile->consultation_service_id ?? '');
-    $selectedDisplayTitle = old('display_title', $profile->specialization ?? '');
     $selectedExperience = old('experience', $profile->experience ?? '');
     $selectedAddress = old('address', $profile->address ?? '');
     $cityOtherLabel = $cityOther ?? \App\Services\Professional\ProfessionalRegistrationCatalog::CITY_OTHER;
@@ -149,19 +148,19 @@
                 {{-- Step 2 - Professional Info --}}
             <div class="form-step step-2 space-y-3.5 sm:space-y-4">
                 <div>
-                    <h2 class="text-[17px] font-semibold text-brand-950">Professional details</h2>
-                    <p class="mt-1 text-[13px] leading-5 text-text-muted">Update only the fields that need correction.</p>
+                    <h2 class="text-[17px] font-semibold text-brand-950">Professional Background</h2>
+                    <p class="mt-1 text-[13px] leading-5 text-text-muted">Tell us about your expertise, experience and qualifications. Update only the fields that need correction.</p>
                     </div>
 
                 <div class="space-y-1.5">
-                    <label for="expert_category_id" class="block text-xs font-medium text-text-primary">Main category</label>
+                    <label for="expert_category_id" class="block text-xs font-medium text-text-primary">Area of Expertise</label>
                     <select
                         id="expert_category_id"
                         class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
                         name="expert_category_id"
                         aria-describedby="expert_category_id-error"
                     >
-                        <option value="">Select a category</option>
+                        <option value="">Select your area of expertise</option>
                         @foreach(($expertCategories ?? []) as $category)
                             <option value="{{ $category->id }}" @selected((string) $selectedExpertCategoryId === (string) $category->id)>{{ $category->name }}</option>
                         @endforeach
@@ -170,39 +169,27 @@
                 </div>
 
                 <div class="space-y-1.5">
-                    <label for="consultation_service_id" class="block text-xs font-medium text-text-primary">Professional type</label>
+                    <label for="consultation_service_id" class="block text-xs font-medium text-text-primary">Specializations</label>
                     <select
                         id="consultation_service_id"
                         class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
                         name="consultation_service_id"
                         aria-describedby="consultation_service_id-error"
                     >
-                        <option value="">Select category first</option>
+                        <option value="">Select your area of expertise first</option>
                     </select>
                     <p id="consultation_service_id-error" class="hidden text-xs text-error" data-error-for="consultation_service_id"></p>
                 </div>
 
                 <div class="space-y-1.5">
-                    <label for="display_title" class="block text-xs font-medium text-text-primary">Display title <span class="font-normal text-text-muted">(optional)</span></label>
-                    <input
-                        id="display_title"
-                        class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
-                        type="text"
-                        name="display_title"
-                        placeholder="Defaults to professional type"
-                        value="{{ $selectedDisplayTitle }}"
-                    >
-                </div>
-
-                <div class="space-y-1.5">
-                    <label for="experience" class="block text-xs font-medium text-text-primary">Professional experience</label>
+                    <label for="experience" class="block text-xs font-medium text-text-primary">Years of Experience</label>
                     <select
                         id="experience"
                         class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
                         name="experience"
                         aria-describedby="experience-error"
                     >
-                        <option value="">Select experience</option>
+                        <option value="">Select your experience</option>
                         @foreach(($experiences ?? ['0-2', '2-4', '4-6', '6-8', '8-10', '10+']) as $exp)
                                 <option value="{{ $exp }}" {{ $selectedExperience == $exp ? 'selected' : '' }}>{{ $exp }} years</option>
                             @endforeach
@@ -211,14 +198,14 @@
                     </div>
 
                 <div class="space-y-1.5">
-                    <label for="address" class="block text-xs font-medium text-text-primary">Location</label>
+                    <label for="address" class="block text-xs font-medium text-text-primary">City</label>
                     <select
                         id="address"
                         class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
                         name="address"
                         aria-describedby="address-error"
                     >
-                        <option value="">Select location</option>
+                        <option value="">Select your city</option>
                         @foreach(($cities ?? []) as $city)
                             <option value="{{ $city }}" @selected($citySelection === $city)>{{ $city }}</option>
                         @endforeach
@@ -241,13 +228,13 @@
                     </div>
 
                 <div class="space-y-1.5">
-                    <label for="education" class="block text-xs font-medium text-text-primary">Education or qualification</label>
+                    <label for="education" class="block text-xs font-medium text-text-primary">Primary Qualification</label>
                     <input
                         id="education"
                         class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
                         type="text"
                         name="education"
-                        placeholder="Education"
+                        placeholder="Enter your degree or professional qualification"
                         value="{{ old('education', $profile->education ?? '') }}"
                         aria-describedby="education-error"
                     >
@@ -255,13 +242,13 @@
                     </div>
 
                 <div class="space-y-1.5">
-                    <label for="education2" class="block text-xs font-medium text-text-primary">Additional education <span class="font-normal text-text-muted">(optional)</span></label>
+                    <label for="education2" class="block text-xs font-medium text-text-primary">Additional Qualifications <span class="font-normal text-text-muted">(Optional)</span></label>
                     <input
                         id="education2"
                         class="form-control w-full rounded-control border border-border bg-white px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-brand-primary focus:outline-none focus:ring-4 focus:ring-brand-100"
                         type="text"
                         name="education2"
-                        placeholder="Additional education"
+                        placeholder="Enter additional degrees or certifications"
                         value="{{ old('education2', $profile->education2 ?? '') }}"
                         aria-describedby="education2-error"
                     >
@@ -742,7 +729,7 @@
         const $serviceSelect = $('#consultation_service_id');
         $serviceSelect.prop('disabled', true).html('<option value="">Loading…</option>');
         if (!categoryId) {
-            $serviceSelect.html('<option value="">Select category first</option>');
+            $serviceSelect.html('<option value="">Select your area of expertise first</option>');
             return;
         }
         try {
@@ -751,7 +738,7 @@
             });
             const data = await response.json();
             const services = Array.isArray(data.services) ? data.services : [];
-            $serviceSelect.html('<option value="">Select professional type</option>');
+            $serviceSelect.html('<option value="">Select your specializations</option>');
             services.forEach((service) => {
                 const selected = String(service.id) === String(selectedServiceId) ? ' selected' : '';
                 $serviceSelect.append(`<option value="${service.id}"${selected}>${service.name}</option>`);

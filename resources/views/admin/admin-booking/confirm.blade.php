@@ -424,15 +424,15 @@
                     <!-- Payment Status Selection -->
                     <div class="row mb-4">
                         <div class="col-md-6">
-                            <label for="payment_status" class="form-label">Payment Status</label>
+                            <label for="payment_status" class="form-label">How was this booking paid?</label>
                             <select name="payment_status" id="payment_status" class="form-select" required>
-                                <option value="">-- Select payment status --</option>
-                                <option value="paid">Paid (Offline Payment - Enter Details Manually)</option>
-                                <option value="pending" selected>Pending (Online Payment - Cashfree)</option>
+                                <option value="">Choose payment method</option>
+                                <option value="pending" selected>Online payment (Cashfree checkout)</option>
+                                <option value="paid">Already paid / offline (bank, UPI, cash — record details)</option>
                             </select>
-                            <small class="text-muted">
-                                <strong>Paid:</strong> For cash/bank transfer payments already received<br>
-                                <strong>Pending:</strong> For online payment via Cashfree
+                            <small class="text-muted d-block mt-2">
+                                <strong>Online payment (Cashfree):</strong> Opens Cashfree to collect payment now. Booking is created only after payment is confirmed.<br>
+                                <strong>Already paid / offline:</strong> Use when payment was received outside Cashfree. You will enter transaction details; no online checkout.
                             </small>
                         </div>
                     </div>
@@ -459,7 +459,7 @@
         <div class="payment-popup-overlay" id="paymentPopup">
             <div class="payment-popup-content">
                 <div class="payment-popup-header" style="position: relative;">
-                    <h4><i class="ri-secure-payment-line me-2"></i>Payment Details</h4>
+                    <h4><i class="ri-secure-payment-line me-2"></i>Offline payment details</h4>
                     @include('components.yuktione.cashfree-sandbox-notice')
                     <button type="button" class="popup-close-btn" id="closePopupBtn">
                         <i class="ri-close-line"></i>
@@ -601,14 +601,11 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         if (paymentStatus === 'paid') {
-            // Show payment details popup for offline/manual payment
             openPaymentPopup();
         } else if (paymentStatus === 'pending') {
-            // Process Razorpay payment for pending status
-            processPayment();
+            processCashfreeOnlinePayment();
         } else {
-            // Process payment for other statuses
-            processPayment();
+            processCashfreeOnlinePayment();
         }
     });
     
@@ -759,10 +756,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    function processPayment() {
-        // Show loading state
+    function processCashfreeOnlinePayment() {
         confirmBtn.disabled = true;
-        confirmBtn.innerHTML = '<i class="ri-loader-line me-1"></i>Initiating Payment...';
+        confirmBtn.innerHTML = '<i class="ri-loader-line me-1"></i>Opening Cashfree…';
         
         console.log('Starting payment initiation...');
         
@@ -816,6 +812,17 @@ document.addEventListener('DOMContentLoaded', function() {
                         }).then(() => {
                             window.location.href = verifyData.redirect || ('/admin/admin-booking?booking_created=' + verifyData.booking_id);
                         });
+                        return;
+                    }
+                    if (verifyData.status === 'review') {
+                        Swal.fire({
+                            title: verifyData.payment_label || 'Payment received — under review',
+                            text: verifyData.message || 'Payment was captured. Support will complete or refund manually. Do not pay again.',
+                            icon: 'warning',
+                            confirmButtonText: 'OK'
+                        });
+                        confirmBtn.disabled = false;
+                        confirmBtn.innerHTML = '<i class="ri-check-line me-1"></i>Confirm Booking';
                         return;
                     }
                     throw new Error(verifyData.message || 'Payment verification failed');

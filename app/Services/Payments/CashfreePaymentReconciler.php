@@ -406,11 +406,10 @@ class CashfreePaymentReconciler
             throw new RuntimeException('consultation_unavailable');
         }
 
-        foreach ($bookingData['bookings'] as $entry) {
-            if (BookingTimedate::isSlotBooked($professional->id, $entry['date'], $entry['time_slot'])) {
-                throw new RuntimeException('slot_conflict');
-            }
-        }
+        BookingTimedate::assertSlotsAvailableForProfessional(
+            (int) $professional->id,
+            $bookingData['bookings']
+        );
 
         $gst = $mobile ? (array) ($intent['amounts'] ?? []) : (array) ($intent['gst_details'] ?? []);
         $amounts = $mobile ? (array) ($intent['amounts'] ?? []) : [];
@@ -421,11 +420,11 @@ class CashfreePaymentReconciler
         }
 
         $booking = DB::transaction(function () use ($user, $professional, $bookingData, $gst, $amounts, $intent, $merchantOrderId, $paymentId, $mobile, $serviceName) {
-            foreach ($bookingData['bookings'] as $entry) {
-                if (BookingTimedate::isSlotBooked($professional->id, $entry['date'], $entry['time_slot'])) {
-                    throw new RuntimeException('slot_conflict');
-                }
-            }
+            Professional::query()->whereKey($professional->id)->lockForUpdate()->firstOrFail();
+            BookingTimedate::assertSlotsAvailableForProfessional(
+                (int) $professional->id,
+                $bookingData['bookings']
+            );
 
             $first = Carbon::parse($bookingData['bookings'][0]['date']);
             $booking = new Booking();
@@ -560,6 +559,8 @@ class CashfreePaymentReconciler
             throw new RuntimeException('missing_admin_booking_snapshot');
         }
 
+        BookingTimedate::assertSlotsAvailableForProfessional((int) $professional->id, $slots);
+
         $bookingId = (int) DB::transaction(function () use ($customer, $professional, $rate, $service, $subService, $slots, $gst, $merchantOrderId, $paymentId) {
             $existing = Booking::query()
                 ->where('gateway_merchant_order_id', $merchantOrderId)
@@ -582,6 +583,9 @@ class CashfreePaymentReconciler
 
                 return $existing->id;
             }
+
+            Professional::query()->whereKey($professional->id)->lockForUpdate()->firstOrFail();
+            BookingTimedate::assertSlotsAvailableForProfessional((int) $professional->id, $slots);
 
             $first = Carbon::parse($slots[0]['date']);
             $booking = Booking::create([

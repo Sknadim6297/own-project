@@ -320,7 +320,7 @@
                         <label for="session_type">Session Type</label>
                         <select class="form-control" id="session_type" name="session_type" required>
                             <option value="">Select session type</option>
-                            @foreach (\App\Support\Catalogue\YuktiOneSessionPlans::all() as $plan)
+                            @foreach (\App\Support\Catalogue\YuktiOneSessionPlans::creatable() as $plan)
                                 <option value="{{ $plan['name'] }}" data-label="{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}">{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
                             @endforeach
                         </select>
@@ -409,7 +409,7 @@
                     <div class="form-group">
                         <label for="edit_session_type">Session Type</label>
                         <select class="form-control" id="edit_session_type" name="session_type" required>
-                            @foreach (\App\Support\Catalogue\YuktiOneSessionPlans::all() as $plan)
+                            @foreach (\App\Support\Catalogue\YuktiOneSessionPlans::creatable() as $plan)
                                 <option value="{{ $plan['name'] }}" data-label="{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}">{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
                             @endforeach
                         </select>
@@ -490,14 +490,30 @@ function removeFeature(button) {
 }
 
 // Calculate final rate
-const yuktiSessionPlans = @json(\App\Support\Catalogue\YuktiOneSessionPlans::all());
-const yuktiPlanSessions = Object.fromEntries(yuktiSessionPlans.map(plan => [plan.name, plan.sessions]));
+const yuktiSessionPlans = @json(\App\Support\Catalogue\YuktiOneSessionPlans::creatable());
+const yuktiPlanByName = Object.fromEntries(yuktiSessionPlans.map(plan => [plan.name, plan]));
 
 function applyPlanSessions(formPrefix = '') {
     const typeEl = document.getElementById((formPrefix === 'edit_' ? 'edit_session_type' : 'session_type'));
     const numSessionsEl = document.getElementById(formPrefix + 'num_sessions');
-    if (typeEl && numSessionsEl && yuktiPlanSessions[typeEl.value]) {
-        numSessionsEl.value = yuktiPlanSessions[typeEl.value];
+    const finalRateEl = document.getElementById(formPrefix + 'final_rate');
+    const plan = typeEl ? yuktiPlanByName[typeEl.value] : null;
+    if (!plan || !numSessionsEl) {
+        return;
+    }
+    if (plan.fixed_sessions) {
+        numSessionsEl.value = plan.sessions || 1;
+        numSessionsEl.readOnly = true;
+    } else {
+        numSessionsEl.readOnly = false;
+    }
+    if (finalRateEl) {
+        if (plan.price_locked_zero) {
+            finalRateEl.value = 0;
+            finalRateEl.readOnly = true;
+        } else {
+            finalRateEl.readOnly = false;
+        }
     }
 }
 

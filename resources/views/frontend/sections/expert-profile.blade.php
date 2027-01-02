@@ -35,12 +35,11 @@
 
     $professionalTitle = trim((string) ($services?->service?->name ?? $services?->service_name ?? $profile->specialization ?? ''));
 
-    $mappedSubs = collect($services?->subServices ?? [])
-        ->pluck('name')
-        ->map(fn ($name) => trim((string) $name))
-        ->filter()
-        ->unique()
-        ->values();
+    $mappedSubs = collect(
+        $profile->professional
+            ? app(\App\Support\Experts\ExpertListingSubcategories::class)->labels($profile->professional)
+            : []
+    );
     $visibleSubs = $mappedSubs->take(4);
     $hiddenSubs = $mappedSubs->slice(4)->values();
     $extraSubCount = $hiddenSubs->count();
@@ -539,7 +538,7 @@
                                 data-plan="{{ $safeId }}"
                                 data-rate-id="{{ $rate->id }}"
                                 data-sessions="{{ $rate->num_sessions }}"
-                                data-checkout-slots="{{ \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($rate->session_type) ? 1 : (int) $rate->num_sessions }}"
+                                data-checkout-slots="{{ \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSessionRate($rate) ? 1 : (int) $rate->num_sessions }}"
                                 data-validity="{{ \App\Support\Catalogue\YuktiOneSessionPlans::validityLabel($rate->session_type) }}"
                                 data-rate="{{ $rate->final_rate }}"
                                 data-original-rate="{{ $rate->final_rate }}"

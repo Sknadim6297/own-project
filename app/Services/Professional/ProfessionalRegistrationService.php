@@ -370,7 +370,7 @@ class ProfessionalRegistrationService
         $hub = $catalog->registrationHubs()->firstWhere('id', $categoryId);
         if (! $hub) {
             throw ValidationException::withMessages([
-                'expert_category_id' => ['Select a valid category.'],
+                'expert_category_id' => ['Select a valid area of expertise.'],
             ]);
         }
 
@@ -379,7 +379,7 @@ class ProfessionalRegistrationService
             $offering = $catalog->primaryBookableOfferingForHub($hub->slug);
             if (! $offering) {
                 throw ValidationException::withMessages([
-                    'consultation_service_id' => ['Select a consultation type that belongs to the selected category.'],
+                    'consultation_service_id' => ['Select a specialization that belongs to your area of expertise.'],
                 ]);
             }
 
@@ -405,7 +405,7 @@ class ProfessionalRegistrationService
 
         if (! $belongs) {
             throw ValidationException::withMessages([
-                'consultation_service_id' => ['Select a consultation type that belongs to the selected category.'],
+                'consultation_service_id' => ['Select a specialization that belongs to your area of expertise.'],
             ]);
         }
 

@@ -857,7 +857,7 @@ class HomeController extends Controller
             }
 
             $expectedSessions = max(1, (int) $rate->num_sessions);
-            $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($rate->session_type);
+            $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSessionRate($rate);
             $uniqueDates = [];
             foreach ($bookingData as $entry) {
                 $uniqueDates[$entry['date']] = true;

@@ -8,30 +8,150 @@ use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 /**
- * Canonical YuktiOne customer session plans.
- * Session counts and validity are fixed here; professionals set the package price.
+ * Canonical YuktiOne session plan catalogue (validity + plan metadata).
+ * Package price and session count come from the saved rate row (except fixed 1-session plans).
  */
 final class YuktiOneSessionPlans
 {
+    public const FREE_HAND = 'Free Hand';
+
     public const ONE_TIME = 'One Time';
+
+    public const WEEKLY = 'Weekly';
 
     public const MONTHLY = 'Monthly';
 
     public const QUARTERLY = 'Quarterly';
 
+    public const YEARLY = 'Yearly';
+
     public const SIX_MONTHS = '6 Months';
 
+  /** Maximum sessions pros may set on custom-count plans. */
+    public const MAX_CUSTOM_SESSIONS = 500;
+
     /**
-     * @return list<array{code: string, name: string, sessions: int, validity_label: ?string, validity_days: ?int, validity_months: ?int}>
+     * Plans available when creating new rates (excludes retired 6 Months).
+     *
+     * @return list<array{code: string, name: string, fixed_sessions: bool, sessions: ?int, editable_sessions: bool, price_locked_zero: bool, validity_label: ?string, validity_days: ?int, validity_months: ?int, creatable: bool}>
      */
-    public static function all(): array
+    public static function creatable(): array
+    {
+        return array_values(array_filter(self::definitions(), fn (array $plan) => ($plan['creatable'] ?? false) === true));
+    }
+
+    /**
+     * Full catalogue including legacy 6 Months (read + historical writes).
+     *
+     * @return list<array{code: string, name: string, fixed_sessions: bool, sessions: ?int, editable_sessions: bool, price_locked_zero: bool, validity_label: ?string, validity_days: ?int, validity_months: ?int, creatable: bool}>
+     */
+    public static function definitions(): array
     {
         return [
-            ['code' => 'one_time', 'name' => self::ONE_TIME, 'sessions' => 1, 'validity_label' => null, 'validity_days' => null, 'validity_months' => null],
-            ['code' => 'monthly', 'name' => self::MONTHLY, 'sessions' => 4, 'validity_label' => '45 days', 'validity_days' => 45, 'validity_months' => null],
-            ['code' => 'quarterly', 'name' => self::QUARTERLY, 'sessions' => 12, 'validity_label' => '4 months', 'validity_days' => null, 'validity_months' => 4],
-            ['code' => 'six_months', 'name' => self::SIX_MONTHS, 'sessions' => 24, 'validity_label' => '7 months', 'validity_days' => null, 'validity_months' => 7],
+            [
+                'code' => 'free_hand',
+                'name' => self::FREE_HAND,
+                'fixed_sessions' => true,
+                'sessions' => 1,
+                'editable_sessions' => false,
+                'price_locked_zero' => true,
+                'validity_label' => null,
+                'validity_days' => null,
+                'validity_months' => null,
+                'creatable' => true,
+            ],
+            [
+                'code' => 'one_time',
+                'name' => self::ONE_TIME,
+                'fixed_sessions' => true,
+                'sessions' => 1,
+                'editable_sessions' => false,
+                'price_locked_zero' => false,
+                'validity_label' => null,
+                'validity_days' => null,
+                'validity_months' => null,
+                'creatable' => true,
+            ],
+            [
+                'code' => 'weekly',
+                'name' => self::WEEKLY,
+                'fixed_sessions' => false,
+                'sessions' => null,
+                'editable_sessions' => true,
+                'price_locked_zero' => false,
+                'validity_label' => '7 days',
+                'validity_days' => 7,
+                'validity_months' => null,
+                'creatable' => true,
+            ],
+            [
+                'code' => 'monthly',
+                'name' => self::MONTHLY,
+                'fixed_sessions' => false,
+                'sessions' => null,
+                'editable_sessions' => true,
+                'price_locked_zero' => false,
+                'validity_label' => '30 days',
+                'validity_days' => 30,
+                'validity_months' => null,
+                'creatable' => true,
+            ],
+            [
+                'code' => 'quarterly',
+                'name' => self::QUARTERLY,
+                'fixed_sessions' => false,
+                'sessions' => null,
+                'editable_sessions' => true,
+                'price_locked_zero' => false,
+                'validity_label' => '3 months',
+                'validity_days' => null,
+                'validity_months' => 3,
+                'creatable' => true,
+            ],
+            [
+                'code' => 'yearly',
+                'name' => self::YEARLY,
+                'fixed_sessions' => false,
+                'sessions' => null,
+                'editable_sessions' => true,
+                'price_locked_zero' => false,
+                'validity_label' => '12 months',
+                'validity_days' => null,
+                'validity_months' => 12,
+                'creatable' => true,
+            ],
+            [
+                'code' => 'six_months',
+                'name' => self::SIX_MONTHS,
+                'fixed_sessions' => true,
+                'sessions' => 24,
+                'editable_sessions' => false,
+                'price_locked_zero' => false,
+                'validity_label' => '7 months',
+                'validity_days' => null,
+                'validity_months' => 7,
+                'creatable' => false,
+            ],
         ];
+    }
+
+    /** @deprecated Use creatable() for new-rate UI; all() kept for API compatibility. */
+    public static function all(): array
+    {
+        return array_map(function (array $plan) {
+            return [
+                'code' => $plan['code'],
+                'name' => $plan['name'],
+                'sessions' => $plan['fixed_sessions'] ? (int) $plan['sessions'] : null,
+                'fixed_sessions' => $plan['fixed_sessions'],
+                'editable_sessions' => $plan['editable_sessions'],
+                'price_locked_zero' => $plan['price_locked_zero'],
+                'validity_label' => $plan['validity_label'],
+                'validity_days' => $plan['validity_days'],
+                'validity_months' => $plan['validity_months'],
+                'creatable' => $plan['creatable'],
+            ];
+        }, self::creatable());
     }
 
     /**
@@ -39,13 +159,13 @@ final class YuktiOneSessionPlans
      */
     public static function names(): array
     {
-        return array_column(self::all(), 'name');
+        return array_column(self::definitions(), 'name');
     }
 
     public static function find(?string $name): ?array
     {
         $needle = strtolower(trim((string) $name));
-        foreach (self::all() as $plan) {
+        foreach (self::definitions() as $plan) {
             if (strtolower($plan['name']) === $needle) {
                 return $plan;
             }
@@ -59,14 +179,32 @@ final class YuktiOneSessionPlans
         return self::find($name) !== null;
     }
 
-    public static function sessionsFor(string $name): int
+    public static function isCreatable(?string $name): bool
     {
         $plan = self::find($name);
-        if (! $plan) {
-            throw new InvalidArgumentException('Unknown YuktiOne session plan.');
+
+        return $plan !== null && ($plan['creatable'] ?? false);
+    }
+
+    public static function isFreeHand(?string $name): bool
+    {
+        return strcasecmp(trim((string) $name), self::FREE_HAND) === 0;
+    }
+
+    public static function isFreeHandRate(Rate $rate): bool
+    {
+        return self::isFreeHand($rate->session_type)
+            || (Schema::hasColumn('rates', 'plan_code') && $rate->plan_code === 'free_hand');
+    }
+
+    public static function skipsFinancialSideEffectsForBooking(\App\Models\Booking $booking): bool
+    {
+        if (in_array(strtolower((string) $booking->plan_type), ['free_hand', 'free hand'], true)) {
+            return true;
         }
 
-        return (int) $plan['sessions'];
+        return (float) ($booking->amount ?? 0) <= 0
+            && str_starts_with((string) ($booking->payment_id ?? ''), 'FREEHAND-');
     }
 
     public static function validityLabel(?string $name): ?string
@@ -74,14 +212,33 @@ final class YuktiOneSessionPlans
         return self::find($name)['validity_label'] ?? null;
     }
 
-    public static function isMultiSession(?string $name): bool
+    public static function isMultiSessionRate(Rate $rate): bool
     {
-        $plan = self::find($name);
+        if (self::isFreeHandRate($rate)) {
+            return false;
+        }
 
-        return $plan !== null && (int) $plan['sessions'] > 1;
+        return (int) $rate->num_sessions > 1;
     }
 
-    public static function validTill(string $name, \Carbon\CarbonInterface $from): ?\Carbon\Carbon
+    /** @deprecated Prefer isMultiSessionRate(Rate). */
+    public static function isMultiSession(?string $name, ?int $numSessions = null): bool
+    {
+        if ($numSessions !== null) {
+            return (int) $numSessions > 1 && ! self::isFreeHand($name);
+        }
+        $plan = self::find($name);
+        if (! $plan || self::isFreeHand($name)) {
+            return false;
+        }
+        if ($plan['fixed_sessions']) {
+            return (int) $plan['sessions'] > 1;
+        }
+
+        return false;
+    }
+
+    public static function validTill(string $name, \Carbon\CarbonInterface $from, ?int $storedSessionCount = null): ?\Carbon\Carbon
     {
         $plan = self::find($name);
         if (! $plan) {
@@ -110,25 +267,34 @@ final class YuktiOneSessionPlans
 
     public static function isCustomerVisible(Rate $rate): bool
     {
-        if (! is_numeric($rate->final_rate) || (float) $rate->final_rate <= 0) {
-            return false;
-        }
-
         if (Schema::hasColumn('rates', 'is_active') && $rate->is_active === false) {
             return false;
         }
 
-        return true;
+        if (self::isFreeHandRate($rate)) {
+            return (float) $rate->final_rate === 0.0 && (int) $rate->num_sessions === 1;
+        }
+
+        return is_numeric($rate->final_rate) && (float) $rate->final_rate > 0;
     }
 
     public static function constrainCustomerVisible(Builder $query): Builder
     {
-        $query->where('final_rate', '>', 0);
         if (Schema::hasColumn('rates', 'is_active')) {
             $query->where(function (Builder $inner) {
                 $inner->where('is_active', true)->orWhereNull('is_active');
             });
         }
+
+        $query->where(function (Builder $inner) {
+            $inner->where('final_rate', '>', 0);
+            $inner->orWhere(function (Builder $free) {
+                $free->where('session_type', self::FREE_HAND)->where('final_rate', 0);
+                if (Schema::hasColumn('rates', 'plan_code')) {
+                    $free->orWhere('plan_code', 'free_hand')->where('final_rate', 0);
+                }
+            });
+        });
 
         return $query;
     }
@@ -140,45 +306,71 @@ final class YuktiOneSessionPlans
     public static function normalizeWrite(array $input, int $professionalId, mixed $subServiceId = null, ?Rate $existing = null, ?float $oneTimeOverride = null): array
     {
         $sessionType = trim((string) ($input['session_type'] ?? $existing?->session_type ?? ''));
-        $canonical = self::find($sessionType);
-        $keepingLegacy = $existing && ! self::isCanonical($existing->session_type) && strcasecmp($sessionType, (string) $existing->session_type) === 0;
+        $plan = self::find($sessionType);
+        $keepingLegacy = $existing
+            && strcasecmp($sessionType, (string) $existing->session_type) === 0
+            && ($plan !== null || ! self::isCreatable($sessionType));
 
-        if (! $canonical && ! $keepingLegacy) {
-            throw new InvalidArgumentException('Choose a YuktiOne plan: One Time, Monthly, Quarterly, or 6 Months.');
+        if ($existing && strcasecmp($sessionType, self::SIX_MONTHS) === 0) {
+            $keepingLegacy = true;
+            $plan = self::find(self::SIX_MONTHS);
         }
 
-        $sessions = $canonical
-            ? (int) $canonical['sessions']
-            : max(1, (int) ($existing?->num_sessions ?: ($input['num_sessions'] ?? 1)));
-
-        $package = null;
-        if (isset($input['final_rate']) && is_numeric($input['final_rate']) && (float) $input['final_rate'] > 0) {
-            $package = round((float) $input['final_rate'], 2);
-        } elseif (isset($input['rate_per_session']) && is_numeric($input['rate_per_session'])) {
-            $package = round(((float) $input['rate_per_session']) * $sessions, 2);
-        } elseif ($existing && is_numeric($existing->final_rate)) {
-            $package = round((float) $existing->final_rate, 2);
+        if (! $plan) {
+            throw new InvalidArgumentException('Choose a valid YuktiOne session plan.');
         }
 
-        if ($package === null || $package < 0) {
-            throw new InvalidArgumentException('Enter a plan price.');
+        if (! ($plan['creatable'] ?? false) && ! $keepingLegacy) {
+            throw new InvalidArgumentException('6 Months is a legacy plan and cannot be created as a new rate.');
         }
 
-        $active = array_key_exists('is_active', $input)
-            ? filter_var($input['is_active'], FILTER_VALIDATE_BOOLEAN)
-            : (bool) ($existing->is_active ?? true);
+        $isFreeHand = self::isFreeHand($plan['name']);
 
-        if ($package <= 0) {
-            $active = false;
+        if ($plan['fixed_sessions']) {
+            $sessions = max(1, (int) $plan['sessions']);
+        } else {
+            $sessions = max(1, (int) ($input['num_sessions'] ?? $existing?->num_sessions ?? 1));
+            if ($sessions > self::MAX_CUSTOM_SESSIONS) {
+                throw new InvalidArgumentException('Session count cannot exceed '.self::MAX_CUSTOM_SESSIONS.'.');
+            }
         }
 
-        $isOneSession = $sessions === 1;
-        if ($isOneSession) {
+        if ($isFreeHand) {
+            $package = 0.0;
+            $sessions = 1;
+            $active = array_key_exists('is_active', $input)
+                ? filter_var($input['is_active'], FILTER_VALIDATE_BOOLEAN)
+                : (bool) ($existing->is_active ?? true);
+        } else {
+            $package = null;
+            if (isset($input['final_rate']) && is_numeric($input['final_rate']) && (float) $input['final_rate'] > 0) {
+                $package = round((float) $input['final_rate'], 2);
+            } elseif (isset($input['rate_per_session']) && is_numeric($input['rate_per_session']) && (float) $input['rate_per_session'] > 0) {
+                $package = round(((float) $input['rate_per_session']) * $sessions, 2);
+            } elseif ($existing && is_numeric($existing->final_rate) && (float) $existing->final_rate > 0) {
+                $package = round((float) $existing->final_rate, 2);
+            }
+
+            if ($package === null || $package <= 0) {
+                throw new InvalidArgumentException('Enter a plan price greater than zero.');
+            }
+
+            $active = array_key_exists('is_active', $input)
+                ? filter_var($input['is_active'], FILTER_VALIDATE_BOOLEAN)
+                : (bool) ($existing->is_active ?? true);
+        }
+
+        if (! $isFreeHand && $sessions === 1 && ! self::isOneTimePlanName($plan['name'])) {
+            // Custom-count plans may use 1 session (single checkout, no prepaid bundle).
+        }
+
+        $isOneSessionPaid = ! $isFreeHand && $sessions === 1;
+        if ($isOneSessionPaid) {
             self::assertOneSessionStillCoversBundles($professionalId, $subServiceId, $package, $active, $existing?->id);
-        } elseif ($package > 0 && $active) {
+        } elseif (! $isFreeHand && $package > 0 && $active && $sessions > 1) {
             $oneTime = $oneTimeOverride ?? self::oneTimeBaseline($professionalId, $subServiceId, $existing?->id);
             if ($oneTime === null) {
-                throw new InvalidArgumentException('Set a One Time or existing single-session price before adding a multi-session plan.');
+                throw new InvalidArgumentException('Set a One Time price before adding a multi-session plan.');
             }
             $cap = round($oneTime * $sessions, 2);
             if ($package - $cap > 0.009) {
@@ -187,13 +379,18 @@ final class YuktiOneSessionPlans
         }
 
         return [
-            'session_type' => $canonical['name'] ?? $sessionType,
+            'session_type' => $plan['name'],
             'num_sessions' => $sessions,
             'rate_per_session' => self::perSessionPrice($package, $sessions),
             'final_rate' => $package,
             'is_active' => $active,
-            'plan_code' => $canonical['code'] ?? null,
+            'plan_code' => $plan['code'] ?? null,
         ];
+    }
+
+    private static function isOneTimePlanName(string $name): bool
+    {
+        return strcasecmp($name, self::ONE_TIME) === 0;
     }
 
     /**
@@ -224,14 +421,20 @@ final class YuktiOneSessionPlans
     public static function present(Rate $rate): array
     {
         $sessions = max(1, (int) $rate->num_sessions);
+        $plan = self::find($rate->session_type);
 
         return [
             'validity_label' => self::validityLabel($rate->session_type),
-            'plan_code' => Schema::hasColumn('rates', 'plan_code') ? $rate->plan_code : null,
+            'plan_code' => Schema::hasColumn('rates', 'plan_code') ? $rate->plan_code : ($plan['code'] ?? null),
             'is_active' => Schema::hasColumn('rates', 'is_active') ? (bool) ($rate->is_active ?? true) : true,
             'customer_visible' => self::isCustomerVisible($rate),
             'rate_per_session' => self::perSessionPrice($rate->final_rate, $sessions),
-            'legacy' => ! self::isCanonical($rate->session_type),
+            'legacy' => $plan && ! ($plan['creatable'] ?? true),
+            'editable_sessions' => (bool) ($plan['editable_sessions'] ?? false),
+            'fixed_sessions' => (bool) ($plan['fixed_sessions'] ?? false),
+            'price_locked_zero' => (bool) ($plan['price_locked_zero'] ?? false),
+            'pay_once' => self::isMultiSessionRate($rate),
+            'free_hand' => self::isFreeHandRate($rate),
         ];
     }
 
@@ -239,7 +442,8 @@ final class YuktiOneSessionPlans
     {
         $query = Rate::query()
             ->where('professional_id', $professionalId)
-            ->where('sub_service_id', $subServiceId);
+            ->where('sub_service_id', $subServiceId)
+            ->where('session_type', '!=', self::FREE_HAND);
         self::constrainCustomerVisible($query);
 
         if ($ignoreRateId) {
@@ -251,7 +455,7 @@ final class YuktiOneSessionPlans
             return (float) $canonical->final_rate;
         }
 
-        $legacy = (clone $query)->where('num_sessions', 1)->orderBy('id')->first();
+        $legacy = (clone $query)->where('num_sessions', 1)->where('final_rate', '>', 0)->orderBy('id')->first();
 
         return $legacy ? (float) $legacy->final_rate : null;
     }
@@ -261,7 +465,8 @@ final class YuktiOneSessionPlans
         $query = Rate::query()
             ->where('professional_id', $professionalId)
             ->where('sub_service_id', $subServiceId)
-            ->where('num_sessions', '>', 1);
+            ->where('num_sessions', '>', 1)
+            ->where('session_type', '!=', self::FREE_HAND);
         self::constrainCustomerVisible($query);
         if ($ignoreRateId) {
             $query->where('id', '!=', $ignoreRateId);
@@ -272,7 +477,7 @@ final class YuktiOneSessionPlans
             return;
         }
         if (! $active || $package <= 0) {
-            throw new InvalidArgumentException('Keep a priced One Time or single-session rate while multi-session plans are active.');
+            throw new InvalidArgumentException('Keep a priced One Time rate while multi-session plans are active.');
         }
 
         foreach ($bundles as $bundle) {
@@ -282,5 +487,19 @@ final class YuktiOneSessionPlans
                 throw new InvalidArgumentException('This one-session price is too low for the existing '.$bundle->session_type.' plan (₹'.number_format((float) $bundle->final_rate, 2).').');
             }
         }
+    }
+
+    /**
+     * @return array{base_amount: float, cgst: float, sgst: float, igst: float, total: float}
+     */
+    public static function zeroCheckoutAmounts(): array
+    {
+        return [
+            'base_amount' => 0.0,
+            'cgst' => 0.0,
+            'sgst' => 0.0,
+            'igst' => 0.0,
+            'total' => 0.0,
+        ];
     }
 }
