@@ -234,7 +234,7 @@ class ProfessionalDashboardController extends Controller
             'status' => 'success',
             'rates' => $rates,
             'session_types' => \App\Support\Catalogue\YuktiOneSessionPlans::names(),
-            'session_plans' => \App\Support\Catalogue\YuktiOneSessionPlans::all(),
+            'session_plans' => \App\Support\Catalogue\YuktiOneSessionPlans::creatable(),
             'services' => $services,
             'can_create' => $services->isNotEmpty(),
             'setup' => $this->setupSlice($professional),

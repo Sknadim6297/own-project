@@ -794,7 +794,7 @@ class AdminBookingController extends Controller
             return back()->with('error', 'This plan is not available for new bookings.');
         }
         $needed = max(1, (int) $selectedRate->num_sessions);
-        $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSession($selectedRate->session_type);
+        $payOnce = \App\Support\Catalogue\YuktiOneSessionPlans::isMultiSessionRate($selectedRate);
         $allowed = $payOnce ? [1, $needed] : [$needed];
         if (! in_array(count($bookingDates), $allowed, true)) {
             return back()->with('error', $payOnce

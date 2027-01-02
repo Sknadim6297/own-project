@@ -11,8 +11,9 @@
     if ($isSubServiceRate && $professionalService && $professionalService->subServices) {
         $currentSubService = $professionalService->subServices->where('id', $rates->sub_service_id)->first();
     }
-    $canonicalPlans = \App\Support\Catalogue\YuktiOneSessionPlans::all();
-    $isLegacyPlan = ! \App\Support\Catalogue\YuktiOneSessionPlans::isCanonical($rates->session_type);
+    $canonicalPlans = \App\Support\Catalogue\YuktiOneSessionPlans::creatable();
+    $isLegacyPlan = \App\Support\Catalogue\YuktiOneSessionPlans::isCanonical($rates->session_type)
+        && ! \App\Support\Catalogue\YuktiOneSessionPlans::isCreatable($rates->session_type);
     $displayPerSession = \App\Support\Catalogue\YuktiOneSessionPlans::perSessionPrice($rates->final_rate, (int) $rates->num_sessions);
     $rateCatalogueLabel = $professionalService
         ? app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessionalService(auth('professional')->user(), $professionalService)
@@ -99,7 +100,7 @@
                                                                 <option value="{{ $rates->session_type }}" selected>{{ $rates->session_type }} (legacy)</option>
                                                             @endif
                                                             @foreach ($canonicalPlans as $plan)
-                                                                <option value="{{ $plan['name'] }}" {{ $rates->session_type == $plan['name'] ? 'selected' : '' }}>{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
+                                                                <option value="{{ $plan['name'] }}" {{ $rates->session_type == $plan['name'] ? 'selected' : '' }}>{{ $plan['name'] }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
                                                             @endforeach
                                                         </select>
                                                     </td>
@@ -153,7 +154,7 @@
                                                                 <option value="{{ $rates->session_type }}" selected>{{ $rates->session_type }} (legacy)</option>
                                                             @endif
                                                             @foreach ($canonicalPlans as $plan)
-                                                                <option value="{{ $plan['name'] }}" {{ $rates->session_type == $plan['name'] ? 'selected' : '' }}>{{ $plan['name'] }} · {{ $plan['sessions'] }} {{ \Illuminate\Support\Str::plural('session', $plan['sessions']) }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
+                                                                <option value="{{ $plan['name'] }}" {{ $rates->session_type == $plan['name'] ? 'selected' : '' }}>{{ $plan['name'] }}{{ $plan['validity_label'] ? ' · '.$plan['validity_label'] : '' }}</option>
                                                             @endforeach
                                                         </select>
                                                     </td>
@@ -275,19 +276,40 @@
             return;
         }
 
-        const planSessions = Object.fromEntries(@json(\App\Support\Catalogue\YuktiOneSessionPlans::all()).map(plan => [plan.name, plan.sessions]));
+        const planByName = Object.fromEntries(@json(\App\Support\Catalogue\YuktiOneSessionPlans::creatable()).map(plan => [plan.name, plan]));
         const calculatePerSession = () => {
             const sessions = parseInt(row.querySelector('.num-sessions').value || 1);
             const planPrice = parseFloat(row.querySelector('.final-rate').value || 0);
             row.querySelector('.rate-per-session').value = sessions > 0 ? (Math.round((planPrice / sessions) * 100) / 100) : 0;
         };
 
-        row.querySelector('.session-type').addEventListener('change', function () {
-            if (planSessions[this.value]) {
-                row.querySelector('.num-sessions').value = planSessions[this.value];
+        const applyPlan = (planName) => {
+            const plan = planByName[planName];
+            const numEl = row.querySelector('.num-sessions');
+            const priceEl = row.querySelector('.final-rate');
+            if (!plan) {
+                return;
+            }
+            if (plan.fixed_sessions) {
+                numEl.value = plan.sessions || 1;
+                numEl.readOnly = true;
+            } else {
+                numEl.readOnly = false;
+            }
+            if (plan.price_locked_zero) {
+                priceEl.value = 0;
+                priceEl.readOnly = true;
+            } else {
+                priceEl.readOnly = false;
             }
             calculatePerSession();
+        };
+
+        row.querySelector('.session-type').addEventListener('change', function () {
+            applyPlan(this.value);
         });
+        applyPlan(row.querySelector('.session-type').value);
+        row.querySelector('.num-sessions').addEventListener('input', calculatePerSession);
         row.querySelector('.final-rate').addEventListener('input', calculatePerSession);
 
         calculatePerSession();

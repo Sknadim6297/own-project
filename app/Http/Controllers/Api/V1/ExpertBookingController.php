@@ -95,6 +95,30 @@ class ExpertBookingController extends Controller
             ], 503);
         }
 
+        if (\App\Support\Catalogue\YuktiOneSessionPlans::isFreeHandRate($rate)) {
+            try {
+                $booking = app(\App\Services\Booking\ConsultationBookingCompleter::class)->completeFreeHand(
+                    $user,
+                    $professional,
+                    $rate,
+                    $picks,
+                    (string) $request->input('phone'),
+                    $summary['service_name'] ?? null,
+                );
+                app(\App\Services\Booking\ConsultationBookingCompleter::class)->afterConfirm($booking);
+
+                return $this->confirmed($booking->fresh('timedates'));
+            } catch (\RuntimeException $exception) {
+                if ($exception->getMessage() === 'slot_conflict') {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'That time was just taken. Please choose another slot.',
+                    ], 409);
+                }
+                throw $exception;
+            }
+        }
+
         $paise = (int) round($summary['amounts']['total'] * 100);
         if (! $summary['payable']) {
             return response()->json([
@@ -760,9 +784,9 @@ class ExpertBookingController extends Controller
             ], $picks),
             'amounts' => $amounts,
             'currency' => 'INR',
-            // Razorpay's smallest order is ₹1.
-            'payable' => $amounts['total'] >= 1,
-        ];
+            'free_hand' => \App\Support\Catalogue\YuktiOneSessionPlans::isFreeHandRate($rate),
+            'payable' => \App\Support\Catalogue\YuktiOneSessionPlans::isFreeHandRate($rate) || $amounts['total'] >= 1,
+        ] + \App\Support\Catalogue\YuktiOneSessionPlans::present($rate);
     }
 
     private function confirmed(Booking $booking): JsonResponse

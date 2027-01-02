@@ -61,7 +61,6 @@
                             <option value="One Time">One Time</option>
                             <option value="Monthly">Monthly</option>
                             <option value="Quarterly">Quarterly</option>
-                            <option value="6 Months">6 Months</option>
                             <option value="Single session">Single session</option>
                             <option value="Free Hand">Free Hand</option>
                         </select>
@@ -228,7 +227,7 @@
                 </div>
                 <div class="summary-card rounded-panel border border-border bg-white p-5 shadow-card">
                     <h4 class="mb-3 flex items-center gap-2 text-base font-semibold text-brand-950"><i class="fas fa-info-circle text-brand-primary" aria-hidden="true"></i> Quick Info</h4>
-                    <p class="text-sm text-text-secondary">Each service can include One Time (1), Monthly (4 / 45 days), Quarterly (12 / 4 months), and 6 Months (24 / 7 months). Existing legacy plans stay listed until you change them.</p>
+                    <p class="text-sm text-text-secondary">Plans include Free Hand (₹0), One Time, Weekly (7 days), Monthly (30 days), Quarterly (3 months), and Yearly (12 months). You choose session counts and package prices on duration plans. Legacy 6 Months rates stay listed until you change them.</p>
                     <p class="mt-2 text-sm text-text-secondary">Use the filters above to quickly find rates for a specific offering.</p>
                 </div>
             </section>

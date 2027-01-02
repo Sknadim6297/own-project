@@ -39,14 +39,14 @@ class SessionPlanPurchaseService
     public function isPayOnceCheckout(?Rate $rate, int $pickCount): bool
     {
         return $rate instanceof Rate
-            && YuktiOneSessionPlans::isMultiSession($rate->session_type)
+            && YuktiOneSessionPlans::isMultiSessionRate($rate)
             && $pickCount === 1;
     }
 
     public function checkoutSlotCount(Rate $rate, int $pickCount): int
     {
         $sessions = max(1, (int) $rate->num_sessions);
-        if (YuktiOneSessionPlans::isMultiSession($rate->session_type) && $pickCount === 1) {
+        if (YuktiOneSessionPlans::isMultiSessionRate($rate) && $pickCount === 1) {
             return 1;
         }
 
@@ -59,7 +59,7 @@ class SessionPlanPurchaseService
     public function checkoutPresentation(?Rate $rate, int $pickCount): array
     {
         $sessions = max(1, (int) ($rate?->num_sessions ?? 1));
-        $payOnce = $this->isPayOnceCheckout($rate, $pickCount);
+        $payOnce = $rate && YuktiOneSessionPlans::isMultiSessionRate($rate) && $this->isPayOnceCheckout($rate, $pickCount);
 
         return [
             'plan_total_sessions' => $sessions,

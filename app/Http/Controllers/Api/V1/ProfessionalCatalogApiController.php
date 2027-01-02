@@ -1091,7 +1091,7 @@ class ProfessionalCatalogApiController extends Controller
             'status' => 'success',
             'message' => 'Rates saved.',
             'rates' => collect($created)->map(fn (Rate $rate) => $this->ratePayload($rate->fresh(['professionalService.service', 'subService'])))->values(),
-            'session_plans' => YuktiOneSessionPlans::all(),
+            'session_plans' => YuktiOneSessionPlans::creatable(),
             'setup' => $this->setupSlice($professional),
             'eligibility' => $this->eligibilitySlice($professional),
         ], 201);

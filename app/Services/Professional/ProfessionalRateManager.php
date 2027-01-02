@@ -18,7 +18,8 @@ use InvalidArgumentException;
 
 class ProfessionalRateManager
 {
-    public const SESSION_TYPES = ['One Time', 'Monthly', 'Quarterly', '6 Months'];
+    /** @deprecated Use YuktiOneSessionPlans::creatable() */
+    public const SESSION_TYPES = [];
 
     public function __construct(
         private readonly ExpertConsultationAccess $access,
@@ -44,8 +45,8 @@ class ProfessionalRateManager
 
         return [
             'rates' => $rates->map(fn (Rate $rate) => $this->present($rate))->values()->all(),
-            'session_types' => self::SESSION_TYPES,
-            'session_plans' => YuktiOneSessionPlans::all(),
+            'session_types' => array_column(YuktiOneSessionPlans::creatable(), 'name'),
+            'session_plans' => YuktiOneSessionPlans::creatable(),
             'services' => $services->map(function (ProfessionalService $service) use ($professional) {
                 $catalog = app(CategoryCatalog::class);
                 $label = $catalog->displayCategoryLabelForProfessionalService($professional, $service);
@@ -134,7 +135,11 @@ class ProfessionalRateManager
         $combinations = [];
         $normalizedRows = [];
         $ordered = collect($validated['rateData'])->sortBy(function (array $rate) {
-            return YuktiOneSessionPlans::find($rate['session_type'] ?? '')['sessions'] ?? 999;
+            $plan = YuktiOneSessionPlans::find($rate['session_type'] ?? '');
+
+            return $plan && ! ($plan['fixed_sessions'] ?? true)
+                ? (int) ($rate['num_sessions'] ?? 999)
+                : ($plan['sessions'] ?? 999);
         })->values();
         foreach ($ordered as $rate) {
             if (! empty($rate['sub_service_id']) && ! in_array((int) $rate['sub_service_id'], $allowedSubServiceIds, true)) {
