@@ -13,6 +13,7 @@ use App\Services\Mobile\ExpertBookingCatalog;
 use App\Support\Catalogue\YuktiOneSessionPlans;
 use App\Support\Experts\ExpertConsultationAccess;
 use App\Support\Experts\ExpertEligibility;
+use App\Support\Experts\ExpertListingSubcategories;
 use App\Support\Explore\CategoryImages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ class ExpertController extends Controller
         $featured = $request->boolean('featured');
 
         $query = Professional::query()
-            ->with(['profile', 'professionalServices.service'])
+            ->with(['profile', 'professionalServices.service', 'professionalServices.subServices'])
             ->withAvg(['reviews as average_rating' => fn ($builder) => $builder->where('is_approved', 1)], 'rating')
             ->withCount(['reviews as review_count' => fn ($builder) => $builder->where('is_approved', 1)])
             ->withMin(['rates as min_rate' => fn ($rate) => YuktiOneSessionPlans::constrainCustomerVisible($rate)], 'final_rate');
@@ -224,10 +225,14 @@ class ExpertController extends Controller
             ->values()
             ->all();
 
+        $subcategories = app(ExpertListingSubcategories::class)->labels($expert);
+
         $payload = [
             'id' => $expert->id,
             'name' => $expert->name,
             'specialization' => $this->plain($profile->specialization),
+            'subcategories' => $subcategories,
+            'chips' => $subcategories,
             'experience' => $experienceLabel,
             'experience_key' => $experienceKey,
             'education' => $this->plain($profile->education) ?: $this->plain($profile->education2),
@@ -260,8 +265,8 @@ class ExpertController extends Controller
                     'duration' => $rate->duration,
                     'features' => is_array($rate->features) ? array_values(array_filter($rate->features, 'is_string')) : [],
                     'validity_label' => YuktiOneSessionPlans::validityLabel($rate->session_type),
-                    'checkout_slots' => YuktiOneSessionPlans::isMultiSession($rate->session_type) ? 1 : (int) $rate->num_sessions,
-                    'pay_once' => YuktiOneSessionPlans::isMultiSession($rate->session_type),
+                    'checkout_slots' => YuktiOneSessionPlans::isMultiSessionRate($rate) ? 1 : (int) $rate->num_sessions,
+                    'pay_once' => YuktiOneSessionPlans::isMultiSessionRate($rate),
                 ])
                 ->values()
                 ->all();
@@ -285,19 +290,7 @@ class ExpertController extends Controller
         $service = app(ExpertConsultationAccess::class)->canonicalProfessionalService($expert);
         $other = ProfessionalOtherInformation::where('professional_id', $expert->id)->first();
 
-        $chips = collect();
-        if ($specialization = $this->plain($profile->specialization)) {
-            $chips = $chips->merge(preg_split('/\s*,\s*/', $specialization));
-        }
-        if ($service && filled($service->tags)) {
-            $chips = $chips->merge(preg_split('/\s*,\s*/', (string) $service->tags));
-        }
-        if ($service) {
-            $chips = $chips->merge($service->subServices->pluck('name'));
-        }
-        if ($other && is_array($other->specializations)) {
-            $chips = $chips->merge($other->specializations);
-        }
+        $chips = collect(app(ExpertListingSubcategories::class)->labels($expert));
 
         $qualifications = collect();
         $education = $other?->education;

@@ -99,23 +99,9 @@
                             $role = trim(strip_tags((string) ($expert->profile?->specialization ?: $category)));
                             $role = \Illuminate\Support\Str::limit($role, 34);
 
-                            $chipSource = collect();
-                            foreach ($expert->professionalServices as $professionalService) {
-                                if (filled($professionalService->tags)) {
-                                    $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', (string) $professionalService->tags));
-                                }
-                                $chipSource = $chipSource->merge($professionalService->subServices->pluck('name'));
-                            }
-                            if (filled($expert->profile?->specialization)) {
-                                $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', (string) $expert->profile->specialization));
-                            }
-                            $chips = $chipSource
-                                ->map(fn ($chip) => trim((string) $chip))
-                                ->filter(fn ($chip) => $chip !== '' && mb_strtolower($chip) !== mb_strtolower($role))
-                                ->unique()
-                                ->values();
-                            $visibleChips = $chips->take(2);
-                            $extraChips = max(0, $chips->count() - $visibleChips->count());
+                            $listingChips = app(\App\Support\Experts\ExpertListingSubcategories::class)->chipSet($expert, $role, 2);
+                            $visibleChips = collect($listingChips['chips']);
+                            $extraChips = (int) $listingChips['extra'];
 
                             $sessionCount = (int) ($talkSessionCounts[$expert->id] ?? 0);
                             $sessionLabel = null;

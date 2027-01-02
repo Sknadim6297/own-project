@@ -1684,32 +1684,20 @@ class ExploreCatalog
     }
 
     /**
-     * Directory card chips: service tags + sub-services + specialization parts,
-     * excluding the primary specialization already shown under the name.
+     * Directory card chips: active catalogue subcategories selected on the canonical consultation link.
      *
      * @return array{chips: list<string>, extra: int}
      */
     private function expertChipSet(Professional $expert, string $role): array
     {
-        $chipSource = collect();
-
-        foreach ($expert->professionalServices as $professionalService) {
-            if (filled($professionalService->tags)) {
-                $chipSource = $chipSource->merge(preg_split('/\s*,\s*/', (string) $professionalService->tags));
-            }
-            $chipSource = $chipSource->merge($professionalService->subServices->pluck('name'));
-        }
-
-        $roleLower = mb_strtolower($role);
-        $chips = $chipSource
-            ->map(fn ($chip) => $this->plain(is_string($chip) ? $chip : null))
-            ->filter(fn ($chip) => $chip !== null && $chip !== '' && mb_strtolower($chip) !== $roleLower)
-            ->unique(fn ($chip) => mb_strtolower($chip))
-            ->values();
+        $set = app(\App\Support\Experts\ExpertListingSubcategories::class)->chipSet($expert, $role, 8);
 
         return [
-            'chips' => $chips->take(8)->all(),
-            'extra' => max(0, $chips->count() - 8),
+            'chips' => array_map(
+                fn (string $chip) => (string) ($this->plain($chip) ?? $chip),
+                $set['chips']
+            ),
+            'extra' => $set['extra'],
         ];
     }
 

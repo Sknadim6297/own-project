@@ -29,7 +29,6 @@ class SubService extends Model
     ];
 
     protected $casts = [
-        'status' => 'integer',
         'display_order' => 'integer',
     ];
 
@@ -84,12 +83,19 @@ class SubService extends Model
 
     public function getStatusTextAttribute(): string
     {
-        return $this->status == 1 ? 'active' : 'inactive';
+        return $this->isActive() ? 'active' : 'inactive';
+    }
+
+    public function isActive(): bool
+    {
+        $status = $this->getRawOriginal('status') ?? $this->status;
+
+        return $status === 1 || $status === '1' || $status === 'active' || $status === true;
     }
 
     public function scopeActive($query)
     {
-        return $query->where('status', 1);
+        return $query->whereIn('status', [1, '1', 'active']);
     }
 
     public function scopeOrdered($query)
