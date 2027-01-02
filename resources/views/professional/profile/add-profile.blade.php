@@ -150,11 +150,18 @@
 
             <div class="sec">
                 <h4>Additional profile details</h4>
+                @php
+                    $catalog = app(\App\Services\CategoryCatalog::class);
+                    $catalogueOffered = $profile->professional
+                        ? $catalog->catalogueServiceOfferedLabel($profile->professional)
+                        : null;
+                @endphp
+                @if(filled($catalogueOffered) && $catalogueOffered !== \App\Services\CategoryCatalog::MAPPING_REQUIRED_LABEL)
+                    <p class="hint" style="margin-bottom:1rem;">
+                        <strong>Catalogue:</strong> {{ $catalogueOffered }}
+                    </p>
+                @endif
                 <div class="row">
-                    <div class="f">
-                        <label for="specialization">Specialization</label>
-                        <input type="text" id="specialization" name="specialization" class="in" value="{{ old('specialization', $profile->specialization) }}">
-                    </div>
                     <div class="f">
                         <label for="startingPrice">Starting Price (e.g., 5000 or 5000-8000)</label>
                         <input type="text" id="startingPrice" name="startingPrice" class="in" value="{{ old('startingPrice', $profile->starting_price) }}" placeholder="Price per session (e.g., 1000, 1000-2000, 1500)">

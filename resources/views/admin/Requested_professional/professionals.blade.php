@@ -109,7 +109,10 @@
                     <td>{{ $professional->name }}</td>
                     <td>{{ $professional->email }}</td>
                     <td class="specialization">
-                        {{ $professional->profile ? ($professional->profile->specialization ?: 'Not specified') : 'Not specified' }}
+                        @php
+                            $offered = app(\App\Support\Admin\AdminProfessionalServiceOffered::class)->summarize($professional);
+                        @endphp
+                        {{ $offered['primary'] ?? 'Not specified' }}
                     </td>
                     <td>
                         @php $life = $professional->displayStatusLabel(); @endphp

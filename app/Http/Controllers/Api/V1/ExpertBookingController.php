@@ -764,7 +764,7 @@ class ExpertBookingController extends Controller
             'professional' => [
                 'id' => $professional->id,
                 'name' => $professional->name,
-                'specialization' => trim(strip_tags((string) ($professional->profile->specialization ?? ''))) ?: null,
+                'specialization' => app(\App\Services\CategoryCatalog::class)->legacyCompatibleSpecializationLabel($professional),
             ],
             'service_name' => $service?->service?->name ?: ($service?->service_name ?: null),
             'rate_id' => $rate->id,

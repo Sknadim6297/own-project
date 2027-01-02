@@ -38,7 +38,6 @@ class ProfessionalRegistrationService
             'phone' => 'required|string|max:20',
             'expert_category_id' => 'required|integer|exists:expert_categories,id',
             'consultation_service_id' => 'required|integer',
-            'display_title' => 'nullable|string|max:255',
             'experience' => 'required|string|in:'.implode(',', ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS),
             'address' => 'required|string|max:500',
             'education' => 'required|string|max:255',
@@ -79,6 +78,7 @@ class ProfessionalRegistrationService
     {
         $request->request->remove('status');
         $request->request->remove('active');
+        $request->request->remove('display_title');
 
         $verifiedEmail = AccountRecovery::normalizeEmail($verifiedEmail);
         $requestEmail = AccountRecovery::normalizeEmail((string) $request->input('email'));
@@ -111,11 +111,7 @@ class ProfessionalRegistrationService
                 (int) $request->expert_category_id,
             );
             $consultationService = $resolved['service'];
-
-            $displayTitle = trim((string) $request->input('display_title', ''));
-            if ($displayTitle === '') {
-                $displayTitle = $resolved['label'] ?: $consultationService->name;
-            }
+            $catalogueLabel = (string) ($resolved['label'] ?? '');
 
             $resolvedCity = ProfessionalRegistrationCatalog::resolveCityFromRequest($request);
             $request->merge(['address' => $resolvedCity]);
@@ -148,7 +144,7 @@ class ProfessionalRegistrationService
                 'name' => $request->first_name.' '.$request->last_name,
                 'phone' => $request->phone,
                 'email' => $verifiedEmail,
-                'specialization' => $displayTitle,
+                'specialization' => $catalogueLabel !== '' ? $catalogueLabel : null,
                 'expert_category_id' => (int) $request->expert_category_id,
                 'consultation_service_id' => $consultationService->id,
                 ...(Schema::hasColumn('profiles', 'catalogue_subcategory_id')
@@ -193,6 +189,8 @@ class ProfessionalRegistrationService
     {
         $request->request->remove('status');
         $request->request->remove('active');
+        $request->request->remove('display_title');
+        $request->request->remove('specialization');
 
         if ($professional->status !== 'rejected') {
             throw ValidationException::withMessages([
@@ -211,8 +209,6 @@ class ProfessionalRegistrationService
             $validationRules = [
                 'name' => 'nullable|string|max:255',
                 'phone' => 'nullable|string|min:6|max:15|regex:/^\d+$/',
-                'specialization' => 'nullable|string|max:255',
-                'display_title' => 'nullable|string|max:255',
                 'expert_category_id' => 'nullable|integer|exists:expert_categories,id',
                 'consultation_service_id' => 'nullable|integer',
                 'experience' => 'nullable|string|in:'.implode(',', ProfessionalRegistrationCatalog::EXPERIENCE_OPTIONS),
@@ -288,9 +284,6 @@ class ProfessionalRegistrationService
                     ?: $profile->consultation_service_id);
                 $resolved = $this->resolveRegistrationConsultation($serviceId, $categoryId);
                 $consultationService = $resolved['service'];
-                if ($request->filled('consultation_service_id') && ($resolved['label'] ?? '') !== '' && ! $request->filled('display_title') && ! $request->filled('specialization')) {
-                    $request->merge(['specialization' => $resolved['label']]);
-                }
             }
 
             $qualificationPath = $request->hasFile('qualification_document')
@@ -331,19 +324,16 @@ class ProfessionalRegistrationService
                 'gst_certificate' => $gstCertificatePath,
             ];
 
-            $displayTitle = trim((string) $request->input('display_title', $request->input('specialization', '')));
-            if ($consultationService) {
+            if ($consultationService && $resolved) {
                 $profileUpdates['expert_category_id'] = (int) ($request->input('expert_category_id') ?: $profile->expert_category_id);
                 $profileUpdates['consultation_service_id'] = $consultationService->id;
                 if (Schema::hasColumn('profiles', 'catalogue_subcategory_id')) {
                     $profileUpdates['catalogue_subcategory_id'] = $resolved['subcategory_id'] ?? null;
                 }
-                if ($displayTitle === '') {
-                    $displayTitle = (string) ($request->input('specialization') ?: $consultationService->name);
+                $catalogueLabel = (string) ($resolved['label'] ?? '');
+                if ($catalogueLabel !== '') {
+                    $profileUpdates['specialization'] = $catalogueLabel;
                 }
-            }
-            if ($displayTitle !== '') {
-                $profileUpdates['specialization'] = $displayTitle;
             }
 
             if ($request->filled('address') || $request->filled('custom_city')) {

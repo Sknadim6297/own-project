@@ -156,7 +156,6 @@ class ProfileController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('professionals', 'email')->ignore($professionalId)],
             'phone' => 'nullable|string|max:30',
-            'specialization' => 'nullable|string|max:255',
             'experience' => 'nullable|string|max:255',
             'languages' => 'nullable|string|max:255',
             'consultation_mode' => 'nullable|string|max:64',
@@ -310,7 +309,6 @@ class ProfileController extends Controller
         $profile->name = $data['name'];
         $profile->email = $data['email'];
         $profile->phone = $data['phone'] ?? null;
-        $profile->specialization = $data['specialization'] ?? null;
         $profile->experience = $data['experience'] ?? null;
         if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'languages')) {
             $profile->languages = $data['languages'] ?? null;

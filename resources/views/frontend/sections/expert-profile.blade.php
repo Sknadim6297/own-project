@@ -33,7 +33,12 @@
         $experience .= str_contains($experience, '-') ? ' years' : ' years of experience';
     }
 
-    $professionalTitle = trim((string) ($services?->service?->name ?? $services?->service_name ?? $profile->specialization ?? ''));
+    $professionalTitle = $profile->professional
+        ? app(\App\Services\CategoryCatalog::class)->displayCategoryLabelForProfessional($profile->professional)
+        : '';
+    if ($professionalTitle === \App\Services\CategoryCatalog::MAPPING_REQUIRED_LABEL) {
+        $professionalTitle = '';
+    }
 
     $mappedSubs = collect(
         $profile->professional

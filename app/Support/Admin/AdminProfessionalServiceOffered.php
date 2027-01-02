@@ -13,7 +13,7 @@ use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Admin list/detail copy for Service Offered — catalogue mapping, not free-text specialization.
+ * Admin list/detail copy for Service Offered — canonical 9×45 catalogue mapping only.
  */
 final class AdminProfessionalServiceOffered
 {
@@ -100,51 +100,46 @@ final class AdminProfessionalServiceOffered
         ]);
 
         $profile = $professional->profile;
-        $registrationTitle = $this->registrationTitle($profile?->specialization);
         $hub = $this->ownedServices->mappedHubCategory($professional);
 
         if (! $hub) {
-            $lines = array_values(array_filter([
-                $registrationTitle !== null ? 'Registered title: '.$registrationTitle : null,
-            ]));
-
             return [
                 'primary' => self::FILTER_MAPPING_REQUIRED,
-                'lines' => $lines,
+                'lines' => [],
                 'filter_value' => self::FILTER_MAPPING_REQUIRED,
                 'mapping_required' => true,
                 'category_label' => null,
-                'registration_title' => $registrationTitle,
+                'registration_title' => null,
                 'published_offering' => null,
                 'subcategories' => [],
             ];
         }
 
-        $link = $this->access->canonicalProfessionalService($professional);
-        $subcategories = $link?->subServices->pluck('name')->map(fn ($n) => trim((string) $n))->filter()->values()->all() ?? [];
         $hubLabel = $this->categoryCatalog->categoryLabelForHub($hub);
+        $subcategories = $this->categoryCatalog->catalogueSubcategoryNamesForProfessional($professional);
+        if ($subcategories === []) {
+            $link = $this->access->canonicalProfessionalService($professional);
+            $subcategories = $link?->subServices->pluck('name')->map(fn ($n) => trim((string) $n))->filter()->values()->all() ?? [];
+        }
 
+        $primary = $this->categoryCatalog->catalogueServiceOfferedLabel($professional);
         $lines = [];
-        if ($subcategories !== []) {
+        if (count($subcategories) > 1) {
             $lines[] = 'Subs: '.implode(', ', array_slice($subcategories, 0, 4));
             if (count($subcategories) > 4) {
                 $lines[] = '+'.(count($subcategories) - 4).' more';
             }
-        } else {
+        } elseif ($subcategories === []) {
             $lines[] = 'Subcategories not selected';
         }
 
-        if ($registrationTitle !== null && strcasecmp($registrationTitle, $hubLabel) !== 0) {
-            $lines[] = 'Display title: '.$registrationTitle;
-        }
-
         return [
-            'primary' => $hubLabel,
+            'primary' => $primary,
             'lines' => $lines,
             'filter_value' => $hubLabel,
             'mapping_required' => false,
             'category_label' => $hubLabel,
-            'registration_title' => $registrationTitle,
+            'registration_title' => null,
             'published_offering' => null,
             'subcategories' => $subcategories,
         ];
@@ -187,25 +182,5 @@ final class AdminProfessionalServiceOffered
         }
 
         return $service;
-    }
-
-    private function registrationTitle(mixed $specialization): ?string
-    {
-        $text = trim((string) ($specialization ?? ''));
-
-        return $text !== '' ? $text : null;
-    }
-
-    private function registrationTitleMatchesHub(string $title, ExpertCategory $hub, ?Service $offering): bool
-    {
-        if (strcasecmp($title, $hub->name) === 0) {
-            return true;
-        }
-
-        if ($offering && strcasecmp($title, (string) $offering->name) === 0) {
-            return true;
-        }
-
-        return false;
     }
 }

@@ -700,7 +700,7 @@
                             <div class="profile-info">
                                 <h2>{{ $displayName }}</h2>
                                 <p class="profile-subtitle">
-                                    {{ $serviceOffered['primary'] ?? ($profile->specialization ?? 'Professional') }}
+                                    {{ $serviceOffered['primary'] ?? 'Professional' }}
                                 </p>
                                 <form id="catalogue-assignment" method="POST" action="{{ route('admin.manage-professional.catalogue-assignment', $professional->id) }}" class="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-left text-sm text-gray-700" style="max-width:520px;">
                                     @csrf

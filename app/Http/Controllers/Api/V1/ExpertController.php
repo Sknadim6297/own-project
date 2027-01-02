@@ -226,11 +226,16 @@ class ExpertController extends Controller
             ->all();
 
         $subcategories = app(ExpertListingSubcategories::class)->labels($expert);
+        $catalog = app(\App\Services\CategoryCatalog::class);
+        $hub = $catalog->resolveCatalogueHubForProfessional($expert);
+        $catalogueLabel = $catalog->legacyCompatibleSpecializationLabel($expert);
 
         $payload = [
             'id' => $expert->id,
             'name' => $expert->name,
-            'specialization' => $this->plain($profile->specialization),
+            'specialization' => $this->plain($catalogueLabel ?? $profile->specialization),
+            'catalogue_category' => $hub ? $catalog->categoryLabelForHub($hub) : null,
+            'catalogue_service_offered' => $catalog->catalogueServiceOfferedLabel($expert),
             'subcategories' => $subcategories,
             'chips' => $subcategories,
             'experience' => $experienceLabel,

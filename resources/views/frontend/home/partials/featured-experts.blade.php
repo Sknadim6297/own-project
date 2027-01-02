@@ -31,19 +31,15 @@
             <div class="yk-featured-experts__grid" id="yk-featured-experts-track" role="region" aria-label="Featured professionals" tabindex="0" data-expert-track>
                 @foreach($featuredExperts as $expert)
                     @php
-                        $expertCategories = $expert->professionalServices
-                            ->map(fn ($professionalService) => $professionalService->service?->name)
-                            ->filter()
-                            ->unique()
-                            ->values();
-                        if ($expertCategories->isEmpty() && filled($expert->profile?->specialization)) {
-                            $expertCategories->push($expert->profile->specialization);
-                        }
-
-                        $specialization = $expert->profile?->specialization;
-                        if (!filled($specialization)) {
-                            $specialization = $expertCategories->implode(' · ');
-                        }
+                        $catalog = app(\App\Services\CategoryCatalog::class);
+                        $offeredLabel = $catalog->catalogueServiceOfferedLabel($expert);
+                        $hubLabel = $catalog->displayCategoryLabelForProfessional($expert);
+                        $expertCategories = collect([$hubLabel])->filter(
+                            fn ($label) => filled($label) && $label !== \App\Services\CategoryCatalog::MAPPING_REQUIRED_LABEL
+                        );
+                        $specialization = $offeredLabel !== \App\Services\CategoryCatalog::MAPPING_REQUIRED_LABEL
+                            ? $offeredLabel
+                            : ($hubLabel !== \App\Services\CategoryCatalog::MAPPING_REQUIRED_LABEL ? $hubLabel : null);
 
                         $displayName = trim($expert->profile?->name ?: $expert->name);
                         $nameParts = collect(preg_split('/\s+/', $displayName))->filter()->take(2);

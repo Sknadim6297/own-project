@@ -141,7 +141,6 @@ class ProfessionalDashboardController extends Controller
 
         $data = $request->validate([
             'phone' => 'nullable|string|max:30',
-            'specialization' => 'nullable|string|max:255',
             'experience' => 'nullable|string|in:0-2,2-4,4-6,6-8,8-10,10+',
             'languages' => 'nullable|string|max:255',
             'consultation_mode' => 'nullable|string|max:64',
@@ -610,12 +609,30 @@ class ProfessionalDashboardController extends Controller
             ? array_values($profile->gallery_array ?? [])
             : [];
 
+        $profile->loadMissing('professional');
+        $catalog = app(\App\Services\CategoryCatalog::class);
+        $professional = $profile->professional;
+        $catalogueLabel = $professional ? $catalog->legacyCompatibleSpecializationLabel($professional) : null;
+        $hub = $professional ? $catalog->resolveCatalogueHubForProfessional($professional) : null;
+        $subcategories = $professional ? $catalog->catalogueSubcategoryNamesForProfessional($professional) : [];
+
         return [
             'id' => $profile->id,
             'name' => $profile->name,
             'phone' => $profile->phone,
             'email' => $profile->email,
-            'specialization' => $profile->specialization,
+            'specialization' => $catalogueLabel ?? $profile->specialization,
+            'display_title' => $catalogueLabel ?? $profile->specialization,
+            'expert_category_id' => $profile->expert_category_id,
+            'catalogue_subcategory_id' => Schema::hasColumn('profiles', 'catalogue_subcategory_id')
+                ? $profile->catalogue_subcategory_id
+                : null,
+            'category_label' => $hub ? $catalog->categoryLabelForHub($hub) : null,
+            'subcategory_label' => $subcategories[0] ?? null,
+            'subcategory_labels' => $subcategories,
+            'catalogue_service_offered' => $professional
+                ? $catalog->catalogueServiceOfferedLabel($professional)
+                : null,
             'experience' => $profile->experience,
             'languages' => Schema::hasColumn('profiles', 'languages') ? $profile->languages : null,
             'consultation_mode' => Schema::hasColumn('profiles', 'consultation_mode') ? $profile->consultation_mode : null,

@@ -89,14 +89,11 @@
                             ->map(fn ($part) => \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($part, 0, 1)))
                             ->implode('');
 
-                            $category = $expert->professionalServices
-                                ->map(fn ($professionalService) => $professionalService->service?->name)
-                                ->filter()
-                                ->unique()
-                                ->first()
-                                ?: $expert->profile?->specialization;
-
-                            $role = trim(strip_tags((string) ($expert->profile?->specialization ?: $category)));
+                            $catalog = app(\App\Services\CategoryCatalog::class);
+                            $role = trim(strip_tags((string) ($catalog->displayCategoryLabelForProfessional($expert) ?: '')));
+                            if ($role === \App\Services\CategoryCatalog::MAPPING_REQUIRED_LABEL) {
+                                $role = '';
+                            }
                             $role = \Illuminate\Support\Str::limit($role, 34);
 
                             $listingChips = app(\App\Support\Experts\ExpertListingSubcategories::class)->chipSet($expert, $role, 2);

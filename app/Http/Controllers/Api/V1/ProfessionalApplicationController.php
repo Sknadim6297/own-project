@@ -73,6 +73,11 @@ class ProfessionalApplicationController extends Controller
         $name = trim((string) ($profile?->name ?: $professional->name));
         $parts = preg_split('/\s+/', $name, 2) ?: [];
 
+        $catalog = app(\App\Services\CategoryCatalog::class);
+        $catalogueLabel = $catalog->legacyCompatibleSpecializationLabel($professional);
+        $hub = $catalog->resolveCatalogueHubForProfessional($professional);
+        $subcategories = $catalog->catalogueSubcategoryNamesForProfessional($professional);
+
         return [
             'application_status' => $professional->status,
             'active' => (bool) $professional->active,
@@ -82,11 +87,15 @@ class ProfessionalApplicationController extends Controller
             'last_name' => $parts[1] ?? '',
             'email' => $professional->email,
             'phone' => $profile?->phone ?: $professional->phone,
-            'specialization' => $profile?->specialization,
-            'display_title' => $profile?->specialization,
+            'specialization' => $catalogueLabel ?? $profile?->specialization,
+            'display_title' => $catalogueLabel ?? $profile?->specialization,
             'expert_category_id' => $profile?->expert_category_id,
             'consultation_service_id' => $profile?->consultation_service_id,
             'catalogue_subcategory_id' => $profile?->catalogue_subcategory_id,
+            'category_label' => $hub ? $catalog->categoryLabelForHub($hub) : null,
+            'subcategory_label' => $subcategories[0] ?? null,
+            'subcategory_labels' => $subcategories,
+            'catalogue_service_offered' => $catalog->catalogueServiceOfferedLabel($professional),
             'experience' => $profile?->experience,
             'address' => $profile?->address,
             'education' => $profile?->education,

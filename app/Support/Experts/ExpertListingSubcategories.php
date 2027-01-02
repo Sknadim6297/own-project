@@ -40,12 +40,17 @@ class ExpertListingSubcategories
         $hubServiceId = (int) $hubService->id;
         $link = $this->consultationAccess->canonicalProfessionalService($professional);
         if (! $link) {
+            $registered = $this->catalog->catalogueSubcategoryForProfile($professional->profile);
+            if ($registered && (int) $registered->service_id === $hubServiceId) {
+                return [trim((string) $registered->name)];
+            }
+
             return [];
         }
 
         $link->loadMissing('subServices');
 
-        return $link->subServices
+        $fromLink = $link->subServices
             ->filter(fn (SubService $sub) => $sub->isActive() && (int) $sub->service_id === $hubServiceId)
             ->sortBy([
                 ['display_order', 'asc'],
@@ -58,6 +63,17 @@ class ExpertListingSubcategories
             ->unique(fn ($name) => mb_strtolower($name))
             ->values()
             ->all();
+
+        if ($fromLink !== []) {
+            return $fromLink;
+        }
+
+        $registered = $this->catalog->catalogueSubcategoryForProfile($professional->profile);
+        if ($registered && (int) $registered->service_id === $hubServiceId) {
+            return [trim((string) $registered->name)];
+        }
+
+        return [];
     }
 
     /**

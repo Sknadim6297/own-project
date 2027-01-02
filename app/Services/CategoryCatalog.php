@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CategoryTool;
 use App\Models\ExpertCategory;
+use App\Models\Profile;
 use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Service;
@@ -878,6 +879,80 @@ class CategoryCatalog
         }
 
         return self::MAPPING_REQUIRED_LABEL;
+    }
+
+    public function catalogueSubcategoryForProfile(?Profile $profile): ?SubService
+    {
+        if (! $profile || ! Schema::hasColumn('profiles', 'catalogue_subcategory_id')) {
+            return null;
+        }
+
+        $id = (int) ($profile->catalogue_subcategory_id ?? 0);
+        if ($id <= 0) {
+            return null;
+        }
+
+        return SubService::query()->active()->find($id);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function catalogueSubcategoryNamesForProfessional(Professional $professional): array
+    {
+        $labels = app(\App\Support\Experts\ExpertListingSubcategories::class)->labels($professional);
+        if ($labels !== []) {
+            return $labels;
+        }
+
+        $sub = $this->catalogueSubcategoryForProfile($professional->profile);
+        if ($sub) {
+            return [(string) $sub->name];
+        }
+
+        return [];
+    }
+
+    public function catalogueServiceOfferedLabel(Professional $professional): string
+    {
+        $professional->loadMissing('profile');
+        $hub = $this->resolveCatalogueHubForProfessional($professional);
+        if (! $hub) {
+            return self::MAPPING_REQUIRED_LABEL;
+        }
+
+        $hubLabel = $this->categoryLabelForHub($hub);
+        $subs = $this->catalogueSubcategoryNamesForProfessional($professional);
+        if (count($subs) === 1) {
+            return $hubLabel.' → '.$subs[0];
+        }
+
+        return $hubLabel;
+    }
+
+    /**
+     * API/listing compatibility: catalogue subcategory or hub label, else stored profile.specialization.
+     */
+    public function legacyCompatibleSpecializationLabel(?Professional $professional): ?string
+    {
+        if (! $professional) {
+            return null;
+        }
+
+        $professional->loadMissing('profile');
+        $subs = $this->catalogueSubcategoryNamesForProfessional($professional);
+        if ($subs !== []) {
+            return $subs[0];
+        }
+
+        $hub = $this->resolveCatalogueHubForProfessional($professional);
+        if ($hub) {
+            return $this->categoryLabelForHub($hub);
+        }
+
+        $legacy = trim((string) ($professional->profile?->specialization ?? ''));
+
+        return $legacy !== '' ? $legacy : null;
     }
 
     /**

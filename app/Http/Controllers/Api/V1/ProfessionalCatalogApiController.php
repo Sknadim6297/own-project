@@ -959,9 +959,17 @@ class ProfessionalCatalogApiController extends Controller
         $catalog = app(CategoryCatalog::class);
         $hubLabel = $catalog->categoryLabelForHub($mappedHub);
 
+        $catalogueLabel = $catalog->legacyCompatibleSpecializationLabel($professional);
+        $subcategories = $catalog->catalogueSubcategoryNamesForProfessional($professional);
+
         return response()->json([
             'status' => 'success',
-            'specialization' => $profile?->specialization,
+            'specialization' => $catalogueLabel ?? $profile?->specialization,
+            'display_title' => $catalogueLabel ?? $profile?->specialization,
+            'catalogue_subcategory_id' => $profile?->catalogue_subcategory_id,
+            'subcategory_label' => $subcategories[0] ?? null,
+            'subcategory_labels' => $subcategories,
+            'catalogue_service_offered' => $catalog->catalogueServiceOfferedLabel($professional),
             'expert_category_id' => $mappedHub?->id,
             'consultation_service_id' => $profile?->consultation_service_id,
             'matching_service_id' => $matchingServiceId,
