@@ -245,17 +245,19 @@ class ToolsCatalog
      */
     public function hubCategoryCounts(): array
     {
-        $discovery = app(CategoryCatalog::class)->discoveryCategoryMap();
-        $counts = array_fill_keys(array_keys($discovery !== [] ? $discovery : ExploreCatalog::CATEGORIES), 0);
+        return \Illuminate\Support\Facades\Cache::remember('yuktione.tools.hub-counts', 300, function () {
+            $discovery = app(CategoryCatalog::class)->discoveryCategoryMap();
+            $counts = array_fill_keys(array_keys($discovery !== [] ? $discovery : ExploreCatalog::CATEGORIES), 0);
 
-        foreach ($this->published() as $card) {
-            $hub = $card['hub_category'] ?? $card['category'] ?? null;
-            if (is_string($hub) && array_key_exists($hub, $counts)) {
-                $counts[$hub]++;
+            foreach ($this->published() as $card) {
+                $hub = $card['hub_category'] ?? $card['category'] ?? null;
+                if (is_string($hub) && array_key_exists($hub, $counts)) {
+                    $counts[$hub]++;
+                }
             }
-        }
 
-        return $counts;
+            return $counts;
+        });
     }
 
     private function filters(Request $request): array

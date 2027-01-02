@@ -7,7 +7,6 @@ use App\Models\Professional;
 use App\Models\ProfessionalService;
 use App\Models\Service;
 use App\Models\SubService;
-use App\Support\Catalogue\YuktiOneCatalogueProfessionalMapping;
 use App\Support\Catalogue\YuktiOneServiceCatalogue;
 use App\Support\Experts\ExpertConsultationCatalogue;
 use Illuminate\Support\Facades\DB;
@@ -92,70 +91,56 @@ class YuktiOneCatalogueSync
             }
         }
 
-        $mapping = $this->planProfessionalMapping();
+        $professionals = $this->planProfessionalAssignments();
 
         return [
             'hubs' => $hubActions,
             'subcategories' => $subActions,
             'legacy_hubs' => $retire,
-            'professionals' => $mapping,
+            'professionals' => $professionals,
         ];
     }
 
     /**
-     * @return array{mapped: list<array<string, mixed>>, unmapped: list<array<string, mixed>>}
+     * @return array{assignable: list<array<string, mixed>>, unassigned: list<array<string, mixed>>}
      */
-    public function planProfessionalMapping(): array
+    public function planProfessionalAssignments(): array
     {
         if (! Schema::hasTable('professionals')) {
-            return ['mapped' => [], 'unmapped' => []];
+            return ['assignable' => [], 'unassigned' => []];
         }
 
-        $mapped = [];
-        $unmapped = [];
+        $assigner = app(CatalogueProfessionalAssigner::class);
+        $assignable = [];
+        $unassigned = [];
         Professional::query()
             ->with(['profile', 'professionalServices.service', 'professionalServices.subServices'])
+            ->where('status', 'accepted')
             ->orderBy('id')
-            ->chunk(100, function ($chunk) use (&$mapped, &$unmapped) {
+            ->chunk(100, function ($chunk) use (&$assignable, &$unassigned, $assigner) {
                 foreach ($chunk as $professional) {
-                    $audit = app(ProfessionalCatalogueMappingService::class)->auditProfessional($professional);
-                    if (($audit['status'] ?? '') === 'mapped' && ($audit['mapping_locked'] ?? false)) {
-                        $mapped[] = [
-                            'professional_id' => $professional->id,
-                            'rule' => 'locked_manual',
-                            'target_category_slug' => $audit['before']['category_slug'],
-                            'target_sub_slugs' => $audit['before']['subcategory_slugs'] ?? [],
-                            'manual_review' => false,
-                            'skipped' => true,
-                        ];
-
+                    if ($professional->profile?->expert_category_id) {
                         continue;
                     }
-                    if (($audit['after']['category_slug'] ?? null) === null || ($audit['manual_review'] ?? false)) {
-                        $unmapped[] = [
+                    $offeringKey = app(ExpertConsultationCatalogue::class);
+                    $ps = $professional->professionalServices->first();
+                    $key = $ps?->service
+                        ? ($offeringKey->classifyService($ps->service)['key'] ?? null)
+                        : $offeringKey->offeringKeyForSpecialization((string) $professional->profile?->specialization);
+                    $hub = $offeringKey->catalogueHubSlugForOfferingKey($key);
+                    if ($hub) {
+                        $assignable[] = ['professional_id' => $professional->id, 'name' => $professional->name, 'hub_slug' => $hub];
+                    } else {
+                        $unassigned[] = [
                             'professional_id' => $professional->id,
                             'name' => $professional->name,
                             'specialization' => $professional->profile?->specialization,
-                            'service' => $professional->professionalServices->first()?->service_name,
-                            'reason' => $audit['reason'] ?? null,
-                            'manual_review' => (bool) ($audit['manual_review'] ?? true),
                         ];
-
-                        continue;
                     }
-                    $mapped[] = [
-                        'professional_id' => $professional->id,
-                        'rule' => $audit['reason'],
-                        'target_category_slug' => $audit['after']['category_slug'],
-                        'target_sub_slugs' => $audit['after']['subcategory_slugs'] ?? [],
-                        'manual_review' => false,
-                        'before' => $audit['before'],
-                        'after' => $audit['after'],
-                    ];
                 }
             });
 
-        return ['mapped' => $mapped, 'unmapped' => $unmapped];
+        return ['assignable' => $assignable, 'unassigned' => $unassigned];
     }
 
     public function apply(bool $mapProfessionals = true): array
@@ -325,102 +310,9 @@ class YuktiOneCatalogueSync
      */
     private function applyProfessionalMapping(): array
     {
-        $plan = $this->planProfessionalMapping();
-        $details = [];
-        $expertIdsBySlug = Schema::hasTable('expert_categories')
-            ? ExpertCategory::query()->whereIn('slug', collect(YuktiOneServiceCatalogue::categories())->pluck('slug'))->pluck('id', 'slug')
-            : collect();
-        $subsBySlug = SubService::query()->pluck('id', 'slug');
-
-        foreach ($plan['mapped'] as $item) {
-            $professional = Professional::query()->with('profile', 'professionalServices')->find($item['professional_id']);
-            if (! $professional) {
-                continue;
-            }
-            if (Schema::hasColumn('profiles', 'catalogue_mapping_locked') && $professional->profile?->catalogue_mapping_locked) {
-                continue;
-            }
-            if (! empty($item['manual_review'])) {
-                continue;
-            }
-            $categorySlug = $item['target_category_slug'];
-            if ($professional->profile && $expertIdsBySlug->has($categorySlug)) {
-                $professional->profile->expert_category_id = $expertIdsBySlug[$categorySlug];
-                $professional->profile->save();
-            }
-            $ps = $professional->professionalServices->first();
-            if ($ps && $item['target_sub_slugs'] !== []) {
-                $ids = collect($item['target_sub_slugs'])->map(fn ($s) => $subsBySlug[$s] ?? null)->filter()->values()->all();
-                if ($ids !== []) {
-                    $ps->subServices()->syncWithoutDetaching($ids);
-                }
-            }
-            $details[] = $item;
-        }
-
-        return [
-            'mapped' => count($plan['mapped']),
-            'unmapped' => count($plan['unmapped']),
-            'unmapped_rows' => $plan['unmapped'],
-            'details' => $details,
+        return app(CatalogueProfessionalAssigner::class)->migrate(true) + [
+            'plan' => $this->planProfessionalAssignments(),
         ];
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $rules
-     * @return array<string, mixed>|null
-     */
-    private function matchProfessionalRule(Professional $professional, array $rules): ?array
-    {
-        $ps = $professional->professionalServices->first();
-        $service = $ps?->service;
-        $class = $service ? $this->consultationCatalogue->classifyService($service) : ['key' => null];
-        $offeringKey = $class['key'] ?? null;
-        $serviceSlug = Str::lower((string) ($service?->slug ?? ''));
-        $serviceName = Str::lower((string) ($ps?->service_name ?? ''));
-        $spec = Str::lower((string) ($professional->profile?->specialization ?? ''));
-        $subSlugs = $ps?->subServices->pluck('slug')->map(fn ($s) => Str::lower((string) $s))->all() ?? [];
-
-        foreach ($rules as $rule) {
-            if ($this->ruleMatches($rule, $offeringKey, $serviceSlug, $serviceName, $spec, $subSlugs)) {
-                return $rule;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param  array<string, mixed>  $rule
-     * @param  list<string>  $subSlugs
-     */
-    private function ruleMatches(array $rule, ?string $offeringKey, string $serviceSlug, string $serviceName, string $spec, array $subSlugs): bool
-    {
-        if (! empty($rule['offering_keys']) && $offeringKey && in_array($offeringKey, $rule['offering_keys'], true)) {
-            return true;
-        }
-        foreach ($rule['service_slugs'] ?? [] as $needle) {
-            if ($serviceSlug === Str::lower($needle)) {
-                return true;
-            }
-        }
-        foreach ($rule['service_names'] ?? [] as $needle) {
-            if ($serviceName !== '' && str_contains($serviceName, Str::lower($needle))) {
-                return true;
-            }
-        }
-        foreach ($rule['specialization_needles'] ?? [] as $needle) {
-            if ($spec !== '' && str_contains($spec, Str::lower($needle))) {
-                return true;
-            }
-        }
-        foreach ($rule['old_sub_slugs'] ?? [] as $needle) {
-            if (in_array(Str::lower($needle), $subSlugs, true)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

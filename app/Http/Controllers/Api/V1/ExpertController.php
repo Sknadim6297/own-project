@@ -32,6 +32,16 @@ class ExpertController extends Controller
         $specialty = trim(strip_tags((string) $request->query('specialty', '')));
         $category = trim((string) $request->query('category', ''));
         $specialization = trim((string) $request->query('specialization', ''));
+        $subService = trim((string) $request->query('sub_service', ''));
+        if ($subService === '') {
+            $subService = trim((string) $request->query('sub', ''));
+        }
+        if ($subService !== '' && ! preg_match('/^[a-z0-9-]{1,160}$/', $subService)) {
+            $subService = '';
+        }
+        if ($subService !== '') {
+            $specialization = '';
+        }
         $limit = min(50, max(1, (int) $request->query('limit', 24)));
         $page = max(1, (int) $request->query('page', 1));
         $featured = $request->boolean('featured');
@@ -63,10 +73,29 @@ class ExpertController extends Controller
             });
         }
 
-        if ($specialization !== '') {
+        $categoryFilter = app(\App\Services\Catalogue\CategoryProfessionalFilter::class);
+
+        if ($category !== '') {
+            $categoryFilter->applyCategory($query, $category);
+        }
+
+        if ($subService !== '') {
+            $hubForSub = $category !== ''
+                ? $category
+                : (string) (\App\Models\Service::query()
+                    ->whereKey(
+                        \App\Models\SubService::query()->where('slug', $subService)->value('service_id')
+                    )->value('slug') ?? '');
+            if ($hubForSub === '') {
+                $query->whereRaw('1 = 0');
+            } else {
+                if ($category === '') {
+                    $categoryFilter->applyCategory($query, $hubForSub);
+                }
+                $categoryFilter->applySubcategory($query, $hubForSub, $subService);
+            }
+        } elseif ($specialization !== '') {
             $catalog->constrainExpertsToSpecialization($query, $specialization);
-        } elseif ($category !== '') {
-            $catalog->constrainExpertsToCategory($query, $category);
         }
 
         $meta = null;

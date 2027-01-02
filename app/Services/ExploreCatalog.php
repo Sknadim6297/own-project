@@ -220,8 +220,15 @@ class ExploreCatalog
         }
 
         $subService = (string) $request->query('sub_service', '');
-        if (!preg_match('/^[a-z0-9-]{1,160}$/', $subService)) {
+        if ($subService === '') {
+            $subService = (string) $request->query('sub', '');
+        }
+        if (! preg_match('/^[a-z0-9-]{1,160}$/', $subService)) {
             $subService = '';
+        }
+        if ($subService !== '') {
+            // Subcategory chips replace specialization within this category.
+            $specialization = '';
         }
 
         $experience = (string) $request->query('experience', '');
@@ -379,7 +386,7 @@ class ExploreCatalog
         return [
             'id' => $expert->id,
             'kind' => 'expert',
-            'booking_block_reason' => app(ExpertEligibility::class)->bookingBlockReason($expert),
+            'booking_block_reason' => null,
             'kicker' => 'Expert',
             'title' => $expert->name,
             'subtitle' => $categoryLabel,
@@ -472,6 +479,54 @@ class ExploreCatalog
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $filters  Same shape as browse() filters
+     */
+    public function countExpertsForFilters(array $filters): int
+    {
+        return $this->expertIdQuery($filters)->count();
+    }
+
+    /**
+     * Category hub expert tab — one ranked query + card hydration (no multi-page browse loop).
+     *
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    public function expertCardsForCategoryHub(string $hubSlug, ?string $subSlug = null, int $limit = 120): \Illuminate\Support\Collection
+    {
+        $filters = [
+            'q' => '',
+            'type' => 'experts',
+            'types' => ['experts'],
+            'category' => $hubSlug,
+            'specialization' => '',
+            'service' => '',
+            'sub_service' => $subSlug ?? '',
+            'experience' => '',
+            'price' => [],
+            'rating' => [],
+            'availability' => [],
+            'sort' => 'relevant',
+            'view' => 'grid',
+        ];
+
+        $ranked = $this->expertRankQuery($filters)
+            ->orderByDesc('relevance')
+            ->orderByDesc('sort_at')
+            ->orderBy('item_id')
+            ->limit($limit);
+
+        $rows = $ranked->get();
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+
+        $items = new Paginator($rows, $rows->count(), max($rows->count(), 1), 1);
+        $cards = $this->cards($items);
+
+        return $cards->filter(fn ($card) => ($card['kind'] ?? null) === 'expert')->values();
+    }
+
     private function expertIdQuery(array $filters): Builder
     {
         $query = Professional::query();
@@ -518,16 +573,21 @@ class ExploreCatalog
         }
 
         if ($filters['sub_service'] !== '') {
-            $name = str_replace('-', ' ', $filters['sub_service']);
-            $subService = SubService::query()->where('slug', $filters['sub_service'])->first()
-                ?: SubService::query()->where('name', 'like', $this->like($name))->first();
-            if ($subService) {
-                $subServiceId = $subService->id;
-                $subServiceName = strtolower($subService->name);
-                $query->where(function (Builder $inner) use ($subServiceId, $subServiceName) {
-                    $inner->whereHas('professionalServices.subServices', fn (Builder $sub) => $sub->where('sub_services.id', $subServiceId))
-                        ->orWhereHas('professionalServices', fn (Builder $service) => $service->where('tags', 'like', $this->like($subServiceName)));
-                });
+            $filter = app(\App\Services\Catalogue\CategoryProfessionalFilter::class);
+            $hubSlug = $filters['category'];
+            if ($hubSlug === '') {
+                $sub = SubService::query()->where('slug', $filters['sub_service'])->first();
+                if ($sub) {
+                    $hubSlug = (string) (Service::query()->whereKey($sub->service_id)->value('slug') ?? '');
+                    if ($hubSlug !== '') {
+                        $filter->applyCategory($query, $hubSlug);
+                    }
+                }
+            }
+            if ($hubSlug === '') {
+                $query->whereRaw('1 = 0');
+            } else {
+                $filter->applySubcategory($query, $hubSlug, $filters['sub_service']);
             }
         }
 
@@ -987,32 +1047,13 @@ class ExploreCatalog
         $registry = app(ExpertCategoryRegistry::class);
         $normalized = $registry->normalizeSlug($categoryKey) ?: $categoryKey;
 
-        // Prefer explicit expert_category → bookable service relationships.
-        if ($registry->available() && Schema::hasColumn('services', 'expert_category_id')) {
+        if ($registry->available() && Schema::hasColumn('profiles', 'expert_category_id')) {
             $registry->constrainProfessionalsToCategory($query, $normalized);
 
             return;
         }
 
-        // Legacy fallback (pre-migrate / tests without expert_categories rows).
-        $definitions = $this->categoryDefinitions();
-        if (! array_key_exists($normalized, $definitions) && ! array_key_exists($normalized, self::CATEGORIES)) {
-            $query->whereRaw('1 = 0');
-
-            return;
-        }
-
-        $serviceIds = $this->serviceIdsMappedToCategory($normalized);
-        if ($serviceIds === []) {
-            $query->whereRaw('1 = 0');
-
-            return;
-        }
-
-        $query->whereHas(
-            'professionalServices',
-            fn (Builder $service) => $service->whereIn('service_id', $serviceIds)
-        );
+        $query->whereRaw('1 = 0');
     }
 
     /**

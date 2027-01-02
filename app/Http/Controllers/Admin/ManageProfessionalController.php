@@ -20,7 +20,11 @@ use App\Support\Catalogue\YuktiOneSessionPlans;
 use App\Services\Professional\ProfessionalApplicationPendingReviewNotifier;
 use App\Support\Professional\ProfessionalLifecycle;
 use Illuminate\Support\Facades\Auth;
+use App\Models\ExpertCategory;
+use App\Services\Catalogue\CatalogueMaster;
+use App\Services\CategoryCatalog;
 use App\Services\ExploreCatalog;
+use App\Services\Professional\ProfessionalCatalogueAssignment;
 use App\Support\Admin\AdminProfessionalServiceOffered;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
@@ -404,6 +408,25 @@ class ManageProfessionalController extends Controller
             'professionalServices.subServices',
         ]));
 
+        $categoryCatalog = app(CategoryCatalog::class);
+        $mappedHub = $categoryCatalog->resolveCatalogueHubForProfessional($professional->loadMissing('profile'));
+        $catalogueHubs = ExpertCategory::query()
+            ->active()
+            ->whereIn('slug', app(CatalogueMaster::class)->hubSlugs())
+            ->orderBy('display_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']);
+        $catalogueSubs = $mappedHub ? $categoryCatalog->catalogueSubcategoriesForSlug($mappedHub->slug) : [];
+        $consultationOfferings = $mappedHub
+            ? $categoryCatalog->bookableConsultationOfferingsForHub($mappedHub->slug)
+            : [];
+        $linkedSubIds = $professional->professionalServices
+            ->flatMap(fn (ProfessionalService $ps) => $ps->subServices->pluck('id'))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
         $admin = Auth::guard('admin')->user();
         if ($admin) {
             app(ProfessionalApplicationPendingReviewNotifier::class)
@@ -418,7 +441,39 @@ class ManageProfessionalController extends Controller
             'rates',
             'profileDisplayStartingPrices',
             'serviceOffered',
+            'categoryCatalog',
+            'mappedHub',
+            'catalogueHubs',
+            'catalogueSubs',
+            'consultationOfferings',
+            'linkedSubIds',
         ));
+    }
+
+    public function updateCatalogueAssignment(Request $request, string $id, ProfessionalCatalogueAssignment $assignment)
+    {
+        $request->validate([
+            'expert_category_id' => 'required|integer|exists:expert_categories,id',
+            'consultation_service_id' => 'required|integer|exists:services,id',
+            'catalogue_sub_ids' => 'nullable|array',
+            'catalogue_sub_ids.*' => 'integer|exists:sub_services,id',
+        ]);
+
+        $professional = Professional::with('profile')->findOrFail($id);
+
+        try {
+            $assignment->apply(
+                $professional,
+                (int) $request->expert_category_id,
+                (int) $request->consultation_service_id,
+                array_map('intval', $request->input('catalogue_sub_ids', [])),
+                true,
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Catalogue category, consultation service and subcategories updated.');
     }
 
     /**
@@ -849,9 +904,13 @@ class ManageProfessionalController extends Controller
         $catalog = app(\App\Services\CategoryCatalog::class);
         $mappedHub = $catalog->resolveCatalogueHubForProfessional($professional);
         $catalogueHubLabel = $catalog->categoryLabelForHub($mappedHub);
-        $bookableOfferingId = $mappedHub
-            ? $catalog->primaryBookableOfferingForHub($mappedHub->slug)?->id
-            : null;
+        $consultationOfferings = $mappedHub
+            ? $catalog->bookableConsultationOfferingsForHub($mappedHub->slug)
+            : [];
+        $bookableOfferingId = ($consultationOfferings[0]->id ?? null) ?: (
+            $mappedHub ? $catalog->primaryBookableOfferingForHub($mappedHub->slug)?->id : null
+        );
+        $catalogueSubs = $mappedHub ? $catalog->catalogueSubcategoriesForSlug($mappedHub->slug) : [];
 
         return view('admin.manage-professional.services', compact(
             'professional',
@@ -859,6 +918,9 @@ class ManageProfessionalController extends Controller
             'mappedHub',
             'catalogueHubLabel',
             'bookableOfferingId',
+            'consultationOfferings',
+            'catalogueSubs',
+            'categoryCatalog',
         ));
     }
 
@@ -957,6 +1019,11 @@ class ManageProfessionalController extends Controller
         $this->syncProfileSpecializationFromService($professional, $service->name, null);
         if ($profile) {
             $profile->expert_category_id = $service->expert_category_id;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'catalogue_mapping_locked')) {
+                $profile->catalogue_mapping_locked = true;
+            } elseif (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'catalogue_assignment_locked')) {
+                $profile->catalogue_assignment_locked = true;
+            }
             $profile->consultation_service_id = $service->id;
             $profile->save();
         }
@@ -1021,6 +1088,11 @@ class ManageProfessionalController extends Controller
         if ($professional->profile) {
             $professional->profile->expert_category_id = $service->expert_category_id;
             $professional->profile->consultation_service_id = $service->id;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'catalogue_mapping_locked')) {
+                $professional->profile->catalogue_mapping_locked = true;
+            } elseif (\Illuminate\Support\Facades\Schema::hasColumn('profiles', 'catalogue_assignment_locked')) {
+                $professional->profile->catalogue_assignment_locked = true;
+            }
             $professional->profile->save();
         }
 

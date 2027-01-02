@@ -13,6 +13,7 @@ use App\Traits\ImageUploadTraits;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class ProfessionalRegistrationService
@@ -142,7 +143,7 @@ class ProfessionalRegistrationService
                 ? $this->uploadImage($request, 'gst_certificate', 'uploads/professionals/documents')
                 : null;
 
-            $profile = Profile::create([
+            $profile = Profile::create(array_filter([
                 'professional_id' => $professional->id,
                 'name' => $request->first_name.' '.$request->last_name,
                 'phone' => $request->phone,
@@ -150,6 +151,11 @@ class ProfessionalRegistrationService
                 'specialization' => $displayTitle,
                 'expert_category_id' => (int) $request->expert_category_id,
                 'consultation_service_id' => $consultationService->id,
+                ...(Schema::hasColumn('profiles', 'catalogue_mapping_locked')
+                    ? ['catalogue_mapping_locked' => true]
+                    : (Schema::hasColumn('profiles', 'catalogue_assignment_locked')
+                        ? ['catalogue_assignment_locked' => true]
+                        : [])),
                 'experience' => $request->experience,
                 'starting_price' => null,
                 'address' => $request->address,
@@ -165,7 +171,7 @@ class ProfessionalRegistrationService
                 'id_proof_document' => $idProofPath,
                 'photo' => $photoPath,
                 'gallery' => $galleryPath ? json_encode($galleryPath) : null,
-            ]);
+            ], fn ($v) => $v !== null));
 
             $this->documents->privatizeProfile($profile);
 

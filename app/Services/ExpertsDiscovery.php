@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Professional;
 use App\Models\Service;
+use App\Services\CategoryCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Schema;
 
@@ -42,7 +43,7 @@ class ExpertsDiscovery
     public function career(): array
     {
         return $this->resolveCategory(
-            'career-business',
+            'career-counselling',
             'Connect with a Career Expert',
             'Browse Career Experts'
         );
@@ -56,7 +57,7 @@ class ExpertsDiscovery
     public function nutrition(): array
     {
         return $this->resolveCategory(
-            'nutrition-fitness',
+            'nutrition-and-diet',
             'Connect with a Nutrition Expert',
             'Browse Nutrition Experts'
         );
@@ -69,16 +70,11 @@ class ExpertsDiscovery
      */
     public function nutritionist(): array
     {
-        $base = $this->resolveCategory(
-            'nutrition-fitness',
+        return $this->resolveCategory(
+            'nutrition-and-diet',
             'Connect with a Nutritionist',
             'Browse Nutrition Experts'
         );
-        $base['label'] = array_key_exists('nutrition-fitness', ExploreCatalog::CATEGORIES)
-            ? 'Connect with a Nutritionist'
-            : $base['label'];
-
-        return $base;
     }
 
     /**
@@ -88,16 +84,11 @@ class ExpertsDiscovery
      */
     public function fitnessTrainer(): array
     {
-        $base = $this->resolveCategory(
-            'nutrition-fitness',
+        return $this->resolveCategory(
+            'physical-fitness',
             'Connect with a Fitness Trainer',
             'Browse Fitness Experts'
         );
-        $base['label'] = array_key_exists('nutrition-fitness', ExploreCatalog::CATEGORIES)
-            ? 'Connect with a Fitness Trainer'
-            : $base['label'];
-
-        return $base;
     }
 
     /**
@@ -119,8 +110,9 @@ class ExpertsDiscovery
     {
         unset($tarotCategoryKey); // retained for signature compatibility only
 
-        $categoryKey = 'astrology-tarot';
-        if (! array_key_exists($categoryKey, ExploreCatalog::CATEGORIES)) {
+        $categoryKey = 'tarot-reading';
+        $catalog = app(CategoryCatalog::class);
+        if (! $catalog->isCatalogueHubSlug($categoryKey)) {
             return [
                 'url' => route('professionals'),
                 'category' => null,
@@ -152,8 +144,8 @@ class ExpertsDiscovery
             'url' => route('professionals', ['category' => $categoryKey]),
             'category' => $categoryKey,
             'service' => null,
-            'resolved_via' => 'astrology_tarot_category',
-            'label' => 'Talk to an Astrology & Tarot Expert',
+            'resolved_via' => 'tarot_reading_category',
+            'label' => 'Talk to a Tarot Expert',
         ];
     }
 
@@ -199,7 +191,9 @@ class ExpertsDiscovery
      */
     private function resolveCategory(string $categoryKey, string $specialistLabel, string $categoryLabel): array
     {
-        if (! array_key_exists($categoryKey, ExploreCatalog::CATEGORIES)) {
+        $catalog = app(CategoryCatalog::class);
+        $canonical = $catalog->publicHubSlug($categoryKey) ?? $categoryKey;
+        if (! $catalog->isCatalogueHubSlug($canonical)) {
             return [
                 'url' => route('professionals'),
                 'category' => null,
@@ -209,8 +203,8 @@ class ExpertsDiscovery
             ];
         }
 
-        $service = $this->resolveServiceForCategory($categoryKey);
-        $query = ['category' => $categoryKey];
+        $service = $this->resolveServiceForCategory($canonical);
+        $query = ['category' => $canonical];
         $resolvedVia = 'category';
 
         if ($service !== null) {
@@ -220,7 +214,7 @@ class ExpertsDiscovery
 
         return [
             'url' => route('professionals', $query),
-            'category' => $categoryKey,
+            'category' => $canonical,
             'service' => $service?->slug,
             'resolved_via' => $resolvedVia,
             'label' => $service !== null ? $specialistLabel : $categoryLabel,

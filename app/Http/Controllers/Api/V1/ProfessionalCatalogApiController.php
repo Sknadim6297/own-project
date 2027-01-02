@@ -967,7 +967,7 @@ class ProfessionalCatalogApiController extends Controller
             'matching_service_id' => $matchingServiceId,
             'can_create' => $canCreate,
             'block_reason' => $context['error'] ?? ($canCreate ? null : 'You can only add one service. Please edit your existing service instead.'),
-            'requires_catalogue_mapping' => (bool) ($context['requiresCatalogueMapping'] ?? false),
+            'requires_catalogue_mapping' => false,
             'mapped_hub' => $mappedHub ? [
                 'id' => $mappedHub->id,
                 'name' => $hubLabel,

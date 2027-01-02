@@ -5,6 +5,7 @@
 @endsection
 
 @section('content')
+@include('professional.partials.profile-setup-progress')
 <div class="requested-create-page mx-auto w-full max-w-7xl px-4 py-8 text-text-primary sm:px-6 lg:px-8">
     <div class="requested-create-shell mx-auto w-full space-y-6">
         <section class="create-hero flex flex-col gap-5 rounded-panel border border-border bg-gradient-to-br from-white to-brand-50 p-6 shadow-card sm:flex-row sm:items-center sm:justify-between">

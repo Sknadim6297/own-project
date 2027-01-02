@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YuktiOne expert profile: redesign</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--m:#a3165c;--md:#7d0f46;--ink:#1d1630;--navy:#22207a;--mut:#6b6478;--line:#e8eaf0;--bg:#f5f7fb;--soft:#fbf0f4;--g:#1f8a4c}
+*{box-sizing:border-box}body{margin:0;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.45}
+button{font:inherit;cursor:pointer}a{color:inherit}
+.rbar{position:sticky;top:0;z-index:40;background:#1d1630;color:#fff;display:flex;gap:8px;align-items:center;padding:8px 16px;flex-wrap:wrap;font-size:13px}
+.rbar a{color:#fff;text-decoration:none;padding:6px 12px;border-radius:99px;border:1px solid #4a4160;font-weight:600}.rbar a.on{background:#fff;color:#1d1630}
+.top{background:#fff;border-bottom:1px solid var(--line)}.top .in{max-width:1200px;margin:auto;display:flex;align-items:center;gap:24px;padding:14px 24px}
+.logo{font-weight:700;font-size:24px;color:var(--m)}.logo span{color:#1d1630}
+.nav{display:flex;gap:8px}.nav a{padding:9px 16px;border-radius:99px;font-weight:600}.nav a.on{background:var(--m);color:#fff}
+.tright{margin-left:auto;display:flex;gap:10px;align-items:center}.ob{border:1.5px solid var(--ink);border-radius:99px;padding:8px 18px;font-weight:600;background:#fff}.fb{background:var(--m);color:#fff;border:0;border-radius:99px;padding:9px 20px;font-weight:600}
+.wrap{max-width:1200px;margin:auto;padding:16px 24px 80px}.view{display:none}.view.on{display:block}
+.crumb{font-size:14px;color:#6b6aa0;margin-bottom:12px}.crumb b{color:var(--ink);font-weight:500}
+.pgrid{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}.pgrid>*{min-width:0}
+.box{background:#fff;border-radius:20px;border:1px solid var(--line);margin-bottom:16px}
+/* hero */
+.hero{display:grid;grid-template-columns:170px 1fr 230px;gap:22px;padding:20px}
+.hero>*{min-width:0}
+.ph{height:200px;border-radius:16px;background:linear-gradient(170deg,#f1d5dc,#c9566f);display:grid;place-items:center;font-size:46px;font-weight:700;color:#fff;position:relative}
+.spec{margin-top:12px}.spec b{display:block;font-size:12px;color:var(--mut);margin-bottom:6px;font-weight:600}.spec .chip{font-size:12.5px;padding:4px 10px}
+.ph small{position:absolute;bottom:10px;left:10px;right:10px;background:#fff;color:var(--g);font-size:12px;font-weight:700;border-radius:99px;padding:4px 8px;text-align:center}
+.pname{font-size:32px;color:var(--navy);font-weight:700;margin:0;line-height:1.15}.pname span{color:#3b82f6;font-size:22px}
+.ttl{color:#555;font-size:16px;margin:2px 0 10px}
+.facts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.fact{background:#f6f8fc;border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:13px}
+.pr{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.price{font-size:26px;font-weight:700}.price small{font-size:15px;color:#666;font-weight:500}
+.bb{background:var(--md);color:#fff;border:0;border-radius:10px;padding:12px 20px;font-weight:700;text-decoration:none}
+.from{font-size:12.5px;color:var(--g);font-weight:600;margin-top:6px}
+.rail{display:flex;flex-direction:column;gap:8px}
+.next{background:#e9f7ef;border:1px solid #cdebd9;border-radius:14px;padding:12px}.next b{display:block;font-size:12px;color:#2c6b47}.next strong{color:var(--g);font-size:16px}
+.tb{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px}.tb span{font-size:17px;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}.tb b{display:block;color:var(--navy);font-size:13.5px}
+/* content */
+.snav{display:flex;gap:26px;padding:12px 22px;border-bottom:1px solid var(--line);font-weight:500;color:#5b5aa0;position:sticky;top:44px;background:#fff;border-radius:20px 20px 0 0;z-index:5}
+.snav a{text-decoration:none}.snav a.on{color:var(--ink);font-weight:700}
+.sec{padding:18px 22px;border-bottom:1px solid var(--line)}.sec:last-child{border:0}
+.sec h3{margin:0 0 8px;font-size:17px}
+.sec p{margin:0 0 10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid #efd6e1;border-radius:99px;padding:5px 12px;font-size:13.5px;background:var(--soft);color:var(--m)}
+.ticks{display:flex;gap:8px;flex-wrap:wrap}.ticks span{background:#f6f8fc;border-radius:99px;padding:7px 13px;font-size:14px}.ticks span::first-letter{color:var(--g);font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.step{background:#f6f8fc;border-radius:12px;padding:12px;font-size:13.5px}.step b{display:block;color:var(--m);font-size:13px}
+.qrow{display:flex;gap:10px;flex-wrap:wrap}.q{background:#f6f8fc;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-size:14px}.q b{display:block}.q span{font-size:12.5px;color:#666}
+.rev{display:flex;gap:12px;align-items:center;background:#fff8ec;border-radius:12px;padding:12px;font-size:14px}
+/* booking */
+.side{position:sticky;top:56px}.bk{padding:18px}
+.bh{display:flex;justify-content:space-between;align-items:baseline}.bh h3{margin:0;font-size:20px}.bh h3 span{color:var(--m)}
+.lbl{font-weight:700;margin:14px 0 8px;font-size:13.5px;display:flex;justify-content:space-between}.lbl a{color:var(--m);font-weight:600}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pc{border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;text-align:left;background:#fff;position:relative}
+.pc b{font-size:14px}.pc .n{font-size:12px;color:var(--mut)}.pc .p{font-weight:700;font-size:16px}.pc .s{font-size:11px;color:var(--g);font-weight:700}
+.pc.on{border:2px solid var(--md);background:var(--soft)}
+.tg{position:absolute;top:-8px;right:8px;font-size:10px;font-weight:700;border-radius:99px;padding:1px 7px;background:var(--md);color:#fff}.tg.bv{background:var(--g)}
+.dur{font-size:13.5px;color:#444;margin-top:10px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.day{border:1.5px solid var(--line);border-radius:10px;padding:5px 0;text-align:center;background:#fff;font-size:11px;color:var(--mut)}.day b{display:block;font-size:16px;color:var(--ink)}
+.day.on{border-color:var(--md);background:var(--soft)}.day.on b{color:var(--md)}.day:disabled{opacity:.35}
+.slots{display:flex;gap:6px;flex-wrap:wrap}.slot{border:1.5px solid var(--line);border-radius:9px;padding:7px 11px;font-weight:600;font-size:13.5px;background:#fff}.slot.on{border-color:var(--md);background:var(--soft);color:var(--md)}
+.sum{background:#f6f8fc;border-radius:12px;padding:10px 12px;margin:14px 0 10px;font-size:13.5px}.sum .r{display:flex;justify-content:space-between;gap:8px;margin:2px 0}.sum .t{font-weight:700;font-size:16px;border-top:1px dashed #d8dbe6;padding-top:6px;margin-top:6px}
+.go{width:100%;background:var(--md);color:#fff;border:0;border-radius:12px;padding:13px;font-weight:700}
+.note{font-size:12.5px;color:#666}
+.help{position:fixed;right:0;top:46%;background:var(--m);color:#fff;writing-mode:vertical-rl;padding:16px 10px;border-radius:14px 0 0 14px;font-weight:700;z-index:30}
+.sticky{display:none}
+/* journey (reused) */
+.jhead{margin:0 0 14px}.jhead h1{margin:0 0 4px;font-size:30px}.jhead p{margin:0;color:#555}
+.jgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.js{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.js .no{font-size:12px;font-weight:700;color:var(--m);letter-spacing:.06em}.js h3{margin:0;font-size:16px}
+.js .scr{background:#f6f8fc;border-radius:12px;padding:12px;font-size:13px;flex:1;display:flex;flex-direction:column;gap:8px}
+.mini{border:1.5px solid var(--line);border-radius:10px;padding:7px 9px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:6px}.mini.on{border-color:var(--md);background:var(--soft)}
+.mbtn{background:var(--md);color:#fff;border-radius:9px;padding:8px;text-align:center;font-weight:700;margin-top:auto}.mbtn.g{background:#fff;color:var(--md);border:1.5px solid var(--md)}
+.tick{width:42px;height:42px;border-radius:50%;background:#e6f5ec;color:var(--g);display:grid;place-items:center;font-size:22px;margin:4px auto}
+.bar{height:8px;border-radius:99px;background:#e8eaf0;overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.sess{display:flex;justify-content:space-between;border-bottom:1px dashed #dde0ea;padding:5px 0}.sess .ok{color:var(--g);font-weight:700}.sess .bk{color:var(--md);font-weight:700}
+.jnote{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.jnote .box{margin:0;padding:20px}.jnote h3{margin:0 0 8px;font-size:17px}.jnote ul{margin:0;padding-left:18px}
+.mask{position:fixed;inset:0;background:rgba(29,22,48,.45);display:none;place-items:center;z-index:60;padding:16px}.mask.on{display:grid}
+.modal{background:#fff;border-radius:18px;max-width:400px;width:100%;padding:22px;text-align:center}.modal .r{display:flex;justify-content:space-between;text-align:left;font-size:14px;margin:4px 0}
+.lg table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}.lg td,.lg th{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}.lg th{background:#fffbd6}.lg h2{margin:22px 0 8px}
+@media(max-width:1100px){.jgrid{grid-template-columns:1fr 1fr}.hero{grid-template-columns:150px 1fr}.rail{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr)}}
+@media(max-width:960px){.pgrid{grid-template-columns:1fr}.side{position:static}.nav{display:none}}
+@media(max-width:640px){.top .ob{display:none}.fb{white-space:nowrap}.hero{grid-template-columns:1fr}.ph{height:180px}.rail{grid-template-columns:1fr 1fr}.steps,.jgrid,.jnote{grid-template-columns:1fr}.help{display:none}
+ .sticky{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;align-items:center;z-index:50}.sticky .bb{margin-left:auto}.wrap{padding-bottom:100px}.snav{overflow-x:auto;gap:18px}}
+</style></head><body>
+<div class="rbar"><a href="#profile" data-v="profile">Profile redesign</a><a href="#journey" data-v="journey">Monthly plan journey</a><!--LOGIC--><a href="#logic" data-v="logic">Developer logic</a><!--/LOGIC--></div>
+<header class="top"><div class="in"><div class="logo">Yukti<span>One</span></div><nav class="nav"><a>Explore ▾</a><a class="on">Experts ▾</a><a>Tools ▾</a><a>Programmes ▾</a></nav><div class="tright">🔍 <button class="ob">Log In</button><button class="fb">Get Started</button></div></div></header>
+<div class="help">Need help? ›</div>
+<main class="wrap">
+<section class="view" id="v-profile">
+ <div class="crumb">Home / Experts / <b>Expert Profile</b></div>
+ <div class="pgrid"><div>
+  <div class="box hero">
+   <div><div class="ph">LM<small>● Available for sessions</small></div><div class="spec"><b>Specialises in</b><div class="chips"><span class="chip">Stress &amp; Anxiety</span><span class="chip">Personal Growth</span></div></div></div>
+   <div>
+    <h1 class="pname">Lakshmi M <span>✔</span></h1>
+    <div class="ttl">Psychologists</div>
+    <div class="facts"><span class="fact">🎓 0–2 years</span><span class="fact">🗣 English, Tamil, Malayalam</span><span class="fact">⏱ 45 min</span><span class="fact">💻 Video or call</span></div>
+    <div class="pr"><div class="price">₹800 <small>/ session</small></div><a class="bb" href="#bookbox">📅 Book a Session</a></div>
+    <div class="from">Plans from ₹667/session · Monthly, Quarterly, 6 Months</div>
+   </div>
+   <div class="rail">
+    <div class="next"><b>NEXT AVAILABLE</b><strong>Today, 4:00 PM</strong></div>
+    <div class="tb"><span style="background:#fbe6ee">🛡</span><div><b>Verified Expert</b>Profile approved</div></div>
+    <div class="tb"><span style="background:#e8eefc">🔒</span><div><b>Safe &amp; Private</b>Booked via YuktiOne</div></div>
+    <div class="tb"><span style="background:#fff3e0">✨</span><div><b>New on YuktiOne</b>First sessions open</div></div>
+   </div>
+  </div>
+  <div class="box">
+   <div class="sec" id="s-about"><h3>About me</h3>
+    <p>I help young adults and working professionals manage stress, overthinking and low confidence through simple, practical sessions. Sessions are calm, private and goal-focused. <span class="note">(sample)</span></p>
+</div>
+   <div class="sec" id="s-first"><h3>In your session</h3>
+    <div class="ticks"><span>✓ A safe, private space to talk</span><span>✓ Guidance suited to your situation</span><span>✓ A personalised plan for what's next</span></div></div>
+   <div class="sec" id="s-qual"><h3>Qualifications &amp; experience</h3>
+    <div class="qrow"><div class="q">🎓<div><b>Bachelor of Psychology</b><span>Institute as on profile</span></div></div><div class="q">🧭<div><b>0–2 years</b><span>Experience</span></div></div></div></div>
+   <div class="sec" id="s-rev"><h3>Reviews</h3>
+    <div class="rev">✨ <div><b>New on YuktiOne.</b> Reviews from verified sessions will appear here.</div></div></div>
+  </div>
+ </div>
+ <aside class="side" id="bookbox"><div class="box bk">
+  <div class="bh"><h3>Book <span>a Session</span></h3><span class="note">45 min · Video/call</span></div>
+  <div class="lbl">Choose a plan</div>
+  <div class="plans" id="plans"></div>
+  <div class="dur">⏱ 45 min per session</div>
+  <div class="lbl"><span id="dlbl">Pick a date</span><a href="#" onclick="return false">Full calendar</a></div>
+  <div class="days" id="days"></div>
+  <div class="lbl">Time <span class="note" style="font-weight:500">All times IST</span></div>
+  <div class="slots" id="slots"></div>
+  <div class="sum" id="sum"></div>
+  <button class="go" id="go">Continue Booking →</button>
+  <p class="note" style="margin:8px 0 0" id="pnote"></p>
+ </div></aside></div>
+</section>
+<!-- ===== JOURNEY ===== -->
+<section class="view" id="v-journey">
+  <div class="jhead"><h1>If a customer picks Monthly (4 sessions)</h1><p>Pay once, book session 1 now, book the other 3 later from My Sessions. No extra payment.</p></div>
+  <div class="jgrid">
+    <div class="js"><div class="no">STEP 1 · PROFILE</div><h3>Pick the plan</h3>
+      <div class="scr">
+        <div class="mini"><span>One Time</span><b>₹800</b></div>
+        <div class="mini on"><span><b>Monthly</b><br>4 sessions</span><span style="text-align:right"><b>₹3,000</b><br><span style="color:var(--g);font-size:11.5px;font-weight:700">₹750/session</span></span></div>
+        <div class="mini"><span>Quarterly · 12</span><b>₹8,500</b></div>
+        <div class="mini"><span>6 Months · 24</span><b>₹16,000</b></div>
+      </div></div>
+    <div class="js"><div class="no">STEP 2 · PROFILE</div><h3>Date and time for session 1</h3>
+      <div class="scr">
+        <div style="font-weight:700">Pick a date for session 1 of 4</div>
+        <div class="mini on"><span>Tue, 29 Dec</span><span>4:00 PM IST</span></div>
+        <div style="color:#666">Sessions 2–4 can be booked later, any time within 45 days.</div>
+        <div class="mbtn">Continue Booking →</div>
+      </div></div>
+    <div class="js"><div class="no">STEP 3 · CHECKOUT</div><h3>Review and pay once</h3>
+      <div class="scr">
+        <div class="sess"><span>Plan</span><b>Monthly · 4 × 45 min</b></div>
+        <div class="sess"><span>Session 1</span><b>29 Dec, 4:00 PM</b></div>
+        <div class="sess"><span>Valid till</span><b>12 Feb 2027</b></div>
+        <div class="sess" style="border:0;font-size:15px"><span><b>Total</b></span><b>₹3,000</b></div>
+        <div class="mbtn">Pay ₹3,000</div>
+      </div></div>
+    <div class="js"><div class="no">STEP 4 · CONFIRMATION</div><h3>Booked</h3>
+      <div class="scr" style="text-align:center">
+        <div class="tick">✓</div>
+        <b>Session 1 booked</b>
+        <div>Tue, 29 Dec · 4:00 PM IST<br>with Lakshmi M</div>
+        <div class="bar"><i style="width:25%"></i></div>
+        <div style="color:#666">1 of 4 booked · 3 left</div>
+        <div class="mbtn g">Book session 2 now</div>
+        <div style="color:#666;font-size:12px">Confirmation + reminders on WhatsApp</div>
+      </div></div>
+    <div class="js"><div class="no">STEP 5 · MY SESSIONS</div><h3>Book the rest any time</h3>
+      <div class="scr">
+        <b>Monthly plan · Lakshmi M</b>
+        <div class="bar"><i style="width:50%"></i></div>
+        <div style="color:#666">2 of 4 used · valid till 12 Feb</div>
+        <div class="sess"><span>Session 1 · 29 Dec</span><span class="ok">Done</span></div>
+        <div class="sess"><span>Session 2 · 5 Jan</span><span class="ok">Booked</span></div>
+        <div class="sess"><span>Session 3</span><span class="bk">Book →</span></div>
+        <div class="sess" style="border:0"><span>Session 4</span><span class="bk">Book →</span></div>
+      </div></div>
+  </div>
+  <div class="jnote">
+    <div class="box"><h3>Reminders</h3><ul>
+      <li>WhatsApp 24 h and 1 h before each session.</li>
+      <li>After each session: "Book your next session" link.</li>
+      <li>7 days before expiry: "You have 2 sessions left, valid till 12 Feb."</li></ul></div>
+    <div class="box"><h3>Rules to keep it fair</h3><ul>
+      <li>Validity: Monthly 45 days, Quarterly 4 months, 6 Months 7 months.</li>
+      <li>Reschedule free up to 12 hours before; late cancellation uses up the session.</li>
+      <li>If the expert cancels or leaves, unused sessions go back as credit.</li></ul></div>
+  </div>
+</section>
+
+<!--LOGIC-->
+<section class="view lg" id="v-logic">
+  <h1>Developer logic</h1>
+  <h2>Plans</h2>
+  <table><tr><th>Plan</th><th>Sessions</th><th>Validity</th><th>Sample price</th><th>Card shows</th></tr>
+  <tr><td>One Time</td><td>1</td><td>—</td><td>₹800</td><td>₹800</td></tr>
+  <tr><td>Monthly</td><td>4</td><td>45 days</td><td>₹3,000</td><td>₹3,000 · ₹750/session</td></tr>
+  <tr><td>Quarterly</td><td>12</td><td>4 months</td><td>₹8,500</td><td>₹8,500 · ₹708/session</td></tr>
+  <tr><td>6 Months</td><td>24</td><td>7 months</td><td>₹16,000</td><td>₹16,000 · ₹667/session</td></tr></table>
+  <ul>
+    <li>Session counts and validity fixed by YuktiOne; expert sets the price (≤ one-time price × sessions). Plans without a price are hidden.</li>
+    <li>Per-session price = plan price ÷ sessions, rounded.</li>
+  </ul>
+  <h2>Booking flow for multi-session plans</h2>
+  <ul>
+    <li>Replace the rule "a plan with more than one session needs one date per session" with: pick date + time for session 1 only.</li>
+    <li>On payment, create a <code>plan_purchase</code> (customer, expert, plan, sessions_total, sessions_used, valid_till) and one booking for session 1.</li>
+    <li>Remaining sessions are booked from My Sessions → "Book" opens the expert's calendar with no payment step; decrements remaining.</li>
+    <li>Reschedule free up to 12 h before. Late cancellation or no-show counts as used.</li>
+    <li>On expiry, unused sessions lapse (or as per policy). If the expert cancels/leaves, unused value goes to the customer's wallet.</li>
+    <li>WhatsApp: confirmation, 24 h and 1 h reminders, "book next" after each session, 7-day expiry reminder.</li>
+  </ul>
+  <h2>Redesign layout</h2>
+  <ul>
+    <li>Top card: photo, with "Specialises in" chips (ticked sub-categories, max 4 + "+N") below it · name + verified · title · fact chips (experience, languages, 45 min, mode) · price + Book · "Plans from ₹X/session". Right column: Next available + 3 trust badges (trust row removed).</li>
+    <li>Trust badge 3: fewer than 5 approved reviews → "New on YuktiOne"; else rating.</li>
+    <li>No tabs: the page is short, so all sections show in one card (About me, In your session, Qualifications, Reviews). Empty sections hidden.</li>
+    <li>"In your session": 3 short ticks set per category. Mental Wellness: A safe, private space to talk · Guidance suited to your situation · A personalised plan for what's next.</li>
+    <li>Booking: plans 2×2, duration as one line (chips only if 2+ durations), 7-day strip with "Full calendar" link to the month view, slots for the selected day, summary, button.</li>
+    <li>Mobile: single column, booking box after content, sticky bottom bar with price + Book.</li>
+  </ul>
+  <h2>Other edits</h2>
+  <ul>
+    <li>Languages: required profile field, shown under the title.</li>
+    <li>About Me and at least one sub-category required before a profile goes live.</li>
+    <li>Time slots appear after a date is picked, labelled "All times IST" (store UTC).</li>
+    <li>Summary above Continue: plan, session (1 of N), date/time, total.</li>
+  </ul>
+</section>
+<!--/LOGIC-->
+</main>
+<div class="sticky"><div><b id="sp">₹800</b><div class="note" id="spn">One Time · 45 min</div></div><a class="bb" href="#bookbox">Book now</a></div>
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+<script>
+const PL=[['One Time',1,800,''],['Monthly',4,3000,''],['Quarterly',12,8500,'Popular'],['6 Months',24,16000,'Best value']];
+const VAL={4:'45 days',12:'4 months',24:'7 months'};
+const rs=n=>'₹'+n.toLocaleString('en-IN');
+const st={p:0,d:0,s:''};
+const base=new Date(2026,11,29);const DAYS=[...Array(7)].map((_,i)=>{const d=new Date(base);d.setDate(d.getDate()+i);return d});
+const SL=[['4:00 PM','6:30 PM'],['10:30 AM','5:00 PM'],['12:00 PM','6:00 PM'],[],['11:00 AM','4:00 PM'],['11:00 AM'],[]];
+const fd=d=>d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+function render(){
+ document.getElementById('plans').innerHTML=PL.map((p,i)=>`<button class="pc ${i===st.p?'on':''}" data-p="${i}">${p[3]?`<span class="tg ${p[3]==='Best value'?'bv':''}">${p[3]}</span>`:''}<b>${p[0]}</b> <span class="n">· ${p[1]} session${p[1]>1?'s':''}</span><div class="p">${rs(p[2])}</div><div class="s">${p[1]>1?rs(Math.round(p[2]/p[1]))+'/session':'&nbsp;'}</div></button>`).join('');
+ document.getElementById('days').innerHTML=DAYS.map((d,i)=>`<button class="day ${i===st.d?'on':''}" data-d="${i}" ${SL[i].length?'':'disabled'}>${i===0?'Today':d.toLocaleDateString('en-IN',{weekday:'short'})}<b>${d.getDate()}</b>${d.toLocaleDateString('en-IN',{month:'short'})}</button>`).join('');
+ if(!st.s)st.s=SL[st.d][0];
+ document.getElementById('slots').innerHTML=SL[st.d].map(s=>`<button class="slot ${s===st.s?'on':''}" data-s="${s}">${s}</button>`).join('');
+ const p=PL[st.p],m=p[1]>1;
+ document.getElementById('dlbl').textContent=m?`Date for session 1 of ${p[1]}`:'Pick a date';
+ document.getElementById('sum').innerHTML=`<div class="r"><span>Plan</span><b>${p[0]} · ${p[1]} × 45 min</b></div><div class="r"><span>${m?'Session 1':'Session'}</span><b>${st.d===0?'Today':fd(DAYS[st.d])}, ${st.s}</b></div><div class="r t"><span>Total</span><span>${rs(p[2])}</span></div>`;
+ document.getElementById('pnote').textContent=m?`Book the other ${p[1]-1} sessions later from My Sessions, within ${VAL[p[1]]}.`:'Free reschedule up to 12 hours before.';
+ document.getElementById('sp').textContent=rs(p[2]);document.getElementById('spn').textContent=p[0]+' · 45 min';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.p){st.p=+b.dataset.p;render()}else if(b.dataset.d){st.d=+b.dataset.d;st.s='';render()}else if(b.dataset.s){st.s=b.dataset.s;render()}
+ else if(b.id==='go'){const p=PL[st.p];document.getElementById('modal').innerHTML=`<div class="tick">✓</div><h3 style="margin:0 0 8px">${p[1]>1?'Session 1 of '+p[1]+' booked':'Session booked'}</h3><div class="r"><span>With</span><b>Lakshmi M</b></div><div class="r"><span>When</span><b>${st.d===0?'Today':fd(DAYS[st.d])}, ${st.s} IST</b></div><div class="r"><span>Paid</span><b>${rs(p[2])}</b></div>${p[1]>1?`<p class="note">${p[1]-1} sessions left. We'll remind you on the website, email and WhatsApp.</p>`:''}<button class="go" data-close>Done</button>`;document.getElementById('mask').classList.add('on')}
+ else if(b.hasAttribute('data-close'))document.getElementById('mask').classList.remove('on')});
+function show(){const v=(location.hash||'#profile').slice(1);const anchors=['bookbox','s-about','s-first','s-qual','s-rev'];const ok=document.getElementById('v-'+v)?v:'profile';
+ document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+ok));document.querySelectorAll('.rbar a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));
+ if(anchors.includes(v)){document.getElementById(v).scrollIntoView({behavior:'smooth',block:'start'});document.querySelectorAll('.snav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v))}else scrollTo(0,0)}
+addEventListener('hashchange',show);render();show();
+</script></body></html>

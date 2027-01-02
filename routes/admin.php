@@ -150,16 +150,9 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
 
     Route::resource('banner', BannerController::class);
     Route::resource('service', ServiceController::class);
-    Route::get('expert-categories/reviews', [\App\Http\Controllers\Admin\ExpertCategoryController::class, 'reviews'])->name('expert-categories.reviews');
-    Route::post('expert-categories/reviews/{review}', [\App\Http\Controllers\Admin\ExpertCategoryController::class, 'resolveReview'])->name('expert-categories.reviews.resolve');
     Route::resource('expert-categories', \App\Http\Controllers\Admin\ExpertCategoryController::class);
     Route::get('category-hub/settings', [CategoryHubSettingController::class, 'edit'])->name('category-hub.settings.edit');
     Route::put('category-hub/settings', [CategoryHubSettingController::class, 'update'])->name('category-hub.settings.update');
-    Route::get('professional-catalogue-mapping/subcategories', [\App\Http\Controllers\Admin\ProfessionalCatalogueMappingController::class, 'subcategories'])->name('professional-catalogue-mapping.subcategories');
-    Route::post('professional-catalogue-mapping/bulk', [\App\Http\Controllers\Admin\ProfessionalCatalogueMappingController::class, 'bulkApply'])->name('professional-catalogue-mapping.bulk');
-    Route::resource('professional-catalogue-mapping', \App\Http\Controllers\Admin\ProfessionalCatalogueMappingController::class)->only(['index', 'edit', 'update', 'destroy'])->parameters([
-        'professional-catalogue-mapping' => 'professional',
-    ]);
     Route::resource('manage-professional', ManageProfessionalController::class);
     Route::get('manage-professional/{id}/documents/{kind}', [ManageProfessionalController::class, 'downloadDocument'])
         ->where('kind', 'id_proof|qualification|gst_certificate|photo|bank_document')
@@ -171,6 +164,7 @@ Route::middleware(['auth:admin', 'admin.menu'])->group(function () {
 
     // Additional routes for professional management
     Route::post('manage-professional/{id}/update-commission', [ManageProfessionalController::class, 'updateCommission'])->name('manage-professional.update-commission');
+    Route::put('manage-professional/{id}/catalogue-assignment', [ManageProfessionalController::class, 'updateCatalogueAssignment'])->name('manage-professional.catalogue-assignment');
 
     // Send email to customers or professionals
     Route::post('send-email', [ManageProfessionalController::class, 'sendEmail'])->name('send-email');

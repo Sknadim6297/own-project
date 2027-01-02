@@ -332,10 +332,7 @@
                                         <a href="{{ route('admin.category-hub.settings.edit') }}" class="side-menu__item">Category WhatsApp</a>
                                     </li>
                                     <li class="slide">
-                                        <a href="{{ route('admin.professional-catalogue-mapping.index') }}" class="side-menu__item">Professional mapping</a>
-                                    </li>
-                                    <li class="slide">
-                                        <a href="{{ route('admin.service.index') }}" class="side-menu__item">Categories (catalogue)</a>
+                                        <a href="{{ route('admin.service.index') }}" class="side-menu__item">Categories</a>
                                     </li>
                                     <li class="slide">
                                         <a href="{{ route('admin.sub-service.index') }}" class="side-menu__item">Subcategories</a>

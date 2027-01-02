@@ -147,6 +147,37 @@ class ExpertConsultationCatalogue
      *
      * @var array<string, string>
      */
+    /**
+     * Approved 9×45 catalogue hub slug for each consultation offering key (no compound hubs).
+     *
+     * @var array<string, string>
+     */
+    public const OFFERING_TO_CATALOGUE_HUB = [
+        'psychologists' => 'mental-wellness',
+        'nutritionists' => 'nutrition-and-diet',
+        'physical-trainers' => 'physical-fitness',
+        'career-counsellor' => 'career-counselling',
+        'business-counsellor' => 'business-consulting',
+        'accounting-tax' => 'tax-consulting',
+        'financial-experts' => 'finance-and-investments',
+        'estate-will' => 'finance-and-investments',
+        'astrologers' => 'astrology',
+        'tarot-card-reading' => 'tarot-reading',
+    ];
+
+    /** @var array<string, array{0: string, 1: string}> legacy sub slug → [hub slug, catalogue sub slug] */
+    public const LEGACY_SUB_TO_CATALOGUE_SUB = [
+        'tarrot-card-reading' => ['tarot-reading', 'general-life-guidance'],
+        'tarot-card-reading' => ['tarot-reading', 'general-life-guidance'],
+        'tarot-reading' => ['tarot-reading', 'general-life-guidance'],
+        'weight-management' => ['nutrition-and-diet', 'weight-management'],
+        'diet-planning' => ['nutrition-and-diet', 'diet-planning'],
+        'will-and-estate-planning' => ['finance-and-investments', 'will-and-estate-planning'],
+        'vedic-astrology' => ['astrology', 'vedic-astrology'],
+        'vastu' => ['astrology', 'vastu'],
+        'vastu-consultant' => ['astrology', 'vastu'],
+    ];
+
     public const SPECIALIZATION_ALIASES = [
         'psychologist' => 'psychologists',
         'psychologists' => 'psychologists',
@@ -171,6 +202,8 @@ class ExpertConsultationCatalogue
         'estate and will planners' => 'estate-will',
         'financial experts' => 'financial-experts',
         'financial expert' => 'financial-experts',
+        'personal finance experts' => 'financial-experts',
+        'personal finance expert' => 'financial-experts',
     ];
 
     public function normalize(?string $value): string
@@ -264,6 +297,15 @@ class ExpertConsultationCatalogue
         }
 
         return null;
+    }
+
+    public function catalogueHubSlugForOfferingKey(?string $key): ?string
+    {
+        if ($key === null || $key === '') {
+            return null;
+        }
+
+        return self::OFFERING_TO_CATALOGUE_HUB[$key] ?? null;
     }
 
     public function offeringKeyForStoredName(?string $serviceName): ?string

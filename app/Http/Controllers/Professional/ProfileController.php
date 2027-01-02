@@ -21,7 +21,12 @@ class ProfileController extends Controller
     public function index()
     {
         $professionalId = Auth::guard('professional')->id();
-        $profiles = Profile::where('professional_id', $professionalId)->with('professional')->get();
+        $profile = Profile::where('professional_id', $professionalId)->with('professional')->first();
+        if ($profile) {
+            return view('professional.profile.add-profile', compact('profile'));
+        }
+
+        $profiles = collect();
         return view('professional.profile.show-profile', compact('profiles'));
     }
 
@@ -133,6 +138,7 @@ class ProfileController extends Controller
     public function edit(string $id)
     {
         $profile = Profile::where('professional_id', Auth::guard('professional')->id())
+            ->with('professional')
             ->findOrFail($id);
 
         return view('professional.profile.add-profile', compact('profile'));

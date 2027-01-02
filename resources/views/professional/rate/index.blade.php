@@ -3,6 +3,11 @@
 @section('title', 'Rate Management | YuktiOne')
 
 @section('content')
+@include('professional.partials.profile-setup-progress')
+<div class="yk-ps wide">
+    <div class="card">
+        <h3>💳 Rates</h3>
+        <p class="sub">Set your price. Plans are optional and can be added anytime.</p>
 @php
     $catLabel = \App\Support\Catalogue\YuktiOneTaxonomy::categoryLabel();
     $subLabel = \App\Support\Catalogue\YuktiOneTaxonomy::subcategoryLabel();
@@ -241,6 +246,12 @@
                 </div>
             </section>
         @endif
+    </div>
+</div>
+        <div class="actions">
+            <a class="btn o sm" href="{{ route('professional.service.index') }}">← Back</a>
+            <a class="btn p" href="{{ route('professional.availability.index') }}">Continue →</a>
+        </div>
     </div>
 </div>
 @endsection

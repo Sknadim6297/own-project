@@ -23,6 +23,9 @@
     @yield('styles')
     @stack('styles')
     @vite('resources/css/professional-panel.css')
+    @if (request()->routeIs('professional.profile.*', 'professional.service.*', 'professional.rate.*', 'professional.availability.*', 'professional.requested_services.*'))
+        <link rel="stylesheet" href="{{ asset('css/professional-profile-setup.css') }}">
+    @endif
 </head>
 <body data-yuktione-panel="professional" class="min-h-screen bg-background font-sans text-text-primary antialiased">
     <a

@@ -73,7 +73,11 @@
                             : null;
                     @endphp
                     <a
-                        href="{{ $sub['url'] ?? '#' }}&tab={{ $activeTab }}"
+                        href="{{ route('categories.show', array_filter([
+                            'category' => $category['slug'] ?? '',
+                            'sub' => $sub['slug'] ?? '',
+                            'tab' => ($activeTab !== 'tools' && $activeTab !== '') ? $activeTab : null,
+                        ])) }}"
                         class="yk-cat-head__sub{{ ($activeSub === ($sub['slug'] ?? '')) ? ' is-active' : '' }}"
                         @if ($waText) data-wa-prefill="{{ $waText }}" @endif
                     >{{ $sub['name'] }}</a>

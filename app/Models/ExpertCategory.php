@@ -58,6 +58,10 @@ class ExpertCategory extends Model
         Cache::forget('yuktione.directory-stats');
         Cache::forget('yuktione.directory-stats.eligible');
         Service::clearCatalogCaches();
+
+        foreach (\App\Support\Catalogue\YuktiOneServiceCatalogue::categories() as $cat) {
+            Cache::forget('yuktione.hub-expert-category-ids.'.($cat['slug'] ?? ''));
+        }
     }
 
     public function consultationServices(): HasMany

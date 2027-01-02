@@ -80,7 +80,7 @@ class ProfessionalOwnedServiceManager
             'matching_service_id' => $context['matchingServiceId'],
             'can_create' => $context['can_create'],
             'block_reason' => $context['error'],
-            'requires_catalogue_mapping' => (bool) ($context['requiresCatalogueMapping'] ?? false),
+            'requires_catalogue_mapping' => false,
             'mapped_hub' => $mappedHub ? [
                 'id' => $mappedHub->id,
                 'name' => $hubLabel,

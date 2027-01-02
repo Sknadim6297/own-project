@@ -3,6 +3,7 @@
 @section('title', 'Edit Rate | YuktiOne')
 
 @section('content')
+@include('professional.partials.profile-setup-progress')
 @php
     $isServiceRate = !$rates->sub_service_id;
     $isSubServiceRate = $rates->sub_service_id;

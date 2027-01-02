@@ -13,12 +13,6 @@
                 </nav>
             </div>
             <div class="d-flex gap-2">
-                <a href="{{ route('admin.expert-categories.reviews') }}" class="btn btn-sm btn-outline-warning">
-                    Mapping reviews
-                    @if(($pendingReviews ?? 0) > 0)
-                        <span class="badge bg-warning text-dark">{{ $pendingReviews }}</span>
-                    @endif
-                </a>
                 <a href="{{ route('admin.expert-categories.create') }}" class="btn btn-sm btn-primary">Add category</a>
             </div>
         </div>

@@ -58,9 +58,9 @@ class SyncYuktiOneServiceCatalogueCommand extends Command
             $this->comment('… '.(count($plan['subcategories']) - 20).' more sub-categories in full report.');
         }
 
-        $mapped = count($plan['professionals']['mapped']);
-        $unmapped = count($plan['professionals']['unmapped']);
-        $this->info("Professional mapping preview: {$mapped} mapped, {$unmapped} unmapped (unchanged).");
+        $assignable = count($plan['professionals']['assignable'] ?? []);
+        $unassigned = count($plan['professionals']['unassigned'] ?? []);
+        $this->info("Professional assignment preview: {$assignable} assignable, {$unassigned} unassigned.");
 
         if (! $apply) {
             $this->newLine();
@@ -79,10 +79,12 @@ class SyncYuktiOneServiceCatalogueCommand extends Command
         }
 
         $backup = (string) $this->option('backup');
-        if ($backup === '' || ! is_file($backup)) {
-            $this->error('Apply requires --backup=/path/to/verified/sql/dump (file must exist).');
+        if (! app()->environment('local')) {
+            if ($backup === '' || ! is_file($backup)) {
+                $this->error('Apply requires --backup=/path/to/verified/sql/dump (file must exist).');
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
         }
 
         if (app()->environment('production')) {
